@@ -8,7 +8,8 @@
 
 namespace gm {
 
-inline constexpr int kPlanetMapSize = 48;
+inline constexpr int kMaxPlanetMapSize = 32;
+inline constexpr int kPlanetTileGraphicSize = 64;
 
 struct PlanetMapTile {
     std::int32_t empire{0};
@@ -20,9 +21,15 @@ struct PlanetMapTile {
 };
 
 struct PlanetMap {
-    std::array<PlanetMapTile, kPlanetMapSize * kPlanetMapSize> tiles{};
+    int size{kMaxPlanetMapSize};
+    std::array<PlanetMapTile, kMaxPlanetMapSize * kMaxPlanetMapSize> tiles{};
 
-    const PlanetMapTile& at(int x, int y) const { return tiles[static_cast<std::size_t>(y * kPlanetMapSize + x)]; }
+    PlanetMapTile& at(int x, int y) {
+        return tiles[static_cast<std::size_t>(y * kMaxPlanetMapSize + x)];
+    }
+    const PlanetMapTile& at(int x, int y) const {
+        return tiles[static_cast<std::size_t>(y * kMaxPlanetMapSize + x)];
+    }
 };
 
 bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::string& error);

@@ -1,15 +1,30 @@
 #pragma once
 
+#include "world/PlanetMap.hpp"
 #include "world/Types.hpp"
+
+#include <array>
 
 namespace gm {
 
-inline constexpr double kMinCameraZoom = 180.0 / 58.0;
-inline constexpr double kMaxCameraZoom = 53.0;
+inline constexpr double kHomeworldDiameterWorldUnits = 58.0;
+inline constexpr double kZoomLevel3 = 180.0 / kHomeworldDiameterWorldUnits;
+inline constexpr double kZoomLevel2 = (24.0 * kMaxPlanetMapSize) / kHomeworldDiameterWorldUnits;
+inline constexpr double kZoomLevel1 =
+    (kMaxPlanetMapSize * kPlanetTileGraphicSize) / kHomeworldDiameterWorldUnits;
+inline constexpr std::array<double, 3> kCameraZoomLevels{kZoomLevel3, kZoomLevel2, kZoomLevel1};
+inline constexpr double kMinCameraZoom = kZoomLevel3;
+inline constexpr double kMaxCameraZoom = kZoomLevel1;
 
 struct Camera {
     Vec2 center{0.0, 0.0};
     double zoom{kMinCameraZoom};
+    int targetZoomLevel{0}; // Levels are ordered farthest to closest in kCameraZoomLevels.
+    double zoomTransitionStart{kMinCameraZoom};
+    double zoomTransitionTarget{kMinCameraZoom};
+    double zoomTransitionElapsed{1.0};
+    Vec2 zoomAnchorScreen{};
+    bool zoomTransitioning{false};
     int screenWidth{1280};
     int screenHeight{800};
 

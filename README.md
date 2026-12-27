@@ -16,7 +16,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 
 The homeworld surface currently uses a static legacy sample map. Planet surfaces share the galaxy camera and renderer. Between 360 and 480 screen pixels in homeworld diameter, the Dune image fades into the tile surface; tiles are fully visible from 480 pixels (about 8.28 camera zoom) inward. Ships are visible from 480 pixels inward, when the tiles are fully visible. These are adjustable pixel thresholds; physical size varies with monitor size and display scaling. Buildings and planetary units are not implemented yet. This is a technical prototype, not a complete game. There is no economy, combat, AI, multiplayer, or save system.
 
-The current camera zoom range is **180/58–53.0** (about **3.10–53.0**). For the 58-unit homeworld and its 48×48 surface grid, that displays the planet at roughly **180–3,074 screen pixels** across, with tiles ranging from about **3.75–64 screen pixels**. The zoomed-out limit is where the homeworld reaches the Dune image threshold; the zoomed-in limit makes a 64×64 source tile render at native pixel size. These values are intended as practical tuning points and can change with the surface scale.
+Planet surface grids support square sizes from **1×1 to 32×32 tiles**. The current legacy sample is downsampled from 48×48 to 32×32 on load; future generated planets can use any supported size. Zoom has three levels: **Level 1** is 100% tile size (zoom 35.31), **Level 2** is a test setting at 24 px per map cell (zoom about 13.24, or 37.5% of Level 1), and **Level 3** is the far view (zoom 3.10). The mouse wheel moves one level per notch, with each transition taking one second. Further wheel input is ignored until the current transition is 75% complete. The existing 360–480 px image-to-tile crossfade remains active while moving between levels.
 
 ## Requirements (Ubuntu)
 
@@ -50,7 +50,7 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 
 - Left mouse button: select the scout ship
 - Right mouse button: order the selected ship to move
-- Mouse wheel: zoom in / out around the cursor
+- Mouse wheel: move one zoom level in or out around the cursor; transitions take one second
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area
 - Escape: quit

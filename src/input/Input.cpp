@@ -4,6 +4,31 @@
 #include <cmath>
 
 namespace gm {
+namespace {
+
+constexpr double kZoomTransitionSeconds = 1.0;
+constexpr double kZoomInputUnlockProgress = 0.75;
+
+void advanceZoomTransition(Camera& camera, double deltaSeconds) {
+    if (!camera.zoomTransitioning) return;
+
+    const Vec2 before = camera.screenToWorld(camera.zoomAnchorScreen);
+    camera.zoomTransitionElapsed = std::min(
+        camera.zoomTransitionElapsed + deltaSeconds, kZoomTransitionSeconds);
+    const double t = camera.zoomTransitionElapsed / kZoomTransitionSeconds;
+    const double eased = t * t * (3.0 - 2.0 * t);
+    camera.zoom = camera.zoomTransitionStart +
+                  (camera.zoomTransitionTarget - camera.zoomTransitionStart) * eased;
+    const Vec2 after = camera.screenToWorld(camera.zoomAnchorScreen);
+    camera.center += before - after;
+
+    if (camera.zoomTransitionElapsed >= kZoomTransitionSeconds) {
+        camera.zoom = camera.zoomTransitionTarget;
+        camera.zoomTransitioning = false;
+    }
+}
+
+} // namespace
 
 InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected, double deltaSeconds) {
     InputResult result;
@@ -13,13 +38,27 @@ InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected, double
         if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) result.quit = true;
         if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_HOME) result.resetCamera = true;
         if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+            if (event.wheel.y == 0.0F) continue;
+            if (camera.zoomTransitioning) {
+                const double zoomDistance = camera.zoomTransitionTarget - camera.zoomTransitionStart;
+                const double progress = zoomDistance == 0.0
+                                            ? 1.0
+                                            : (camera.zoom - camera.zoomTransitionStart) / zoomDistance;
+                if (progress < kZoomInputUnlockProgress) continue;
+            }
             float mouseX = 0.0F, mouseY = 0.0F;
             SDL_GetMouseState(&mouseX, &mouseY);
-            const Vec2 before = camera.screenToWorld({mouseX, mouseY});
-            camera.zoom = std::clamp(camera.zoom * std::pow(1.12, event.wheel.y),
-                                     kMinCameraZoom, kMaxCameraZoom);
-            const Vec2 after = camera.screenToWorld({mouseX, mouseY});
-            camera.center += before - after;
+            const int direction = event.wheel.y > 0.0F ? 1 : -1;
+            const int nextLevel = std::clamp(camera.targetZoomLevel + direction,
+                                             0, static_cast<int>(kCameraZoomLevels.size()) - 1);
+            if (nextLevel != camera.targetZoomLevel) {
+                camera.zoomAnchorScreen = {mouseX, mouseY};
+                camera.zoomTransitionStart = camera.zoom;
+                camera.zoomTransitionTarget = kCameraZoomLevels[static_cast<std::size_t>(nextLevel)];
+                camera.zoomTransitionElapsed = 0.0;
+                camera.zoomTransitioning = true;
+                camera.targetZoomLevel = nextLevel;
+            }
         }
 
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
@@ -40,6 +79,8 @@ InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected, double
     if (keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT]) camera.center.x += cameraSpeed;
     if (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP]) camera.center.y -= cameraSpeed;
     if (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN]) camera.center.y += cameraSpeed;
+
+    advanceZoomTransition(camera, deltaSeconds);
 
     return result;
 }

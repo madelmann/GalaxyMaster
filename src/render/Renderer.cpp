@@ -133,14 +133,15 @@ void Renderer::drawLine(const Vec2& a, const Vec2& b) {
 
 void Renderer::drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera,
                                  float opacity) {
+    if (map.size < 1 || map.size > kMaxPlanetMapSize) return;
     // The source grid fits inside the planet's compact world-space diameter.
-    const double tileWorldSize = (planet.radius * 2.0) / static_cast<double>(kPlanetMapSize);
+    const double tileWorldSize = (planet.radius * 2.0) / static_cast<double>(map.size);
     const double edgeInset = tileWorldSize * 0.70710678118;
     const double radiusSquared = (planet.radius - edgeInset) * (planet.radius - edgeInset);
     const float tileScreenSize = static_cast<float>(tileWorldSize * camera.zoom);
 
-    for (int y = 0; y < kPlanetMapSize; ++y) {
-        for (int x = 0; x < kPlanetMapSize; ++x) {
+    for (int y = 0; y < map.size; ++y) {
+        for (int x = 0; x < map.size; ++x) {
             const double localX = (static_cast<double>(x) + 0.5) * tileWorldSize - planet.radius;
             const double localY = (static_cast<double>(y) + 0.5) * tileWorldSize - planet.radius;
             if (localX * localX + localY * localY > radiusSquared) continue;
@@ -183,7 +184,7 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
     }
 
     const std::unordered_set<std::uint32_t> discovered(faction.discoveredPlanetIds.begin(), faction.discoveredPlanetIds.end());
-    double homeworldScreenDiameter = 58.0 * camera.zoom;
+    double homeworldScreenDiameter = kHomeworldDiameterWorldUnits * camera.zoom;
     for (const Planet& planet : galaxy.planets()) {
         if (!discovered.contains(planet.id)) continue;
         const Vec2 screen = camera.worldToScreen(planet.position);

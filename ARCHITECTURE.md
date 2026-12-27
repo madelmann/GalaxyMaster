@@ -40,7 +40,7 @@ Planet surface tile data does not define the planet's world size. The tile grid 
 **Decided direction:**
 - Reuse suitable graphics from `Data/` as source art where practical.
 - Legacy terrain artwork and map data are reusable inputs, not requirements for the new world scale or shape.
-- The current sample loader reads a legacy 48×48 map, but the new simulation can choose another map resolution independently.
+- Planet surface grids support square sizes from 1×1 to 32×32. The current sample loader downsamples the legacy 48×48 file to 32×32; generated planets can choose any supported size independently of their sprite dimensions.
 - Implement new C++ world/map structures; do not couple them to Delphi records or globals.
 - Tile artwork dimensions, logical world dimensions, collision geometry, and navigation resolution are separate concepts.
 
@@ -86,7 +86,7 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - The homeworld uses an imported legacy map clipped to a round body at close zoom.
 - Other planets use one type-matched image; only the homeworld currently has tile surface data.
 - The homeworld crossfades between the Dune image and surface tiles from 360 to 480 screen pixels in diameter. Tiles are fully visible from 480 pixels (about zoom 8.28) inward. Ships are shown only while the homeworld is at least 480 pixels wide. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
-- Camera zoom currently ranges from 180/58 (about 3.10) to 53.0. With the 58-unit homeworld and its 48×48 grid, this yields a homeworld diameter of about 180–3,074 screen pixels and tile size of about 3.75–64 screen pixels. The zoomed-out endpoint is the Dune image transition; the zoomed-in endpoint renders each 64×64 source tile at native pixel size.
+- Camera zoom has three preset levels: 35.31 (64 px per cell at 32×32, full detail), about 13.24 (24 px per cell, a temporary test setting), and 3.10 (the existing far-view framing). Wheel input moves between adjacent levels with a one-second eased transition, anchored at the cursor. Further wheel input is ignored until the zoom has covered 75% of its distance to the target level. The existing 360–480 px image-to-tile crossfade remains unchanged.
 
 **Suggested next milestone:**
 1. Tune the zoom-based detail thresholds and surface framing.
