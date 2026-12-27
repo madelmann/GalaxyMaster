@@ -1,23 +1,16 @@
 #pragma once
 
-#include "render/Camera.hpp"
-#include "world/Galaxy.hpp"
-#include "world/PlanetMap.hpp"
+#include "core/GameContext.hpp"
 #include <SDL3/SDL.h>
 #include <array>
 #include <string>
-#include <unordered_map>
-#include <vector>
 
 namespace gm {
 
 class Renderer {
 public:
     bool initialize(SDL_Window* window);
-    void draw(const Galaxy& galaxy, const Faction& faction, const Ship& scout,
-              const std::unordered_map<std::uint32_t, PlanetMap>& planetMaps,
-              const std::unordered_map<std::uint32_t, std::vector<SurfaceBuilding>>& buildings,
-              const BuildingPlacementPreview* placementPreview, const Camera& camera);
+    void draw(const GameContext& context);
     void shutdown();
 
 private:
@@ -26,6 +19,9 @@ private:
     std::array<float, 4> planetImageAspect_{};
     SDL_Texture* planetSurfaceAtlas_{nullptr};
     SDL_Texture* commandCenterImage_{nullptr};
+    SDL_Texture* interfaceBottomImage_{nullptr};
+    SDL_Texture* interfaceButtonImage_{nullptr};
+    SDL_Texture* colonizationButtonImage_{nullptr};
     void drawCircle(float x, float y, float radius);
     void drawLine(const Vec2& a, const Vec2& b);
     void drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera,
@@ -33,6 +29,17 @@ private:
     bool loadPlanetSurfaceAtlas();
     bool loadPlanetImages();
     bool loadBuildingImage();
+    bool loadInterface();
+    void drawStars(const Camera& camera);
+    void drawGalaxyAndPlanets(const GameContext& context,
+                              double& homeworldScreenDiameter,
+                              const Planet*& homeworldPlanet);
+    void drawPlacementPreview(const GameContext& context,
+                              const Planet* homeworldPlanet);
+    void drawBuildings(const GameContext& context);
+    void drawShips(const GameContext& context,
+                   double homeworldScreenDiameter);
+    void drawInterface(const GameContext& context);
 };
 
 } // namespace gm

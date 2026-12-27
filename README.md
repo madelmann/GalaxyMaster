@@ -55,6 +55,7 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 - Right mouse button: order the selected ship to move
 - 1: toggle command-centre colonization mode; left-click an unowned planet to colonize it
 - B: toggle Kommandozentrale placement; hover shows a 3×3 preview, left-click its center tile to place
+- Bottom interface: click the planet-selection button to colonize or the Kommandozentrale button to place buildings
 - Mouse wheel: move one zoom level in or out around the cursor; transitions take one second
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area

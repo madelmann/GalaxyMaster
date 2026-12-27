@@ -4,6 +4,9 @@
 #include "render/Renderer.hpp"
 #include "world/Galaxy.hpp"
 #include "world/PlanetMap.hpp"
+#include "world/Placement.hpp"
+#include "ui/BottomPanel.hpp"
+#include "core/GameContext.hpp"
 
 #include <unordered_map>
 #include <vector>
@@ -26,9 +29,10 @@ private:
     Camera camera_;
     std::unordered_map<std::uint32_t, PlanetMap> planetMaps_;
     std::unordered_map<std::uint32_t, std::vector<SurfaceBuilding>> surfaceBuildings_;
+    BottomPanel bottomPanel_;
+    InterfaceState interface_;
+    PlacementService placementService_;
     bool shipSelected_{true};
-    bool buildingPlacementMode_{false};
-    bool colonizationMode_{false};
     bool running_{false};
 
     void discoverPlanets();

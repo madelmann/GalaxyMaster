@@ -6,6 +6,7 @@
 #include <cmath>
 #include <optional>
 #include <utility>
+#include <variant>
 
 namespace gm {
 
@@ -94,17 +95,17 @@ bool Game::placeCommandCenter(std::uint32_t planetId) {
     std::vector<SurfaceBuilding>& existingBuildings = surfaceBuildings_[planetId];
     if (!existingBuildings.empty()) return true;
 
-    SurfaceBuilding commandCenter;
-    if (!findSurfaceBuildingPlacement(*planet, mapIt->second, commandCenter, existingBuildings)) {
-        return false;
-    }
-    existingBuildings.push_back(commandCenter);
+    const std::optional<SurfaceBuilding> commandCenter =
+        placementService_.findCommandCenter(*planet, mapIt->second, existingBuildings);
+    if (!commandCenter) return false;
+    existingBuildings.push_back(*commandCenter);
     return true;
 }
 
 bool Game::colonizePlanet(std::uint32_t planetId, std::uint32_t factionId) {
     Planet* planet = galaxy_.findPlanet(planetId);
     if (!planet) return false;
+    if (planet->ownerFactionId != 0) return false;
     planet->ownerFactionId = factionId;
     surfaceBuildings_[planetId].clear();
     return placeCommandCenter(planetId);
@@ -119,69 +120,99 @@ int Game::run() {
         const double deltaSeconds = std::clamp(std::chrono::duration<double>(now - previous).count(), 0.0, 0.05);
         previous = now;
 
-        const InputResult input = processInput(camera_, scout_, shipSelected_,
-                                               buildingPlacementMode_, colonizationMode_,
-                                               deltaSeconds);
-        if (input.quit) running_ = false;
-        if (input.resetCamera) camera_.center = {0.0, 0.0};
+        int width = 0, height = 0;
+        SDL_GetWindowSize(window_, &width, &height);
+        camera_.screenWidth = width;
+        camera_.screenHeight = height;
+        bottomPanel_.layout(width, height);
+
+        const InputResult input = processInput(camera_, bottomPanel_, interface_, deltaSeconds);
+        for (const GameCommand& command : input.commands) {
+            std::visit([&](const auto& value) {
+                using Command = std::remove_cv_t<std::remove_reference_t<decltype(value)>>;
+                if constexpr (std::is_same_v<Command, QuitGame>) {
+                    running_ = false;
+                } else if constexpr (std::is_same_v<Command, ResetCamera>) {
+                    camera_.center = {0.0, 0.0};
+                } else if constexpr (std::is_same_v<Command, ToggleColonization>) {
+                    interface_.mode = interface_.mode == InterfaceMode::Colonize
+                                          ? InterfaceMode::None
+                                          : InterfaceMode::Colonize;
+                } else if constexpr (std::is_same_v<Command, ToggleBuildingPlacement>) {
+                    interface_.mode = interface_.mode == InterfaceMode::PlaceBuilding
+                                          ? InterfaceMode::None
+                                          : InterfaceMode::PlaceBuilding;
+                } else if constexpr (std::is_same_v<Command, SelectShip>) {
+                    const double hitRadius =
+                        std::max(scout_.radius * 1.5, 28.0 / camera_.zoom);
+                    shipSelected_ =
+                        std::hypot(value.worldPosition.x - scout_.position.x,
+                                   value.worldPosition.y - scout_.position.y) < hitRadius;
+                } else if constexpr (std::is_same_v<Command, MoveShip>) {
+                    if (shipSelected_) {
+                        scout_.destination = value.destination;
+                        scout_.hasDestination = true;
+                    }
+                } else if constexpr (std::is_same_v<Command, PlaceBuilding>) {
+                    const Planet* homeworld = galaxy_.findPlanet(player_.homeworldId);
+                    const auto mapIt = homeworld
+                                           ? planetMaps_.find(homeworld->id)
+                                           : planetMaps_.end();
+                    if (homeworld && mapIt != planetMaps_.end() &&
+                        homeworld->radius * 2.0 * camera_.zoom >= 480.0) {
+                        const auto existingIt =
+                            surfaceBuildings_.find(player_.homeworldId);
+                        const std::vector<SurfaceBuilding>& existing =
+                            existingIt == surfaceBuildings_.end()
+                                ? kNoSurfaceBuildings
+                                : existingIt->second;
+                        const std::optional<BuildingPlacementPreview> preview =
+                            placementService_.previewSurfaceBuilding(
+                                *homeworld, mapIt->second, value.worldPosition, existing);
+                        if (preview && preview->canPlace) {
+                            surfaceBuildings_[player_.homeworldId].push_back(preview->building);
+                        }
+                    }
+                } else if constexpr (std::is_same_v<Command, ColonizePlanet>) {
+                    for (const Planet& planet : galaxy_.planets()) {
+                        const double dx =
+                            value.worldPosition.x - planet.position.x;
+                        const double dy =
+                            value.worldPosition.y - planet.position.y;
+                        if (dx * dx + dy * dy <= planet.radius * planet.radius &&
+                            planet.ownerFactionId == 0) {
+                            colonizePlanet(planet.id, player_.id);
+                            break;
+                        }
+                    }
+                }
+            }, command);
+        }
 
         const Planet* homeworld = galaxy_.findPlanet(player_.homeworldId);
         const auto homeworldMapIt = planetMaps_.find(player_.homeworldId);
         const PlanetMap* homeworldMap = homeworldMapIt == planetMaps_.end()
                                             ? nullptr
                                             : &homeworldMapIt->second;
-        constexpr double kBuildingPlacementMinPlanetDiameter = 480.0;
-        const auto canPlaceBuilding = [&](const SurfaceBuilding& building) {
-            if (!homeworld || !homeworldMap || homeworld->radius * 2.0 * camera_.zoom <
-                                  kBuildingPlacementMinPlanetDiameter) return false;
-            const auto buildingsIt = surfaceBuildings_.find(player_.homeworldId);
-            const std::vector<SurfaceBuilding>& existingBuildings =
-                buildingsIt == surfaceBuildings_.end() ? kNoSurfaceBuildings : buildingsIt->second;
-            return canPlaceSurfaceBuilding(*homeworld, *homeworldMap, building, existingBuildings);
-        };
-
-        if (input.placeBuildingRequested && buildingPlacementMode_) {
-            SurfaceBuilding building;
-            if (homeworld && homeworldMap &&
-                planetMapCoordinatesAtWorldPosition(*homeworld, *homeworldMap,
-                                                    input.placementWorldPosition,
-                                                    building.tileX, building.tileY) &&
-                canPlaceBuilding(building)) {
-                surfaceBuildings_[player_.homeworldId].push_back(building);
-            }
-        }
-
-        if (input.colonizePlanetRequested && colonizationMode_) {
-            for (const Planet& planet : galaxy_.planets()) {
-                const double dx = input.placementWorldPosition.x - planet.position.x;
-                const double dy = input.placementWorldPosition.y - planet.position.y;
-                if (dx * dx + dy * dy <= planet.radius * planet.radius &&
-                    planet.ownerFactionId == 0) {
-                    colonizePlanet(planet.id, player_.id);
-                    break;
-                }
-            }
-        }
-
         navigation::updateShip(scout_, deltaSeconds);
         discoverPlanets();
 
-        int width = 0, height = 0;
-        SDL_GetWindowSize(window_, &width, &height);
-        camera_.screenWidth = width;
-        camera_.screenHeight = height;
-
         std::optional<BuildingPlacementPreview> placementPreview;
-        if (buildingPlacementMode_ && homeworld && homeworldMap) {
+        if (interface_.mode == InterfaceMode::PlaceBuilding &&
+            homeworld && homeworldMap &&
+            homeworld->radius * 2.0 * camera_.zoom >= 480.0) {
             float mouseX = 0.0F, mouseY = 0.0F;
             SDL_GetMouseState(&mouseX, &mouseY);
-            SurfaceBuilding candidate;
-            if (planetMapCoordinatesAtWorldPosition(*homeworld, *homeworldMap,
-                                                    camera_.screenToWorld({mouseX, mouseY}),
-                                                    candidate.tileX, candidate.tileY)) {
-                placementPreview = BuildingPlacementPreview{candidate, canPlaceBuilding(candidate), 0};
-            }
-        } else if (colonizationMode_) {
+            const auto existingIt = surfaceBuildings_.find(player_.homeworldId);
+            const std::vector<SurfaceBuilding>& existing =
+                existingIt == surfaceBuildings_.end()
+                    ? kNoSurfaceBuildings
+                    : existingIt->second;
+            placementPreview = placementService_.previewSurfaceBuilding(
+                *homeworld, *homeworldMap,
+                camera_.screenToWorld({mouseX, mouseY}), existing);
+            if (placementPreview) placementPreview->planetId = 0;
+        } else if (interface_.mode == InterfaceMode::Colonize) {
             float mouseX = 0.0F, mouseY = 0.0F;
             SDL_GetMouseState(&mouseX, &mouseY);
             const Vec2 world = camera_.screenToWorld({mouseX, mouseY});
@@ -194,21 +225,31 @@ int Game::run() {
                 }
                 const auto mapIt = planetMaps_.find(planet.id);
                 if (mapIt == planetMaps_.end()) continue;
-                SurfaceBuilding candidate;
                 std::vector<SurfaceBuilding> noExistingBuildings;
-                if (findSurfaceBuildingPlacement(planet, mapIt->second, candidate,
-                                                 noExistingBuildings)) {
+                const std::optional<SurfaceBuilding> candidate =
+                    placementService_.findCommandCenter(
+                        planet, mapIt->second, noExistingBuildings);
+                if (candidate) {
                     placementPreview = BuildingPlacementPreview{
-                        candidate,
-                        canPlaceSurfaceBuilding(planet, mapIt->second, candidate,
-                                                noExistingBuildings),
+                        *candidate,
+                        placementService_.canPlaceSurfaceBuilding(
+                            planet, mapIt->second, *candidate, noExistingBuildings),
                         planet.id};
                 }
                 break;
             }
         }
-        renderer_.draw(galaxy_, player_, scout_, planetMaps_, surfaceBuildings_,
-                       placementPreview ? &*placementPreview : nullptr, camera_);
+        const GameContext context{
+            galaxy_,
+            planetMaps_,
+            surfaceBuildings_,
+            player_,
+            scout_,
+            camera_,
+            bottomPanel_,
+            interface_,
+            placementPreview ? &*placementPreview : nullptr};
+        renderer_.draw(context);
     }
     return 0;
 }

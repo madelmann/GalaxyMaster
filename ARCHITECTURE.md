@@ -64,6 +64,14 @@ Planet surface tile data does not define the planet's world size. The tile grid 
 ## 7. Simulation and rendering
 **Decided direction:** Simulation updates are time-based and independent of rendering frame rate. Rendering displays simulation state rather than owning game rules. Input should issue commands to simulation rather than directly modifying rendering internals.
 
+The prototype uses the following boundaries:
+- `Input` translates SDL events and UI hit-testing into `GameCommand` values.
+- `Game` applies commands and owns interaction mode, camera, player state, planet maps, and placed buildings.
+- `PlacementService` owns building-placement validity and command-centre search.
+- `BottomPanel` owns interface geometry and hit-testing.
+- `GameContext` provides the renderer with the complete world and UI context for one draw call.
+- `Renderer` remains the one unified SDL scene and delegates internally to galaxy, planet, placement, building, ship, and interface drawing methods.
+
 **Open:** Exact timestep/update frequency, interpolation, and threading model unless already established in source.
 
 ## 8. Players and AI
