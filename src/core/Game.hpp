@@ -20,10 +20,8 @@ private:
     Faction player_;
     Ship scout_;
     Camera camera_;
-    Camera planetCamera_;
     PlanetMap planetMap_;
     bool shipSelected_{true};
-    bool planetView_{false};
     bool running_{false};
 
     void discoverPlanets();

@@ -25,26 +25,26 @@ Conceptual responsibilities (not a mandate for one class/module each):
 - Galaxy: planets, galaxy positions, discovery state, space movement context.
 - Planet world: local map, terrain, buildings, and units.
 - Navigation: reusable pathfinding and movement queries.
-- Rendering: SDL-based galaxy and planet views.
+- Rendering: one SDL scene for the continuous galaxy-to-surface world.
 - Input/UI: translate user input into game commands.
 - Persistence: save/load, to be designed later.
 
-## 4. Galaxy and planetary views
-**Decided:** The game needs two complementary views:
-1. Galaxy view: galaxy, discovered planets, ships, and space-level information.
-2. Planet view: local 2D planet surface/map with terrain tiles and later buildings/units.
+## 4. Unified galaxy and planet rendering
+**Decided:** Galaxy overview and planetary surface are part of one continuous 2D world, rendered by one scene and viewed through one camera. There is no separate planet screen or planet camera.
 
-The current prototype demonstrates only a rudimentary galaxy view. It does **not** yet contain the intended 2D planetary tile view. The next major visual foundation is a planet-surface view. Do not remove or break the galaxy view while adding it.
+Planets are compact, round bodies in galaxy world coordinates. At close zoom their surface appears as a pixelated circular arrangement of terrain tiles. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface detail; at galaxy distance only planet images/markers remain. The exact transition thresholds are presentation settings and can be tuned from playtests.
+
+Planet surface tile data does not define the planet's world size. The tile grid is fitted inside the planet's circular footprint; tile artwork pixels, world geometry, collision geometry, and navigation resolution remain separate.
 
 ## 5. Planet map and tile assets
 **Decided direction:**
-- Reuse suitable graphics from `Data/`.
-- The legacy game used 64×64 pixel tiles; treat this as an initial clue and verify against actual assets.
-- The legacy implementation had a 48×48 tile planet map. This is historical context, not a mandatory size for the new engine.
+- Reuse suitable graphics from `Data/` as source art where practical.
+- Legacy terrain artwork and map data are reusable inputs, not requirements for the new world scale or shape.
+- The current sample loader reads a legacy 48×48 map, but the new simulation can choose another map resolution independently.
 - Implement new C++ world/map structures; do not couple them to Delphi records or globals.
 - Tile artwork dimensions, logical world dimensions, collision geometry, and navigation resolution are separate concepts.
 
-**Open:** Asset formats/loaders; whether conversion is needed; new map dimensions and world scale; layers, autotiling, terrain transitions, and draw order.
+**Open:** Map generation and dimensions; terrain-specific surface data; layers, autotiling, terrain transitions, and draw order.
 
 ## 6. Coordinates, geometry, and movement
 **Decided:**
@@ -82,15 +82,15 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 **Known from project discussion:**
 - The initial C++/SDL3 prototype shows a dark galaxy background, a planet marker, a ship marker, and a sensor-range circle.
 - The user has successfully run it under Ubuntu.
-- This is a basic galaxy visualization, not a 2D tile engine.
-- The immediate next target is a 2D planet-surface view, reusing existing assets where feasible.
+- Galaxy and surface rendering share one camera and renderer.
+- The homeworld uses an imported legacy map clipped to a round body at close zoom.
+- Other planets still use simple colored round markers.
 
 **Suggested next milestone:**
-1. Inspect `Data/` and identify representative terrain/tile assets and formats.
-2. Load and render one static planet tilemap.
-3. Add camera scrolling and zoom for the planet view.
-4. Preserve the galaxy view and provide a way to enter/leave a planet view.
-5. Later add placement, buildings, units, navigation, and simulation rules.
+1. Tune the zoom-based detail thresholds and surface framing.
+2. Add surface buildings and units with the same world camera.
+3. Add terrain/map data for more planet types.
+4. Later add placement, navigation, and simulation rules.
 
 This sequence is a proposal, not an irrevocable plan.
 

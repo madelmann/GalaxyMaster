@@ -9,7 +9,6 @@
 namespace gm {
 
 inline constexpr int kPlanetMapSize = 48;
-inline constexpr int kPlanetTilePixels = 64;
 
 struct PlanetMapTile {
     std::int32_t empire{0};

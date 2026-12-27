@@ -1,12 +1,18 @@
 #include "render/Renderer.hpp"
 
+#include <algorithm>
 #include <cmath>
-#include <array>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
 namespace gm {
+namespace {
+
+constexpr double kSurfaceMapMinDiameter = 32.0;
+constexpr double kShipMinZoom = 0.65;
+
+} // namespace
 
 bool Renderer::initialize(SDL_Window* window) {
     renderer_ = SDL_CreateRenderer(window, nullptr);
@@ -71,7 +77,50 @@ void Renderer::drawLine(const Vec2& a, const Vec2& b) {
                    static_cast<float>(b.x), static_cast<float>(b.y));
 }
 
-void Renderer::drawGalaxy(const Galaxy& galaxy, const Faction& faction, const Ship& scout, const Camera& camera) {
+void Renderer::drawDisc(float x, float y, float radius) {
+    const int top = static_cast<int>(std::ceil(y - radius));
+    const int bottom = static_cast<int>(std::floor(y + radius));
+    for (int scanY = top; scanY <= bottom; ++scanY) {
+        const float dy = static_cast<float>(scanY) - y;
+        const float halfWidth = std::sqrt(std::max(0.0F, radius * radius - dy * dy));
+        SDL_RenderLine(renderer_, x - halfWidth, static_cast<float>(scanY), x + halfWidth, static_cast<float>(scanY));
+    }
+}
+
+void Renderer::drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera) {
+    // The source grid fits inside the planet's compact world-space diameter.
+    const double tileWorldSize = (planet.radius * 2.0) / static_cast<double>(kPlanetMapSize);
+    const double edgeInset = tileWorldSize * 0.70710678118;
+    const double radiusSquared = (planet.radius - edgeInset) * (planet.radius - edgeInset);
+    const float tileScreenSize = static_cast<float>(tileWorldSize * camera.zoom);
+
+    for (int y = 0; y < kPlanetMapSize; ++y) {
+        for (int x = 0; x < kPlanetMapSize; ++x) {
+            const double localX = (static_cast<double>(x) + 0.5) * tileWorldSize - planet.radius;
+            const double localY = (static_cast<double>(y) + 0.5) * tileWorldSize - planet.radius;
+            if (localX * localX + localY * localY > radiusSquared) continue;
+
+            const PlanetMapTile& tile = map.at(x, y);
+            const Vec2 screen = camera.worldToScreen({planet.position.x + (static_cast<double>(x) * tileWorldSize) - planet.radius,
+                                                       planet.position.y + (static_cast<double>(y) * tileWorldSize) - planet.radius});
+            if (screen.x > camera.screenWidth || screen.y > camera.screenHeight ||
+                screen.x + tileScreenSize < 0.0F || screen.y + tileScreenSize < 0.0F) continue;
+
+            const SDL_FRect destination{static_cast<float>(screen.x), static_cast<float>(screen.y),
+                                        tileScreenSize, tileScreenSize};
+            SDL_RenderTexture(renderer_, planetTiles_[0], nullptr, &destination);
+            if (tile.baseImage > 0 && tile.baseImage < planetTiles_.size()) {
+                SDL_RenderTexture(renderer_, planetTiles_[tile.baseImage], nullptr, &destination);
+            }
+            if (tile.extendedImage > 0 && tile.extendedImage < planetTiles_.size()) {
+                SDL_RenderTexture(renderer_, planetTiles_[tile.extendedImage], nullptr, &destination);
+            }
+        }
+    }
+}
+
+void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& scout,
+                    const PlanetMap& homeworldMap, const Camera& camera) {
     SDL_SetRenderDrawColor(renderer_, 5, 8, 20, 255);
     SDL_RenderClear(renderer_);
 
@@ -92,6 +141,14 @@ void Renderer::drawGalaxy(const Galaxy& galaxy, const Faction& faction, const Sh
         if (screen.x < -radius - 5 || screen.y < -radius - 5 ||
             screen.x > camera.screenWidth + radius + 5 || screen.y > camera.screenHeight + radius + 5) continue;
 
+        const double diameter = planet.radius * 2.0 * camera.zoom;
+        if (planet.isHomeworld && diameter >= kSurfaceMapMinDiameter) {
+            drawPlanetSurface(planet, homeworldMap, camera);
+            SDL_SetRenderDrawColor(renderer_, 220, 230, 205, 255);
+            drawCircle(static_cast<float>(screen.x), static_cast<float>(screen.y), radius);
+            continue;
+        }
+
         switch (planet.type) {
             case PlanetType::Terran: SDL_SetRenderDrawColor(renderer_, 65, 155, 110, 255); break;
             case PlanetType::Desert: SDL_SetRenderDrawColor(renderer_, 194, 139, 73, 255); break;
@@ -99,61 +156,38 @@ void Renderer::drawGalaxy(const Galaxy& galaxy, const Faction& faction, const Sh
             case PlanetType::Ice: SDL_SetRenderDrawColor(renderer_, 130, 190, 220, 255); break;
             case PlanetType::GasGiant: SDL_SetRenderDrawColor(renderer_, 174, 143, 190, 255); break;
         }
-        drawCircle(static_cast<float>(screen.x), static_cast<float>(screen.y), radius);
+        drawDisc(static_cast<float>(screen.x), static_cast<float>(screen.y), radius);
         if (planet.isHomeworld) {
             SDL_SetRenderDrawColor(renderer_, 245, 220, 120, 255);
             drawCircle(static_cast<float>(screen.x), static_cast<float>(screen.y), radius + 5.0F);
         }
     }
 
-    // Sensor range is shown around the scout.
+    // Ships are a closer zoom detail; at galaxy overview only planet bodies remain.
     const Vec2 shipScreen = camera.worldToScreen(scout.position);
-    SDL_SetRenderDrawColor(renderer_, 45, 110, 160, 90);
-    drawCircle(static_cast<float>(shipScreen.x), static_cast<float>(shipScreen.y),
-               static_cast<float>(scout.sensorRange * camera.zoom));
-
-    // Destination indicator and route-to-destination guide.
-    if (scout.hasDestination) {
-        const Vec2 destinationScreen = camera.worldToScreen(scout.destination);
-        SDL_SetRenderDrawColor(renderer_, 100, 190, 240, 255);
-        drawLine(shipScreen, destinationScreen);
-        drawCircle(static_cast<float>(destinationScreen.x), static_cast<float>(destinationScreen.y), 5.0F);
-    }
-
-    // Simple triangular ship marker.
-    SDL_SetRenderDrawColor(renderer_, 240, 240, 245, 255);
-    const float sx = static_cast<float>(shipScreen.x);
-    const float sy = static_cast<float>(shipScreen.y);
-    const float r = std::max(7.0F, static_cast<float>(scout.radius * camera.zoom));
-    SDL_RenderLine(renderer_, sx, sy - r, sx - r * 0.72F, sy + r * 0.75F);
-    SDL_RenderLine(renderer_, sx - r * 0.72F, sy + r * 0.75F, sx + r * 0.72F, sy + r * 0.75F);
-    SDL_RenderLine(renderer_, sx + r * 0.72F, sy + r * 0.75F, sx, sy - r);
-
-    SDL_RenderPresent(renderer_);
-}
-
-void Renderer::drawPlanet(const PlanetMap& map, const Camera& camera) {
-    SDL_SetRenderDrawColor(renderer_, 13, 19, 20, 255);
-    SDL_RenderClear(renderer_);
-
-    for (int y = 0; y < kPlanetMapSize; ++y) {
-        for (int x = 0; x < kPlanetMapSize; ++x) {
-            const PlanetMapTile& tile = map.at(x, y);
-            const Vec2 screen = camera.worldToScreen({static_cast<double>(x * kPlanetTilePixels),
-                                                       static_cast<double>(y * kPlanetTilePixels)});
-            const float size = static_cast<float>(kPlanetTilePixels * camera.zoom);
-            if (screen.x > camera.screenWidth || screen.y > camera.screenHeight ||
-                screen.x + size < 0.0F || screen.y + size < 0.0F) continue;
-            const SDL_FRect destination{static_cast<float>(screen.x), static_cast<float>(screen.y), size, size};
-            SDL_RenderTexture(renderer_, planetTiles_[0], nullptr, &destination);
-            if (tile.baseImage > 0 && tile.baseImage < planetTiles_.size()) {
-                SDL_RenderTexture(renderer_, planetTiles_[tile.baseImage], nullptr, &destination);
-            }
-            if (tile.extendedImage > 0 && tile.extendedImage < planetTiles_.size()) {
-                SDL_RenderTexture(renderer_, planetTiles_[tile.extendedImage], nullptr, &destination);
-            }
+    if (camera.zoom >= kShipMinZoom) {
+        if (camera.zoom < 1.5) {
+            SDL_SetRenderDrawColor(renderer_, 45, 110, 160, 90);
+            drawCircle(static_cast<float>(shipScreen.x), static_cast<float>(shipScreen.y),
+                       static_cast<float>(scout.sensorRange * camera.zoom));
         }
+
+        if (scout.hasDestination) {
+            const Vec2 destinationScreen = camera.worldToScreen(scout.destination);
+            SDL_SetRenderDrawColor(renderer_, 100, 190, 240, 255);
+            drawLine(shipScreen, destinationScreen);
+            drawCircle(static_cast<float>(destinationScreen.x), static_cast<float>(destinationScreen.y), 5.0F);
+        }
+
+        SDL_SetRenderDrawColor(renderer_, 240, 240, 245, 255);
+        const float sx = static_cast<float>(shipScreen.x);
+        const float sy = static_cast<float>(shipScreen.y);
+        const float r = std::max(7.0F, static_cast<float>(scout.radius * camera.zoom));
+        SDL_RenderLine(renderer_, sx, sy - r, sx - r * 0.72F, sy + r * 0.75F);
+        SDL_RenderLine(renderer_, sx - r * 0.72F, sy + r * 0.75F, sx + r * 0.72F, sy + r * 0.75F);
+        SDL_RenderLine(renderer_, sx + r * 0.72F, sy + r * 0.75F, sx, sy - r);
     }
+
     SDL_RenderPresent(renderer_);
 }
 

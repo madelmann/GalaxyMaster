@@ -11,10 +11,10 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Continuous ship movement in world coordinates.
 - Camera panning and zooming.
 - Select the scout and issue a move order with the right mouse button.
-- A static legacy planet surface view, toggled with Tab.
+- Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Simulation update is time-based and separate from rendering.
 
-The planet view currently displays a static sample map; it has no building placement, units, or planetary simulation yet. This is a technical prototype, not a complete game. There is no economy, combat, AI, multiplayer, or save system.
+The homeworld surface currently uses a static legacy sample map. Planet surfaces share the galaxy camera and renderer; closer zoom reveals terrain while the galaxy overview uses round planet markers. Buildings and planetary units are not implemented yet. This is a technical prototype, not a complete game. There is no economy, combat, AI, multiplayer, or save system.
 
 ## Requirements (Ubuntu)
 
@@ -51,7 +51,6 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 - Mouse wheel: zoom in / out around the cursor
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area
-- Tab: switch between galaxy and planet views
 - Escape: quit
 
 ## Project structure

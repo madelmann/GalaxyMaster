@@ -26,12 +26,6 @@ bool Game::initialize() {
         SDL_Log("%s", mapError.c_str());
         return false;
     }
-    planetCamera_.center = {kPlanetMapSize * kPlanetTilePixels * 0.5,
-                            kPlanetMapSize * kPlanetTilePixels * 0.5};
-    planetCamera_.zoom = 0.25;
-    planetCamera_.screenWidth = camera_.screenWidth;
-    planetCamera_.screenHeight = camera_.screenHeight;
-
     galaxy_.generate(20261227U, 90);
 
     player_.id = 1;
@@ -42,6 +36,7 @@ bool Game::initialize() {
 
     scout_.id = 1;
     scout_.name = "Scout 01";
+    scout_.radius = 1.2;
     scout_.position = {105.0, 40.0};
     scout_.destination = scout_.position;
 
@@ -71,17 +66,9 @@ int Game::run() {
         const double deltaSeconds = std::clamp(std::chrono::duration<double>(now - previous).count(), 0.0, 0.05);
         previous = now;
 
-        const InputResult input = processInput(camera_, planetCamera_, planetView_, scout_, shipSelected_, deltaSeconds);
+        const InputResult input = processInput(camera_, scout_, shipSelected_, deltaSeconds);
         if (input.quit) running_ = false;
-        if (input.resetCamera) {
-            if (planetView_) {
-                planetCamera_.center = {kPlanetMapSize * kPlanetTilePixels * 0.5,
-                                        kPlanetMapSize * kPlanetTilePixels * 0.5};
-                planetCamera_.zoom = 0.25;
-            } else {
-                camera_.center = {0.0, 0.0};
-            }
-        }
+        if (input.resetCamera) camera_.center = {0.0, 0.0};
 
         navigation::updateShip(scout_, deltaSeconds);
         discoverPlanets();
@@ -90,10 +77,7 @@ int Game::run() {
         SDL_GetWindowSize(window_, &width, &height);
         camera_.screenWidth = width;
         camera_.screenHeight = height;
-        planetCamera_.screenWidth = width;
-        planetCamera_.screenHeight = height;
-        if (planetView_) renderer_.drawPlanet(planetMap_, planetCamera_);
-        else renderer_.drawGalaxy(galaxy_, player_, scout_, camera_);
+        renderer_.draw(galaxy_, player_, scout_, planetMap_, camera_);
     }
     return 0;
 }
