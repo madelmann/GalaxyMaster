@@ -1,0 +1,63 @@
+#Name			#Voraussetzung
+---------------------------------------------
+unbemannte Sonde 	Spionagetechnologie 1
+Snatcher 		Feststoffantrieb 1
+Rettungsschiff 		Ionenantrieb 1
+Handelsschiff 		Feststoffantrieb 2
+Handelsriese 		Verzerrungsantrieb 1
+			Phasenwechselschild 1
+A-Glider 		Feststoffantrieb 1
+			Impulslaserkanone 1
+			Rotationsschild 1
+Noulon 			Verzerrungsantrieb 1
+			HiGS-Laserkanone 1
+			Rotationsschild 1
+schwerer Bomber 	Ionenantrieb 8
+			Atomsprengkopf 5
+			Quantenschild 4
+Kolonisationsschiff 	Tesonenantrieb 1
+			Rotationsschild 2
+Trugar 			Verzerrungsantrieb 3
+			HiGS-Laserkanone 3
+			Wasserstoffrakete 1
+			Phasenwechselschild 2
+Violo 			Ionenantrieb 12
+			Tachyonenwerfer 1
+			Wasserstoffrakete 1
+			Phasenwechselschild 2 
+Narubu 			Tesonenantrieb 4
+			Elektronenkanone 1
+			Wasserstoffrakete 4
+			Phasenwechselschild 5 
+Neomar 			Tesonenantrieb 5
+			Elektronenkanone 3
+			Wasserstoffrakete 6
+			Plasmaschild 1
+Bloodhound 		Verzerrungsantrieb 6
+			Tachyonenwerfer 3
+			Photonenrakete 1
+			Quantenschild 2
+Kemzen 			Tesonenantrieb 8
+			HiGS-Laserkanone 1
+			Photonenrakete 2
+			Quantenschild 2
+Zemar 			Verzerrungsantrieb 10
+			Tachyonenwerfer 6
+			Photonenrakete 2
+			Plasmaschild 2
+Finur 			Verzerrungsantrieb 13
+			Tachyonenwerfer 4
+			Photonenrakete 2
+			Neodemschild 2
+Luxor 			Tesonenantrieb 15
+			Flickswerfer 5
+			Photonenrakete 4
+			Plasmaschild 1
+Grandor 		Tesonenantrieb 25 oder Verzerrungsantrieb 25
+			Flickswerfer 10
+			Photonenrakete 10
+			Plasmaschild 10
+Invasionseinheit 	Verzerrungsantrieb 5
+			HiGS-Laserkanone 7
+			Photonenrakete 2
+			Phasenwechselschild 3

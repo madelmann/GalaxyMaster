@@ -1,0 +1,8 @@
+#Name			#Voraussetzung
+--------------------------------------
+Impulslaserturm		Impulslaserkanone 1
+HiGS-Laserturm		HiGS-Laserkanone 1
+Elektronenkanone	Elektronenkanone 1
+Tachyonenwerfer		Tachyonenwerfer 1
+Flickswerfer		Flickswerfer 1
+Raketenabschussrampe	Photonenrakete 1

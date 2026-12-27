@@ -1,0 +1,27 @@
+#Name				#Voraussetzung
+----------------------------------------------
+Feststoffantrieb
+Ionenantrieb			Feststoffantrieb Stufe 3
+Tesonenantrieb			Feststoffantrieb Stufe 3
+Verzerrungsantrieb 		Feststoffantrieb Stufe 5
+Impulslaserkanone
+HiGS-Laserkanone		Impulslaserkanone Stufe 3
+Elektronenkanone		Impulslaserkanone Stufe 5
+Tachyonenwerfer			HiGS-Laserkanone Stufe 4
+Flickswerfer			HiGS-Laserkanone Stufe 5
+				Elektronenkanone Stufe 2
+Wasserstoffrakete
+Photonenrakete			Wasserstoffrakete Stufe 5
+Atomsprengkopf			Wasserstoffrakete Stufe 5
+				Photonenrakete Stufe 5
+Rotationsschild
+Phasenwechselschild		Rotationsschild Stufe 2
+Quantenschild			Rotationsschild Stufe 3
+Neodemschild			Phasenwechselschild Stufe 2
+Plasmaschild			Quantenschild Stufe 3
+Radartechnologie		Spionagetechnologie Stufe 5
+Spionagetechnologie
+Orbitaltransmitter		Radartechnologie Stufe 1
+Planetentechnologie
+Politik
+Handelsmacht

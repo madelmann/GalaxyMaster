@@ -1,0 +1,25 @@
+#Name			#Voraussetzung
+
+Hauptquartier
+Biozelle
+Bunker			Biozelle Stufe 3
+Farm
+Eisenmine
+Titanmine
+Bohrturm
+Chemiefabrik		Bohrturm Stufe 2
+Recyclingcenter		Biozelle Stufe 5
+			Eisenmine Stufe 5
+			Titanmine Stufe 5
+			Chemiefabrik Stufe 5
+Nahrungssilo		Farm Stufe 5
+Eisenspeicher		Eisenmine Stufe 5
+Titanspeicher		Titanmine Stufe 5
+Wasserspeicher		Bohrturm Stufe 5
+Wasserstoffspeicher	Chemiefabrik Stufe 2
+Universität		Biozelle Stufe 1
+Vergnügungszentrum	Biozelle Stufe 15
+Schiffsfabrik
+Verteidigungsstation
+Flottenkontrollzentrum	Schiffsfabrik Stufe 1
+Schildgenerator
