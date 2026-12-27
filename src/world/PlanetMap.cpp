@@ -302,4 +302,53 @@ Vec2 planetMapTileCenter(const Planet& planet, const PlanetMap& map, int tileX, 
             planet.position.y + (static_cast<double>(tileY) + 0.5) * tileWorldSize - planet.radius};
 }
 
+bool canPlaceSurfaceBuilding(const Planet& planet, const PlanetMap& map,
+                             const SurfaceBuilding& building,
+                             const std::vector<SurfaceBuilding>& existingBuildings) {
+    if (map.size < 1 || map.size > kMaxPlanetMapSize || building.footprint.empty()) return false;
+
+    for (const TileOffset& offset : building.footprint) {
+        const int tileX = building.tileX + offset.x;
+        const int tileY = building.tileY + offset.y;
+        if (!planetMapTileIsWithinPlanet(planet, map, tileX, tileY) ||
+            !map.at(tileX, tileY).passable) {
+            return false;
+        }
+    }
+
+    for (const SurfaceBuilding& placed : existingBuildings) {
+        for (const TileOffset& candidateOffset : building.footprint) {
+            const int candidateX = building.tileX + candidateOffset.x;
+            const int candidateY = building.tileY + candidateOffset.y;
+            for (const TileOffset& placedOffset : placed.footprint) {
+                if (candidateX == placed.tileX + placedOffset.x &&
+                    candidateY == placed.tileY + placedOffset.y) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+bool findSurfaceBuildingPlacement(const Planet& planet, const PlanetMap& map,
+                                  SurfaceBuilding& building,
+                                  const std::vector<SurfaceBuilding>& existingBuildings) {
+    if (map.size < 1 || map.size > kMaxPlanetMapSize) return false;
+
+    const int centerX = map.size / 2;
+    const int centerY = map.size / 2;
+    for (int ring = 0; ring < map.size; ++ring) {
+        for (int y = centerY - ring; y <= centerY + ring; ++y) {
+            for (int x = centerX - ring; x <= centerX + ring; ++x) {
+                if (std::abs(x - centerX) != ring && std::abs(y - centerY) != ring) continue;
+                building.tileX = x;
+                building.tileY = y;
+                if (canPlaceSurfaceBuilding(planet, map, building, existingBuildings)) return true;
+            }
+        }
+    }
+    return false;
+}
+
 } // namespace gm

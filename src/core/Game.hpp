@@ -15,6 +15,7 @@ public:
     bool initialize(ZoomMode zoomMode = ZoomMode::Continuous);
     int run();
     void shutdown();
+    bool colonizePlanet(std::uint32_t planetId, std::uint32_t factionId);
 
 private:
     SDL_Window* window_{nullptr};
@@ -24,12 +25,14 @@ private:
     Ship scout_;
     Camera camera_;
     std::unordered_map<std::uint32_t, PlanetMap> planetMaps_;
-    std::vector<SurfaceBuilding> surfaceBuildings_;
+    std::unordered_map<std::uint32_t, std::vector<SurfaceBuilding>> surfaceBuildings_;
     bool shipSelected_{true};
     bool buildingPlacementMode_{false};
+    bool colonizationMode_{false};
     bool running_{false};
 
     void discoverPlanets();
+    bool placeCommandCenter(std::uint32_t planetId);
 };
 
 } // namespace gm

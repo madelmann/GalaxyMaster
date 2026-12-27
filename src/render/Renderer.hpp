@@ -16,7 +16,7 @@ public:
     bool initialize(SDL_Window* window);
     void draw(const Galaxy& galaxy, const Faction& faction, const Ship& scout,
               const std::unordered_map<std::uint32_t, PlanetMap>& planetMaps,
-              const std::vector<SurfaceBuilding>& buildings,
+              const std::unordered_map<std::uint32_t, std::vector<SurfaceBuilding>>& buildings,
               const BuildingPlacementPreview* placementPreview, const Camera& camera);
     void shutdown();
 

@@ -7,6 +7,8 @@ Status labels: **Decided** = explicitly agreed; **Proposed** = suggestion only; 
 ## 1. High-level concept
 **Decided:** Galaxy Master is a space-based RTS inspired by Anno 1602, but with a stronger focus on exploration, expansion, fleets, and real-time combat than on trade and complex production chains. The intended loop is to establish a home base, explore a galaxy, discover and settle additional planets, develop a simple economy, produce ships, and defeat rival factions militarily.
 
+At match start and whenever a faction successfully colonizes or conquers a planet, ownership changes on the planet and a command centre is placed automatically in the centre of the planet. If the exact centre or some of the surrounding footprint is impassable or occupied, the placement searches outward for the nearest valid location near the centre.
+
 The project deliberately starts with a low complexity target. The first objective is a small, complete, playable game loop.
 
 ## 2. Basic match flow

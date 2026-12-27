@@ -11,6 +11,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Continuous ship movement in world coordinates.
 - Camera panning and zooming.
 - Select the scout and issue a move order with the right mouse button.
+- The Command Centre is placed automatically near the centre of the homeworld at game start.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Simulation update is time-based and separate from rendering.
 
@@ -52,6 +53,7 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 
 - Left mouse button: select the scout ship
 - Right mouse button: order the selected ship to move
+- 1: toggle command-centre colonization mode; left-click an unowned planet to colonize it
 - B: toggle Kommandozentrale placement; hover shows a 3×3 preview, left-click its center tile to place
 - Mouse wheel: move one zoom level in or out around the cursor; transitions take one second
 - WASD or arrow keys: move the camera

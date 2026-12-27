@@ -36,6 +36,7 @@ struct Planet {
     double radius{20.0};
     ResourceProfile resources{};
     bool isHomeworld{false};
+    std::uint32_t ownerFactionId{0};
 };
 
 struct TileOffset {
@@ -56,6 +57,7 @@ struct SurfaceBuilding {
 struct BuildingPlacementPreview {
     SurfaceBuilding building;
     bool canPlace{false};
+    std::uint32_t planetId{0};
 };
 
 struct Species {

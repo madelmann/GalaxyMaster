@@ -32,7 +32,8 @@ void advanceZoomTransition(Camera& camera, double deltaSeconds) {
 } // namespace
 
 InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected,
-                         bool& buildingPlacementMode, double deltaSeconds) {
+                         bool& buildingPlacementMode, bool& colonizationMode,
+                         double deltaSeconds) {
     InputResult result;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -41,6 +42,11 @@ InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected,
         if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_HOME) result.resetCamera = true;
         if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_B && !event.key.repeat) {
             buildingPlacementMode = !buildingPlacementMode;
+            if (buildingPlacementMode) colonizationMode = false;
+        }
+        if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_1 && !event.key.repeat) {
+            colonizationMode = !colonizationMode;
+            if (colonizationMode) buildingPlacementMode = false;
         }
         if (event.type == SDL_EVENT_MOUSE_WHEEL) {
             if (event.wheel.y == 0.0F) continue;
@@ -82,14 +88,18 @@ InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected,
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             const Vec2 world = camera.screenToWorld({event.button.x, event.button.y});
             if (event.button.button == SDL_BUTTON_LEFT) {
-                if (buildingPlacementMode) {
+                if (colonizationMode) {
+                    result.colonizePlanetRequested = true;
+                    result.placementWorldPosition = world;
+                } else if (buildingPlacementMode) {
                     result.placeBuildingRequested = true;
                     result.placementWorldPosition = world;
                 } else {
                     const double hitRadius = std::max(scout.radius * 1.5, 28.0 / camera.zoom);
                     shipSelected = std::hypot(world.x - scout.position.x, world.y - scout.position.y) < hitRadius;
                 }
-            } else if (event.button.button == SDL_BUTTON_RIGHT && shipSelected && !buildingPlacementMode) {
+            } else if (event.button.button == SDL_BUTTON_RIGHT && shipSelected &&
+                       !buildingPlacementMode && !colonizationMode) {
                 scout.destination = world;
                 scout.hasDestination = true;
             }
