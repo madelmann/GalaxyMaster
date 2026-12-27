@@ -9,8 +9,9 @@
 namespace gm {
 namespace {
 
+constexpr double kSurfaceTransitionStartDiameter = 360.0;
+constexpr double kSurfaceTransitionEndDiameter = 480.0;
 constexpr double kFarPlanetImageMaxDiameter = 180.0;
-constexpr double kSurfaceTransitionMaxDiameter = 260.0;
 constexpr double kShipMinPlanetDiameter = 480.0;
 
 } // namespace
@@ -189,7 +190,7 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
         const double diameter = planet.radius * 2.0 * camera.zoom;
         if (planet.isHomeworld) homeworldScreenDiameter = diameter;
         const std::size_t imageIndex = static_cast<std::size_t>(planet.type);
-        const bool isHomeworldTransition = planet.isHomeworld && diameter <= kSurfaceTransitionMaxDiameter;
+        const bool isHomeworldTransition = planet.isHomeworld && diameter <= kSurfaceTransitionEndDiameter;
         const bool useFarImage = diameter <= kFarPlanetImageMaxDiameter || isHomeworldTransition;
         SDL_Texture* planetImage = useFarImage ? farPlanetImage_ : planetImages_[imageIndex];
         const double imageAspect = useFarImage ? 1.0 : planetImageAspect_[imageIndex];
@@ -206,10 +207,10 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
                                   static_cast<float>(screen.y) - imageHeight * 0.5F,
                                   imageWidth, imageHeight};
 
-        if (planet.isHomeworld && diameter <= kSurfaceTransitionMaxDiameter) {
+        if (planet.isHomeworld && diameter <= kSurfaceTransitionEndDiameter) {
             const float tileOpacity = static_cast<float>(std::clamp(
-                (diameter - kFarPlanetImageMaxDiameter) /
-                    (kSurfaceTransitionMaxDiameter - kFarPlanetImageMaxDiameter),
+                (diameter - kSurfaceTransitionStartDiameter) /
+                    (kSurfaceTransitionEndDiameter - kSurfaceTransitionStartDiameter),
                 0.0, 1.0));
             SDL_SetTextureAlphaModFloat(planetImage, 1.0F - tileOpacity);
             SDL_RenderTexture(renderer_, planetImage, nullptr, &imageRect);

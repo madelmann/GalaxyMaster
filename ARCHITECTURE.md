@@ -85,7 +85,7 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - Galaxy and surface rendering share one camera and renderer.
 - The homeworld uses an imported legacy map clipped to a round body at close zoom.
 - Other planets use one type-matched image; only the homeworld currently has tile surface data.
-- The homeworld crossfades between the Dune image and surface tiles from 180 to 260 screen pixels in diameter. Tiles are fully visible from 260 pixels (about zoom 4.48) inward. Ships are shown only while the homeworld is at least 480 pixels wide. These pixel thresholds approximate 3 cm, 4.3 cm, and 8 cm on a typical 4K monitor and should be tuned by visual inspection; monitor size and display scaling change the physical size.
+- The homeworld crossfades between the Dune image and surface tiles from 360 to 480 screen pixels in diameter. Tiles are fully visible from 480 pixels (about zoom 8.28) inward. Ships are shown only while the homeworld is at least 480 pixels wide. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
 - Camera zoom currently ranges from 180/58 (about 3.10) to 53.0. With the 58-unit homeworld and its 48×48 grid, this yields a homeworld diameter of about 180–3,074 screen pixels and tile size of about 3.75–64 screen pixels. The zoomed-out endpoint is the Dune image transition; the zoomed-in endpoint renders each 64×64 source tile at native pixel size.
 
 **Suggested next milestone:**
