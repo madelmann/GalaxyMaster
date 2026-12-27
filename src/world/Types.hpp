@@ -1,0 +1,77 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace gm {
+
+struct Vec2 {
+    double x{0.0};
+    double y{0.0};
+
+    Vec2 operator+(const Vec2& rhs) const { return {x + rhs.x, y + rhs.y}; }
+    Vec2 operator-(const Vec2& rhs) const { return {x - rhs.x, y - rhs.y}; }
+    Vec2 operator*(double scalar) const { return {x * scalar, y * scalar}; }
+    Vec2& operator+=(const Vec2& rhs) { x += rhs.x; y += rhs.y; return *this; }
+};
+
+enum class PlanetType : std::uint8_t {
+    Terran,
+    Desert,
+    Volcanic,
+    Ice,
+    GasGiant
+};
+
+struct ResourceProfile {
+    int minerals{0};
+    int energy{0};
+    int rareMaterials{0};
+};
+
+struct Planet {
+    std::uint32_t id{0};
+    Vec2 position{};
+    PlanetType type{PlanetType::Terran};
+    double radius{20.0};
+    ResourceProfile resources{};
+    bool isHomeworld{false};
+};
+
+struct Species {
+    std::string name;
+    PlanetType homeworldType{PlanetType::Terran};
+};
+
+struct Ship {
+    std::uint32_t id{0};
+    std::string name;
+    Vec2 position{};
+    Vec2 destination{};
+    double speed{85.0};
+    double sensorRange{260.0};
+    double radius{8.0};
+    bool hasDestination{false};
+};
+
+struct Faction {
+    std::uint32_t id{0};
+    std::string name;
+    Species species;
+    std::uint32_t homeworldId{0};
+    std::vector<std::uint32_t> discoveredPlanetIds;
+};
+
+inline const char* planetTypeName(PlanetType type) {
+    switch (type) {
+        case PlanetType::Terran: return "Terran";
+        case PlanetType::Desert: return "Desert";
+        case PlanetType::Volcanic: return "Volcanic";
+        case PlanetType::Ice: return "Ice";
+        case PlanetType::GasGiant: return "Gas giant";
+    }
+    return "Unknown";
+}
+
+} // namespace gm
