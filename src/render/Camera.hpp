@@ -4,9 +4,12 @@
 
 namespace gm {
 
+inline constexpr double kMinCameraZoom = 180.0 / 58.0;
+inline constexpr double kMaxCameraZoom = 53.0;
+
 struct Camera {
     Vec2 center{0.0, 0.0};
-    double zoom{0.8};
+    double zoom{kMinCameraZoom};
     int screenWidth{1280};
     int screenHeight{800};
 

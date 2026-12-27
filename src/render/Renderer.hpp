@@ -19,11 +19,15 @@ public:
 private:
     SDL_Renderer* renderer_{nullptr};
     std::array<SDL_Texture*, 42> planetTiles_{};
+    std::array<SDL_Texture*, 5> planetImages_{};
+    std::array<float, 5> planetImageAspect_{};
+    SDL_Texture* farPlanetImage_{nullptr};
     void drawCircle(float x, float y, float radius);
-    void drawDisc(float x, float y, float radius);
     void drawLine(const Vec2& a, const Vec2& b);
-    void drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera);
+    void drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera,
+                           float opacity);
     bool loadPlanetTiles();
+    bool loadPlanetImages();
 };
 
 } // namespace gm

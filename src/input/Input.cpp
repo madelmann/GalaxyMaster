@@ -16,7 +16,8 @@ InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected, double
             float mouseX = 0.0F, mouseY = 0.0F;
             SDL_GetMouseState(&mouseX, &mouseY);
             const Vec2 before = camera.screenToWorld({mouseX, mouseY});
-            camera.zoom = std::clamp(camera.zoom * std::pow(1.12, event.wheel.y), 0.18, 28.0);
+            camera.zoom = std::clamp(camera.zoom * std::pow(1.12, event.wheel.y),
+                                     kMinCameraZoom, kMaxCameraZoom);
             const Vec2 after = camera.screenToWorld({mouseX, mouseY});
             camera.center += before - after;
         }

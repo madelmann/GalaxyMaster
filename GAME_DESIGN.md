@@ -46,7 +46,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 
 **Open:** Whether discovery reveals only a marker or also type/resources; whether old discoveries remain permanently known; what else sensors reveal.
 
-**Rendering direction:** Galaxy, planets, and planetary surfaces share one continuous zoomable world. At far zoom planets use round visual markers; close zoom reveals pixelated circular terrain. Ships and buildings use progressively closer zoom levels, with ships disappearing first as the camera pulls back.
+**Rendering direction:** Galaxy, planets, and planetary surfaces share one continuous zoomable world. Close zoom reveals pixelated circular terrain; at a farther zoom level the tiles switch to one planet image. Ships and buildings use progressively closer zoom levels, with ships disappearing first as the camera pulls back while planet images remain visible.
 
 ### Planet types and sizes
 **Decided:**

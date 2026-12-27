@@ -32,7 +32,7 @@ Conceptual responsibilities (not a mandate for one class/module each):
 ## 4. Unified galaxy and planet rendering
 **Decided:** Galaxy overview and planetary surface are part of one continuous 2D world, rendered by one scene and viewed through one camera. There is no separate planet screen or planet camera.
 
-Planets are compact, round bodies in galaxy world coordinates. At close zoom their surface appears as a pixelated circular arrangement of terrain tiles. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface detail; at galaxy distance only planet images/markers remain. The exact transition thresholds are presentation settings and can be tuned from playtests.
+Planets are compact, round bodies in galaxy world coordinates. At close zoom their surface appears as a pixelated circular arrangement of terrain tiles. A middle zoom uses type-specific planet art, and the farthest zoom uses one compact demo planet image converted to BMP with a transparency color key. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; planet images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
 
 Planet surface tile data does not define the planet's world size. The tile grid is fitted inside the planet's circular footprint; tile artwork pixels, world geometry, collision geometry, and navigation resolution remain separate.
 
@@ -84,7 +84,9 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - The user has successfully run it under Ubuntu.
 - Galaxy and surface rendering share one camera and renderer.
 - The homeworld uses an imported legacy map clipped to a round body at close zoom.
-- Other planets still use simple colored round markers.
+- Other planets use one type-matched image; only the homeworld currently has tile surface data.
+- The homeworld crossfades between the Dune image and surface tiles from 180 to 260 screen pixels in diameter. Tiles are fully visible from 260 pixels (about zoom 4.48) inward. Ships are shown only while the homeworld is at least 480 pixels wide. These pixel thresholds approximate 3 cm, 4.3 cm, and 8 cm on a typical 4K monitor and should be tuned by visual inspection; monitor size and display scaling change the physical size.
+- Camera zoom currently ranges from 180/58 (about 3.10) to 53.0. With the 58-unit homeworld and its 48×48 grid, this yields a homeworld diameter of about 180–3,074 screen pixels and tile size of about 3.75–64 screen pixels. The zoomed-out endpoint is the Dune image transition; the zoomed-in endpoint renders each 64×64 source tile at native pixel size.
 
 **Suggested next milestone:**
 1. Tune the zoom-based detail thresholds and surface framing.
