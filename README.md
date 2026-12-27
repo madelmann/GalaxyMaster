@@ -14,7 +14,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Simulation update is time-based and separate from rendering.
 
-The homeworld surface currently uses a static legacy sample map. Planet surfaces share the galaxy camera and renderer. From Level 3 to Level 2 (180–768 screen pixels in homeworld diameter), the Dune image is gradually covered by the tile surface; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Ships become visible at a 480 pixel homeworld diameter while this transition is underway. These are adjustable pixel thresholds; physical size varies with monitor size and display scaling. Buildings and planetary units are not implemented yet. This is a technical prototype, not a complete game. There is no economy, combat, AI, multiplayer, or save system.
+The homeworld surface currently uses a static legacy sample map. Planet surfaces share the galaxy camera and renderer. From Level 3 to Level 2 (180–768 screen pixels in homeworld diameter), the Dune image is gradually covered by the tile surface; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Ships become visible at a 480 pixel homeworld diameter while this transition is underway. These are adjustable pixel thresholds; physical size varies with monitor size and display scaling. The test command center has a 3×3 footprint; its footprint cells can be defined independently of the sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked, off-planet, or too zoomed out. It has no cost or production behavior. Planetary units are not implemented yet. This is a technical prototype, not a complete game. There is no economy, combat, AI, multiplayer, or save system.
 
 Planet surface grids support square sizes from **1×1 to 32×32 tiles**. The current legacy sample is downsampled from 48×48 to 32×32 on load; future generated planets can use any supported size. Zoom has three levels: **Level 1** is 100% tile size (zoom 35.31), **Level 2** is a test setting at 24 px per map cell (zoom about 13.24, or 37.5% of Level 1), and **Level 3** is the far view (zoom 3.10). The mouse wheel moves one level per notch, with each transition taking one second. Further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend runs from Level 3 through Level 2, with tile layer alpha compensated so the midpoint blends the planet image and surface at 50/50.
 
@@ -50,6 +50,7 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 
 - Left mouse button: select the scout ship
 - Right mouse button: order the selected ship to move
+- B: toggle Kommandozentrale placement; hover shows a 3×3 preview, left-click its center tile to place
 - Mouse wheel: move one zoom level in or out around the cursor; transitions take one second
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area

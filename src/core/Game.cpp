@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <optional>
 
 namespace gm {
 
@@ -66,9 +67,49 @@ int Game::run() {
         const double deltaSeconds = std::clamp(std::chrono::duration<double>(now - previous).count(), 0.0, 0.05);
         previous = now;
 
-        const InputResult input = processInput(camera_, scout_, shipSelected_, deltaSeconds);
+        const InputResult input = processInput(camera_, scout_, shipSelected_,
+                                               buildingPlacementMode_, deltaSeconds);
         if (input.quit) running_ = false;
         if (input.resetCamera) camera_.center = {0.0, 0.0};
+
+        const Planet* homeworld = galaxy_.findPlanet(player_.homeworldId);
+        constexpr double kBuildingPlacementMinPlanetDiameter = 480.0;
+        const auto canPlaceBuilding = [&](const SurfaceBuilding& building) {
+            if (!homeworld || homeworld->radius * 2.0 * camera_.zoom <
+                                  kBuildingPlacementMinPlanetDiameter) return false;
+            if (building.footprint.empty()) return false;
+
+            for (const TileOffset& offset : building.footprint) {
+                const int tileX = building.tileX + offset.x;
+                const int tileY = building.tileY + offset.y;
+                if (!planetMapTileIsWithinPlanet(*homeworld, planetMap_, tileX, tileY) ||
+                    !planetMap_.at(tileX, tileY).passable) return false;
+            }
+
+            return std::none_of(surfaceBuildings_.begin(), surfaceBuildings_.end(),
+                                [&](const SurfaceBuilding& placed) {
+                                    return std::any_of(building.footprint.begin(), building.footprint.end(),
+                                                       [&](const TileOffset& candidateOffset) {
+                                        const int candidateX = building.tileX + candidateOffset.x;
+                                        const int candidateY = building.tileY + candidateOffset.y;
+                                        return std::any_of(placed.footprint.begin(), placed.footprint.end(),
+                                                           [&](const TileOffset& placedOffset) {
+                                            return candidateX == placed.tileX + placedOffset.x &&
+                                                   candidateY == placed.tileY + placedOffset.y;
+                                        });
+                                    });
+                                });
+        };
+
+        if (input.placeBuildingRequested && buildingPlacementMode_) {
+            SurfaceBuilding building;
+            if (homeworld && planetMapCoordinatesAtWorldPosition(*homeworld, planetMap_,
+                                                    input.placementWorldPosition,
+                                                    building.tileX, building.tileY) &&
+                canPlaceBuilding(building)) {
+                surfaceBuildings_.push_back(building);
+            }
+        }
 
         navigation::updateShip(scout_, deltaSeconds);
         discoverPlanets();
@@ -77,7 +118,20 @@ int Game::run() {
         SDL_GetWindowSize(window_, &width, &height);
         camera_.screenWidth = width;
         camera_.screenHeight = height;
-        renderer_.draw(galaxy_, player_, scout_, planetMap_, camera_);
+
+        std::optional<BuildingPlacementPreview> placementPreview;
+        if (buildingPlacementMode_ && homeworld) {
+            float mouseX = 0.0F, mouseY = 0.0F;
+            SDL_GetMouseState(&mouseX, &mouseY);
+            SurfaceBuilding candidate;
+            if (planetMapCoordinatesAtWorldPosition(*homeworld, planetMap_,
+                                                    camera_.screenToWorld({mouseX, mouseY}),
+                                                    candidate.tileX, candidate.tileY)) {
+                placementPreview = BuildingPlacementPreview{candidate, canPlaceBuilding(candidate)};
+            }
+        }
+        renderer_.draw(galaxy_, player_, scout_, planetMap_, surfaceBuildings_,
+                       placementPreview ? &*placementPreview : nullptr, camera_);
     }
     return 0;
 }

@@ -1,6 +1,8 @@
 #include "world/PlanetMap.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <fstream>
 #include <type_traits>
 
@@ -62,6 +64,43 @@ bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::strin
     map = loaded;
     error.clear();
     return true;
+}
+
+bool planetMapTileIsWithinPlanet(const Planet& planet, const PlanetMap& map, int tileX, int tileY) {
+    if (map.size < 1 || map.size > kMaxPlanetMapSize || planet.radius <= 0.0) return false;
+    if (tileX < 0 || tileY < 0 || tileX >= map.size || tileY >= map.size) return false;
+
+    const double tileWorldSize = (planet.radius * 2.0) / static_cast<double>(map.size);
+    const double centerX = (static_cast<double>(tileX) + 0.5) * tileWorldSize - planet.radius;
+    const double centerY = (static_cast<double>(tileY) + 0.5) * tileWorldSize - planet.radius;
+    const double edgeInset = tileWorldSize * 0.70710678118;
+    const double allowedCenterRadius = map.size <= 2 ? planet.radius : planet.radius - edgeInset;
+    return centerX * centerX + centerY * centerY <= allowedCenterRadius * allowedCenterRadius;
+}
+
+bool planetMapCoordinatesAtWorldPosition(const Planet& planet, const PlanetMap& map,
+                                         const Vec2& position, int& tileX, int& tileY) {
+    if (map.size < 1 || map.size > kMaxPlanetMapSize || planet.radius <= 0.0) return false;
+    const double tileWorldSize = (planet.radius * 2.0) / static_cast<double>(map.size);
+    const double localX = position.x - (planet.position.x - planet.radius);
+    const double localY = position.y - (planet.position.y - planet.radius);
+    tileX = static_cast<int>(std::floor(localX / tileWorldSize));
+    tileY = static_cast<int>(std::floor(localY / tileWorldSize));
+    return tileX >= 0 && tileY >= 0 && tileX < map.size && tileY < map.size;
+}
+
+bool planetMapTileAtWorldPosition(const Planet& planet, const PlanetMap& map, const Vec2& position,
+                                  int& tileX, int& tileY) {
+    return planetMapCoordinatesAtWorldPosition(planet, map, position, tileX, tileY) &&
+           planetMapTileIsWithinPlanet(planet, map, tileX, tileY);
+}
+
+Vec2 planetMapTileCenter(const Planet& planet, const PlanetMap& map, int tileX, int tileY) {
+    if (map.size < 1 || map.size > kMaxPlanetMapSize || tileX < 0 || tileY < 0 ||
+        tileX >= map.size || tileY >= map.size) return planet.position;
+    const double tileWorldSize = (planet.radius * 2.0) / static_cast<double>(map.size);
+    return {planet.position.x + (static_cast<double>(tileX) + 0.5) * tileWorldSize - planet.radius,
+            planet.position.y + (static_cast<double>(tileY) + 0.5) * tileWorldSize - planet.radius};
 }
 
 } // namespace gm

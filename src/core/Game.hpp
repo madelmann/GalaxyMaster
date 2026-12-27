@@ -5,6 +5,8 @@
 #include "world/Galaxy.hpp"
 #include "world/PlanetMap.hpp"
 
+#include <vector>
+
 namespace gm {
 
 class Game {
@@ -21,7 +23,9 @@ private:
     Ship scout_;
     Camera camera_;
     PlanetMap planetMap_;
+    std::vector<SurfaceBuilding> surfaceBuildings_;
     bool shipSelected_{true};
+    bool buildingPlacementMode_{false};
     bool running_{false};
 
     void discoverPlanets();

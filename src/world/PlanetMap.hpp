@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <string>
 
+#include "world/Types.hpp"
+
 namespace gm {
 
 inline constexpr int kMaxPlanetMapSize = 32;
@@ -33,5 +35,11 @@ struct PlanetMap {
 };
 
 bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::string& error);
+bool planetMapTileIsWithinPlanet(const Planet& planet, const PlanetMap& map, int tileX, int tileY);
+bool planetMapCoordinatesAtWorldPosition(const Planet& planet, const PlanetMap& map,
+                                         const Vec2& position, int& tileX, int& tileY);
+bool planetMapTileAtWorldPosition(const Planet& planet, const PlanetMap& map, const Vec2& position,
+                                  int& tileX, int& tileY);
+Vec2 planetMapTileCenter(const Planet& planet, const PlanetMap& map, int tileX, int tileY);
 
 } // namespace gm

@@ -85,12 +85,13 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - Galaxy and surface rendering share one camera and renderer.
 - The homeworld uses an imported legacy map clipped to a round body at close zoom.
 - Other planets use one type-matched image; only the homeworld currently has tile surface data.
+- The `Kommandozentrale.bmp` test building can be placed on passable, unoccupied homeworld cells with B mode and left-click. Its 192×192 px sprite matches a 3×3 visual size at the 64 px close-zoom tile scale. Footprints are explicit relative tile offsets, independent of visual size; this test building currently reserves all nine cells. The placement preview colors its footprint green when valid and red when blocked, off-planet, or too zoomed out. There is no economy behavior yet.
 - The homeworld crossfades between the Dune image and surface tiles from Level 3 to Level 2: 180 to 768 screen pixels in diameter. Tiles are fully visible at Level 2 (about zoom 13.24); zooming back out reveals the image in reverse. Ships are shown only while the homeworld is at least 480 pixels wide, within this crossfade. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
 - Camera zoom has three preset levels: 35.31 (64 px per cell at 32×32, full detail), about 13.24 (24 px per cell, a temporary test setting), and 3.10 (the existing far-view framing). Wheel input moves between adjacent levels with a one-second eased transition, anchored at the cursor. Further wheel input is ignored until the zoom has covered 75% of its distance to the target level. Across the Level 3–Level 2 image-to-tile crossfade, tile layer alpha is compensated for layer count so opaque tile coverage and planet image contribution are 50/50 at the midpoint.
 
 **Suggested next milestone:**
 1. Tune the zoom-based detail thresholds and surface framing.
-2. Add surface buildings and units with the same world camera.
+2. Expand building placement rules and add surface units with the same world camera.
 3. Add terrain/map data for more planet types.
 4. Later add placement, navigation, and simulation rules.
 

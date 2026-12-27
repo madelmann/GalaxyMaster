@@ -39,6 +39,26 @@ struct Planet {
     bool isHomeworld{false};
 };
 
+struct TileOffset {
+    int x{0};
+    int y{0};
+};
+
+struct SurfaceBuilding {
+    int tileX{0}; // Sprite pivot tile; footprint offsets are relative to it.
+    int tileY{0};
+    float visualWidthTiles{3.0F};
+    float visualHeightTiles{3.0F};
+    std::vector<TileOffset> footprint{{-1, -1}, {0, -1}, {1, -1},
+                                      {-1, 0},  {0, 0},  {1, 0},
+                                      {-1, 1},  {0, 1},  {1, 1}};
+};
+
+struct BuildingPlacementPreview {
+    SurfaceBuilding building;
+    bool canPlace{false};
+};
+
 struct Species {
     std::string name;
     PlanetType homeworldType{PlanetType::Terran};
