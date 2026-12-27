@@ -32,7 +32,7 @@ Conceptual responsibilities (not a mandate for one class/module each):
 ## 4. Unified galaxy and planet rendering
 **Decided:** Galaxy overview and planetary surface are part of one continuous 2D world, rendered by one scene and viewed through one camera. There is no separate planet screen or planet camera.
 
-Planets are compact, round bodies in galaxy world coordinates. At close zoom the homeworld surface appears as a pixelated circular arrangement of terrain tiles. Each of the four biomes has its own prepared image, converted to a color-key BMP for SDL_LoadBMP. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; biome images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
+Planets are compact, round bodies in galaxy world coordinates. At close zoom each generated planet has a pixelated circular arrangement of terrain tiles. Its 32×32 prototype map is generated deterministically from the galaxy seed, planet ID, and biome. Each of the four biomes has its own prepared image, converted to a color-key BMP for SDL_LoadBMP. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; biome images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
 
 Planet surface tile data does not define the planet's world size. The tile grid is fitted inside the planet's circular footprint; tile artwork pixels, world geometry, collision geometry, and navigation resolution remain separate.
 
@@ -40,11 +40,11 @@ Planet surface tile data does not define the planet's world size. The tile grid 
 **Decided direction:**
 - Reuse suitable graphics from `Data/` as source art where practical.
 - Legacy terrain artwork and map data are reusable inputs, not requirements for the new world scale or shape.
-- Planet surface grids support square sizes from 1×1 to 32×32. The current sample loader downsamples the legacy 48×48 file to 32×32; generated planets can choose any supported size independently of their sprite dimensions.
+- Planet surface grids support square sizes from 1×1 to 32×32. Generated prototype maps currently use 32×32, independently of their sprite dimensions. The legacy 48×48 loader remains available for importing old data.
 - Implement new C++ world/map structures; do not couple them to Delphi records or globals.
 - Tile artwork dimensions, logical world dimensions, collision geometry, and navigation resolution are separate concepts.
 
-**Open:** Map generation and dimensions; terrain-specific surface data; layers, autotiling, terrain transitions, and draw order.
+**Open:** Terrain distributions and frequencies; placeholder-art replacements for unfinished biomes; final terrain-to-art asset mapping; map generation and dimensions.
 
 ## 6. Coordinates, geometry, and movement
 **Decided:**
@@ -87,8 +87,8 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - Planet images and types map one-to-one across Thea, Desert, Vulcanic and Ice; only the homeworld currently has tile surface data.
 - Galaxy setup uses an editable count per biome, deterministic seed, random positions, random sizes/resources, and overlap spacing. The current preview reveals every generated planet at startup.
 - The `Kommandozentrale.bmp` test building can be placed on passable, unoccupied homeworld cells with B mode and left-click. Its 192×192 px sprite matches a 3×3 visual size at the 64 px close-zoom tile scale. Footprints are explicit relative tile offsets, independent of visual size; this test building currently reserves all nine cells. The placement preview colors its footprint green when valid and red when blocked, off-planet, or too zoomed out. There is no economy behavior yet.
-- The Thea homeworld image crossfades into surface tiles from Level 3 to Level 2: 180 to 768 screen pixels in diameter. Tiles are fully visible at Level 2 (about zoom 13.24); zooming back out reveals the image in reverse. Ships are shown only while the homeworld is at least 480 pixels wide, within this crossfade. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
-- Camera zoom has three preset levels: 35.31 (64 px per cell at 32×32, full detail), about 13.24 (24 px per cell, a temporary test setting), and 3.10 (the existing far-view framing). Wheel input moves between adjacent levels with a one-second eased transition, anchored at the cursor. Further wheel input is ignored until the zoom has covered 75% of its distance to the target level. Across the Level 3–Level 2 image-to-tile crossfade, tile layer alpha is compensated for layer count so opaque tile coverage and planet image contribution are 50/50 at the midpoint.
+- Planet images crossfade into surface tiles after the homeworld-equivalent diameter reaches 360 screen pixels, and tiles are fully visible at Level 2 (about zoom 13.24); zooming back out reveals the image in reverse. Ships are shown only while the homeworld is at least 480 pixels wide, within this crossfade. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
+- Zoom mode is selected in `config.ini`. Continuous mode zooms freely around the cursor; stepped mode has levels 35.31 (64 px per cell at 32×32, full detail), about 13.24 (24 px per cell), and 3.10 (far view). Stepped transitions take one second, and further wheel input is ignored until the zoom has covered 75% of its distance to the target level. During the Level 3–Level 2 transition, complete planet tiles and the biome image crossfade with complementary opacity. One surface atlas contains the base tiles and 47 complete neighborhood shapes for each terrain transition; one pass draws all map cells with the same opacity.
 - The prototype setup currently generates 8 additional planets per biome plus the fixed Thea homeworld (33 total), using a fixed seed and ±600 by ±350 world bounds. All are initially revealed for this view milestone; normal sensor-based discovery can return later.
 
 **Suggested next milestone:**

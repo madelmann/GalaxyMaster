@@ -5,10 +5,11 @@
 #include <chrono>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 namespace gm {
 
-bool Game::initialize() {
+bool Game::initialize(ZoomMode zoomMode) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return false;
@@ -22,11 +23,6 @@ bool Game::initialize() {
     }
     if (!renderer_.initialize(window_)) return false;
 
-    std::string mapError;
-    if (!loadPlanetMap("data/Planets/Planet10.pm", planetMap_, mapError)) {
-        SDL_Log("%s", mapError.c_str());
-        return false;
-    }
     GalaxyGenerationConfig galaxySetup;
     galaxySetup.seed = 20261227U;
     galaxySetup.additionalPlanetsByBiome = {8, 8, 8, 8};
@@ -37,6 +33,16 @@ bool Game::initialize() {
     if (!galaxy_.generate(galaxySetup, galaxyError)) {
         SDL_Log("%s", galaxyError.c_str());
         return false;
+    }
+    planetMaps_.clear();
+    for (const Planet& planet : galaxy_.planets()) {
+        PlanetMap map;
+        const std::uint32_t mapSeed = galaxySetup.seed ^ (planet.id * 0x9E3779B9U);
+        if (!generatePlanetMap(map, planet.type, mapSeed)) {
+            SDL_Log("Could not generate surface map for planet %u.", planet.id);
+            return false;
+        }
+        planetMaps_.emplace(planet.id, std::move(map));
     }
 
     player_.id = 1;
@@ -55,6 +61,7 @@ bool Game::initialize() {
     scout_.destination = scout_.position;
 
     camera_.center = {0.0, 0.0};
+    camera_.zoomMode = zoomMode;
     discoverPlanets();
     running_ = true;
     return true;
@@ -86,17 +93,21 @@ int Game::run() {
         if (input.resetCamera) camera_.center = {0.0, 0.0};
 
         const Planet* homeworld = galaxy_.findPlanet(player_.homeworldId);
+        const auto homeworldMapIt = planetMaps_.find(player_.homeworldId);
+        const PlanetMap* homeworldMap = homeworldMapIt == planetMaps_.end()
+                                            ? nullptr
+                                            : &homeworldMapIt->second;
         constexpr double kBuildingPlacementMinPlanetDiameter = 480.0;
         const auto canPlaceBuilding = [&](const SurfaceBuilding& building) {
-            if (!homeworld || homeworld->radius * 2.0 * camera_.zoom <
+            if (!homeworld || !homeworldMap || homeworld->radius * 2.0 * camera_.zoom <
                                   kBuildingPlacementMinPlanetDiameter) return false;
             if (building.footprint.empty()) return false;
 
             for (const TileOffset& offset : building.footprint) {
                 const int tileX = building.tileX + offset.x;
                 const int tileY = building.tileY + offset.y;
-                if (!planetMapTileIsWithinPlanet(*homeworld, planetMap_, tileX, tileY) ||
-                    !planetMap_.at(tileX, tileY).passable) return false;
+                if (!planetMapTileIsWithinPlanet(*homeworld, *homeworldMap, tileX, tileY) ||
+                    !homeworldMap->at(tileX, tileY).passable) return false;
             }
 
             return std::none_of(surfaceBuildings_.begin(), surfaceBuildings_.end(),
@@ -116,7 +127,8 @@ int Game::run() {
 
         if (input.placeBuildingRequested && buildingPlacementMode_) {
             SurfaceBuilding building;
-            if (homeworld && planetMapCoordinatesAtWorldPosition(*homeworld, planetMap_,
+            if (homeworld && homeworldMap &&
+                planetMapCoordinatesAtWorldPosition(*homeworld, *homeworldMap,
                                                     input.placementWorldPosition,
                                                     building.tileX, building.tileY) &&
                 canPlaceBuilding(building)) {
@@ -133,17 +145,17 @@ int Game::run() {
         camera_.screenHeight = height;
 
         std::optional<BuildingPlacementPreview> placementPreview;
-        if (buildingPlacementMode_ && homeworld) {
+        if (buildingPlacementMode_ && homeworld && homeworldMap) {
             float mouseX = 0.0F, mouseY = 0.0F;
             SDL_GetMouseState(&mouseX, &mouseY);
             SurfaceBuilding candidate;
-            if (planetMapCoordinatesAtWorldPosition(*homeworld, planetMap_,
+            if (planetMapCoordinatesAtWorldPosition(*homeworld, *homeworldMap,
                                                     camera_.screenToWorld({mouseX, mouseY}),
                                                     candidate.tileX, candidate.tileY)) {
                 placementPreview = BuildingPlacementPreview{candidate, canPlaceBuilding(candidate)};
             }
         }
-        renderer_.draw(galaxy_, player_, scout_, planetMap_, surfaceBuildings_,
+        renderer_.draw(galaxy_, player_, scout_, planetMaps_, surfaceBuildings_,
                        placementPreview ? &*placementPreview : nullptr, camera_);
     }
     return 0;

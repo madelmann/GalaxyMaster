@@ -9,10 +9,10 @@
 namespace gm {
 namespace {
 
-constexpr double kSurfaceTransitionStartDiameter = kZoomLevel3 * kHomeworldDiameterWorldUnits;
-constexpr double kSurfaceTransitionEndDiameter = kZoomLevel2 * kHomeworldDiameterWorldUnits;
 constexpr double kShipMinPlanetDiameter = 480.0;
 constexpr double kBuildingFadeStartDiameter = 360.0;
+constexpr double kSurfaceTransitionStartZoom = 360.0 / kHomeworldDiameterWorldUnits;
+constexpr int kPlanetSurfaceAtlasGridSize = 12;
 
 } // namespace
 
@@ -23,40 +23,31 @@ bool Renderer::initialize(SDL_Window* window) {
         return false;
     }
     SDL_SetRenderVSync(renderer_, 1);
-    return loadPlanetTiles() && loadPlanetImages() && loadBuildingImage();
+    return loadPlanetSurfaceAtlas() && loadPlanetImages() && loadBuildingImage();
 }
 
-bool Renderer::loadPlanetTiles() {
-    constexpr std::array<std::string_view, 42> filenames{
-        "00_Terrain.bmp", "01_Diag_Gras_1.bmp", "02_Diag_Gras_2.bmp", "03_Diag_Gras_3.bmp",
-        "04_Diag_Gras_4.bmp", "05_Diag_Gras_5.bmp", "06_Diag_Gras_6.bmp", "07_Diag_Gras_7.bmp",
-        "08_Diag_Gras_8.bmp", "09_Plain_Gras_1.bmp", "10_Plain_Gras_2.bmp", "11_Plain_Gras_3.bmp",
-        "12_Plain_Gras_4.bmp", "13_Plain_Gras_5.bmp", "14_Plain_Gras_6.bmp", "15_Plain_Gras_7.bmp",
-        "16_Plain_Gras_8.bmp", "17_Gras.bmp", "18_Plain_Gras_9.bmp", "19_Plain_Gras_10.bmp",
-        "20_Plain_Gras_11.bmp", "21_Plain_Gras_12.bmp", "22_Plain_Gras_13.bmp", "23_Plain_Gras_14.bmp",
-        "24_Plain_Gras_15.bmp", "25_Plain_Gras_16.bmp", "26_Wasser.bmp", "27_Sand.bmp",
-        "28_Sand_1.bmp", "29_Sand_2.bmp", "30_Sand_3.bmp", "31_Sand_4.bmp", "32_Sand_5.bmp",
-        "33_Sand_6.bmp", "34_Sand_7.bmp", "35_Sand_8.bmp", "36_test.bmp", "37_test2.bmp",
-        "38_test3.bmp", "39_itest.bmp", "40_itest2.bmp", "41_itest3.bmp"};
-    for (std::size_t index = 0; index < planetTiles_.size(); ++index) {
-        const std::string assetPath = "data/Images/Surfaces/LegacyEarthTiles/" + std::string(filenames[index]);
-        SDL_Surface* surface = SDL_LoadBMP(assetPath.c_str());
-        if (!surface) {
-            SDL_Log("Could not load planet tile %s: %s", assetPath.c_str(), SDL_GetError());
-            return false;
-        }
-        const Uint32 transparent = SDL_MapSurfaceRGB(surface, 255, 0, 255);
-        SDL_SetSurfaceColorKey(surface, true, transparent);
-        planetTiles_[index] = SDL_CreateTextureFromSurface(renderer_, surface);
-        SDL_DestroySurface(surface);
-        if (!planetTiles_[index]) {
-            SDL_Log("Could not create texture for %s: %s", assetPath.c_str(), SDL_GetError());
-            return false;
-        }
-        // These legacy tiles use a magenta color key; linear filtering blends that key
-        // back into visible pixels around transparent edges at fractional zoom levels.
-        SDL_SetTextureScaleMode(planetTiles_[index], SDL_SCALEMODE_NEAREST);
+bool Renderer::loadPlanetSurfaceAtlas() {
+    constexpr std::string_view assetPath = "data/Images/Surfaces/PlanetSurfaceAtlas.bmp";
+    SDL_Surface* surface = SDL_LoadBMP(assetPath.data());
+    if (!surface) {
+        SDL_Log("Could not load planet surface atlas %s: %s", assetPath.data(), SDL_GetError());
+        return false;
     }
+    constexpr int kAtlasSide = kPlanetSurfaceAtlasGridSize * kPlanetTileGraphicSize;
+    if (surface->w != kAtlasSide || surface->h != kAtlasSide) {
+        SDL_Log("Planet surface atlas has wrong dimensions");
+        SDL_DestroySurface(surface);
+        return false;
+    }
+    const Uint32 transparent = SDL_MapSurfaceRGB(surface, 255, 0, 255);
+    SDL_SetSurfaceColorKey(surface, true, transparent);
+    planetSurfaceAtlas_ = SDL_CreateTextureFromSurface(renderer_, surface);
+    SDL_DestroySurface(surface);
+    if (!planetSurfaceAtlas_) {
+        SDL_Log("Could not create planet surface atlas texture: %s", SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureScaleMode(planetSurfaceAtlas_, SDL_SCALEMODE_NEAREST);
     return true;
 }
 
@@ -126,6 +117,27 @@ void Renderer::drawLine(const Vec2& a, const Vec2& b) {
 void Renderer::drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera,
                                  float opacity) {
     if (map.size < 1 || map.size > kMaxPlanetMapSize) return;
+    float tintRed = 1.0F;
+    float tintGreen = 1.0F;
+    float tintBlue = 1.0F;
+    switch (planet.type) {
+        case PlanetType::Thea: break;
+        case PlanetType::Desert:
+            tintRed = 1.0F;
+            tintGreen = 0.88F;
+            tintBlue = 0.68F;
+            break;
+        case PlanetType::Vulcanic:
+            tintRed = 1.0F;
+            tintGreen = 0.58F;
+            tintBlue = 0.43F;
+            break;
+        case PlanetType::Ice:
+            tintRed = 0.70F;
+            tintGreen = 0.87F;
+            tintBlue = 1.0F;
+            break;
+    }
     // The source grid fits inside the planet's compact world-space diameter.
     const double tileWorldSize = (planet.radius * 2.0) / static_cast<double>(map.size);
     const float tileScreenSize = static_cast<float>(tileWorldSize * camera.zoom);
@@ -142,28 +154,27 @@ void Renderer::drawPlanetSurface(const Planet& planet, const PlanetMap& map, con
 
             const SDL_FRect destination{static_cast<float>(screen.x), static_cast<float>(screen.y),
                                         tileScreenSize, tileScreenSize};
-            const bool hasBaseImage = tile.baseImage > 0 && tile.baseImage < planetTiles_.size();
-            const bool hasExtendedImage = tile.extendedImage > 0 && tile.extendedImage < planetTiles_.size();
-            const int layerCount = 1 + static_cast<int>(hasBaseImage) + static_cast<int>(hasExtendedImage);
-            const float layerOpacity = static_cast<float>(
-                1.0 - std::pow(1.0 - static_cast<double>(opacity), 1.0 / layerCount));
-            SDL_SetTextureAlphaModFloat(planetTiles_[0], layerOpacity);
-            SDL_RenderTexture(renderer_, planetTiles_[0], nullptr, &destination);
-            if (hasBaseImage) {
-                SDL_SetTextureAlphaModFloat(planetTiles_[tile.baseImage], layerOpacity);
-                SDL_RenderTexture(renderer_, planetTiles_[tile.baseImage], nullptr, &destination);
-            }
-            if (hasExtendedImage) {
-                SDL_SetTextureAlphaModFloat(planetTiles_[tile.extendedImage], layerOpacity);
-                SDL_RenderTexture(renderer_, planetTiles_[tile.extendedImage], nullptr, &destination);
-            }
+            const std::size_t atlasIndex = tile.surfaceTileIndex <
+                                                   kPlanetSurfaceAtlasGridSize * kPlanetSurfaceAtlasGridSize
+                                               ? tile.surfaceTileIndex
+                                               : 0;
+            const SDL_FRect source{
+                static_cast<float>((atlasIndex % kPlanetSurfaceAtlasGridSize) * kPlanetTileGraphicSize),
+                static_cast<float>((atlasIndex / kPlanetSurfaceAtlasGridSize) * kPlanetTileGraphicSize),
+                static_cast<float>(kPlanetTileGraphicSize),
+                static_cast<float>(kPlanetTileGraphicSize)};
+            SDL_SetTextureColorModFloat(planetSurfaceAtlas_, tintRed, tintGreen, tintBlue);
+            SDL_SetTextureAlphaModFloat(planetSurfaceAtlas_, opacity);
+            SDL_RenderTexture(renderer_, planetSurfaceAtlas_, &source, &destination);
         }
     }
-    for (SDL_Texture* tile : planetTiles_) SDL_SetTextureAlphaModFloat(tile, 1.0F);
+    SDL_SetTextureAlphaModFloat(planetSurfaceAtlas_, 1.0F);
+    SDL_SetTextureColorModFloat(planetSurfaceAtlas_, 1.0F, 1.0F, 1.0F);
 }
 
 void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& scout,
-                    const PlanetMap& homeworldMap, const std::vector<SurfaceBuilding>& buildings,
+                    const std::unordered_map<std::uint32_t, PlanetMap>& planetMaps,
+                    const std::vector<SurfaceBuilding>& buildings,
                     const BuildingPlacementPreview* placementPreview, const Camera& camera) {
     SDL_SetRenderDrawColor(renderer_, 5, 8, 20, 255);
     SDL_RenderClear(renderer_);
@@ -188,6 +199,8 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
             homeworldScreenDiameter = diameter;
             homeworldPlanet = &planet;
         }
+        const auto mapIt = planetMaps.find(planet.id);
+        const PlanetMap* planetMap = mapIt == planetMaps.end() ? nullptr : &mapIt->second;
         const std::size_t imageIndex = static_cast<std::size_t>(planet.type);
         SDL_Texture* planetImage = planetImages_[imageIndex];
         const double imageAspect = planetImageAspect_[imageIndex];
@@ -204,28 +217,32 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
                                   static_cast<float>(screen.y) - imageHeight * 0.5F,
                                   imageWidth, imageHeight};
 
-        if (planet.isHomeworld && diameter <= kSurfaceTransitionEndDiameter) {
+        if (planetMap && camera.zoom < kZoomLevel2) {
             const float tileOpacity = static_cast<float>(std::clamp(
-                (diameter - kSurfaceTransitionStartDiameter) /
-                    (kSurfaceTransitionEndDiameter - kSurfaceTransitionStartDiameter),
+                (camera.zoom - kSurfaceTransitionStartZoom) /
+                    (kZoomLevel2 - kSurfaceTransitionStartZoom),
                 0.0, 1.0));
-            constexpr float kPlanetImageFadeOutStart = 0.95F;
-            const float imageOpacity = tileOpacity <= kPlanetImageFadeOutStart
-                                           ? 1.0F
-                                           : (1.0F - tileOpacity) / (1.0F - kPlanetImageFadeOutStart);
+            // Fade both representations with the same progress so coast tiles
+            // cannot appear ahead of the rest of the planetary surface.
+            const float imageOpacity = 1.0F - tileOpacity;
             if (imageOpacity > 0.0F) {
                 SDL_SetTextureAlphaModFloat(planetImage, imageOpacity);
                 SDL_RenderTexture(renderer_, planetImage, nullptr, &imageRect);
             }
             SDL_SetTextureAlphaModFloat(planetImage, 1.0F);
-            drawPlanetSurface(planet, homeworldMap, camera, tileOpacity);
+            // Do not submit surface tiles while fully in the planet-image view.
+            // Some backends still show keyed edge pixels when a texture is
+            // submitted with zero alpha, which leaks coast fragments in galaxy view.
+            if (tileOpacity > 0.0F) {
+                drawPlanetSurface(planet, *planetMap, camera, tileOpacity);
+            }
             SDL_SetRenderDrawColor(renderer_, 220, 230, 205, 255);
             drawCircle(static_cast<float>(screen.x), static_cast<float>(screen.y), radius);
             continue;
         }
 
-        if (planet.isHomeworld) {
-            drawPlanetSurface(planet, homeworldMap, camera, 1.0F);
+        if (planetMap) {
+            drawPlanetSurface(planet, *planetMap, camera, 1.0F);
             SDL_SetRenderDrawColor(renderer_, 220, 230, 205, 255);
             drawCircle(static_cast<float>(screen.x), static_cast<float>(screen.y), radius);
             continue;
@@ -234,9 +251,11 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
         SDL_RenderTexture(renderer_, planetImage, nullptr, &imageRect);
     }
 
-    if (homeworldPlanet && placementPreview && homeworldMap.size >= 1 &&
-        homeworldMap.size <= kMaxPlanetMapSize) {
-        const double tileWorldSize = (homeworldPlanet->radius * 2.0) / homeworldMap.size;
+    const auto homeworldMapIt = homeworldPlanet ? planetMaps.find(homeworldPlanet->id) : planetMaps.end();
+    const PlanetMap* homeworldMap = homeworldMapIt == planetMaps.end() ? nullptr : &homeworldMapIt->second;
+    if (homeworldPlanet && homeworldMap && placementPreview && homeworldMap->size >= 1 &&
+        homeworldMap->size <= kMaxPlanetMapSize) {
+        const double tileWorldSize = (homeworldPlanet->radius * 2.0) / homeworldMap->size;
         const float tileScreenSize = static_cast<float>(tileWorldSize * camera.zoom);
         SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
         const SDL_Color placementColor = placementPreview->canPlace
@@ -257,19 +276,19 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
         SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
     }
 
-    if (homeworldPlanet && homeworldMap.size >= 1 && homeworldMap.size <= kMaxPlanetMapSize &&
+    if (homeworldPlanet && homeworldMap && homeworldMap->size >= 1 && homeworldMap->size <= kMaxPlanetMapSize &&
         homeworldScreenDiameter > kBuildingFadeStartDiameter) {
         const float buildingOpacity = static_cast<float>(std::clamp(
             (homeworldScreenDiameter - kBuildingFadeStartDiameter) /
                 (kShipMinPlanetDiameter - kBuildingFadeStartDiameter),
             0.0, 1.0));
         const float buildingScreenSize = static_cast<float>(
-            (homeworldPlanet->radius * 2.0 / homeworldMap.size) * camera.zoom);
+            (homeworldPlanet->radius * 2.0 / homeworldMap->size) * camera.zoom);
         const auto drawBuilding = [&](const SurfaceBuilding& building, float opacity) {
             if (opacity <= 0.0F || building.visualWidthTiles <= 0.0F ||
                 building.visualHeightTiles <= 0.0F) return;
             const Vec2 screen = camera.worldToScreen(
-                planetMapTileCenter(*homeworldPlanet, homeworldMap, building.tileX, building.tileY));
+                planetMapTileCenter(*homeworldPlanet, *homeworldMap, building.tileX, building.tileY));
             const float buildingWidth = buildingScreenSize * building.visualWidthTiles;
             const float buildingHeight = buildingScreenSize * building.visualHeightTiles;
             const SDL_FRect destination{static_cast<float>(screen.x) - buildingWidth * 0.5F,
@@ -316,10 +335,8 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
 }
 
 void Renderer::shutdown() {
-    for (SDL_Texture*& texture : planetTiles_) {
-        if (texture) SDL_DestroyTexture(texture);
-        texture = nullptr;
-    }
+    if (planetSurfaceAtlas_) SDL_DestroyTexture(planetSurfaceAtlas_);
+    planetSurfaceAtlas_ = nullptr;
     for (SDL_Texture*& image : planetImages_) {
         if (image) SDL_DestroyTexture(image);
         image = nullptr;

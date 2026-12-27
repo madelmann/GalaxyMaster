@@ -8,6 +8,7 @@ namespace {
 
 constexpr double kZoomTransitionSeconds = 1.0;
 constexpr double kZoomInputUnlockProgress = 0.75;
+constexpr double kContinuousZoomFactorPerWheelUnit = 1.15;
 
 void advanceZoomTransition(Camera& camera, double deltaSeconds) {
     if (!camera.zoomTransitioning) return;
@@ -43,6 +44,19 @@ InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected,
         }
         if (event.type == SDL_EVENT_MOUSE_WHEEL) {
             if (event.wheel.y == 0.0F) continue;
+            if (camera.zoomMode == ZoomMode::Continuous) {
+                float mouseX = 0.0F, mouseY = 0.0F;
+                SDL_GetMouseState(&mouseX, &mouseY);
+                const Vec2 anchor{mouseX, mouseY};
+                const Vec2 before = camera.screenToWorld(anchor);
+                camera.zoom = std::clamp(
+                    camera.zoom * std::pow(kContinuousZoomFactorPerWheelUnit, event.wheel.y),
+                    kMinCameraZoom, kMaxCameraZoom);
+                const Vec2 after = camera.screenToWorld(anchor);
+                camera.center += before - after;
+                camera.zoomTransitioning = false;
+                continue;
+            }
             if (camera.zoomTransitioning) {
                 const double zoomDistance = camera.zoomTransitionTarget - camera.zoomTransitionStart;
                 const double progress = zoomDistance == 0.0

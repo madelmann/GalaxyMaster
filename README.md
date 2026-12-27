@@ -14,11 +14,11 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Simulation update is time-based and separate from rendering.
 
-The homeworld surface currently uses a static legacy sample map. Planet surfaces share the galaxy camera and renderer. From Level 3 to Level 2 (180–768 screen pixels in homeworld diameter), the Thea image is gradually covered by the tile surface; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Ships become visible at a 480 pixel homeworld diameter while this transition is underway. These are adjustable pixel thresholds; physical size varies with monitor size and display scaling. The test command center has a 3×3 footprint; its footprint cells can be defined independently of the sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked, off-planet, or too zoomed out. It has no cost or production behavior. Planetary units are not implemented yet. This is a technical prototype, not a complete game. There is no economy, combat, AI, multiplayer, or save system.
+Every generated planet receives a deterministic 32×32 prototype surface from its biome and galaxy seed. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles when the homeworld-equivalent diameter reaches 360 screen pixels; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Ships become visible at a 480 pixel homeworld diameter while this transition is underway. The ship threshold is a screen-size setting; physical size varies with monitor size and display scaling. The test command center has a 3×3 footprint; its footprint cells can be defined independently of the sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked, off-planet, or too zoomed out. It has no cost or production behavior. Planetary units are not implemented yet. This is a technical prototype, not a complete game. There is no economy, combat, AI, multiplayer, or save system.
 
-The initial galaxy setup is defined in `Game::initialize`: 8 additional planets per biome plus the fixed Thea homeworld (33 total), with a deterministic seed and editable position bounds/spacing.
+The initial galaxy setup is defined in `Game::initialize`: 8 additional planets per biome plus the fixed Thea homeworld (33 total), with a deterministic seed and editable position bounds/spacing. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 
-Planet surface grids support square sizes from **1×1 to 32×32 tiles**. The current legacy sample is downsampled from 48×48 to 32×32 on load; future generated planets can use any supported size. Zoom has three levels: **Level 1** is 100% tile size (zoom 35.31), **Level 2** is a test setting at 24 px per map cell (zoom about 13.24, or 37.5% of Level 1), and **Level 3** is the far view (zoom 3.10). The mouse wheel moves one level per notch, with each transition taking one second. Further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend runs from Level 3 through Level 2, with tile layer alpha compensated so the midpoint blends the planet image and surface at 50/50.
+Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps currently use 32×32; biome terrain patterns are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (zoom 35.31), Level 2 at 24 px per map cell (zoom about 13.24), and Level 3 at the far view (zoom 3.10). Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
 
 ## Requirements (Ubuntu)
 
@@ -42,7 +42,7 @@ From the project directory:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
+cmake --build build --parallel 1
 ./build/galaxy-master
 ```
 

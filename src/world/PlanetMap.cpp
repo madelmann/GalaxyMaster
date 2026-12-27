@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <type_traits>
 
 namespace gm {
@@ -20,6 +21,86 @@ bool readLittleEndian(std::istream& input, T& value) {
     return true;
 }
 
+std::uint32_t hashCell(std::uint32_t seed, int x, int y) {
+    std::uint32_t value = seed ^ (static_cast<std::uint32_t>(x) * 0x9E3779B9U) ^
+                          (static_cast<std::uint32_t>(y) * 0x85EBCA6BU);
+    value ^= value >> 16;
+    value *= 0x7FEB352DU;
+    value ^= value >> 15;
+    value *= 0x846CA68BU;
+    value ^= value >> 16;
+    return value;
+}
+
+double hashUnit(std::uint32_t seed, int x, int y) {
+    return static_cast<double>(hashCell(seed, x, y)) /
+           static_cast<double>(std::numeric_limits<std::uint32_t>::max());
+}
+
+double smoothStep(double value) {
+    return value * value * (3.0 - 2.0 * value);
+}
+
+double valueNoise(std::uint32_t seed, double x, double y) {
+    const int left = static_cast<int>(std::floor(x));
+    const int top = static_cast<int>(std::floor(y));
+    const double blendX = smoothStep(x - left);
+    const double blendY = smoothStep(y - top);
+    const double topLeft = hashUnit(seed, left, top);
+    const double topRight = hashUnit(seed, left + 1, top);
+    const double bottomLeft = hashUnit(seed, left, top + 1);
+    const double bottomRight = hashUnit(seed, left + 1, top + 1);
+    const double upper = topLeft + (topRight - topLeft) * blendX;
+    const double lower = bottomLeft + (bottomRight - bottomLeft) * blendX;
+    return upper + (lower - upper) * blendY;
+}
+
+enum class TerrainKind : std::uint8_t { Water, Sand, Grass };
+
+constexpr std::array<std::array<int, 2>, 8> kNeighborOffsets{{
+    {{0, -1}}, {{1, -1}}, {{1, 0}}, {{1, 1}},
+    {{0, 1}}, {{-1, 1}}, {{-1, 0}}, {{-1, -1}}
+}};
+
+constexpr std::uint16_t kWaterSandTransitionBase = 42;
+constexpr std::uint16_t kGrassSandTransitionBase = kWaterSandTransitionBase + 47;
+
+std::uint8_t canonicalTransitionMask(std::uint8_t mask) {
+    constexpr std::array<std::array<int, 3>, 4> diagonals{{
+        {{1, 0, 2}}, {{3, 2, 4}}, {{5, 4, 6}}, {{7, 6, 0}}
+    }};
+    for (const auto& diagonal : diagonals) {
+        const bool first = (mask & (1U << diagonal[1])) != 0;
+        const bool second = (mask & (1U << diagonal[2])) != 0;
+        if (!first || !second) mask &= static_cast<std::uint8_t>(~(1U << diagonal[0]));
+    }
+    return mask;
+}
+
+int transitionAtlasSlot(std::uint8_t mask) {
+    const std::uint8_t canonical = canonicalTransitionMask(mask);
+    int slot = 0;
+    for (int candidate = 0; candidate < canonical; ++candidate) {
+        if (canonicalTransitionMask(static_cast<std::uint8_t>(candidate)) == candidate) ++slot;
+    }
+    return slot;
+}
+
+std::uint8_t terrainNeighborMask(
+    const std::array<TerrainKind, kMaxPlanetMapSize * kMaxPlanetMapSize>& terrain,
+    int size, int x, int y, TerrainKind neighborKind) {
+    std::uint8_t mask = 0;
+    for (std::size_t direction = 0; direction < kNeighborOffsets.size(); ++direction) {
+        const int nx = x + kNeighborOffsets[direction][0];
+        const int ny = y + kNeighborOffsets[direction][1];
+        if (nx >= 0 && ny >= 0 && nx < size && ny < size &&
+            terrain[static_cast<std::size_t>(ny * kMaxPlanetMapSize + nx)] == neighborKind) {
+            mask |= static_cast<std::uint8_t>(1U << direction);
+        }
+    }
+    return mask;
+}
+
 } // namespace
 
 bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::string& error) {
@@ -32,11 +113,14 @@ bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::strin
 
     std::array<PlanetMapTile, kLegacyMapSize * kLegacyMapSize> legacyTiles{};
     for (PlanetMapTile& tile : legacyTiles) {
+        std::uint16_t legacyBaseImage = 0;
         std::uint8_t passable = 0;
+        std::array<char, sizeof(std::uint16_t)> reservedLegacyTileBytes{};
         std::array<char, 3> padding{};
         if (!readLittleEndian(input, tile.empire) ||
-            !readLittleEndian(input, tile.baseImage) ||
-            !readLittleEndian(input, tile.extendedImage) ||
+            !readLittleEndian(input, legacyBaseImage) ||
+            !input.read(reservedLegacyTileBytes.data(),
+                        static_cast<std::streamsize>(reservedLegacyTileBytes.size())) ||
             !readLittleEndian(input, passable) ||
             !input.read(padding.data(), static_cast<std::streamsize>(padding.size())) ||
             !readLittleEndian(input, tile.shipIndex) ||
@@ -44,6 +128,7 @@ bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::strin
             error = "Planet map is truncated or has an unsupported record layout: " + path.string();
             return false;
         }
+        tile.surfaceTileIndex = legacyBaseImage;
         tile.passable = passable != 0;
     }
 
@@ -63,6 +148,120 @@ bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::strin
     }
     map = loaded;
     error.clear();
+    return true;
+}
+
+bool generatePlanetMap(PlanetMap& map, PlanetType type, std::uint32_t seed, int size) {
+    if (size < 1 || size > kMaxPlanetMapSize) return false;
+    map = PlanetMap{};
+    map.size = size;
+
+    std::array<TerrainKind, kMaxPlanetMapSize * kMaxPlanetMapSize> terrainKinds{};
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            // Low-frequency noise creates continent and island shapes; a smaller
+            // detail octave breaks up the coast without making each tile unrelated.
+            const double broadNoise = valueNoise(seed, x * 0.105, y * 0.105);
+            const double detailNoise = valueNoise(seed ^ 0xA511E9B3U, x * 0.27, y * 0.27);
+            const double elevation = broadNoise * 0.82 + detailNoise * 0.18;
+            TerrainKind kind = TerrainKind::Sand;
+            switch (type) {
+                case PlanetType::Thea:
+                    kind = elevation < 0.39 ? TerrainKind::Water
+                         : elevation < 0.49 ? TerrainKind::Sand
+                                            : TerrainKind::Grass;
+                    break;
+                case PlanetType::Desert:
+                    // This legacy set has one clean sand fill; its other sand
+                    // variants contain water and are reserved for coastlines.
+                    kind = TerrainKind::Sand;
+                    break;
+                case PlanetType::Vulcanic:
+                    kind = elevation < 0.34 ? TerrainKind::Water : TerrainKind::Sand;
+                    break;
+                case PlanetType::Ice:
+                    kind = elevation < 0.42 ? TerrainKind::Water : TerrainKind::Sand;
+                    break;
+            }
+            terrainKinds[static_cast<std::size_t>(y * kMaxPlanetMapSize + x)] = kind;
+        }
+    }
+
+    // Keep distinct water/sand and sand/grass transition cells. A two-cell beach
+    // buffer prevents one tile from needing a three-terrain composite.
+    auto resolvedTerrain = terrainKinds;
+    if (type == PlanetType::Thea) {
+        std::array<bool, kMaxPlanetMapSize * kMaxPlanetMapSize> waterFront{};
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                const std::size_t index = static_cast<std::size_t>(y * kMaxPlanetMapSize + x);
+                if (terrainKinds[index] != TerrainKind::Water &&
+                    terrainNeighborMask(terrainKinds, size, x, y, TerrainKind::Water) != 0) {
+                    waterFront[index] = true;
+                    resolvedTerrain[index] = TerrainKind::Sand;
+                }
+            }
+        }
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                const std::size_t index = static_cast<std::size_t>(y * kMaxPlanetMapSize + x);
+                if (terrainKinds[index] != TerrainKind::Grass) continue;
+                for (const auto& offset : kNeighborOffsets) {
+                    const int nx = x + offset[0];
+                    const int ny = y + offset[1];
+                    if (nx >= 0 && ny >= 0 && nx < size && ny < size &&
+                        waterFront[static_cast<std::size_t>(ny * kMaxPlanetMapSize + nx)]) {
+                        resolvedTerrain[index] = TerrainKind::Sand;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const TerrainKind kind = resolvedTerrain[static_cast<std::size_t>(y * kMaxPlanetMapSize + x)];
+            PlanetMapTile& tile = map.at(x, y);
+            if (kind == TerrainKind::Water) {
+                tile.surfaceTileIndex = 26;
+                tile.passable = false;
+                continue;
+            }
+
+            if (type == PlanetType::Desert) {
+                tile.surfaceTileIndex = 27;
+                continue;
+            }
+
+            const std::uint8_t waterMask = terrainNeighborMask(
+                resolvedTerrain, size, x, y, TerrainKind::Water);
+            if (type != PlanetType::Thea) {
+                tile.surfaceTileIndex = 27;
+                if (waterMask != 0) {
+                    tile.surfaceTileIndex = static_cast<std::uint16_t>(
+                        kWaterSandTransitionBase + transitionAtlasSlot(waterMask));
+                }
+                continue;
+            }
+            if (kind == TerrainKind::Grass) {
+                tile.surfaceTileIndex = 17;
+            } else {
+                tile.surfaceTileIndex = 27;
+                if (waterMask != 0) {
+                    tile.surfaceTileIndex = static_cast<std::uint16_t>(
+                        kWaterSandTransitionBase + transitionAtlasSlot(waterMask));
+                } else {
+                    const std::uint8_t grassMask = terrainNeighborMask(
+                        resolvedTerrain, size, x, y, TerrainKind::Grass);
+                    if (grassMask != 0) {
+                        tile.surfaceTileIndex = static_cast<std::uint16_t>(
+                            kGrassSandTransitionBase + transitionAtlasSlot(grassMask));
+                    }
+                }
+            }
+        }
+    }
     return true;
 }
 

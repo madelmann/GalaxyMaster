@@ -5,13 +5,14 @@
 #include "world/Galaxy.hpp"
 #include "world/PlanetMap.hpp"
 
+#include <unordered_map>
 #include <vector>
 
 namespace gm {
 
 class Game {
 public:
-    bool initialize();
+    bool initialize(ZoomMode zoomMode = ZoomMode::Continuous);
     int run();
     void shutdown();
 
@@ -22,7 +23,7 @@ private:
     Faction player_;
     Ship scout_;
     Camera camera_;
-    PlanetMap planetMap_;
+    std::unordered_map<std::uint32_t, PlanetMap> planetMaps_;
     std::vector<SurfaceBuilding> surfaceBuildings_;
     bool shipSelected_{true};
     bool buildingPlacementMode_{false};

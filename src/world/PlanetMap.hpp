@@ -15,8 +15,7 @@ inline constexpr int kPlanetTileGraphicSize = 64;
 
 struct PlanetMapTile {
     std::int32_t empire{0};
-    std::uint16_t baseImage{0};
-    std::uint16_t extendedImage{0};
+    std::uint16_t surfaceTileIndex{0};
     bool passable{true};
     std::int32_t shipIndex{-1};
     std::int32_t tag{-1};
@@ -35,6 +34,8 @@ struct PlanetMap {
 };
 
 bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::string& error);
+bool generatePlanetMap(PlanetMap& map, PlanetType type, std::uint32_t seed,
+                       int size = kMaxPlanetMapSize);
 bool planetMapTileIsWithinPlanet(const Planet& planet, const PlanetMap& map, int tileX, int tileY);
 bool planetMapCoordinatesAtWorldPosition(const Planet& planet, const PlanetMap& map,
                                          const Vec2& position, int& tileX, int& tileY);

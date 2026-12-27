@@ -16,9 +16,15 @@ inline constexpr std::array<double, 3> kCameraZoomLevels{kZoomLevel3, kZoomLevel
 inline constexpr double kMinCameraZoom = kZoomLevel3;
 inline constexpr double kMaxCameraZoom = kZoomLevel1;
 
+enum class ZoomMode {
+    Continuous,
+    Stepped,
+};
+
 struct Camera {
     Vec2 center{0.0, 0.0};
     double zoom{kMinCameraZoom};
+    ZoomMode zoomMode{ZoomMode::Continuous};
     int targetZoomLevel{0}; // Levels are ordered farthest to closest in kCameraZoomLevels.
     double zoomTransitionStart{kMinCameraZoom};
     double zoomTransitionTarget{kMinCameraZoom};

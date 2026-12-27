@@ -57,9 +57,18 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Types can differ in environmental properties and available resources.
 - Size is independent of type; planets of the same type need not be the same size.
 
+### Prototype surface terrain types and transitions
+**Decided for the first draft:**
+- Every ground feature is represented by a terrain tile. Vegetation is not a separate surface overlay; scrub and oasis ground, if present, are terrain types.
+- Thea uses grass, sand/beach, and water. Allowed adjacent pairs are grass–sand and sand–water; grass and water do not touch directly.
+- Desert uses dunes, scrub, and rock. Allowed adjacent pairs are dunes–scrub and dunes–rock; scrub and rock do not touch directly.
+- Vulcanic uses basalt, ash, and lava. Allowed adjacent pairs are basalt–ash and basalt–lava; ash and lava do not touch directly. The first draft may reuse Desert artwork as a visual placeholder; bespoke Vulcanic art is deferred.
+- Ice uses snow, bare ice, and frozen water. Allowed adjacent pairs are snow–bare ice and bare ice–frozen water; snow and frozen water do not touch directly.
+- Each allowed terrain pair has its own complete-tile transition set. Missing artwork may use a temporary existing tile as a placeholder. Terrain graphics are baked into atlas tiles and rendered in the same single tile pass; runtime does not layer coast or vegetation graphics over terrain.
+
 **Proposed:** Planet types are data/configuration where practical, describing visuals, environmental properties, terrain distribution, and possible resources.
 
-**Open:** Final type catalogue; terrain effects on movement/building/combat; relation between size and map dimensions.
+**Open:** Terrain effects on movement/building/combat; relation between planet size and map dimensions.
 
 ## 5. Species and factions
 **Decided:**
