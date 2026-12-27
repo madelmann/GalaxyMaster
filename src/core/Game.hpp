@@ -7,6 +7,7 @@
 #include "world/Placement.hpp"
 #include "ui/BottomPanel.hpp"
 #include "core/GameContext.hpp"
+#include "input/GameCommand.hpp"
 
 #include <unordered_map>
 #include <vector>
@@ -37,6 +38,18 @@ private:
 
     void discoverPlanets();
     bool placeCommandCenter(std::uint32_t planetId);
+    void executeCommand(const QuitGame&);
+    void executeCommand(const ResetCamera&);
+    void executeCommand(const ToggleColonization&);
+    void executeCommand(const ToggleBuildingPlacement&);
+    void executeCommand(const PanCamera&);
+    void executeCommand(const ZoomCameraContinuous&);
+    void executeCommand(const ZoomCameraStepped&);
+    void executeCommand(const UpdateCameraZoom&);
+    void executeCommand(const SelectShip&);
+    void executeCommand(const MoveShip&);
+    void executeCommand(const PlaceBuilding&);
+    void executeCommand(const ColonizePlanet&);
 };
 
 } // namespace gm

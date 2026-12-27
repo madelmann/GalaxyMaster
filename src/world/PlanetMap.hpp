@@ -42,6 +42,7 @@ bool planetMapCoordinatesAtWorldPosition(const Planet& planet, const PlanetMap& 
 bool planetMapTileAtWorldPosition(const Planet& planet, const PlanetMap& map, const Vec2& position,
                                   int& tileX, int& tileY);
 Vec2 planetMapTileCenter(const Planet& planet, const PlanetMap& map, int tileX, int tileY);
+int planetMapSizeForRadius(double radius);
 bool canPlaceSurfaceBuilding(const Planet& planet, const PlanetMap& map,
                              const SurfaceBuilding& building,
                              const std::vector<SurfaceBuilding>& existingBuildings);

@@ -32,7 +32,7 @@ Conceptual responsibilities (not a mandate for one class/module each):
 ## 4. Unified galaxy and planet rendering
 **Decided:** Galaxy overview and planetary surface are part of one continuous 2D world, rendered by one scene and viewed through one camera. There is no separate planet screen or planet camera.
 
-Planets are compact, round bodies in galaxy world coordinates. At close zoom each generated planet has a pixelated circular arrangement of terrain tiles. Its 32×32 prototype map is generated deterministically from the galaxy seed, planet ID, and biome. Each of the four biomes has its own prepared image, converted to a color-key BMP for SDL_LoadBMP. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; biome images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
+Planets are compact, round bodies in galaxy world coordinates. At close zoom each generated planet has a pixelated circular arrangement of terrain tiles. Generated prototype maps scale with planet radius, using a 32×32 homeworld as the reference; smaller planets therefore have fewer surface cells. Maps remain deterministic from the galaxy seed, planet ID, and biome. Each of the four biomes has its own prepared image, converted to a color-key BMP for SDL_LoadBMP. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; biome images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
 
 Planet surface tile data does not define the planet's world size. The tile grid is fitted inside the planet's circular footprint; tile artwork pixels, world geometry, collision geometry, and navigation resolution remain separate.
 
@@ -40,7 +40,7 @@ Planet surface tile data does not define the planet's world size. The tile grid 
 **Decided direction:**
 - Reuse suitable graphics from `Data/` as source art where practical.
 - Legacy terrain artwork and map data are reusable inputs, not requirements for the new world scale or shape.
-- Planet surface grids support square sizes from 1×1 to 32×32. Generated prototype maps currently use 32×32, independently of their sprite dimensions. The legacy 48×48 loader remains available for importing old data.
+- Planet surface grids support square sizes from 1×1 to 32×32. Generated prototype maps scale with planet radius instead of using 32×32 for every planet. The legacy 48×48 loader remains available for importing old data.
 - Implement new C++ world/map structures; do not couple them to Delphi records or globals.
 - Tile artwork dimensions, logical world dimensions, collision geometry, and navigation resolution are separate concepts.
 

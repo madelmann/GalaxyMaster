@@ -11,6 +11,20 @@ struct QuitGame {};
 struct ResetCamera {};
 struct ToggleColonization {};
 struct ToggleBuildingPlacement {};
+struct PanCamera {
+    Vec2 delta;
+};
+struct ZoomCameraContinuous {
+    Vec2 anchor;
+    double factor;
+};
+struct ZoomCameraStepped {
+    Vec2 anchor;
+    int direction;
+};
+struct UpdateCameraZoom {
+    double deltaSeconds;
+};
 struct SelectShip {
     Vec2 worldPosition;
 };
@@ -29,6 +43,10 @@ using GameCommand = std::variant<
     ResetCamera,
     ToggleColonization,
     ToggleBuildingPlacement,
+    PanCamera,
+    ZoomCameraContinuous,
+    ZoomCameraStepped,
+    UpdateCameraZoom,
     SelectShip,
     MoveShip,
     PlaceBuilding,

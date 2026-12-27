@@ -11,7 +11,12 @@ namespace {
 
 constexpr double kShipMinPlanetDiameter = 480.0;
 constexpr double kBuildingFadeStartDiameter = 360.0;
-constexpr double kSurfaceTransitionStartZoom = 360.0 / kHomeworldDiameterWorldUnits;
+constexpr double kBuildingFadeStartZoom =
+    kBuildingFadeStartDiameter / kHomeworldDiameterWorldUnits;
+constexpr double kBuildingFullZoom =
+    kShipMinPlanetDiameter / kHomeworldDiameterWorldUnits;
+constexpr double kSurfaceTransitionStartZoom =
+    kBuildingFadeStartDiameter / kHomeworldDiameterWorldUnits;
 constexpr int kPlanetSurfaceAtlasGridSize = 12;
 
 } // namespace
@@ -323,10 +328,10 @@ void Renderer::drawPlacementPreview(
     const GameContext& context,
     const Planet* homeworldPlanet) {
     if (!context.placementPreview) return;
-    const BuildingPlacementPreview& placementPreview = *context.placementPreview;
-    const Planet* previewPlanet = placementPreview.planetId == 0
-                                      ? homeworldPlanet
-                                      : context.galaxy.findPlanet(placementPreview.planetId);
+    const PlacementPreview& placementPreview = *context.placementPreview;
+    const Planet* previewPlanet = placementPreview.planetId
+                                      ? context.galaxy.findPlanet(*placementPreview.planetId)
+                                      : homeworldPlanet;
     if (!previewPlanet) return;
     const auto previewMapIt = context.planetMaps.find(previewPlanet->id);
     if (previewMapIt == context.planetMaps.end()) return;
@@ -372,12 +377,10 @@ void Renderer::drawBuildings(const GameContext& context) {
         const PlanetMap& planetMap = mapIt->second;
         if (planetMap.size < 1 || planetMap.size > kMaxPlanetMapSize) continue;
 
-        const double planetScreenDiameter =
-            planet.radius * 2.0 * context.camera.zoom;
-        if (planetScreenDiameter <= kBuildingFadeStartDiameter) continue;
+        if (context.camera.zoom <= kBuildingFadeStartZoom) continue;
         const float buildingOpacity = static_cast<float>(std::clamp(
-            (planetScreenDiameter - kBuildingFadeStartDiameter) /
-                (kShipMinPlanetDiameter - kBuildingFadeStartDiameter),
+            (context.camera.zoom - kBuildingFadeStartZoom) /
+                (kBuildingFullZoom - kBuildingFadeStartZoom),
             0.0, 1.0));
         const float buildingScreenSize = static_cast<float>(
             (planet.radius * 2.0 / planetMap.size) * context.camera.zoom);
@@ -401,8 +404,9 @@ void Renderer::drawBuildings(const GameContext& context) {
         }
         if (context.placementPreview &&
             context.placementPreview->canPlace &&
-            ((context.placementPreview->planetId == 0 && planet.isHomeworld) ||
-             context.placementPreview->planetId == planet.id)) {
+            ((!context.placementPreview->planetId && planet.isHomeworld) ||
+             (context.placementPreview->planetId &&
+              *context.placementPreview->planetId == planet.id))) {
             const SurfaceBuilding& previewBuilding =
                 context.placementPreview->building;
             const Vec2 screen = context.camera.worldToScreen(

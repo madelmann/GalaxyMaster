@@ -2,6 +2,7 @@
 
 #include "render/Camera.hpp"
 #include "ui/BottomPanel.hpp"
+#include "ui/PlacementPreview.hpp"
 #include "world/Galaxy.hpp"
 #include "world/PlanetMap.hpp"
 
@@ -19,7 +20,7 @@ struct GameContext {
     const Camera& camera;
     const BottomPanel& bottomPanel;
     const InterfaceState& interface;
-    const BuildingPlacementPreview* placementPreview;
+    const PlacementPreview* placementPreview;
 };
 
 } // namespace gm

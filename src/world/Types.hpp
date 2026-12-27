@@ -54,12 +54,6 @@ struct SurfaceBuilding {
                                       {-1, 1},  {0, 1},  {1, 1}};
 };
 
-struct BuildingPlacementPreview {
-    SurfaceBuilding building;
-    bool canPlace{false};
-    std::uint32_t planetId{0};
-};
-
 struct Species {
     std::string name;
     PlanetType homeworldType{PlanetType::Thea};

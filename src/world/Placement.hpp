@@ -2,6 +2,7 @@
 
 #include "world/Types.hpp"
 #include "world/PlanetMap.hpp"
+#include "ui/PlacementPreview.hpp"
 
 #include <optional>
 #include <vector>
@@ -21,7 +22,7 @@ public:
         const PlanetMap& map,
         const std::vector<SurfaceBuilding>& existingBuildings) const;
 
-    std::optional<BuildingPlacementPreview> previewSurfaceBuilding(
+    std::optional<PlacementPreview> previewSurfaceBuilding(
         const Planet& planet,
         const PlanetMap& map,
         const Vec2& worldPosition,

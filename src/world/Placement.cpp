@@ -23,7 +23,7 @@ std::optional<SurfaceBuilding> PlacementService::findCommandCenter(
     return candidate;
 }
 
-std::optional<BuildingPlacementPreview> PlacementService::previewSurfaceBuilding(
+std::optional<PlacementPreview> PlacementService::previewSurfaceBuilding(
     const Planet& planet,
     const PlanetMap& map,
     const Vec2& worldPosition,
@@ -37,10 +37,10 @@ std::optional<BuildingPlacementPreview> PlacementService::previewSurfaceBuilding
     }
     candidate.tileX = tileX;
     candidate.tileY = tileY;
-    return BuildingPlacementPreview{
+    return PlacementPreview{
         candidate,
         gm::canPlaceSurfaceBuilding(planet, map, candidate, existingBuildings),
-        0};
+        std::nullopt};
 }
 
 } // namespace gm

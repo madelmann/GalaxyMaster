@@ -103,6 +103,15 @@ std::uint8_t terrainNeighborMask(
 
 } // namespace
 
+int planetMapSizeForRadius(double radius) {
+    if (radius <= 0.0) return 1;
+    constexpr double kReferencePlanetRadius = 29.0;
+    const double scaledSize =
+        kMaxPlanetMapSize * radius / kReferencePlanetRadius;
+    return std::clamp(static_cast<int>(std::lround(scaledSize)),
+                      1, kMaxPlanetMapSize);
+}
+
 bool loadPlanetMap(const std::filesystem::path& path, PlanetMap& map, std::string& error) {
     constexpr int kLegacyMapSize = 48;
     std::ifstream input(path, std::ios::binary);
