@@ -32,7 +32,7 @@ Conceptual responsibilities (not a mandate for one class/module each):
 ## 4. Unified galaxy and planet rendering
 **Decided:** Galaxy overview and planetary surface are part of one continuous 2D world, rendered by one scene and viewed through one camera. There is no separate planet screen or planet camera.
 
-Planets are compact, round bodies in galaxy world coordinates. At close zoom their surface appears as a pixelated circular arrangement of terrain tiles. A middle zoom uses type-specific planet art, and the farthest zoom uses one compact demo planet image converted to BMP with a transparency color key. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; planet images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
+Planets are compact, round bodies in galaxy world coordinates. At close zoom the homeworld surface appears as a pixelated circular arrangement of terrain tiles. Each of the four biomes has its own prepared image, converted to a color-key BMP for SDL_LoadBMP. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; biome images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
 
 Planet surface tile data does not define the planet's world size. The tile grid is fitted inside the planet's circular footprint; tile artwork pixels, world geometry, collision geometry, and navigation resolution remain separate.
 
@@ -84,10 +84,12 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - The user has successfully run it under Ubuntu.
 - Galaxy and surface rendering share one camera and renderer.
 - The homeworld uses an imported legacy map clipped to a round body at close zoom.
-- Other planets use one type-matched image; only the homeworld currently has tile surface data.
+- Planet images and types map one-to-one across Thea, Desert, Vulcanic and Ice; only the homeworld currently has tile surface data.
+- Galaxy setup uses an editable count per biome, deterministic seed, random positions, random sizes/resources, and overlap spacing. The current preview reveals every generated planet at startup.
 - The `Kommandozentrale.bmp` test building can be placed on passable, unoccupied homeworld cells with B mode and left-click. Its 192×192 px sprite matches a 3×3 visual size at the 64 px close-zoom tile scale. Footprints are explicit relative tile offsets, independent of visual size; this test building currently reserves all nine cells. The placement preview colors its footprint green when valid and red when blocked, off-planet, or too zoomed out. There is no economy behavior yet.
-- The homeworld crossfades between the Dune image and surface tiles from Level 3 to Level 2: 180 to 768 screen pixels in diameter. Tiles are fully visible at Level 2 (about zoom 13.24); zooming back out reveals the image in reverse. Ships are shown only while the homeworld is at least 480 pixels wide, within this crossfade. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
+- The Thea homeworld image crossfades into surface tiles from Level 3 to Level 2: 180 to 768 screen pixels in diameter. Tiles are fully visible at Level 2 (about zoom 13.24); zooming back out reveals the image in reverse. Ships are shown only while the homeworld is at least 480 pixels wide, within this crossfade. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
 - Camera zoom has three preset levels: 35.31 (64 px per cell at 32×32, full detail), about 13.24 (24 px per cell, a temporary test setting), and 3.10 (the existing far-view framing). Wheel input moves between adjacent levels with a one-second eased transition, anchored at the cursor. Further wheel input is ignored until the zoom has covered 75% of its distance to the target level. Across the Level 3–Level 2 image-to-tile crossfade, tile layer alpha is compensated for layer count so opaque tile coverage and planet image contribution are 50/50 at the midpoint.
+- The prototype setup currently generates 8 additional planets per biome plus the fixed Thea homeworld (33 total), using a fixed seed and ±600 by ±350 world bounds. All are initially revealed for this view milestone; normal sensor-based discovery can return later.
 
 **Suggested next milestone:**
 1. Tune the zoom-based detail thresholds and surface framing.

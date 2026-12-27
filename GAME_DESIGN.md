@@ -42,6 +42,8 @@ The project deliberately starts with a low complexity target. The first objectiv
 - A planet is discovered automatically when it enters the sensor/sight range of one of that player's ships.
 - Discovery is player-specific; one player's discoveries are not automatically shared with another.
 
+**Prototype exception:** The current galaxy-view milestone reveals all generated planets at startup so biome distribution and placement can be reviewed. Re-enable sensor-based visibility for the playable exploration loop.
+
 **Proposed:** Discovered planets remain visible on that player's galaxy map. Planet details might be revealed progressively.
 
 **Open:** Whether discovery reveals only a marker or also type/resources; whether old discoveries remain permanently known; what else sensors reveal.
@@ -51,7 +53,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 ### Planet types and sizes
 **Decided:**
 - Planets have different types and different sizes.
-- Examples include Earth-like, Dune-like desert, and volcanic/lava worlds.
+- Initial biomes are Thea (Earth-like), Desert (Dune-like), Vulcanic, and Ice.
 - Types can differ in environmental properties and available resources.
 - Size is independent of type; planets of the same type need not be the same size.
 

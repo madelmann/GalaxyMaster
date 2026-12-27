@@ -9,8 +9,7 @@
 namespace gm {
 namespace {
 
-constexpr double kFarPlanetImageMaxDiameter = kZoomLevel3 * kHomeworldDiameterWorldUnits;
-constexpr double kSurfaceTransitionStartDiameter = kFarPlanetImageMaxDiameter;
+constexpr double kSurfaceTransitionStartDiameter = kZoomLevel3 * kHomeworldDiameterWorldUnits;
 constexpr double kSurfaceTransitionEndDiameter = kZoomLevel2 * kHomeworldDiameterWorldUnits;
 constexpr double kShipMinPlanetDiameter = 480.0;
 constexpr double kBuildingFadeStartDiameter = 360.0;
@@ -62,30 +61,18 @@ bool Renderer::loadPlanetTiles() {
 }
 
 bool Renderer::loadPlanetImages() {
-    struct PlanetImageAsset {
-        const char* filename;
-        Uint8 keyRed;
-        Uint8 keyGreen;
-        Uint8 keyBlue;
-    };
-    constexpr std::array<PlanetImageAsset, 5> assets{{
-        {"Earth.bmp", 0, 0, 0},
-        {"Mars.bmp", 0, 0, 0},
-        {"Planet_red3.bmp", 0, 255, 0},
-        {"Uranus.bmp", 0, 0, 0},
-        {"Saturn.bmp", 0, 0, 0},
-    }};
+    constexpr std::array<std::string_view, 4> filenames{
+        "thea.bmp", "desert.bmp", "vulcan.bmp", "ice.bmp"};
 
-    for (std::size_t index = 0; index < assets.size(); ++index) {
-        const std::string assetPath = std::string("data/Images/Planets/") + assets[index].filename;
+    for (std::size_t index = 0; index < filenames.size(); ++index) {
+        const std::string assetPath = "data/Planets/" + std::string(filenames[index]);
         SDL_Surface* surface = SDL_LoadBMP(assetPath.c_str());
         if (!surface) {
             SDL_Log("Could not load planet image %s: %s", assetPath.c_str(), SDL_GetError());
             return false;
         }
         planetImageAspect_[index] = static_cast<float>(surface->w) / static_cast<float>(surface->h);
-        const Uint32 transparent = SDL_MapSurfaceRGB(surface, assets[index].keyRed,
-                                                      assets[index].keyGreen, assets[index].keyBlue);
+        const Uint32 transparent = SDL_MapSurfaceRGB(surface, 255, 0, 255);
         SDL_SetSurfaceColorKey(surface, true, transparent);
         planetImages_[index] = SDL_CreateTextureFromSurface(renderer_, surface);
         SDL_DestroySurface(surface);
@@ -95,21 +82,6 @@ bool Renderer::loadPlanetImages() {
         }
         SDL_SetTextureScaleMode(planetImages_[index], SDL_SCALEMODE_NEAREST);
     }
-
-    SDL_Surface* farSurface = SDL_LoadBMP("data/Planets/dune_far.bmp");
-    if (!farSurface) {
-        SDL_Log("Could not load far-zoom planet image data/Planets/dune_far.bmp: %s", SDL_GetError());
-        return false;
-    }
-    const Uint32 farTransparency = SDL_MapSurfaceRGB(farSurface, 255, 0, 255);
-    SDL_SetSurfaceColorKey(farSurface, true, farTransparency);
-    farPlanetImage_ = SDL_CreateTextureFromSurface(renderer_, farSurface);
-    SDL_DestroySurface(farSurface);
-    if (!farPlanetImage_) {
-        SDL_Log("Could not create texture for data/Planets/dune_far.bmp: %s", SDL_GetError());
-        return false;
-    }
-    SDL_SetTextureScaleMode(farPlanetImage_, SDL_SCALEMODE_NEAREST);
     return true;
 }
 
@@ -217,10 +189,8 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
             homeworldPlanet = &planet;
         }
         const std::size_t imageIndex = static_cast<std::size_t>(planet.type);
-        const bool isHomeworldTransition = planet.isHomeworld && diameter <= kSurfaceTransitionEndDiameter;
-        const bool useFarImage = diameter <= kFarPlanetImageMaxDiameter || isHomeworldTransition;
-        SDL_Texture* planetImage = useFarImage ? farPlanetImage_ : planetImages_[imageIndex];
-        const double imageAspect = useFarImage ? 1.0 : planetImageAspect_[imageIndex];
+        SDL_Texture* planetImage = planetImages_[imageIndex];
+        const double imageAspect = planetImageAspect_[imageIndex];
         const float radius = static_cast<float>(diameter * 0.5);
         const float imageHalfWidth = static_cast<float>(std::max(diameter * imageAspect, 8.0) * 0.5);
         const float imageHalfHeight = static_cast<float>(std::max(diameter, 8.0) * 0.5);
@@ -354,8 +324,6 @@ void Renderer::shutdown() {
         if (image) SDL_DestroyTexture(image);
         image = nullptr;
     }
-    if (farPlanetImage_) SDL_DestroyTexture(farPlanetImage_);
-    farPlanetImage_ = nullptr;
     if (commandCenterImage_) SDL_DestroyTexture(commandCenterImage_);
     commandCenterImage_ = nullptr;
     if (renderer_) SDL_DestroyRenderer(renderer_);

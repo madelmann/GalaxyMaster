@@ -21,9 +21,8 @@ public:
 private:
     SDL_Renderer* renderer_{nullptr};
     std::array<SDL_Texture*, 42> planetTiles_{};
-    std::array<SDL_Texture*, 5> planetImages_{};
-    std::array<float, 5> planetImageAspect_{};
-    SDL_Texture* farPlanetImage_{nullptr};
+    std::array<SDL_Texture*, 4> planetImages_{};
+    std::array<float, 4> planetImageAspect_{};
     SDL_Texture* commandCenterImage_{nullptr};
     void drawCircle(float x, float y, float radius);
     void drawLine(const Vec2& a, const Vec2& b);

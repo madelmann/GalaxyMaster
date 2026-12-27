@@ -5,44 +5,77 @@
 #include <random>
 
 namespace gm {
+static_assert(static_cast<std::size_t>(PlanetType::Ice) + 1 == kPlanetBiomeCount);
 
-void Galaxy::generate(std::uint32_t seed, std::size_t planetCount) {
+bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) {
     planets_.clear();
-    std::mt19937 rng(seed);
-    std::uniform_real_distribution<double> xDist(-2600.0, 2600.0);
-    std::uniform_real_distribution<double> yDist(-1800.0, 1800.0);
-    std::uniform_real_distribution<double> radiusDist(13.0, 34.0);
-    std::uniform_int_distribution<int> typeDist(0, 4);
+    if (config.halfWidth <= 0.0 || config.halfHeight <= 0.0 ||
+        config.minimumRadius <= 0.0 || config.maximumRadius < config.minimumRadius ||
+        config.homeworldExclusionRadius < 0.0 || config.minimumPlanetGap < 0.0) {
+        error = "Invalid galaxy generation settings.";
+        return false;
+    }
+
+    std::mt19937 rng(config.seed);
+    std::uniform_real_distribution<double> xDist(-config.halfWidth, config.halfWidth);
+    std::uniform_real_distribution<double> yDist(-config.halfHeight, config.halfHeight);
+    std::uniform_real_distribution<double> radiusDist(config.minimumRadius, config.maximumRadius);
     std::uniform_int_distribution<int> resourceDist(10, 100);
 
-    planets_.reserve(planetCount);
-    for (std::size_t i = 0; i < planetCount; ++i) {
-        Planet planet;
-        planet.id = static_cast<std::uint32_t>(i + 1);
-        planet.position = {xDist(rng), yDist(rng)};
-        planet.radius = radiusDist(rng);
-        planet.type = static_cast<PlanetType>(typeDist(rng));
-        planet.resources = {resourceDist(rng), resourceDist(rng), resourceDist(rng)};
-        planets_.push_back(planet);
-    }
+    std::size_t requestedPlanetCount = 1;
+    for (std::size_t count : config.additionalPlanetsByBiome) requestedPlanetCount += count;
+    planets_.reserve(requestedPlanetCount);
 
-    // Place the player's homeworld at the origin and make its type match the starting species.
-    if (!planets_.empty()) {
-        planets_[0].position = {0.0, 0.0};
-        planets_[0].type = PlanetType::Terran;
-        planets_[0].radius = 29.0;
-        planets_[0].isHomeworld = true;
-        planets_[0].resources = {75, 65, 30};
-    }
+    Planet homeworld;
+    homeworld.id = 1;
+    homeworld.position = {0.0, 0.0};
+    homeworld.type = PlanetType::Thea;
+    homeworld.radius = 29.0;
+    homeworld.isHomeworld = true;
+    homeworld.resources = {75, 65, 30};
+    planets_.push_back(homeworld);
 
-    // Keep generated planets from spawning almost on top of the homeworld.
-    for (std::size_t i = 1; i < planets_.size(); ++i) {
-        auto& p = planets_[i];
-        if (std::hypot(p.position.x, p.position.y) < 420.0) {
-            const double angle = std::atan2(p.position.y, p.position.x);
-            p.position = {std::cos(angle) * 520.0, std::sin(angle) * 520.0};
+    std::vector<PlanetType> additionalTypes;
+    additionalTypes.reserve(requestedPlanetCount - 1);
+    for (std::size_t biomeIndex = 0; biomeIndex < config.additionalPlanetsByBiome.size(); ++biomeIndex) {
+        const PlanetType type = static_cast<PlanetType>(biomeIndex);
+        additionalTypes.insert(additionalTypes.end(), config.additionalPlanetsByBiome[biomeIndex], type);
+    }
+    std::shuffle(additionalTypes.begin(), additionalTypes.end(), rng);
+
+    constexpr int kMaxPlacementAttempts = 10000;
+    for (PlanetType type : additionalTypes) {
+        bool placed = false;
+        for (int attempt = 0; attempt < kMaxPlacementAttempts && !placed; ++attempt) {
+            Planet planet;
+            planet.id = static_cast<std::uint32_t>(planets_.size() + 1);
+            planet.position = {xDist(rng), yDist(rng)};
+            planet.radius = radiusDist(rng);
+            planet.type = type;
+            planet.resources = {resourceDist(rng), resourceDist(rng), resourceDist(rng)};
+
+            if (std::hypot(planet.position.x, planet.position.y) < config.homeworldExclusionRadius) {
+                continue;
+            }
+            const bool overlaps = std::any_of(planets_.begin(), planets_.end(), [&](const Planet& other) {
+                const double requiredDistance = planet.radius + other.radius + config.minimumPlanetGap;
+                return std::hypot(planet.position.x - other.position.x,
+                                  planet.position.y - other.position.y) < requiredDistance;
+            });
+            if (overlaps) continue;
+
+            planets_.push_back(planet);
+            placed = true;
+        }
+        if (!placed) {
+            error = "Could not place all planets with the requested spacing. Reduce biome counts or spacing.";
+            planets_.clear();
+            return false;
         }
     }
+
+    error.clear();
+    return true;
 }
 
 Planet* Galaxy::findPlanet(std::uint32_t id) {

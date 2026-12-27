@@ -17,11 +17,10 @@ struct Vec2 {
 };
 
 enum class PlanetType : std::uint8_t {
-    Terran,
+    Thea,
     Desert,
-    Volcanic,
-    Ice,
-    GasGiant
+    Vulcanic,
+    Ice
 };
 
 struct ResourceProfile {
@@ -33,7 +32,7 @@ struct ResourceProfile {
 struct Planet {
     std::uint32_t id{0};
     Vec2 position{};
-    PlanetType type{PlanetType::Terran};
+    PlanetType type{PlanetType::Thea};
     double radius{20.0};
     ResourceProfile resources{};
     bool isHomeworld{false};
@@ -61,7 +60,7 @@ struct BuildingPlacementPreview {
 
 struct Species {
     std::string name;
-    PlanetType homeworldType{PlanetType::Terran};
+    PlanetType homeworldType{PlanetType::Thea};
 };
 
 struct Ship {
@@ -85,11 +84,10 @@ struct Faction {
 
 inline const char* planetTypeName(PlanetType type) {
     switch (type) {
-        case PlanetType::Terran: return "Terran";
+        case PlanetType::Thea: return "Thea";
         case PlanetType::Desert: return "Desert";
-        case PlanetType::Volcanic: return "Volcanic";
+        case PlanetType::Vulcanic: return "Vulcanic";
         case PlanetType::Ice: return "Ice";
-        case PlanetType::GasGiant: return "Gas giant";
     }
     return "Unknown";
 }

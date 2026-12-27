@@ -27,13 +27,26 @@ bool Game::initialize() {
         SDL_Log("%s", mapError.c_str());
         return false;
     }
-    galaxy_.generate(20261227U, 90);
+    GalaxyGenerationConfig galaxySetup;
+    galaxySetup.seed = 20261227U;
+    galaxySetup.additionalPlanetsByBiome = {8, 8, 8, 8};
+    galaxySetup.halfWidth = 600.0;
+    galaxySetup.halfHeight = 350.0;
+    galaxySetup.homeworldExclusionRadius = 0.0;
+    std::string galaxyError;
+    if (!galaxy_.generate(galaxySetup, galaxyError)) {
+        SDL_Log("%s", galaxyError.c_str());
+        return false;
+    }
 
     player_.id = 1;
-    player_.name = "Terran Union";
-    player_.species = {"Terran", PlanetType::Terran};
+    player_.name = "Thea Union";
+    player_.species = {"Thea", PlanetType::Thea};
     player_.homeworldId = 1;
-    player_.discoveredPlanetIds.push_back(player_.homeworldId);
+    // This prototype milestone exposes the full generated galaxy overview.
+    for (const Planet& planet : galaxy_.planets()) {
+        player_.discoveredPlanetIds.push_back(planet.id);
+    }
 
     scout_.id = 1;
     scout_.name = "Scout 01";
