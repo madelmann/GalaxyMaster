@@ -1,6 +1,9 @@
 #include "render/Renderer.hpp"
 
 #include <cmath>
+#include <array>
+#include <string>
+#include <string_view>
 #include <unordered_set>
 
 namespace gm {
@@ -12,6 +15,40 @@ bool Renderer::initialize(SDL_Window* window) {
         return false;
     }
     SDL_SetRenderVSync(renderer_, 1);
+    return loadPlanetTiles();
+}
+
+bool Renderer::loadPlanetTiles() {
+    constexpr std::array<std::string_view, 42> filenames{
+        "00_Terrain.bmp", "01_Diag_Gras_1.bmp", "02_Diag_Gras_2.bmp", "03_Diag_Gras_3.bmp",
+        "04_Diag_Gras_4.bmp", "05_Diag_Gras_5.bmp", "06_Diag_Gras_6.bmp", "07_Diag_Gras_7.bmp",
+        "08_Diag_Gras_8.bmp", "09_Plain_Gras_1.bmp", "10_Plain_Gras_2.bmp", "11_Plain_Gras_3.bmp",
+        "12_Plain_Gras_4.bmp", "13_Plain_Gras_5.bmp", "14_Plain_Gras_6.bmp", "15_Plain_Gras_7.bmp",
+        "16_Plain_Gras_8.bmp", "17_Gras.bmp", "18_Plain_Gras_9.bmp", "19_Plain_Gras_10.bmp",
+        "20_Plain_Gras_11.bmp", "21_Plain_Gras_12.bmp", "22_Plain_Gras_13.bmp", "23_Plain_Gras_14.bmp",
+        "24_Plain_Gras_15.bmp", "25_Plain_Gras_16.bmp", "26_Wasser.bmp", "27_Sand.bmp",
+        "28_Sand_1.bmp", "29_Sand_2.bmp", "30_Sand_3.bmp", "31_Sand_4.bmp", "32_Sand_5.bmp",
+        "33_Sand_6.bmp", "34_Sand_7.bmp", "35_Sand_8.bmp", "36_test.bmp", "37_test2.bmp",
+        "38_test3.bmp", "39_itest.bmp", "40_itest2.bmp", "41_itest3.bmp"};
+    for (std::size_t index = 0; index < planetTiles_.size(); ++index) {
+        const std::string assetPath = "data/Images/Surfaces/LegacyEarthTiles/" + std::string(filenames[index]);
+        SDL_Surface* surface = SDL_LoadBMP(assetPath.c_str());
+        if (!surface) {
+            SDL_Log("Could not load planet tile %s: %s", assetPath.c_str(), SDL_GetError());
+            return false;
+        }
+        const Uint32 transparent = SDL_MapSurfaceRGB(surface, 255, 0, 255);
+        SDL_SetSurfaceColorKey(surface, true, transparent);
+        planetTiles_[index] = SDL_CreateTextureFromSurface(renderer_, surface);
+        SDL_DestroySurface(surface);
+        if (!planetTiles_[index]) {
+            SDL_Log("Could not create texture for %s: %s", assetPath.c_str(), SDL_GetError());
+            return false;
+        }
+        // These legacy tiles use a magenta color key; linear filtering blends that key
+        // back into visible pixels around transparent edges at fractional zoom levels.
+        SDL_SetTextureScaleMode(planetTiles_[index], SDL_SCALEMODE_NEAREST);
+    }
     return true;
 }
 
@@ -34,7 +71,7 @@ void Renderer::drawLine(const Vec2& a, const Vec2& b) {
                    static_cast<float>(b.x), static_cast<float>(b.y));
 }
 
-void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& scout, const Camera& camera) {
+void Renderer::drawGalaxy(const Galaxy& galaxy, const Faction& faction, const Ship& scout, const Camera& camera) {
     SDL_SetRenderDrawColor(renderer_, 5, 8, 20, 255);
     SDL_RenderClear(renderer_);
 
@@ -95,7 +132,36 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
     SDL_RenderPresent(renderer_);
 }
 
+void Renderer::drawPlanet(const PlanetMap& map, const Camera& camera) {
+    SDL_SetRenderDrawColor(renderer_, 13, 19, 20, 255);
+    SDL_RenderClear(renderer_);
+
+    for (int y = 0; y < kPlanetMapSize; ++y) {
+        for (int x = 0; x < kPlanetMapSize; ++x) {
+            const PlanetMapTile& tile = map.at(x, y);
+            const Vec2 screen = camera.worldToScreen({static_cast<double>(x * kPlanetTilePixels),
+                                                       static_cast<double>(y * kPlanetTilePixels)});
+            const float size = static_cast<float>(kPlanetTilePixels * camera.zoom);
+            if (screen.x > camera.screenWidth || screen.y > camera.screenHeight ||
+                screen.x + size < 0.0F || screen.y + size < 0.0F) continue;
+            const SDL_FRect destination{static_cast<float>(screen.x), static_cast<float>(screen.y), size, size};
+            SDL_RenderTexture(renderer_, planetTiles_[0], nullptr, &destination);
+            if (tile.baseImage > 0 && tile.baseImage < planetTiles_.size()) {
+                SDL_RenderTexture(renderer_, planetTiles_[tile.baseImage], nullptr, &destination);
+            }
+            if (tile.extendedImage > 0 && tile.extendedImage < planetTiles_.size()) {
+                SDL_RenderTexture(renderer_, planetTiles_[tile.extendedImage], nullptr, &destination);
+            }
+        }
+    }
+    SDL_RenderPresent(renderer_);
+}
+
 void Renderer::shutdown() {
+    for (SDL_Texture*& texture : planetTiles_) {
+        if (texture) SDL_DestroyTexture(texture);
+        texture = nullptr;
+    }
     if (renderer_) SDL_DestroyRenderer(renderer_);
     renderer_ = nullptr;
 }

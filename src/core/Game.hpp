@@ -3,6 +3,7 @@
 #include "input/Input.hpp"
 #include "render/Renderer.hpp"
 #include "world/Galaxy.hpp"
+#include "world/PlanetMap.hpp"
 
 namespace gm {
 
@@ -19,7 +20,10 @@ private:
     Faction player_;
     Ship scout_;
     Camera camera_;
+    Camera planetCamera_;
+    PlanetMap planetMap_;
     bool shipSelected_{true};
+    bool planetView_{false};
     bool running_{false};
 
     void discoverPlanets();

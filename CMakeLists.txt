@@ -20,6 +20,7 @@ add_executable(galaxy-master
     src/main.cpp
     src/core/Game.cpp
     src/world/Galaxy.cpp
+    src/world/PlanetMap.cpp
     src/navigation/Movement.cpp
     src/render/Renderer.cpp
     src/input/Input.cpp

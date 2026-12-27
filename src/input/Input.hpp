@@ -11,6 +11,7 @@ struct InputResult {
     bool resetCamera{false};
 };
 
-InputResult processInput(Camera& camera, Ship& scout, bool& shipSelected, double deltaSeconds);
+InputResult processInput(Camera& galaxyCamera, Camera& planetCamera, bool& planetView,
+                         Ship& scout, bool& shipSelected, double deltaSeconds);
 
 } // namespace gm
