@@ -9,9 +9,9 @@
 namespace gm {
 namespace {
 
-constexpr double kSurfaceTransitionStartDiameter = 360.0;
-constexpr double kSurfaceTransitionEndDiameter = 480.0;
-constexpr double kFarPlanetImageMaxDiameter = 180.0;
+constexpr double kFarPlanetImageMaxDiameter = kZoomLevel3 * kHomeworldDiameterWorldUnits;
+constexpr double kSurfaceTransitionStartDiameter = kFarPlanetImageMaxDiameter;
+constexpr double kSurfaceTransitionEndDiameter = kZoomLevel2 * kHomeworldDiameterWorldUnits;
 constexpr double kShipMinPlanetDiameter = 480.0;
 
 } // namespace
@@ -154,14 +154,19 @@ void Renderer::drawPlanetSurface(const Planet& planet, const PlanetMap& map, con
 
             const SDL_FRect destination{static_cast<float>(screen.x), static_cast<float>(screen.y),
                                         tileScreenSize, tileScreenSize};
-            SDL_SetTextureAlphaModFloat(planetTiles_[0], opacity);
+            const bool hasBaseImage = tile.baseImage > 0 && tile.baseImage < planetTiles_.size();
+            const bool hasExtendedImage = tile.extendedImage > 0 && tile.extendedImage < planetTiles_.size();
+            const int layerCount = 1 + static_cast<int>(hasBaseImage) + static_cast<int>(hasExtendedImage);
+            const float layerOpacity = static_cast<float>(
+                1.0 - std::pow(1.0 - static_cast<double>(opacity), 1.0 / layerCount));
+            SDL_SetTextureAlphaModFloat(planetTiles_[0], layerOpacity);
             SDL_RenderTexture(renderer_, planetTiles_[0], nullptr, &destination);
-            if (tile.baseImage > 0 && tile.baseImage < planetTiles_.size()) {
-                SDL_SetTextureAlphaModFloat(planetTiles_[tile.baseImage], opacity);
+            if (hasBaseImage) {
+                SDL_SetTextureAlphaModFloat(planetTiles_[tile.baseImage], layerOpacity);
                 SDL_RenderTexture(renderer_, planetTiles_[tile.baseImage], nullptr, &destination);
             }
-            if (tile.extendedImage > 0 && tile.extendedImage < planetTiles_.size()) {
-                SDL_SetTextureAlphaModFloat(planetTiles_[tile.extendedImage], opacity);
+            if (hasExtendedImage) {
+                SDL_SetTextureAlphaModFloat(planetTiles_[tile.extendedImage], layerOpacity);
                 SDL_RenderTexture(renderer_, planetTiles_[tile.extendedImage], nullptr, &destination);
             }
         }
@@ -213,8 +218,14 @@ void Renderer::draw(const Galaxy& galaxy, const Faction& faction, const Ship& sc
                 (diameter - kSurfaceTransitionStartDiameter) /
                     (kSurfaceTransitionEndDiameter - kSurfaceTransitionStartDiameter),
                 0.0, 1.0));
-            SDL_SetTextureAlphaModFloat(planetImage, 1.0F - tileOpacity);
-            SDL_RenderTexture(renderer_, planetImage, nullptr, &imageRect);
+            constexpr float kPlanetImageFadeOutStart = 0.95F;
+            const float imageOpacity = tileOpacity <= kPlanetImageFadeOutStart
+                                           ? 1.0F
+                                           : (1.0F - tileOpacity) / (1.0F - kPlanetImageFadeOutStart);
+            if (imageOpacity > 0.0F) {
+                SDL_SetTextureAlphaModFloat(planetImage, imageOpacity);
+                SDL_RenderTexture(renderer_, planetImage, nullptr, &imageRect);
+            }
             SDL_SetTextureAlphaModFloat(planetImage, 1.0F);
             drawPlanetSurface(planet, homeworldMap, camera, tileOpacity);
             SDL_SetRenderDrawColor(renderer_, 220, 230, 205, 255);
