@@ -39,7 +39,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Credits are the global faction currency.
 - **Buildings alone decide what a planet produces.** More laboratories mean more research, more industry buildings mean faster construction. There is no job assignment or other fine-tuning of a colony's output.
 - **Credits and research** belong to the whole empire, while **industry, energy and the build queue** stay on their planet.
-- The **command centre** (like the Kontor in Anno 1602) founds a colony and gives it a small basic output. The **spaceport** (like the Werft) builds ships. Both are fixed parts of the game; all other current buildings are stubs for testing.
+- The **command centre** (like the Kontor in Anno 1602) founds a colony and gives it a small basic output. The **spaceport** (like the Werft) builds ships. Selecting one of them offers what it can construct: buildings on its planet at the command centre, ships at the spaceport. Both are fixed parts of the game; all other current buildings are stubs for testing.
 - **Industry** is used by the planet that produces it, for its own buildings and, later, ships or units. Buildings cost industry only.
 - Each planet has a build queue of up to five orders. They reserve their tiles and are built one after another with the planet's full industry. Any unfinished building can be cancelled; its progress is lost.
 - Players can demolish their own completed buildings, without a refund. The command centre cannot be demolished because it holds the colony.
@@ -162,10 +162,10 @@ The path to the spaceport costs 3,000 research and the spaceport 1,500 industry.
 
 | Opening | Spaceflight | Spaceport built |
 |---|---|---|
-| 1 laboratory, rest economy | 12.7 min | about 13 min, if a site is still free |
-| 5 laboratories, mixed | 5.0 min | about 5.5 min |
-| 10 laboratories, little industry | 4.0 min | about 6 min |
-| Up to 20 laboratories | 4.0 min | about 6.5 min |
+| 1 laboratory, rest economy | 16.9 min | about 17 min, if a site is still free |
+| 5 laboratories, mixed | 5.5 min | about 6 min |
+| 10 laboratories, little industry | 4.2 min | about 6 min |
+| Up to 20 laboratories | 4.2 min | about 7 min |
 
 **Open:** All costs; whether founding a colony costs its home planet something besides the ship.
 

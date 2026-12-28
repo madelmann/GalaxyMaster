@@ -23,24 +23,4 @@ std::optional<SurfaceBuilding> PlacementService::findCommandCenter(
     return candidate;
 }
 
-std::optional<PlacementPreview> PlacementService::previewSurfaceBuilding(
-    const Planet& planet,
-    const PlanetMap& map,
-    const Vec2& worldPosition,
-    const std::vector<BuildingInstance>& existingBuildings) const {
-    SurfaceBuilding candidate;
-    int tileX = 0;
-    int tileY = 0;
-    if (!gm::planetMapCoordinatesAtWorldPosition(
-            planet, map, worldPosition, tileX, tileY)) {
-        return std::nullopt;
-    }
-    candidate.tileX = tileX;
-    candidate.tileY = tileY;
-    return PlacementPreview{
-        candidate,
-        gm::canPlaceSurfaceBuilding(planet, map, candidate, existingBuildings),
-        std::nullopt};
-}
-
 } // namespace gm

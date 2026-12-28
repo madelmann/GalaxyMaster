@@ -1,6 +1,6 @@
 #pragma once
 
-#include "input/GameCommand.hpp"
+#include "core/GameCommand.hpp"
 #include "core/WorldRules.hpp"
 
 #include <array>

@@ -2,7 +2,6 @@
 
 #include "world/Types.hpp"
 #include "world/PlanetMap.hpp"
-#include "world/PlacementPreview.hpp"
 
 #include <optional>
 #include <vector>
@@ -20,12 +19,6 @@ public:
     std::optional<SurfaceBuilding> findCommandCenter(
         const Planet& planet,
         const PlanetMap& map,
-        const std::vector<BuildingInstance>& existingBuildings) const;
-
-    std::optional<PlacementPreview> previewSurfaceBuilding(
-        const Planet& planet,
-        const PlanetMap& map,
-        const Vec2& worldPosition,
         const std::vector<BuildingInstance>& existingBuildings) const;
 };
 

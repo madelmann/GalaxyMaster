@@ -306,25 +306,17 @@ void Renderer::drawStars(const Camera& camera) {
 }
 
 void Renderer::drawGalaxyAndPlanets(
-    const GameContext& context,
-    double& homeworldScreenDiameter,
-    const Planet*& homeworldPlanet) {
+    const GameContext& context) {
     const Galaxy& galaxy = context.world.galaxy;
     const Camera& camera = context.presentation.camera;
     const Faction& localFaction = context.world.localFaction();
     const std::unordered_set<std::uint32_t> discovered(
         localFaction.discoveredPlanetIds.begin(),
         localFaction.discoveredPlanetIds.end());
-    homeworldScreenDiameter = kHomeworldDiameterWorldUnits * camera.zoom;
-    homeworldPlanet = nullptr;
     for (const Planet& planet : galaxy.planets()) {
         if (!discovered.contains(planet.id)) continue;
         const Vec2 screen = camera.worldToScreen(planet.position);
         const double diameter = planet.radius * 2.0 * camera.zoom;
-        if (planet.isHomeworld) {
-            homeworldScreenDiameter = diameter;
-            homeworldPlanet = &planet;
-        }
         const auto mapIt = context.world.planetMaps.find(planet.id);
         const PlanetMap* planetMap = mapIt == context.world.planetMaps.end() ? nullptr : &mapIt->second;
         const std::size_t imageIndex = static_cast<std::size_t>(planet.type);
@@ -374,13 +366,11 @@ void Renderer::drawGalaxyAndPlanets(
 }
 
 void Renderer::drawPlacementPreview(
-    const GameContext& context,
-    const Planet* homeworldPlanet) {
+    const GameContext& context) {
     if (!context.placementPreview) return;
     const PlacementPreview& placementPreview = *context.placementPreview;
-    const Planet* previewPlanet = placementPreview.planetId
-                                      ? context.world.galaxy.findPlanet(*placementPreview.planetId)
-                                      : homeworldPlanet;
+    const Planet* previewPlanet =
+        context.world.findPlanet(placementPreview.planetId);
     if (!previewPlanet) return;
     const auto previewMapIt = context.world.planetMaps.find(previewPlanet->id);
     if (previewMapIt == context.world.planetMaps.end()) return;
@@ -499,9 +489,7 @@ void Renderer::drawBuildings(const GameContext& context) {
         }
         if (context.placementPreview &&
             context.placementPreview->canPlace &&
-            ((!context.placementPreview->planetId && planet.isHomeworld) ||
-             (context.placementPreview->planetId &&
-              *context.placementPreview->planetId == planet.id))) {
+            context.placementPreview->planetId == planet.id) {
             drawBuildingInstance(planet, planetMap,
                                  context.placementPreview->building,
                                  context.presentation.camera, buildingScreenSize,
@@ -547,13 +535,11 @@ void Renderer::draw(const GameContext& context) {
     SDL_RenderClear(renderer_);
 
     drawStars(context.presentation.camera);
-    double homeworldScreenDiameter = kHomeworldDiameterWorldUnits *
-                                     context.presentation.camera.zoom;
-    const Planet* homeworldPlanet = nullptr;
-    drawGalaxyAndPlanets(context, homeworldScreenDiameter, homeworldPlanet);
+    drawGalaxyAndPlanets(context);
     drawPlanetSelection(context);
-    drawPlacementPreview(context, homeworldPlanet);
+    drawPlacementPreview(context);
     drawBuildings(context);
+    drawBuildingSelection(context);
     drawShips(context);
     drawPlanetOverviews(context);
     drawInterface(context);

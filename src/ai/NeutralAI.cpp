@@ -1,10 +1,8 @@
 #include "ai/NeutralAI.hpp"
 
-#include "world/Buildings.hpp"
-#include "world/PlanetMap.hpp"
 #include "world/Technologies.hpp"
 
-#include <cstdlib>
+#include <optional>
 
 namespace gm {
 
@@ -58,38 +56,12 @@ std::vector<GameCommand> NeutralAI::update(
 
     if (nextBuildingIndex_ >= kBuildingPlan.size()) return commands;
 
-    const Planet* planet = world.findPlanet(homeworldId);
-    if (!planet || planet->ownerFactionId != factionId) return commands;
-    const auto mapIt = world.planetMaps.find(homeworldId);
-    if (mapIt == world.planetMaps.end()) return commands;
-
-    const PlanetMap& map = mapIt->second;
-    const int centerX = map.size / 2;
-    const int centerY = map.size / 2;
-    const BuildingType buildingType =
-        kBuildingPlan[nextBuildingIndex_];
-    const BuildingDefinition* definition = buildingDefinition(buildingType);
-    // Wait for the technology instead of searching for a site in vain.
-    if (!definition || !isUnlocked(*faction, *definition)) return commands;
-
-    for (int ring = 0; ring < map.size; ++ring) {
-        for (int y = centerY - ring; y <= centerY + ring; ++y) {
-            for (int x = centerX - ring; x <= centerX + ring; ++x) {
-                if (std::abs(x - centerX) != ring &&
-                    std::abs(y - centerY) != ring) continue;
-                const Vec2 worldPosition =
-                    planetMapTileCenter(*planet, map, x, y);
-                const std::optional<PlacementPreview> preview =
-                    worldRules.previewBuilding(
-                        world, factionId, worldPosition, buildingType);
-                if (!preview || !preview->canPlace ||
-                    preview->planetId != planet->id) continue;
-
-                commands.emplace_back(
-                    PlaceBuilding{factionId, worldPosition, buildingType});
-                return commands;
-            }
-        }
+    const BuildingType buildingType = kBuildingPlan[nextBuildingIndex_];
+    const std::optional<Vec2> site =
+        worldRules.findBuildingSite(world, factionId, homeworldId, buildingType);
+    if (site) {
+        commands.emplace_back(
+            PlaceBuilding{factionId, homeworldId, *site, buildingType});
     }
     return commands;
 }

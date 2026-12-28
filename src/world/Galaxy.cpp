@@ -30,9 +30,9 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
     homeworld.id = 1;
     homeworld.position = {0.0, 0.0};
     homeworld.type = PlanetType::Thea;
-    homeworld.radius = 29.0;
+    homeworld.radius = kHomeworldRadius;
     homeworld.isHomeworld = true;
-    homeworld.baseEnergy = 15;
+    homeworld.baseEnergy = kHomeworldBaseEnergy;
     planets_.push_back(homeworld);
 
     std::vector<PlanetType> additionalTypes;

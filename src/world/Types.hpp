@@ -44,6 +44,10 @@ struct ResourceStock {
     }
 };
 
+// Every homeworld starts with the same size, energy and richness (1.0).
+inline constexpr double kHomeworldRadius = 29.0;
+inline constexpr int kHomeworldBaseEnergy = 15;
+
 struct Planet {
     std::uint32_t id{0};
     Vec2 position{};

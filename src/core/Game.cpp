@@ -60,7 +60,7 @@ void Game::executeCommand(const JumpToFactionHomeworld& command) {
         world_.galaxy.findPlanet(faction->homeworldId);
     if (!homeworld) return;
     presentation_.camera.center = homeworld->position;
-    executeCommand(SelectPlanet{homeworld->position});
+    selectPlanetAt(homeworld->position);
 }
 
 void Game::executeCommand(const CancelAction&) {
@@ -87,7 +87,8 @@ void Game::executeCommand(const ToggleResearchWindow&) {
 
 void Game::executeCommand(const ToggleBuildingPlacement& command) {
     const BuildingDefinition* definition = buildingDefinition(command.buildingType);
-    if (!definition || !isUnlocked(world_.localFaction(), *definition)) return;
+    if (!definition || !isUnlocked(world_.localFaction(), *definition) ||
+        !presentation_.camera.allowsBuildingPlacement()) return;
     // Cancelling stays possible, but debt or a full queue blocks new buildings.
     if (interface_.buildingPlacementType != command.buildingType &&
         (world_.localFaction().resources.inDebt() ||
@@ -141,13 +142,13 @@ void Game::executeCommand(const ZoomCameraStepped& command) {
     presentation_.camera.targetZoomLevel = nextLevel;
 }
 
-void Game::executeCommand(const UpdateCameraZoom& command) {
+void Game::updateCameraZoom(double deltaSeconds) {
     if (!presentation_.camera.zoomTransitioning) return;
 
     constexpr double kZoomTransitionSeconds = 1.0;
     const Vec2 before = presentation_.camera.screenToWorld(presentation_.camera.zoomAnchorScreen);
     presentation_.camera.zoomTransitionElapsed = std::min(
-        presentation_.camera.zoomTransitionElapsed + command.deltaSeconds,
+        presentation_.camera.zoomTransitionElapsed + deltaSeconds,
         kZoomTransitionSeconds);
     const double t = presentation_.camera.zoomTransitionElapsed / kZoomTransitionSeconds;
     const double eased = t * t * (3.0 - 2.0 * t);
@@ -163,104 +164,127 @@ void Game::executeCommand(const UpdateCameraZoom& command) {
     }
 }
 
-void Game::executeCommand(const SelectPlanet& command) {
+void Game::updateSelection() {
+    const std::uint32_t planetId = interface_.selectedPlanetId;
+    const std::uint32_t buildingId = interface_.selectedBuildingId;
+    const BuildingInstance* building = world_.findBuilding(planetId, buildingId);
+    const ConstructionOrder* order = world_.findOrder(planetId, buildingId);
+    const BuildingInstance* selected =
+        building ? building : order ? &order->building : nullptr;
+    if (!selected || selected->factionId != world_.localFactionId) {
+        interface_.selectedBuildingId = 0;
+        building = nullptr;
+    }
+
+    std::erase_if(interface_.selectedShipIds, [&](std::uint32_t shipId) {
+        const Ship* ship = world_.findShip(shipId);
+        return !ship || ship->factionId != world_.localFactionId;
+    });
+
+    interface_.constructionMenu = ConstructionMenu::None;
+    if (building && building->type == BuildingType::CommandCenter) {
+        interface_.constructionMenu = ConstructionMenu::Buildings;
+    } else if (building && building->type == BuildingType::Starport) {
+        interface_.constructionMenu = ConstructionMenu::Ships;
+    }
+
+    // Placement ends as soon as the camera leaves the surface for the galaxy, and
+    // any action ends when the menu it was started from is no longer shown.
+    if (interface_.constructionMenu != ConstructionMenu::Buildings ||
+        !presentation_.camera.allowsBuildingPlacement()) {
+        interface_.buildingPlacementType = std::nullopt;
+    }
+    if (interface_.constructionMenu != ConstructionMenu::Ships &&
+        interface_.mode == InterfaceMode::Colonize) {
+        interface_.mode = InterfaceMode::None;
+    }
+}
+
+void Game::executeCommand(const SelectAt& command) {
+    if (selectShipAt(command.worldPosition)) return;
+    selectPlanetAt(command.worldPosition);
+    // Buildings can only be picked at zoom levels where they are clearly seen.
+    if (!presentation_.camera.allowsBuildingPlacement()) return;
+    const BuildingInstance* building = WorldRules::findBuildingAt(
+        world_, world_.localFactionId, command.worldPosition);
+    if (building) {
+        interface_.selectedBuildingId = building->id;
+    } else if (const ConstructionOrder* order = WorldRules::findOrderAt(
+                   world_, world_.localFactionId, command.worldPosition)) {
+        interface_.selectedBuildingId = order->id;
+    }
+}
+
+void Game::selectPlanetAt(const Vec2& worldPosition) {
     const std::vector<std::uint32_t>& discovered =
         world_.localFaction().discoveredPlanetIds;
     for (const Planet& planet : world_.galaxy.planets()) {
-        if (std::hypot(command.worldPosition.x - planet.position.x,
-                       command.worldPosition.y - planet.position.y) > planet.radius) {
+        if (std::hypot(worldPosition.x - planet.position.x,
+                       worldPosition.y - planet.position.y) > planet.radius) {
             continue;
         }
         if (std::find(discovered.begin(), discovered.end(), planet.id) !=
             discovered.end()) {
             interface_.selectedPlanetId = planet.id;
+            interface_.selectedBuildingId = 0;
         }
         return;
     }
 }
 
-void Game::executeCommand(const SelectShip& command) {
-    if (command.controllerId != world_.localFactionId) return;
-    world_.selectedShipIds.clear();
-    for (auto& [shipId, ship] : world_.ships) {
-        if (ship.factionId != command.controllerId) continue;
+bool Game::selectShipAt(const Vec2& worldPosition) {
+    interface_.selectedShipIds.clear();
+    for (const auto& [shipId, ship] : world_.ships) {
+        if (ship.factionId != world_.localFactionId) continue;
         const double hitRadius =
             std::max(ship.radius * 1.5, 28.0 / presentation_.camera.zoom);
-        if (std::hypot(command.worldPosition.x - ship.position.x,
-                        command.worldPosition.y - ship.position.y) < hitRadius) {
-            world_.selectedShipIds.insert(shipId);
-            break;
+        if (std::hypot(worldPosition.x - ship.position.x,
+                       worldPosition.y - ship.position.y) < hitRadius) {
+            interface_.selectedShipIds.push_back(shipId);
+            return true;
         }
     }
-}
-
-void Game::executeCommand(const MoveSelectedShips& command) {
-    if (command.controllerId != world_.localFactionId) return;
-    for (const std::uint32_t shipId : world_.selectedShipIds) {
-        Ship* ship = world_.findShip(shipId);
-        if (!ship || ship->factionId != command.controllerId) continue;
-        ship->destination = command.destination;
-        ship->hasDestination = true;
-    }
+    return false;
 }
 
 void Game::executeCommand(const ContextClick& command) {
-    if (command.controllerId != world_.localFactionId) return;
     // Only cancel at zoom levels where the building can be clearly seen.
-    if (presentation_.camera.allowsBuildingPlacement() &&
-        worldRules_.cancelOrderAt(
-            world_, command.controllerId, command.worldPosition)) {
-        return;
-    }
-    executeCommand(MoveSelectedShips{command.controllerId, command.worldPosition});
-}
-
-void Game::executeCommand(const PlaceBuilding& command) {
-    const bool succeeded = worldRules_.placeBuildingAtWorldPosition(
-        world_, command.controllerId, command.worldPosition, command.type);
-    if (command.controllerId == world_.localFactionId && succeeded) {
-        interface_.mode = InterfaceMode::None;
-        interface_.buildingPlacementType = std::nullopt;
-        executeCommand(SelectPlanet{command.worldPosition});
-    }
-    if (succeeded) {
-        for (NeutralAI& ai : neutralAIs_) {
-            ai.onPlacementResult(
-                command.controllerId, command.type, true);
+    if (presentation_.camera.allowsBuildingPlacement()) {
+        const ConstructionOrder* order = WorldRules::findOrderAt(
+            world_, world_.localFactionId, command.worldPosition);
+        if (order) {
+            submit(CancelConstruction{world_.localFactionId, order->planetId, order->id});
+            return;
         }
     }
-}
-
-void Game::executeCommand(const ColonizePlanet& command) {
-    const bool succeeded = worldRules_.colonizePlanetAtWorldPosition(
-        world_, command.controllerId, command.worldPosition);
-    if (command.controllerId == world_.localFactionId && succeeded) {
-        interface_.mode = InterfaceMode::None;
-        interface_.buildingPlacementType = std::nullopt;
-        executeCommand(SelectPlanet{command.worldPosition});
+    if (!interface_.selectedShipIds.empty()) {
+        submit(MoveShips{world_.localFactionId, interface_.selectedShipIds,
+                         command.worldPosition});
     }
 }
 
-void Game::executeCommand(const CancelConstruction& command) {
-    worldRules_.cancelOrder(
-        world_, command.controllerId, command.planetId, command.orderId);
-}
+void Game::submit(const GameCommand& command) {
+    if (!worldRules_.execute(world_, command)) return;
 
-void Game::executeCommand(const DemolishBuilding& command) {
-    const bool succeeded = worldRules_.demolishAt(
-        world_, command.controllerId, command.worldPosition);
-    // Each demolition is armed separately, so a stray click destroys nothing.
-    if (command.controllerId == world_.localFactionId && succeeded) {
-        interface_.mode = InterfaceMode::None;
-        executeCommand(SelectPlanet{command.worldPosition});
+    if (const auto* placed = std::get_if<PlaceBuilding>(&command)) {
+        for (NeutralAI& ai : neutralAIs_) {
+            ai.onPlacementResult(placed->controllerId, placed->type, true);
+        }
     }
-}
 
-void Game::executeCommand(const SelectResearch& command) {
-    const bool succeeded = worldRules_.selectResearch(
-        world_, command.controllerId, command.technology);
-    if (command.controllerId == world_.localFactionId && succeeded) {
-        interface_.mode = InterfaceMode::None;
+    const std::uint32_t controllerId =
+        std::visit([](const auto& value) { return value.controllerId; }, command);
+    if (controllerId != world_.localFactionId) return;
+
+    // Placing, colonizing, demolishing and picking research are one-off actions.
+    // Cancelling an order or moving ships leaves the current action alone.
+    if (std::holds_alternative<CancelConstruction>(command) ||
+        std::holds_alternative<MoveShips>(command)) return;
+    executeCommand(CancelAction{});
+    if (const auto* colonized = std::get_if<ColonizePlanet>(&command)) {
+        selectPlanetAt(colonized->worldPosition);
+    } else if (const auto* demolished = std::get_if<DemolishBuilding>(&command)) {
+        selectPlanetAt(demolished->worldPosition);
     }
 }
 
@@ -279,14 +303,17 @@ int Game::run() {
         platform_.getWindowSize(width, height);
         presentation_.camera.screenWidth = width;
         presentation_.camera.screenHeight = height;
-        // Only the player's own construction can be shown and cancelled.
+        updateSelection();
+        // The queue belongs to the planet overview, not to a selected building,
+        // and only the player's own construction can be shown and cancelled.
         const Planet* selected = world_.findPlanet(interface_.selectedPlanetId);
         const auto queueIt = world_.constructionQueues.find(interface_.selectedPlanetId);
         const bool showQueue =
-            selected && selected->ownerFactionId == world_.localFactionId &&
+            interface_.selectedBuildingId == 0 && selected && selected->ownerFactionId == world_.localFactionId &&
             queueIt != world_.constructionQueues.end();
         bottomPanel_.layout(width, height, showQueue ? &queueIt->second : nullptr,
-                            interface_.mode == InterfaceMode::Research);
+                            interface_.mode == InterfaceMode::Research,
+                            interface_.constructionMenu);
 
         const InputState inputState = platform_.pollInput();
         std::vector<std::uint32_t> factionIds;
@@ -299,15 +326,16 @@ int Game::run() {
         const InputResult input = processInput(
             presentation_.camera, bottomPanel_, interface_,
             world_.localFactionId, factionIds, inputState);
-        for (const GameCommand& command : input.commands) {
+        for (const ViewCommand& command : input.viewCommands) {
             std::visit([&](const auto& value) {
                 executeCommand(value);
             }, command);
         }
+        for (const GameCommand& command : input.gameCommands) submit(command);
 
         simulationAccumulator += deltaSeconds;
         while (simulationAccumulator >= kFixedSimulationStep) {
-            executeCommand(UpdateCameraZoom{kFixedSimulationStep});
+            updateCameraZoom(kFixedSimulationStep);
             if (presentation_.pendingPan.x != 0.0 || presentation_.pendingPan.y != 0.0) {
                 constexpr double kCameraPanWorldUnitsPerSecond = 520.0;
                 presentation_.camera.center.x +=
@@ -322,11 +350,7 @@ int Game::run() {
             for (NeutralAI& ai : neutralAIs_) {
                 const std::vector<GameCommand> aiCommands =
                     ai.update(world_, worldRules_, kFixedSimulationStep);
-                for (const GameCommand& command : aiCommands) {
-                    std::visit([&](const auto& value) {
-                        executeCommand(value);
-                    }, command);
-                }
+                for (const GameCommand& command : aiCommands) submit(command);
             }
             for (auto& [shipId, ship] : world_.ships) {
                 navigation::updateShip(ship, kFixedSimulationStep);
@@ -350,7 +374,7 @@ int Game::run() {
                 world_, world_.localFactionId, world,
                 *interface_.buildingPlacementType);
             if (placementPreview &&
-                !presentation_.camera.allowsBuildingPlacement()) {
+                placementPreview->planetId != interface_.selectedPlanetId) {
                 placementPreview->canPlace = false;
             }
         } else if (interface_.mode == InterfaceMode::Colonize) {

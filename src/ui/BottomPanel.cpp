@@ -38,7 +38,7 @@ bool contains(const UiRect& rect, float x, float y) {
 
 void BottomPanel::layout(int screenWidth, int screenHeight,
                          const std::vector<ConstructionOrder>* queue,
-                         bool researchOpen) {
+                         bool researchOpen, ConstructionMenu constructionMenu) {
     const float panelY = static_cast<float>(screenHeight) - kInterfaceHeight;
     panelRect_ = {0.0F, panelY, static_cast<float>(screenWidth), kInterfaceHeight};
     topBarRect_ = {0.0F, 0.0F, static_cast<float>(screenWidth), kTopBarHeight};
@@ -83,16 +83,28 @@ void BottomPanel::layout(int screenWidth, int screenHeight,
             {action, {x, panelY + kButtonOffsetY, kButtonSize, kButtonSize}, type});
         x += kButtonSpacing;
     };
-    addButton(InterfaceAction::Colonize, BuildingType::CommandCenter);
-    for (BuildingType type : kBuildMenu) {
-        addButton(InterfaceAction::PlaceBuilding, type);
+    switch (constructionMenu) {
+        case ConstructionMenu::None: break;
+        case ConstructionMenu::Buildings:
+            for (BuildingType type : kBuildMenu) {
+                addButton(InterfaceAction::PlaceBuilding, type);
+            }
+            break;
+        case ConstructionMenu::Ships:
+            // Stands in for the colony ship until ships can be built.
+            addButton(InterfaceAction::Colonize, BuildingType::CommandCenter);
+            break;
     }
 }
 
 bool BottomPanel::containsPoint(float screenX, float screenY) const {
     return contains(panelRect_, screenX, screenY) ||
            contains(topBarRect_, screenX, screenY) ||
-           contains(researchRect_, screenX, screenY);
+           researchWindowContains(screenX, screenY);
+}
+
+bool BottomPanel::researchWindowContains(float screenX, float screenY) const {
+    return contains(researchRect_, screenX, screenY);
 }
 
 std::optional<InterfaceButton> BottomPanel::hitTest(float screenX, float screenY) const {

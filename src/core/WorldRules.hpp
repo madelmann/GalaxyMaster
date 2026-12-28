@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/GameCommand.hpp"
 #include "core/MatchSetup.hpp"
 #include "core/WorldState.hpp"
 #include "world/PlacementPreview.hpp"
@@ -15,6 +16,10 @@ namespace gm {
 class WorldRules {
 public:
     static constexpr std::size_t kMaxBuildQueueLength = 5;
+
+    // Applies a player's or AI's command. Returns false, changing nothing, if the
+    // rules do not allow it.
+    bool execute(WorldState& world, const GameCommand& command);
 
     bool initializeMatch(WorldState& world, const MatchSetup& setup,
                          std::string& error);
@@ -41,6 +46,10 @@ public:
     // Research flows into one technology at a time; switching loses nothing.
     bool selectResearch(WorldState& world, std::uint32_t factionId,
                         Technology technology);
+    // Sends the faction's own ships among these to the destination.
+    bool moveShips(WorldState& world, std::uint32_t factionId,
+                   const std::vector<std::uint32_t>& shipIds,
+                   const Vec2& destination);
     void updateEconomy(WorldState& world, double deltaSeconds);
     void updateConstruction(WorldState& world, double deltaSeconds);
 
@@ -52,6 +61,12 @@ public:
         const WorldState& world, std::uint32_t factionId,
         const Vec2& position) const;
 
+    // The free site nearest the planet's centre, if the faction can order this
+    // building there now.
+    std::optional<Vec2> findBuildingSite(
+        const WorldState& world, std::uint32_t factionId, std::uint32_t planetId,
+        BuildingType type) const;
+
     // Finds an unfinished building, whether waiting or under construction.
     static const ConstructionOrder* findOrderAt(
         const WorldState& world, std::uint32_t factionId, const Vec2& position);
@@ -60,6 +75,13 @@ public:
     static bool isBuildQueueFull(const WorldState& world, std::uint32_t planetId);
 
 private:
+    bool apply(WorldState& world, const PlaceBuilding& command);
+    bool apply(WorldState& world, const CancelConstruction& command);
+    bool apply(WorldState& world, const DemolishBuilding& command);
+    bool apply(WorldState& world, const SelectResearch& command);
+    bool apply(WorldState& world, const ColonizePlanet& command);
+    bool apply(WorldState& world, const MoveShips& command);
+
     PlacementService placementService_;
 };
 

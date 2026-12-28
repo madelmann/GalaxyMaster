@@ -11,23 +11,25 @@ constexpr double kContinuousZoomFactorPerWheelUnit = 1.15;
 
 } // namespace
 
-InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
+InputResult processInput(const Camera& camera, const BottomPanel& bottomPanel,
                          const InterfaceState& interface,
                          std::uint32_t controllerId,
                          const std::vector<std::uint32_t>& factionIds,
                          const InputState& inputState) {
     InputResult result;
-    if (inputState.quitRequested) result.commands.emplace_back(QuitGame{});
+    const bool actionActive = interface.mode != InterfaceMode::None ||
+                              interface.buildingPlacementType.has_value();
+    if (inputState.quitRequested) result.viewCommands.emplace_back(QuitGame{});
 
     for (const NeutralKeyEvent& keyEvent : inputState.keyEvents) {
         if (keyEvent.key == NeutralKey::Escape) {
-            if (interface.mode != InterfaceMode::Research) {
-                result.commands.emplace_back(QuitGame{});
-            } else if (!keyEvent.repeat) {
-                result.commands.emplace_back(CancelAction{});
+            // End the current action first; a held key must not go on to quit.
+            if (!keyEvent.repeat) {
+                if (actionActive) result.viewCommands.emplace_back(CancelAction{});
+                else result.viewCommands.emplace_back(QuitGame{});
             }
         } else if (keyEvent.key == NeutralKey::Home) {
-            result.commands.emplace_back(ResetCamera{});
+            result.viewCommands.emplace_back(ResetCamera{});
         } else if (!keyEvent.repeat) {
             std::size_t factionIndex = factionIds.size();
             switch (keyEvent.key) {
@@ -43,7 +45,7 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                 default: break;
             }
             if (factionIndex < factionIds.size()) {
-                result.commands.emplace_back(
+                result.viewCommands.emplace_back(
                     JumpToFactionHomeworld{factionIds[factionIndex]});
             }
         }
@@ -53,11 +55,11 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
         if (camera.zoomMode == ZoomMode::Continuous) {
             const double factor =
                 std::pow(kContinuousZoomFactorPerWheelUnit, wheel.y);
-            result.commands.emplace_back(
+            result.viewCommands.emplace_back(
                 ZoomCameraContinuous{inputState.mousePosition, factor});
         } else {
             const int direction = wheel.y > 0.0F ? 1 : -1;
-            result.commands.emplace_back(
+            result.viewCommands.emplace_back(
                 ZoomCameraStepped{inputState.mousePosition, direction});
         }
     }
@@ -68,31 +70,38 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
         if (buttonEvent.button == NeutralMouseButton::Left) {
             const std::optional<InterfaceButton> button =
                 bottomPanel.hitTest(buttonEvent.x, buttonEvent.y);
+            // A click elsewhere closes the research window and still does what it
+            // normally does. The research button closes the window by itself.
+            if (interface.mode == InterfaceMode::Research &&
+                !bottomPanel.researchWindowContains(buttonEvent.x, buttonEvent.y) &&
+                !(button && button->action == InterfaceAction::ToggleResearch)) {
+                result.viewCommands.emplace_back(CancelAction{});
+            }
             if (button) {
                 switch (button->action) {
                     case InterfaceAction::Colonize:
-                        result.commands.emplace_back(ToggleColonization{});
+                        result.viewCommands.emplace_back(ToggleColonization{});
                         break;
                     case InterfaceAction::Demolish:
-                        result.commands.emplace_back(ToggleDemolition{});
+                        result.viewCommands.emplace_back(ToggleDemolition{});
                         break;
                     case InterfaceAction::ToggleResearch:
-                        result.commands.emplace_back(ToggleResearchWindow{});
+                        result.viewCommands.emplace_back(ToggleResearchWindow{});
                         break;
                     case InterfaceAction::SelectResearch:
                         if (button->technology) {
-                            result.commands.emplace_back(
+                            result.gameCommands.emplace_back(
                                 SelectResearch{controllerId, *button->technology});
                         }
                         break;
                     case InterfaceAction::PlaceBuilding:
                         if (button->buildingType) {
-                            result.commands.emplace_back(
+                            result.viewCommands.emplace_back(
                                 ToggleBuildingPlacement{*button->buildingType});
                         }
                         break;
                     case InterfaceAction::CancelConstruction:
-                        result.commands.emplace_back(
+                        result.gameCommands.emplace_back(
                             CancelConstruction{controllerId, interface.selectedPlanetId,
                                                button->orderId});
                         break;
@@ -100,10 +109,8 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                 continue;
             }
         }
-        const bool actionActive = interface.mode != InterfaceMode::None ||
-                                  interface.buildingPlacementType.has_value();
         if (buttonEvent.button == NeutralMouseButton::Right && actionActive) {
-            result.commands.emplace_back(CancelAction{});
+            result.viewCommands.emplace_back(CancelAction{});
             continue;
         }
         // The panel covers the world, so clicks on it never reach the map.
@@ -111,20 +118,21 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
 
         if (buttonEvent.button == NeutralMouseButton::Left) {
             if (interface.mode == InterfaceMode::Colonize) {
-                result.commands.emplace_back(ColonizePlanet{controllerId, world});
+                result.gameCommands.emplace_back(ColonizePlanet{controllerId, world});
             } else if (interface.mode == InterfaceMode::Demolish) {
                 if (camera.allowsBuildingPlacement()) {
-                    result.commands.emplace_back(DemolishBuilding{controllerId, world});
+                    result.gameCommands.emplace_back(DemolishBuilding{controllerId, world});
                 }
             } else if (interface.buildingPlacementType &&
                        camera.allowsBuildingPlacement()) {
-                result.commands.emplace_back(
-                    PlaceBuilding{controllerId, world, *interface.buildingPlacementType});
+                result.gameCommands.emplace_back(
+                    PlaceBuilding{controllerId, interface.selectedPlanetId, world,
+                                  *interface.buildingPlacementType});
             } else if (!interface.buildingPlacementType) {
-                result.commands.emplace_back(SelectPlanet{world});
+                result.viewCommands.emplace_back(SelectAt{world});
             }
         } else {
-            result.commands.emplace_back(ContextClick{controllerId, world});
+            result.viewCommands.emplace_back(ContextClick{world});
         }
     }
 
@@ -134,7 +142,7 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
     if (inputState.keyW || inputState.keyUp) pan.y -= 1.0;
     if (inputState.keyS || inputState.keyDownHeld) pan.y += 1.0;
     if (pan.x != 0.0 || pan.y != 0.0) {
-        result.commands.emplace_back(PanCamera{pan});
+        result.viewCommands.emplace_back(PanCamera{pan});
     }
     return result;
 }

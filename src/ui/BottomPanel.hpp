@@ -1,6 +1,5 @@
 #pragma once
 
-#include "input/GameCommand.hpp"
 #include "world/Types.hpp"
 
 #include <cstdint>
@@ -23,6 +22,13 @@ enum class InterfaceMode {
     Colonize,
     Demolish,
     Research, // The research window is open.
+};
+
+// What the selected building can construct.
+enum class ConstructionMenu {
+    None,
+    Buildings, // Command centre.
+    Ships,     // Starport.
 };
 
 struct UiRect {
@@ -54,6 +60,10 @@ struct InterfaceState {
     // Building under the pointer while demolishing.
     std::optional<DemolitionTarget> demolitionTarget;
     std::uint32_t selectedPlanetId{0}; // 0 means no selection.
+    // Own building on the selected planet; 0 means the planet itself.
+    std::uint32_t selectedBuildingId{0};
+    ConstructionMenu constructionMenu{ConstructionMenu::None};
+    std::vector<std::uint32_t> selectedShipIds;
 };
 
 // Geometry and hit-testing of the top bar, bottom panel and research window.
@@ -62,8 +72,9 @@ public:
     // The queue is the selected planet's, or null if there is none to show.
     void layout(int screenWidth, int screenHeight,
                 const std::vector<ConstructionOrder>* queue,
-                bool researchOpen);
+                bool researchOpen, ConstructionMenu constructionMenu);
     bool containsPoint(float screenX, float screenY) const;
+    bool researchWindowContains(float screenX, float screenY) const;
     std::optional<InterfaceButton> hitTest(float screenX, float screenY) const;
 
     const UiRect& topBarRect() const { return topBarRect_; }

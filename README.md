@@ -14,14 +14,14 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Research: one technology at a time. Mining unlocks the Iron Mine; Rocketry leads to Spaceflight, which unlocks the Starport.
 - Buildings can be demolished without a refund, except the Command Centre.
 - Simple rule-based AI that researches and develops its homeworld with a fixed build order.
-- Colonization of unowned planets for 250 credits (instant; no ship needed yet).
+- Colonization of unowned planets for 250 credits, started from a Starport (instant; no ship needed yet).
 - All generated planets are revealed for the current galaxy-view milestone; sensor discovery remains in the gameplay direction.
 - Camera panning and zooming.
 - The Command Centre is placed automatically near the centre of the homeworld at game start.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Simulation update is time-based and separate from rendering.
 
-Every generated planet receives a deterministic prototype surface from its biome, galaxy seed, and radius. Planet sizes use proportionally sized square maps, so smaller planets have fewer buildable and navigable surface cells while retaining the same close-up tile scale. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles when the homeworld-equivalent diameter reaches 360 screen pixels; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Buildings fade in between 360 and 480 pixels homeworld diameter. The command centre has a 3×3 footprint; footprint cells are defined independently of a sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked, off-planet, or too zoomed out.
+Every generated planet receives a deterministic prototype surface from its biome, galaxy seed, and radius. Planet sizes use proportionally sized square maps, so smaller planets have fewer buildable and navigable surface cells while retaining the same close-up tile scale. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles when the homeworld-equivalent diameter reaches 360 screen pixels; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Buildings fade in between 360 and 480 pixels homeworld diameter. The command centre has a 3×3 footprint; footprint cells are defined independently of a sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked or off-planet; zooming out to the galaxy view ends placement.
 
 This is a technical prototype, not a complete game. Known gaps:
 
@@ -31,7 +31,7 @@ This is a technical prototype, not a complete game. Known gaps:
 - The AI does not expand, explore or fight.
 - There are no planetary units, combat, multiplayer, or save system.
 
-The initial galaxy setup is defined in `Game::initialize`: 8 additional planets per biome plus the fixed Thea homeworld (33 total), with a deterministic seed and editable position bounds/spacing. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
+The initial galaxy setup is defined in `prototypeMatchSetup` (`src/core/MatchSetup.cpp`): 8 additional planets per biome plus the fixed Thea homeworld (33 total), with a deterministic seed and editable position bounds/spacing. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 
 Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps scale with planet radius relative to the 32×32 homeworld; biome terrain patterns are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `data/config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (zoom 35.31), Level 2 at 24 px per homeworld map cell (zoom about 13.24), and Level 3 at the far view (zoom 3.10). Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
 
@@ -61,35 +61,37 @@ cmake --build build --parallel 1
 ./build/galaxy-master
 ```
 
+The game finds its `data` folder next to the program or in a folder above it, so it can be started from anywhere without copying the binary.
+
 The first CMake configure downloads SDL3 from its official Git repository, so an internet connection is required once. The SDL3 source is built as part of this project. The supplied JPEG biome images are converted to color-key BMPs for SDL_LoadBMP with `python3 tools/convert_planet_jpegs.py` (requires Pillow).
 
 ## Controls
 
 - 1–9: jump to faction homeworld in faction ID order
 - Top bar: credits, income per second and research points
-- Research button (top right): open the research window and pick a technology; right click or Escape closes it
+- Research button (top right): open the research window and pick a technology; a click elsewhere, right click or Escape closes it
 - Demolish button: then left click one of your buildings (zoom Level 2 or closer); unfinished ones can be removed the same way
 - Fully zoomed out: each of your planets shows its credits, industry, research and energy (used/available)
-- Bottom left: the selected planet's production, its current construction and the next one in the queue, each with an x button to cancel it (no figures for rival planets)
+- Bottom left: details of the selected building, or the selected planet's production, its current construction and the next one in the queue, each with an x button to cancel it (no figures for rival planets)
 - A progress bar on the building under construction shows how far it is
-- Bottom interface: hover over a button for details; click the command-centre button to colonize or the other building buttons to place buildings
-- Left click: select a planet; with a button active, place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
+- Select the Command Centre to construct buildings on its planet, or a Starport for colonization (and later ships). Hover over a button for details
+- Left click: select a planet, or one of your buildings to see what it produces and uses (zoom Level 2 or closer); with a button active, place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
 - Right click: cancel building placement or colonization; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area
-- Escape: quit (or close the research window)
+- Escape: end the current action or close the research window; otherwise quit
 
 ## Project structure
 
 ```text
 src/
-  core/        Game loop, world state, match setup, economy and game rules
+  core/        Game loop, world state, match setup, game commands, economy and game rules
   ai/          Rule-based AI
   world/       Galaxy, planet maps, building definitions and placement, species and faction data
   navigation/  Continuous movement prototype
   render/      SDL3 rendering, interface drawing and camera
-  input/       Mouse and keyboard handling, game commands
+  input/       Mouse and keyboard handling, view commands
   ui/          Interface layout and hit-testing
 ```
 

@@ -45,6 +45,9 @@ Suitability suitability(const Species& species, PlanetType type);
 const char* suitabilityName(Suitability value);
 PlanetYield planetYield(const Species& species, const Planet& planet);
 
+// What one building of this kind yields on the planet right now.
+BuildingOutput buildingOutput(const WorldState& world, const Planet& planet,
+                              const BuildingDefinition& definition);
 ColonyOutput colonyOutput(const WorldState& world, const Planet& planet);
 EmpireOutput empireOutput(const WorldState& world, std::uint32_t factionId);
 

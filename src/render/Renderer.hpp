@@ -30,6 +30,7 @@ private:
         SDL_Texture* buttonFrame{nullptr};
         SDL_Texture* colonizeIcon{nullptr};
         SDL_Texture* planetSelection{nullptr};
+        SDL_Texture* buildingSelection{nullptr};
         SDL_Texture* smallText{nullptr}; // Render target for drawSmallText.
     };
     InterfaceTextures interface_;
@@ -50,11 +51,8 @@ private:
                                   const ConstructionOrder& order, const Camera& camera,
                                   float tileScreenSize, float opacity);
     void drawStars(const Camera& camera);
-    void drawGalaxyAndPlanets(const GameContext& context,
-                              double& homeworldScreenDiameter,
-                              const Planet*& homeworldPlanet);
-    void drawPlacementPreview(const GameContext& context,
-                              const Planet* homeworldPlanet);
+    void drawGalaxyAndPlanets(const GameContext& context);
+    void drawPlacementPreview(const GameContext& context);
     void drawBuildings(const GameContext& context);
     void drawShips(const GameContext& context);
 
@@ -65,13 +63,19 @@ private:
     void drawSmallText(float x, float y, const std::string& text, SDL_Color color);
     void drawOutlinedText(float x, float y, const std::string& text, SDL_Color color);
     void drawPlanetSelection(const GameContext& context);
+    void drawBuildingSelection(const GameContext& context);
     void drawPlanetOverviews(const GameContext& context);
     void drawInterface(const GameContext& context);
     void drawResearchButton(const GameContext& context);
     void drawResearchWindow(const GameContext& context);
     void drawActionHint(const GameContext& context);
     void drawTopBar(const GameContext& context);
-    void drawPlanetInfo(const GameContext& context);
+    void drawInfoBox(const GameContext& context);
+    void drawPlanetInfo(const GameContext& context, const Planet& planet);
+    void drawBuildingInfo(const GameContext& context, const Planet& planet,
+                          const BuildingInstance& building,
+                          const ConstructionOrder* order);
+    void drawBuildQueue(const GameContext& context, const Planet& planet);
     void drawBuildMenu(const GameContext& context);
     void drawDetails(const GameContext& context, const std::string& text);
     void drawTextButton(const InterfaceButton& button, const std::string& text,

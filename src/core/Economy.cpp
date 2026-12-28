@@ -70,6 +70,17 @@ ColonyOutput colonyOutput(const WorldState& world, const Planet& planet) {
     return output;
 }
 
+BuildingOutput buildingOutput(const WorldState& world, const Planet& planet,
+                              const BuildingDefinition& definition) {
+    const Faction* owner = world.findFaction(planet.ownerFactionId);
+    const PlanetYield yield =
+        owner ? planetYield(owner->species, planet) : PlanetYield{};
+    const double efficiency = colonyOutput(world, planet).efficiency;
+    return {definition.output.industry * yield.industry * efficiency,
+            definition.output.research * yield.research * efficiency,
+            definition.output.credits * yield.credits * efficiency};
+}
+
 EmpireOutput empireOutput(const WorldState& world, std::uint32_t factionId) {
     EmpireOutput total;
     for (const Planet& planet : world.galaxy.planets()) {

@@ -105,9 +105,8 @@ std::uint8_t terrainNeighborMask(
 
 int planetMapSizeForRadius(double radius) {
     if (radius <= 0.0) return 1;
-    constexpr double kReferencePlanetRadius = 29.0;
     const double scaledSize =
-        kMaxPlanetMapSize * radius / kReferencePlanetRadius;
+        kMaxPlanetMapSize * radius / kHomeworldRadius;
     return std::clamp(static_cast<int>(std::lround(scaledSize)),
                       1, kMaxPlanetMapSize);
 }

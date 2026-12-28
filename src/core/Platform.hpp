@@ -1,6 +1,5 @@
 #pragma once
 
-#include "render/Camera.hpp"
 #include "input/InputState.hpp"
 
 #include <SDL3/SDL.h>

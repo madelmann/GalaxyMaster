@@ -7,7 +7,7 @@
 
 namespace gm {
 
-inline constexpr double kHomeworldDiameterWorldUnits = 58.0;
+inline constexpr double kHomeworldDiameterWorldUnits = 2.0 * kHomeworldRadius;
 inline constexpr double kZoomLevel3 = 180.0 / kHomeworldDiameterWorldUnits;
 inline constexpr double kZoomLevel2 = (24.0 * kMaxPlanetMapSize) / kHomeworldDiameterWorldUnits;
 inline constexpr double kZoomLevel1 =
@@ -34,8 +34,9 @@ struct Camera {
     int screenWidth{1280};
     int screenHeight{800};
 
-    // Buildings can only be placed once surface tiles are fully visible.
-    bool allowsBuildingPlacement() const { return zoom >= kZoomLevel2; }
+    // Buildings can only be placed once surface tiles are fully visible. The
+    // tolerance absorbs rounding at the end of a zoom transition.
+    bool allowsBuildingPlacement() const { return zoom >= kZoomLevel2 * (1.0 - 1e-9); }
 
     Vec2 screenToWorld(const Vec2& point) const {
         return {center.x + (point.x - screenWidth * 0.5) / zoom,

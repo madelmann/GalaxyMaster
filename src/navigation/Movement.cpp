@@ -5,10 +5,6 @@
 
 namespace gm::navigation {
 
-double distance(const Vec2& a, const Vec2& b) {
-    return std::hypot(b.x - a.x, b.y - a.y);
-}
-
 void updateShip(Ship& ship, double deltaSeconds) {
     if (!ship.hasDestination || deltaSeconds <= 0.0) return;
 

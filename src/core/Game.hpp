@@ -9,7 +9,8 @@
 #include "core/GameContext.hpp"
 #include "core/WorldState.hpp"
 #include "core/Platform.hpp"
-#include "input/GameCommand.hpp"
+#include "core/GameCommand.hpp"
+#include "input/ViewCommand.hpp"
 #include "ai/NeutralAI.hpp"
 #include "core/MatchSetup.hpp"
 #include "core/WorldRules.hpp"
@@ -37,6 +38,8 @@ private:
     bool running_{false};
     PresentationState presentation_;
 
+    // Drops a selected building that is gone and derives the construction menu.
+    void updateSelection();
     void toggleMode(InterfaceMode mode);
 
     void executeCommand(const QuitGame&);
@@ -50,16 +53,15 @@ private:
     void executeCommand(const PanCamera&);
     void executeCommand(const ZoomCameraContinuous&);
     void executeCommand(const ZoomCameraStepped&);
-    void executeCommand(const UpdateCameraZoom&);
-    void executeCommand(const SelectPlanet&);
-    void executeCommand(const SelectShip&);
-    void executeCommand(const MoveSelectedShips&);
+    void executeCommand(const SelectAt&);
     void executeCommand(const ContextClick&);
-    void executeCommand(const PlaceBuilding&);
-    void executeCommand(const CancelConstruction&);
-    void executeCommand(const DemolishBuilding&);
-    void executeCommand(const SelectResearch&);
-    void executeCommand(const ColonizePlanet&);
+
+    // Hands a command to the rules and updates the interface if it was the local
+    // player's. Every change to the match goes through here.
+    void submit(const GameCommand& command);
+    void updateCameraZoom(double deltaSeconds);
+    void selectPlanetAt(const Vec2& worldPosition);
+    bool selectShipAt(const Vec2& worldPosition);
 };
 
 } // namespace gm

@@ -28,6 +28,7 @@ constexpr float kInfoLeft = 14.0F;
 constexpr float kInfoRight = 137.0F;
 constexpr float kInfoTop = 16.0F;
 constexpr float kInfoLineHeight = 12.0F;
+constexpr float kQueueTop = 95.0F;
 
 constexpr SDL_Color kTextColor{235, 238, 245, 255};
 constexpr SDL_Color kLabelColor{140, 150, 185, 255};
@@ -69,6 +70,36 @@ bool isHovered(const InterfaceState& interface, const InterfaceButton& button) {
            interface.hoveredButton->orderId == button.orderId;
 }
 
+// Writes the lines of the info box from top to bottom.
+class InfoLines {
+public:
+    InfoLines(SDL_Renderer* renderer, const UiRect& panel)
+        : renderer_(renderer), left_(panel.x + kInfoLeft),
+          right_(panel.x + kInfoRight), y_(panel.y + kInfoTop) {}
+
+    void line(const std::string& text, SDL_Color color) {
+        draw(left_, text, color);
+        y_ += kInfoLineHeight;
+    }
+    void valueLine(const std::string& label, const std::string& value,
+                   SDL_Color color = kTextColor) {
+        draw(right_ - textWidth(value), value, color);
+        line(label, kLabelColor);
+    }
+    void gap() { y_ += 3.0F; }
+
+private:
+    void draw(float x, const std::string& text, SDL_Color color) {
+        SDL_SetRenderDrawColor(renderer_, color.r, color.g, color.b, color.a);
+        SDL_RenderDebugText(renderer_, x, y_, text.c_str());
+    }
+
+    SDL_Renderer* renderer_;
+    float left_;
+    float right_;
+    float y_;
+};
+
 std::string researchProgress(const Faction& faction,
                              const TechnologyDefinition& definition) {
     // Rounded down, so 100% only appears once the technology is complete.
@@ -102,16 +133,17 @@ std::string describeBuilding(const BuildingDefinition& definition) {
 
 bool Renderer::loadInterface() {
     const auto loadTexture = [&](const std::string& name, SDL_Texture*& texture,
-                                 bool magentaKey = false) {
+                                 std::optional<SDL_Color> colorKey = std::nullopt) {
         const std::string path = "data/Images/Interface/" + name;
         SDL_Surface* surface = SDL_LoadBMP(path.c_str());
         if (!surface) {
             SDL_Log("Could not load interface image %s: %s", path.c_str(), SDL_GetError());
             return false;
         }
-        if (magentaKey) {
+        if (colorKey) {
             SDL_SetSurfaceColorKey(surface, true,
-                                   SDL_MapSurfaceRGB(surface, 255, 0, 255));
+                                   SDL_MapSurfaceRGB(surface, colorKey->r, colorKey->g,
+                                                     colorKey->b));
         }
         texture = SDL_CreateTextureFromSurface(renderer_, surface);
         SDL_DestroySurface(surface);
@@ -140,7 +172,10 @@ bool Renderer::loadInterface() {
            loadTexture("interface_bottomright.bmp", interface_.bottomRight) &&
            loadTexture("button_rahmen.bmp", interface_.buttonFrame) &&
            loadTexture("commandcentre.bmp", interface_.colonizeIcon) &&
-           loadTexture("PlanetSelection.bmp", interface_.planetSelection, true);
+           loadTexture("PlanetSelection.bmp", interface_.planetSelection,
+                       SDL_Color{255, 0, 255, 255}) &&
+           loadTexture("Selection.bmp", interface_.buildingSelection,
+                       SDL_Color{0, 0, 0, 255});
 }
 
 void Renderer::unloadInterface() {
@@ -148,7 +183,8 @@ void Renderer::unloadInterface() {
          {interface_.top, interface_.topRight, interface_.bottomLeft,
           interface_.bottomMiddle, interface_.bottomRight,
           interface_.buttonFrame, interface_.colonizeIcon,
-          interface_.planetSelection, interface_.smallText}) {
+          interface_.planetSelection, interface_.buildingSelection,
+          interface_.smallText}) {
         if (texture) SDL_DestroyTexture(texture);
     }
     interface_ = {};
@@ -197,6 +233,23 @@ void Renderer::drawPlanetSelection(const GameContext& context) {
     const SDL_FRect ring{static_cast<float>(screen.x) - size * 0.5F,
                          static_cast<float>(screen.y) - size * 0.5F, size, size};
     SDL_RenderTexture(renderer_, interface_.planetSelection, nullptr, &ring);
+}
+
+void Renderer::drawBuildingSelection(const GameContext& context) {
+    const Camera& camera = context.presentation.camera;
+    if (!camera.allowsBuildingPlacement()) return;
+    const std::uint32_t planetId = context.interface.selectedPlanetId;
+    const std::uint32_t buildingId = context.interface.selectedBuildingId;
+    const Planet* planet = context.world.findPlanet(planetId);
+    const auto mapIt = context.world.planetMaps.find(planetId);
+    const ConstructionOrder* order = context.world.findOrder(planetId, buildingId);
+    const BuildingInstance* building =
+        order ? &order->building : context.world.findBuilding(planetId, buildingId);
+    if (!planet || !building || mapIt == context.world.planetMaps.end()) return;
+    const float tileSize = static_cast<float>(
+        planet->radius * 2.0 / mapIt->second.size * camera.zoom);
+    drawBuildingInstance(*planet, mapIt->second, *building, camera, tileSize, 1.0F,
+                         interface_.buildingSelection, std::nullopt);
 }
 
 void Renderer::drawPlanetOverviews(const GameContext& context) {
@@ -253,7 +306,7 @@ void Renderer::drawInterface(const GameContext& context) {
     SDL_RenderTexture(renderer_, interface_.bottomRight, nullptr, &right);
     SDL_RenderTexture(renderer_, interface_.bottomLeft, nullptr, &left);
 
-    drawPlanetInfo(context);
+    drawInfoBox(context);
     drawBuildMenu(context);
     drawActionHint(context);
     drawResearchWindow(context);
@@ -400,63 +453,115 @@ void Renderer::drawTopBar(const GameContext& context) {
     drawResearchButton(context);
 }
 
-void Renderer::drawPlanetInfo(const GameContext& context) {
+void Renderer::drawInfoBox(const GameContext& context) {
     const WorldState& world = context.world;
     const Planet* planet = world.findPlanet(context.interface.selectedPlanetId);
     if (!planet) return;
 
-    const UiRect& panel = context.bottomPanel.panelRect();
-    const float left = panel.x + kInfoLeft;
-    const float right = panel.x + kInfoRight;
-    float y = panel.y + kInfoTop;
-    const auto line = [&](const std::string& text, SDL_Color color) {
-        drawText(left, y, text, color);
-        y += kInfoLineHeight;
-    };
-    const auto valueLine = [&](const std::string& label, const std::string& value,
-                               SDL_Color color = kTextColor) {
-        drawText(right - textWidth(value), y, value, color);
-        line(label, kLabelColor);
-    };
+    const std::uint32_t buildingId = context.interface.selectedBuildingId;
+    const ConstructionOrder* order = world.findOrder(planet->id, buildingId);
+    const BuildingInstance* building =
+        order ? &order->building : world.findBuilding(planet->id, buildingId);
+    if (building) {
+        drawBuildingInfo(context, *planet, *building, order);
+        return;
+    }
+    drawPlanetInfo(context, *planet);
+    if (planet->ownerFactionId == world.localFactionId) {
+        drawBuildQueue(context, *planet);
+    }
+}
 
-    const bool own = planet->ownerFactionId == world.localFactionId;
+void Renderer::drawPlanetInfo(const GameContext& context, const Planet& planet) {
+    const WorldState& world = context.world;
+    InfoLines info(renderer_, context.bottomPanel.panelRect());
+    const bool own = planet.ownerFactionId == world.localFactionId;
     const Species& species = world.localFaction().species;
-    line("Planet " + std::to_string(planet->id), own ? kOwnColor : kTextColor);
-    line(planetTypeName(planet->type), kLabelColor);
-    if (planet->ownerFactionId == 0) {
-        line("Unclaimed", kTextColor);
-        y += 3.0F;
-        valueLine("Fit", economy::suitabilityName(
-                                 economy::suitability(species, planet->type)));
+    info.line("Planet " + std::to_string(planet.id), own ? kOwnColor : kTextColor);
+    info.line(planetTypeName(planet.type), kLabelColor);
+    if (planet.ownerFactionId == 0) {
+        info.line("Unclaimed", kTextColor);
+        info.gap();
+        info.valueLine("Fit", economy::suitabilityName(
+                                  economy::suitability(species, planet.type)));
         // How well buildings would work here compared with an average homeworld.
-        const economy::PlanetYield yield = economy::planetYield(species, *planet);
-        valueLine("Industry", percent(yield.industry));
-        valueLine("Research", percent(yield.research));
-        valueLine("Credits", percent(yield.credits));
-        valueLine("Energy", std::to_string(planet->baseEnergy));
+        const economy::PlanetYield yield = economy::planetYield(species, planet);
+        info.valueLine("Industry", percent(yield.industry));
+        info.valueLine("Research", percent(yield.research));
+        info.valueLine("Credits", percent(yield.credits));
+        info.valueLine("Energy", std::to_string(planet.baseEnergy));
         return;
     }
     if (!own) {
         // What a rival planet reveals is an open design question; show no numbers.
-        line("Rival planet", kWarningColor);
+        info.line("Rival planet", kWarningColor);
         return;
     }
-    const economy::ColonyOutput output = economy::colonyOutput(world, *planet);
-    valueLine("Credits", signedDecimal(output.credits - output.upkeep) + "/s",
-              output.efficiency < 1.0 ? kWarningColor : kTextColor);
+    const economy::ColonyOutput output = economy::colonyOutput(world, planet);
+    info.valueLine("Credits", signedDecimal(output.credits - output.upkeep) + "/s",
+                   output.efficiency < 1.0 ? kWarningColor : kTextColor);
 
-    y += 3.0F;
+    info.gap();
     // An energy shortage slows all output, so mark every line.
     const SDL_Color color = output.efficiency < 1.0 ? kWarningColor : kTextColor;
-    valueLine("Industry", decimal(output.industry) + "/s", color);
-    valueLine("Energy", std::to_string(output.energyDemand) + "/" +
-                            std::to_string(output.energySupply), color);
-    valueLine("Research", decimal(output.research) + "/s", color);
+    info.valueLine("Industry", decimal(output.industry) + "/s", color);
+    info.valueLine("Energy", std::to_string(output.energyDemand) + "/" +
+                                 std::to_string(output.energySupply), color);
+    info.valueLine("Research", decimal(output.research) + "/s", color);
+}
 
-    y += 3.0F;
-    const auto orderIt = world.constructionQueues.find(planet->id);
+void Renderer::drawBuildingInfo(const GameContext& context, const Planet& planet,
+                                const BuildingInstance& building,
+                                const ConstructionOrder* order) {
+    const BuildingDefinition* definition = buildingDefinition(building.type);
+    if (!definition) return;
+    InfoLines info(renderer_, context.bottomPanel.panelRect());
+    info.line(definition->name, kOwnColor);
+    if (order) {
+        // The first order in the queue is the one being built.
+        const bool inProgress =
+            context.world.constructionQueues.at(planet.id).front().id == order->id;
+        info.line(inProgress ? "In construction" : "Waiting", kNoticeColor);
+    } else {
+        info.line("Planet " + std::to_string(planet.id), kLabelColor);
+    }
+    info.gap();
+
+    // Actual output here, so planet yield and energy shortages are included.
+    const BuildingOutput output =
+        economy::buildingOutput(context.world, planet, *definition);
+    const SDL_Color color =
+        economy::colonyOutput(context.world, planet).efficiency < 1.0 ? kWarningColor
+                                                                      : kOwnColor;
+    if (output.industry > 0.0) {
+        info.valueLine("Industry", signedDecimal(output.industry) + "/s", color);
+    }
+    if (output.research > 0.0) {
+        info.valueLine("Research", signedDecimal(output.research) + "/s", color);
+    }
+    if (output.credits > 0.0) {
+        info.valueLine("Credits", signedDecimal(output.credits) + "/s", color);
+    }
+    if (definition->energySupply > 0) {
+        info.valueLine("Energy", "+" + std::to_string(definition->energySupply), kOwnColor);
+    }
+    if (definition->energyDemand > 0) {
+        info.valueLine("Energy", "-" + std::to_string(definition->energyDemand));
+    }
+    if (definition->upkeep > 0.0) {
+        char upkeep[32];
+        SDL_snprintf(upkeep, sizeof(upkeep), "-%.2f/s", definition->upkeep);
+        info.valueLine("Credits", upkeep);
+    }
+}
+
+void Renderer::drawBuildQueue(const GameContext& context, const Planet& planet) {
+    const WorldState& world = context.world;
+    const UiRect& panel = context.bottomPanel.panelRect();
+    const float left = panel.x + kInfoLeft;
+    const auto orderIt = world.constructionQueues.find(planet.id);
     if (orderIt == world.constructionQueues.end() || orderIt->second.empty()) {
-        line("No construction", kLabelColor);
+        drawText(left, panel.y + kQueueTop, "No construction", kLabelColor);
         return;
     }
     const std::vector<ConstructionOrder>& queue = orderIt->second;
@@ -504,9 +609,21 @@ void Renderer::drawDetails(const GameContext& context, const std::string& text) 
 
 void Renderer::drawBuildMenu(const GameContext& context) {
     const InterfaceState& interface = context.interface;
+    const UiRect& panel = context.bottomPanel.panelRect();
+    if (interface.constructionMenu == ConstructionMenu::None) {
+        drawText(panel.x + 172.0F, panel.y + 64.0F,
+                 "Zoom in and click a Command Centre to construct buildings,", kLabelColor);
+        drawText(panel.x + 172.0F, panel.y + 80.0F,
+                 "or a Starport for ships.", kLabelColor);
+    } else if (interface.constructionMenu == ConstructionMenu::Ships) {
+        drawText(panel.x + 260.0F, panel.y + 64.0F,
+                 "Colonize a planet. Ships will follow here.", kLabelColor);
+    }
     const ResourceStock& resources = context.world.localFaction().resources;
     const bool queueFull = WorldRules::isBuildQueueFull(
         context.world, interface.selectedPlanetId);
+
+    const bool tooFarAway = !context.presentation.camera.allowsBuildingPlacement();
 
     for (const InterfaceButton& button : context.bottomPanel.buttons()) {
         const bool colonize = button.action == InterfaceAction::Colonize;
@@ -523,7 +640,7 @@ void Renderer::drawBuildMenu(const GameContext& context) {
         const bool locked = !colonize && definition &&
                             !isUnlocked(context.world.localFaction(), *definition);
         const bool disabled =
-            !colonize && (locked || queueFull || resources.inDebt());
+            !colonize && (locked || queueFull || resources.inDebt() || tooFarAway);
         SDL_RenderTexture(renderer_, interface_.buttonFrame, nullptr, &frame);
 
         SDL_Texture* icon = colonize ? interface_.colonizeIcon
@@ -579,6 +696,8 @@ void Renderer::drawBuildMenu(const GameContext& context) {
                                      " is full");
         } else if (resources.inDebt()) {
             drawDetails(context, "No new buildings while you are in debt");
+        } else if (tooFarAway) {
+            drawDetails(context, "Zoom in to place buildings");
         } else if (definition) {
             drawDetails(context, describeBuilding(*definition));
         }

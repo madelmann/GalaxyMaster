@@ -24,7 +24,7 @@ const std::array<BuildingDefinition, 9>& buildingDefinitions() {
     // energy supplied, energy used, upkeep in credits per second, geometry,
     // technology needed (none if left out).
     static const std::array<BuildingDefinition, 9> definitions{{
-        {BuildingType::CommandCenter, "Command Centre", 400, {10.0, 2.0, 2.0}, 0, 0, 0.0,
+        {BuildingType::CommandCenter, "Command Centre", 400, {10.0, 1.0, 2.0}, 0, 0, 0.0,
          smallBuilding(3.0F, 3.0F, 0.0F, 0.0F,
                        {{-1, -1}, {0, -1}, {1, -1},
                         {-1, 0}, {0, 0}, {1, 0},
