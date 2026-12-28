@@ -1,23 +1,30 @@
 #pragma once
 
-#include "input/InputState.hpp"
-
+// library includes
 #include <SDL3/SDL.h>
 
-namespace gm {
+// project includes
+#include "input/InputState.hpp"
 
-class Platform {
-public:
-    bool initialize(int width, int height);
-    void shutdown();
+namespace gm
+{
 
-    SDL_Window* window() const { return window_; }
-    void getWindowSize(int& width, int& height) const;
-    Vec2 getMouseScreenPosition() const;
-    InputState pollInput() const;
+    class Platform
+    {
+     public:
+        bool initialize( int width, int height );
+        void shutdown();
 
-private:
-    SDL_Window* window_{nullptr};
-};
+        SDL_Window* window() const
+        {
+            return window_;
+        }
+        void       getWindowSize( int& width, int& height ) const;
+        Vec2       getMouseScreenPosition() const;
+        InputState pollInput() const;
+
+     private:
+        SDL_Window* window_{ nullptr };
+    };
 
 } // namespace gm

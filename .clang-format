@@ -1,0 +1,202 @@
+---
+Language:        Cpp
+AccessModifierOffset: -3
+AlignAfterOpenBracket: Align
+# AlignConsecutiveMacros       — removed (v9+)
+# AlignArrayOfStructures       — removed (v13+)
+# AlignConsecutiveBitFields    — removed (v11+)
+AlignConsecutiveAssignments: true
+AlignConsecutiveDeclarations: true
+AlignEscapedNewlines: DontAlign
+AlignOperands:   true
+AlignTrailingComments: true
+# AllowAllArgumentsOnNextLine            — removed (v9+)
+# AllowAllConstructorInitializersOnNextLine — removed (v9+)
+AllowAllParametersOfDeclarationOnNextLine: true
+# AllowShortEnumsOnASingleLine           — removed (v11+)
+AllowShortBlocksOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: None
+# AllowShortLambdasOnASingleLine         — removed (v9+)
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+AlwaysBreakAfterDefinitionReturnType: None
+AlwaysBreakAfterReturnType: None
+AlwaysBreakBeforeMultilineStrings: false
+AlwaysBreakTemplateDeclarations: true
+# AttributeMacros              — removed (v12+)
+BinPackArguments: true
+BinPackParameters: true
+# BitFieldColonSpacing         — removed (v12+)
+BraceWrapping:
+  # AfterCaseLabel             — removed (v9+)
+  AfterClass:      true
+  AfterControlStatement: true
+  AfterEnum:       true
+  AfterFunction:   true
+  AfterNamespace:  true
+  AfterObjCDeclaration: true
+  AfterStruct:     true
+  AfterUnion:      true
+  # AfterExternBlock           — removed (v6+)
+  BeforeCatch:     true
+  BeforeElse:      true
+  # BeforeLambdaBody           — removed (v11+)
+  # BeforeWhile                — removed (v12+)
+  IndentBraces:    false
+  # SplitEmptyFunction         — removed (v6+)
+  # SplitEmptyRecord           — removed (v6+)
+  # SplitEmptyNamespace        — removed (v6+)
+BreakBeforeBinaryOperators: NonAssignment
+# BreakBeforeConceptDeclarations — removed (v12+)
+BreakBeforeBraces: Custom
+# BreakBeforeInheritanceComma  — removed (v6+)
+# BreakInheritanceList         — removed (v9+)
+BreakBeforeTernaryOperators: true
+BreakConstructorInitializersBeforeComma: false
+BreakConstructorInitializers: BeforeComma
+BreakAfterJavaFieldAnnotations: true
+BreakStringLiterals: true
+ColumnLimit:     140
+CommentPragmas:  '^ IWYU pragma:'
+CompactNamespaces: false
+ConstructorInitializerAllOnOneLineOrOnePerLine: false
+ConstructorInitializerIndentWidth: 0
+ContinuationIndentWidth: 0
+Cpp11BracedListStyle: false
+# DeriveLineEnding             — removed (v10+)
+DerivePointerAlignment: false
+DisableFormat:   false
+# EmptyLineAfterAccessModifier — removed (v14+)
+# EmptyLineBeforeAccessModifier — removed (v12+)
+ExperimentalAutoDetectBinPacking: false
+FixNamespaceComments: false
+ForEachMacros:
+  - foreach
+  - Q_FOREACH
+  - BOOST_FOREACH
+# IfMacros                     — removed (v13+)
+# IncludeBlocks                — removed (v7+)
+IncludeCategories:
+  - Regex:           '^"def/'
+    Priority:        -1
+  - Regex:           '^<boost/'
+    Priority:        8
+  - Regex:           '^"boost/'
+    Priority:        9
+  - Regex:           '^<jwt'
+    Priority:        10
+  - Regex:           '^"unix/'
+    Priority:        11
+  - Regex:           '^"iobase/'
+    Priority:        12
+  - Regex:           '^"keycloak/'
+    Priority:        13
+  - Regex:           '^"entities/'
+    Priority:        14
+  - Regex:           '^"components/'
+    Priority:        15
+  - Regex:           '^"comm/'
+    Priority:        16
+  - Regex:           '^"logistix/'
+    Priority:        17
+  - Regex:           '^"interactive/'
+    Priority:        18
+  - Regex:           '^"boss/'
+    Priority:        19
+  - Regex:           '^"prj/unix/'
+    Priority:        91
+  - Regex:           '^"prj/iobase/'
+    Priority:        92
+  - Regex:           '^"prj/entities/'
+    Priority:        93
+  - Regex:           '^"prj/components/'
+    Priority:        94
+  - Regex:           '^"prj/comm/'
+    Priority:        95
+  - Regex:           '^"prj/logistix/'
+    Priority:        96
+  - Regex:           '^"prj/interactive/'
+    Priority:        97
+  - Regex:           '^"prj/boss/'
+    Priority:        98
+  - Regex:           '^"prj/'
+    Priority:        99
+  - Regex:           '^"(.*)/'
+    Priority:        50
+  - Regex:           '.*'
+    Priority:        1
+IncludeIsMainRegex: '$'
+# IncludeIsMainSourceRegex     — removed (v10+)
+# IndentAccessModifiers        — removed (v13+)
+IndentCaseLabels: true
+# IndentCaseBlocks             — removed (v11+)
+# IndentGotoLabels             — removed (v10+)
+# IndentPPDirectives           — removed (v6+)
+# IndentExternBlock            — removed (v11+)
+# IndentRequires               — removed (v12+)
+IndentWidth:     4
+IndentWrappedFunctionNames: true
+# InsertTrailingCommas         — removed (v11+)
+JavaScriptQuotes: Leave
+JavaScriptWrapImports: true
+KeepEmptyLinesAtTheStartOfBlocks: false
+# LambdaBodyIndentation        — removed (v13+)
+MacroBlockBegin: ''
+MacroBlockEnd:   ''
+MaxEmptyLinesToKeep: 2
+NamespaceIndentation: All
+# ObjCBinPackProtocolList      — removed (v7+)
+ObjCBlockIndentWidth: 6
+# ObjCBreakBeforeNestedBlockParam — removed (v11+)
+ObjCSpaceAfterProperty: false
+ObjCSpaceBeforeProtocolList: true
+PenaltyBreakAssignment: 200
+PenaltyBreakBeforeFirstCallParameter: 19
+PenaltyBreakComment: 300
+PenaltyBreakFirstLessLess: 120
+PenaltyBreakString: 1000
+# PenaltyBreakTemplateDeclaration — removed (v7+)
+PenaltyExcessCharacter: 25
+PenaltyReturnTypeOnItsOwnLine: 60
+# PenaltyIndentedWhitespace    — removed (v12+)
+PointerAlignment: Left
+# PPIndentWidth                — removed (v13+)
+# ReferenceAlignment           — removed (v13+)
+ReflowComments:  true
+# ShortNamespaceLines          — removed (v14+)
+# SkipMacroDefinitionBody      — removed (v18+)
+SortIncludes:    false
+# SortJavaStaticImport         — removed (v12+)
+SortUsingDeclarations: true
+SpaceAfterCStyleCast: false
+# SpaceAfterLogicalNot         — removed (v9+)
+SpaceAfterTemplateKeyword: true
+SpaceBeforeAssignmentOperators: true
+# SpaceBeforeCaseColon         — removed (v12+)
+# SpaceBeforeCpp11BracedList   — removed (v7+)
+# SpaceBeforeCtorInitializerColon — removed (v7+)
+# SpaceBeforeInheritanceColon  — removed (v7+)
+SpaceBeforeParens: Never
+# SpaceAroundPointerQualifiers — removed (v12+)
+# SpaceBeforeRangeBasedForLoopColon — removed (v7+)
+# SpaceInEmptyBlock            — removed (v10+)
+SpaceInEmptyParentheses: false
+SpacesBeforeTrailingComments: 1
+SpacesInAngles:  false
+# SpacesInConditionalStatement — removed (v10+)
+SpacesInContainerLiterals: true
+SpacesInCStyleCastParentheses: false
+# SpacesInLineCommentPrefix    — removed (v13+)
+SpacesInParentheses: true
+SpacesInSquareBrackets: true
+# SpaceBeforeSquareBrackets    — removed (v10+)
+Standard:        Cpp11
+# StatementAttributeLikeMacros — removed (v12+)
+# StatementMacros              — removed (v11+)
+TabWidth:        4
+# UseCRLF                      — removed (v10+)
+UseTab:          Never
+# WhitespaceSensitiveMacros    — removed (v11+)
+---
+ 

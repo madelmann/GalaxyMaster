@@ -1,23 +1,29 @@
-#include "navigation/Movement.hpp"
-
+// library includes
 #include <algorithm>
 #include <cmath>
 
-namespace gm::navigation {
+// project includes
+#include "navigation/Movement.hpp"
 
-void updateShip(Ship& ship, double deltaSeconds) {
-    if (!ship.hasDestination || deltaSeconds <= 0.0) return;
+namespace gm::navigation
+{
 
-    const Vec2 delta = ship.destination - ship.position;
-    const double remaining = std::hypot(delta.x, delta.y);
-    if (remaining < 1.0) {
-        ship.position = ship.destination;
-        ship.hasDestination = false;
-        return;
+    void updateShip( Ship& ship, double deltaSeconds )
+    {
+        if( !ship.hasDestination || deltaSeconds <= 0.0 )
+            return;
+
+        const Vec2   delta     = ship.destination - ship.position;
+        const double remaining = std::hypot( delta.x, delta.y );
+        if( remaining < 1.0 )
+        {
+            ship.position       = ship.destination;
+            ship.hasDestination = false;
+            return;
+        }
+
+        const double travel = std::min( ship.speed * deltaSeconds, remaining );
+        ship.position += delta * ( travel / remaining );
     }
-
-    const double travel = std::min(ship.speed * deltaSeconds, remaining);
-    ship.position += delta * (travel / remaining);
-}
 
 } // namespace gm::navigation

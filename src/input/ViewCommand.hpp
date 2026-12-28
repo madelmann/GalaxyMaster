@@ -1,60 +1,71 @@
 #pragma once
 
-#include "world/Types.hpp"
-
+// library includes
 #include <cstdint>
 #include <variant>
 
-namespace gm {
+// project includes
+#include "world/Types.hpp"
 
-// Commands that only affect this player's window: camera, selection and
-// interface. They never change the match; see core/GameCommand.hpp for those.
+namespace gm
+{
 
-struct QuitGame {};
-struct ResetCamera {};
-struct JumpToFactionHomeworld {
-    std::uint32_t factionId{0};
-};
-struct CancelAction {};
-struct ToggleColonization {};
-struct ToggleDemolition {};
-struct ToggleResearchWindow {};
-struct ToggleBuildingPlacement {
-    BuildingType buildingType{BuildingType::CommandCenter};
-};
-struct PanCamera {
-    Vec2 direction;
-};
-struct ZoomCameraContinuous {
-    Vec2 anchor;
-    double factor;
-};
-struct ZoomCameraStepped {
-    Vec2 anchor;
-    int direction;
-};
-// Left click on the world: select a ship, a building or, failing that, a planet.
-struct SelectAt {
-    Vec2 worldPosition;
-};
-// Right click on the world: issues the game command that fits what is there.
-struct ContextClick {
-    Vec2 worldPosition;
-};
+    // Commands that only affect this player's window: camera, selection and
+    // interface. They never change the match; see core/GameCommand.hpp for those.
 
-using ViewCommand = std::variant<
-    QuitGame,
-    ResetCamera,
-    JumpToFactionHomeworld,
-    CancelAction,
-    ToggleColonization,
-    ToggleDemolition,
-    ToggleResearchWindow,
-    ToggleBuildingPlacement,
-    PanCamera,
-    ZoomCameraContinuous,
-    ZoomCameraStepped,
-    SelectAt,
-    ContextClick>;
+    struct QuitGame
+    {
+    };
+    struct ResetCamera
+    {
+    };
+    struct JumpToFactionHomeworld
+    {
+        std::uint32_t factionId{ 0 };
+    };
+    struct CancelAction
+    {
+    };
+    struct ToggleColonization
+    {
+    };
+    struct ToggleDemolition
+    {
+    };
+    struct ToggleResearchWindow
+    {
+    };
+    struct ToggleBuildingPlacement
+    {
+        BuildingType buildingType{ BuildingType::CommandCenter };
+    };
+    struct PanCamera
+    {
+        Vec2 direction;
+    };
+    struct ZoomCameraContinuous
+    {
+        Vec2   anchor;
+        double factor;
+    };
+    struct ZoomCameraStepped
+    {
+        Vec2 anchor;
+        int  direction;
+    };
+    // Left click on the world: select a ship, a building or, failing that, a planet.
+    struct SelectAt
+    {
+        Vec2 worldPosition;
+    };
+    // Right click on the world: issues the game command that fits what is there.
+    struct ContextClick
+    {
+        Vec2 worldPosition;
+    };
+
+    using ViewCommand =
+    std::variant<QuitGame, ResetCamera, JumpToFactionHomeworld, CancelAction, ToggleColonization, ToggleDemolition, ToggleResearchWindow,
+                 ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, ContextClick>;
 
 } // namespace gm

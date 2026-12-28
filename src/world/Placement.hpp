@@ -1,25 +1,24 @@
 #pragma once
 
-#include "world/Types.hpp"
-#include "world/PlanetMap.hpp"
-
+// library includes
 #include <optional>
 #include <vector>
 
-namespace gm {
+// project includes
+#include "world/PlanetMap.hpp"
+#include "world/Types.hpp"
 
-class PlacementService {
-public:
-    bool canPlaceSurfaceBuilding(
-        const Planet& planet,
-        const PlanetMap& map,
-        const SurfaceBuilding& building,
-        const std::vector<BuildingInstance>& existingBuildings) const;
+namespace gm
+{
 
-    std::optional<SurfaceBuilding> findCommandCenter(
-        const Planet& planet,
-        const PlanetMap& map,
-        const std::vector<BuildingInstance>& existingBuildings) const;
-};
+    class PlacementService
+    {
+     public:
+        bool canPlaceSurfaceBuilding( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building,
+                                      const std::vector<BuildingInstance>& existingBuildings ) const;
+
+        std::optional<SurfaceBuilding> findCommandCenter( const Planet& planet, const PlanetMap& map,
+                                                          const std::vector<BuildingInstance>& existingBuildings ) const;
+    };
 
 } // namespace gm

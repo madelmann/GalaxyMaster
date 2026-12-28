@@ -1,68 +1,77 @@
 #pragma once
 
-#include "world/Types.hpp"
-
+// library includes
 #include <vector>
 
-namespace gm {
+// project includes
+#include "world/Types.hpp"
 
-enum class NeutralKey {
-    None,
-    Escape,
-    Home,
-    Digit1,
-    Digit2,
-    Digit3,
-    Digit4,
-    Digit5,
-    Digit6,
-    Digit7,
-    Digit8,
-    Digit9,
-    A,
-    D,
-    W,
-    S,
-    Left,
-    Right,
-    Up,
-    Down,
-};
+namespace gm
+{
 
-enum class NeutralMouseButton {
-    Left,
-    Right,
-};
+    enum class NeutralKey
+    {
+        None,
+        Escape,
+        Home,
+        Digit1,
+        Digit2,
+        Digit3,
+        Digit4,
+        Digit5,
+        Digit6,
+        Digit7,
+        Digit8,
+        Digit9,
+        A,
+        D,
+        W,
+        S,
+        Left,
+        Right,
+        Up,
+        Down,
+    };
 
-struct NeutralKeyEvent {
-    NeutralKey key{NeutralKey::None};
-    bool repeat{false};
-};
+    enum class NeutralMouseButton
+    {
+        Left,
+        Right,
+    };
 
-struct NeutralMouseButtonEvent {
-    NeutralMouseButton button{NeutralMouseButton::Left};
-    float x{0.0F};
-    float y{0.0F};
-};
+    struct NeutralKeyEvent
+    {
+        NeutralKey key{ NeutralKey::None };
+        bool       repeat{ false };
+    };
 
-struct NeutralMouseWheelEvent {
-    float y{0.0F};
-};
+    struct NeutralMouseButtonEvent
+    {
+        NeutralMouseButton button{ NeutralMouseButton::Left };
+        float              x{ 0.0F };
+        float              y{ 0.0F };
+    };
 
-struct InputState {
-    bool quitRequested{false};
-    std::vector<NeutralKeyEvent> keyEvents;
-    std::vector<NeutralMouseButtonEvent> mouseButtonDown;
-    std::vector<NeutralMouseWheelEvent> mouseWheel;
-    bool keyA{false};
-    bool keyD{false};
-    bool keyW{false};
-    bool keyS{false};
-    bool keyLeft{false};
-    bool keyRight{false};
-    bool keyUp{false};
-    bool keyDownHeld{false};
-    Vec2 mousePosition{};
-};
+    struct NeutralMouseWheelEvent
+    {
+        float y{ 0.0F };
+    };
+
+    struct InputState
+    {
+        bool                                 quitRequested{ false };
+        std::vector<NeutralKeyEvent>         keyEvents;
+        std::vector<NeutralMouseButtonEvent> mouseButtonDown;
+        std::vector<NeutralMouseWheelEvent>  mouseWheel;
+        bool                                 keyA{ false };
+        bool                                 keyD{ false };
+        bool                                 keyW{ false };
+        bool                                 keyS{ false };
+        bool                                 keyLeft{ false };
+        bool                                 keyRight{ false };
+        bool                                 keyUp{ false };
+        bool                                 keyDownHeld{ false };
+        Vec2                                 mousePosition{};
+    };
 
 } // namespace gm

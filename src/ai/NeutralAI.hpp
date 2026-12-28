@@ -1,35 +1,34 @@
 #pragma once
 
-#include "core/GameCommand.hpp"
-#include "core/WorldRules.hpp"
-
+// library includes
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
-namespace gm {
+// project includes
+#include "core/GameCommand.hpp"
+#include "core/WorldRules.hpp"
 
-class NeutralAI {
-public:
-    std::uint32_t factionId{0};
-    std::uint32_t homeworldId{0};
+namespace gm
+{
 
-    void configure(std::uint32_t factionIdValue,
-                   std::uint32_t homeworldIdValue);
-    void onPlacementResult(std::uint32_t factionIdValue,
-                           BuildingType buildingType,
-                           bool succeeded);
+    class NeutralAI
+    {
+     public:
+        std::uint32_t factionId{ 0 };
+        std::uint32_t homeworldId{ 0 };
 
-    std::vector<GameCommand> update(const WorldState& world,
-                                    const WorldRules& worldRules,
-                                    double deltaSeconds);
+        void configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue );
+        void onPlacementResult( std::uint32_t factionIdValue, BuildingType buildingType, bool succeeded );
 
-private:
-    double updateAccumulatorSeconds_{0.0};
-    std::size_t nextBuildingIndex_{0};
-    static constexpr double kUpdateIntervalSeconds = 2.0;
-    static const std::array<BuildingType, 8> kBuildingPlan;
-};
+        std::vector<GameCommand> update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds );
+
+     private:
+        double                                   updateAccumulatorSeconds_{ 0.0 };
+        std::size_t                              nextBuildingIndex_{ 0 };
+        static constexpr double                  kUpdateIntervalSeconds = 2.0;
+        static const std::array<BuildingType, 8> kBuildingPlan;
+    };
 
 } // namespace gm

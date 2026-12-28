@@ -17,6 +17,22 @@ Galaxy Master is a space-based real-time strategy game inspired by Anno 1602, wi
 11. Multiplayer is a possible future feature, not a current requirement. Do not let speculative networking requirements dominate the initial design.
 12. A simple rule-based AI is sufficient for an initial opponent.
 
+## Code style
+1. Format every changed C++ file in `src/` with the repository's `.clang-format`: `clang-format -i <files>`. Check with `clang-format --dry-run -Werror <files>`.
+2. Group includes under these two headings, library includes first, with one blank line between the groups. Leave out a heading that has no includes.
+   ```cpp
+   // library includes
+   #include <SDL3/SDL.h>
+   #include <algorithm>
+
+   // project includes
+   #include "core/Game.hpp"
+   #include "world/Types.hpp"
+   ```
+3. Library includes use `<...>` (standard library and SDL); project includes use `"..."` with paths relative to `src/`. A `.cpp` file's own header belongs to the project includes.
+4. Sort each group alphabetically by hand, uppercase before lowercase (so SDL comes first); clang-format does not sort includes here (`SortIncludes: false`).
+5. Do not use asserts in game code.
+
 ## Collaboration and reporting
 Explain significant trade-offs. Before broad changes, summarize intended scope and affected areas. Avoid unrelated refactoring. When finishing, report what changed, assumptions, commands/tests actually run and their results, and remaining limitations. Never claim a successful build/test unless it was actually run successfully.
 

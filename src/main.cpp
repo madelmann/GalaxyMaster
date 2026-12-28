@@ -1,67 +1,81 @@
-#include "core/Game.hpp"
-
+// library includes
 #include <SDL3/SDL.h>
-
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <string_view>
 #include <system_error>
 
-namespace {
+// project includes
+#include "core/Game.hpp"
 
-std::string_view trim(std::string_view value) {
-    constexpr std::string_view whitespace = " \t\r\n";
-    const std::size_t first = value.find_first_not_of(whitespace);
-    if (first == std::string_view::npos) return {};
-    const std::size_t last = value.find_last_not_of(whitespace);
-    return value.substr(first, last - first + 1);
-}
+namespace
+{
 
-// Assets are opened relative to the folder that contains data/. It is searched
-// next to the program and then upwards, so a build in build/ uses the
-// repository's data and a released copy uses the one beside it.
-bool enterGameDirectory() {
-    const char* basePath = SDL_GetBasePath();
-    if (!basePath) return false;
-    const std::u8string utf8Path(reinterpret_cast<const char8_t*>(basePath));
-    std::error_code error;
-    std::filesystem::path directory(utf8Path);
-    while (true) {
-        if (std::filesystem::exists(directory / "data" / "config.ini", error)) {
-            std::filesystem::current_path(directory, error);
-            return !error;
+    std::string_view trim( std::string_view value )
+    {
+        constexpr std::string_view whitespace = " \t\r\n";
+        const std::size_t          first      = value.find_first_not_of( whitespace );
+        if( first == std::string_view::npos )
+            return {};
+        const std::size_t last = value.find_last_not_of( whitespace );
+        return value.substr( first, last - first + 1 );
+    }
+
+    // Assets are opened relative to the folder that contains data/. It is searched
+    // next to the program and then upwards, so a build in build/ uses the
+    // repository's data and a released copy uses the one beside it.
+    bool enterGameDirectory()
+    {
+        const char* basePath = SDL_GetBasePath();
+        if( !basePath )
+            return false;
+        const std::u8string   utf8Path( reinterpret_cast<const char8_t*>( basePath ) );
+        std::error_code       error;
+        std::filesystem::path directory( utf8Path );
+        while( true )
+        {
+            if( std::filesystem::exists( directory / "data" / "config.ini", error ) )
+            {
+                std::filesystem::current_path( directory, error );
+                return !error;
+            }
+            const std::filesystem::path parent = directory.parent_path();
+            if( parent == directory )
+                return false;
+            directory = parent;
         }
-        const std::filesystem::path parent = directory.parent_path();
-        if (parent == directory) return false;
-        directory = parent;
     }
-}
 
-gm::ZoomMode loadZoomMode() {
-    std::ifstream config("data/config.ini");
-    std::string line;
-    while (std::getline(config, line)) {
-        const std::string_view view(line);
-        const std::size_t separator = view.find('=');
-        if (separator == std::string_view::npos) continue;
-        if (trim(view.substr(0, separator)) != "zoom_mode") continue;
-        return trim(view.substr(separator + 1)) == "stepped"
-                   ? gm::ZoomMode::Stepped
-                   : gm::ZoomMode::Continuous;
+    gm::ZoomMode loadZoomMode()
+    {
+        std::ifstream config( "data/config.ini" );
+        std::string   line;
+        while( std::getline( config, line ) )
+        {
+            const std::string_view view( line );
+            const std::size_t      separator = view.find( '=' );
+            if( separator == std::string_view::npos )
+                continue;
+            if( trim( view.substr( 0, separator ) ) != "zoom_mode" )
+                continue;
+            return trim( view.substr( separator + 1 ) ) == "stepped" ? gm::ZoomMode::Stepped : gm::ZoomMode::Continuous;
+        }
+        return gm::ZoomMode::Continuous;
     }
-    return gm::ZoomMode::Continuous;
-}
 
 } // namespace
 
-int main() {
-    if (!enterGameDirectory()) {
-        SDL_Log("No data folder found next to the program or above it; "
-                "trying the working directory.");
+int main()
+{
+    if( !enterGameDirectory() )
+    {
+        SDL_Log( "No data folder found next to the program or above it; "
+                 "trying the working directory." );
     }
     gm::Game game;
-    if (!game.initialize(loadZoomMode())) {
+    if( !game.initialize( loadZoomMode() ) )
+    {
         game.shutdown();
         return 1;
     }

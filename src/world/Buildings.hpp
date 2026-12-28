@@ -1,9 +1,11 @@
 #pragma once
 
+// project includes
 #include "world/Types.hpp"
 
-namespace gm {
+namespace gm
+{
 
-const BuildingDefinition* buildingDefinition(BuildingType type);
+    const BuildingDefinition* buildingDefinition( BuildingType type );
 
 } // namespace gm
