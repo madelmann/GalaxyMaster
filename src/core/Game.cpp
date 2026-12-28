@@ -178,9 +178,9 @@ void Game::executeCommand(const PlaceBuilding& command) {
 }
 
 void Game::executeCommand(const ColonizePlanet& command) {
-    if (command.controllerId != world_.localFactionId) return;
-    if (worldRules_.colonizePlanetAtWorldPosition(
-            world_, command.controllerId, command.worldPosition)) {
+    const bool succeeded = worldRules_.colonizePlanetAtWorldPosition(
+        world_, command.controllerId, command.worldPosition);
+    if (command.controllerId == world_.localFactionId && succeeded) {
         interface_.mode = InterfaceMode::None;
         interface_.buildingPlacementType = std::nullopt;
     }
@@ -251,17 +251,20 @@ int Game::run() {
         }
 
         std::optional<PlacementPreview> placementPreview;
-        if (interface_.buildingPlacementType) {
-            const Vec2 mouse = platform_.getMouseScreenPosition();
-            const Vec2 world = presentation_.camera.screenToWorld(mouse);
-            if (presentation_.camera.zoom >= kZoomLevel2) {
-                placementPreview = worldRules_.previewBuilding(
-                    world_, world_.localFactionId, world,
-                    *interface_.buildingPlacementType);
+        const Vec2 mouse = platform_.getMouseScreenPosition();
+        const Vec2 world = presentation_.camera.screenToWorld(mouse);
+        if (bottomPanel_.containsPoint(static_cast<float>(mouse.x),
+                                       static_cast<float>(mouse.y))) {
+            // The pointer is on the interface, not on the world behind it.
+        } else if (interface_.buildingPlacementType) {
+            placementPreview = worldRules_.previewBuilding(
+                world_, world_.localFactionId, world,
+                *interface_.buildingPlacementType);
+            if (placementPreview &&
+                !presentation_.camera.allowsBuildingPlacement()) {
+                placementPreview->canPlace = false;
             }
         } else if (interface_.mode == InterfaceMode::Colonize) {
-            const Vec2 mouse = platform_.getMouseScreenPosition();
-            const Vec2 world = presentation_.camera.screenToWorld(mouse);
             placementPreview =
                 worldRules_.previewColonization(world_, world);
         }

@@ -2,6 +2,8 @@
 
 #include "world/PlanetMap.hpp"
 
+#include <cstdlib>
+
 namespace gm {
 
 const std::array<BuildingType, 4> NeutralAI::kBuildingPlan{{
@@ -31,7 +33,7 @@ void NeutralAI::onPlacementResult(std::uint32_t factionIdValue,
 }
 
 std::vector<GameCommand> NeutralAI::update(
-    WorldState& world, WorldRules& worldRules,
+    const WorldState& world, const WorldRules& worldRules,
     double deltaSeconds) {
     std::vector<GameCommand> commands;
     updateAccumulatorSeconds_ += deltaSeconds;

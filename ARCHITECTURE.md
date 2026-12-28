@@ -10,7 +10,7 @@ Status labels: **Decided** = agreed; **Proposed** = suggestion; **Open** = unres
 **Decided:**
 - The new implementation is a C++ rewrite; do not incrementally modernize the Delphi application.
 - Legacy code is reference material for concepts, formats, and assets, not an architectural constraint.
-- Existing assets in `Data/` are candidates for reuse.
+- Existing assets in `data/` are candidates for reuse.
 - The old Delphi Planet Editor and Planetmap Editor are no longer intended to be maintained. Preserve useful exported assets/data.
 
 ## 2. Technology
@@ -39,7 +39,7 @@ Building footprints are logical tile sets. Visual sprite pivots are separate off
 
 ## 5. Planet map and tile assets
 **Decided direction:**
-- Reuse suitable graphics from `Data/` as source art where practical.
+- Reuse suitable graphics from `data/` as source art where practical.
 - Legacy terrain artwork and map data are reusable inputs, not requirements for the new world scale or shape.
 - Planet surface grids support square sizes from 1×1 to 32×32. Generated prototype maps scale with planet radius instead of using 32×32 for every planet. The legacy 48×48 loader remains available for importing old data.
 - Implement new C++ world/map structures; do not couple them to Delphi records or globals.
@@ -67,10 +67,10 @@ Building footprints are logical tile sets. Visual sprite pivots are separate off
 
 The prototype uses the following boundaries:
 - `Input` translates SDL events and UI hit-testing into `GameCommand` values.
-- `WorldState` owns the galaxy, planet maps, factions, ship collections, camera, and typed building instances.
+- `WorldState` owns the galaxy, planet maps, factions, ship collections, construction orders, and typed building instances.
 - `MatchSetup` defines galaxy and faction setup for match initialization.
-- `WorldRules` owns match setup, colonization, command-centre placement, and building placement rules.
-- `Game` applies commands and owns interaction mode, camera, player state, planet maps, and placed buildings.
+- `WorldRules` owns match setup, colonization, command-centre placement, building placement, economy, and construction rules.
+- `Game` applies commands and owns the `WorldState`, the interaction mode, the AI controllers, and the `PresentationState` (camera).
 - Action commands carry controller IDs; `Game` validates controller ownership before applying them.
 - `PlacementService` owns building-placement validity and command-centre search.
 - `BottomPanel` owns interface geometry and hit-testing.
@@ -98,10 +98,10 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - The initial C++/SDL3 prototype shows a dark galaxy background, a planet marker, a ship marker, and a sensor-range circle.
 - The user has successfully run it under Ubuntu.
 - Galaxy and surface rendering share one camera and renderer.
-- The homeworld uses an imported legacy map clipped to a round body at close zoom.
-- Planet images and types map one-to-one across Thea, Desert, Vulcanic and Ice; only the homeworld currently has tile surface data.
+- Every planet, including the homeworld, uses a generated surface map clipped to a round body at close zoom. The legacy map loader is currently unused.
+- Planet images and types map one-to-one across Thea, Desert, Vulcanic and Ice; every generated planet has tile surface data.
 - Galaxy setup uses an editable count per biome, deterministic seed, random positions, random sizes/resources, and overlap spacing. The current preview reveals every generated planet at startup.
-- The `Kommandozentrale.bmp` test building can be placed on passable, unoccupied homeworld cells with B mode and left-click. Its 192×192 px sprite matches a 3×3 visual size at the 64 px close-zoom tile scale. Footprints are explicit relative tile offsets, independent of visual size; this test building currently reserves all nine cells. The placement preview colors its footprint green when valid and red when blocked, off-planet, or too zoomed out. There is no economy behavior yet.
+- Buildings are selected in the bottom panel and placed with left-click on passable, unoccupied cells of an owned planet. The command centre's 192×192 px sprite matches a 3×3 visual size at the 64 px close-zoom tile scale. Footprints are explicit relative tile offsets, independent of visual size; the command centre reserves all nine cells. The placement preview colors its footprint green when valid and red when blocked, off-planet, or too zoomed out. Placement costs credits, and the planet's industry then completes the building over time (one order per planet).
 - The prototype places the Kommandozentrale automatically at the first valid location nearest the map centre of the player's homeworld at game start. Planet ownership is stored on the planet by faction ID. Colonization or conquest updates that owner and reuses the command-centre placement operation.
 - Planet images crossfade into surface tiles after the homeworld-equivalent diameter reaches 360 screen pixels, and tiles are fully visible at Level 2 (about zoom 13.24); zooming back out reveals the image in reverse. Ships are shown only while the homeworld is at least 480 pixels wide, within this crossfade. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
 - Zoom mode is selected in `config.ini`. Continuous mode zooms freely around the cursor; stepped mode has levels 35.31 (64 px per cell at 32×32, full detail), about 13.24 (24 px per cell), and 3.10 (far view). Stepped transitions take one second, and further wheel input is ignored until the zoom has covered 75% of its distance to the target level. During the Level 3–Level 2 transition, complete planet tiles and the biome image crossfade with complementary opacity. One surface atlas contains the base tiles and 47 complete neighborhood shapes for each terrain transition; one pass draws all map cells with the same opacity.
@@ -116,7 +116,7 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 This sequence is a proposal, not an irrevocable plan.
 
 ## 11. Open architectural questions
-- Exact directory structure and formats under `Data/`.
+- Exact directory structure and formats under `data/`.
 - Whether a conversion pipeline is needed.
 - Planet map dimensions and coordinate scale.
 - Asset metadata format.

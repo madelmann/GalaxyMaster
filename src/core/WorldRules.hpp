@@ -2,7 +2,7 @@
 
 #include "core/MatchSetup.hpp"
 #include "core/WorldState.hpp"
-#include "ui/PlacementPreview.hpp"
+#include "world/PlacementPreview.hpp"
 #include "world/Placement.hpp"
 #include "world/Types.hpp"
 
@@ -34,7 +34,7 @@ public:
         const Vec2& position,
         BuildingType type) const;
     std::optional<PlacementPreview> previewColonization(
-        WorldState& world, const Vec2& position) const;
+        const WorldState& world, const Vec2& position) const;
 
 private:
     PlacementService placementService_;

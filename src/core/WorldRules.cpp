@@ -40,12 +40,12 @@ const std::array<BuildingDefinition, 7>& buildingDefinitions() {
                        {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
         {BuildingType::Repair, "Repair", {220}, 180, 2,
          {{0, 0, 0}, {0}},
-         smallBuilding(3.0F, 2.0F, -1.0F, -0.5F,
+         smallBuilding(3.0F, 2.0F, 0.0F, -0.5F,
                        {{-1, -1}, {0, -1}, {1, -1},
                         {-1, 0}, {0, 0}, {1, 0}})},
         {BuildingType::Starport, "Starport", {400}, 500, 3,
          {{0, 0, 0}, {5}},
-         smallBuilding(3.0F, 3.0F, -1.0F, -1.0F,
+         smallBuilding(3.0F, 3.0F, 0.0F, 0.0F,
                        {{-1, -1}, {0, -1}, {1, -1},
                         {-1, 0}, {0, 0}, {1, 0},
                         {-1, 1}, {0, 1}, {1, 1}})},
@@ -64,7 +64,30 @@ const BuildingDefinition* buildingDefinition(BuildingType type) {
     return nullptr;
 }
 
+// Gives each faction's homeworld its species' biome. Types are swapped with an
+// unclaimed planet where possible so the configured biome counts are preserved.
+void assignHomeworldBiomes(Galaxy& galaxy, const MatchSetup& setup) {
+    const auto isHomeworld = [&](std::uint32_t planetId) {
+        return std::any_of(
+            setup.factions.begin(), setup.factions.end(),
+            [&](const MatchFactionSetup& faction) {
+                return faction.homeworldId == planetId;
+            });
+    };
+    for (const MatchFactionSetup& faction : setup.factions) {
+        Planet* homeworld = galaxy.findPlanet(faction.homeworldId);
+        const PlanetType wanted = faction.species.homeworldType;
+        if (!homeworld || homeworld->type == wanted) continue;
+        for (const Planet& candidate : galaxy.planets()) {
+            if (candidate.type != wanted || isHomeworld(candidate.id)) continue;
+            galaxy.findPlanet(candidate.id)->type = homeworld->type;
+            break;
+        }
+        homeworld->type = wanted;
+    }
 }
+
+} // namespace
 
 void WorldRules::recalculatePlanetProduction(
     WorldState& world, std::uint32_t planetId) {
@@ -89,14 +112,10 @@ void WorldRules::recalculatePlanetProduction(
 
 bool WorldRules::initializeMatch(WorldState& world, const MatchSetup& setup,
                                  std::string& error) {
-    world.galaxy = Galaxy{};
-    world.factions.clear();
-    world.ships.clear();
-    world.planetMaps.clear();
-    world.buildings.clear();
-    world.nextBuildingId = 1;
+    world = WorldState{};
 
     if (!world.galaxy.generate(setup.galaxy, error)) return false;
+    assignHomeworldBiomes(world.galaxy, setup);
 
     for (const Planet& planet : world.galaxy.planets()) {
         PlanetMap map;
@@ -175,6 +194,16 @@ bool WorldRules::colonizePlanet(WorldState& world, std::uint32_t planetId,
     if (!planet) return false;
     if (planet->ownerFactionId != 0 &&
         planet->ownerFactionId == factionId) return false;
+
+    // Reject planets without a command-centre site before changing any state.
+    if (!world.hasBuilding(planetId, BuildingType::CommandCenter)) {
+        const auto mapIt = world.planetMaps.find(planetId);
+        if (mapIt == world.planetMaps.end() ||
+            !placementService_.findCommandCenter(
+                *planet, mapIt->second, world.buildings[planetId])) {
+            return false;
+        }
+    }
 
     for (BuildingInstance& building : world.buildings[planetId]) {
         building.factionId = factionId;
@@ -280,7 +309,7 @@ bool WorldRules::placeBuildingAtWorldPosition(
 }
 
 std::optional<PlacementPreview> WorldRules::previewColonization(
-    WorldState& world, const Vec2& position) const {
+    const WorldState& world, const Vec2& position) const {
     for (const Planet& planet : world.galaxy.planets()) {
         const double dx = position.x - planet.position.x;
         const double dy = position.y - planet.position.y;

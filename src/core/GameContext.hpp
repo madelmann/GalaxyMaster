@@ -2,7 +2,7 @@
 
 #include "render/Camera.hpp"
 #include "ui/BottomPanel.hpp"
-#include "ui/PlacementPreview.hpp"
+#include "world/PlacementPreview.hpp"
 #include "world/Galaxy.hpp"
 #include "world/PlanetMap.hpp"
 #include "core/WorldState.hpp"

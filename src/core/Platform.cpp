@@ -70,7 +70,9 @@ InputState Platform::pollInput() const {
                 mapKey(event.key.key),
                 event.key.repeat != 0});
         }
-        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+            (event.button.button == SDL_BUTTON_LEFT ||
+             event.button.button == SDL_BUTTON_RIGHT)) {
             const NeutralMouseButton button =
                 event.button.button == SDL_BUTTON_RIGHT
                     ? NeutralMouseButton::Right

@@ -21,8 +21,8 @@ public:
                            BuildingType buildingType,
                            bool succeeded);
 
-    std::vector<GameCommand> update(WorldState& world,
-                                    WorldRules& worldRules,
+    std::vector<GameCommand> update(const WorldState& world,
+                                    const WorldRules& worldRules,
                                     double deltaSeconds);
 
 private:

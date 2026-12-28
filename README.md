@@ -6,18 +6,30 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 
 - Procedurally generated 2D galaxy with an editable per-biome planet count and deterministic seed.
 - Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources.
-- One player faction with a homeworld.
+- One player faction and one AI faction, each with a homeworld matching its species' biome.
+- Seven buildings with credit costs, construction time and production; one construction order per planet.
+- Basic economy: faction-wide credits, plus industry, energy and research per planet.
+- Simple rule-based AI that develops its homeworld with a fixed build order.
+- Colonization of unowned planets, currently free and instant.
 - All generated planets are revealed for the current galaxy-view milestone; sensor discovery remains in the gameplay direction.
 - Camera panning and zooming.
 - The Command Centre is placed automatically near the centre of the homeworld at game start.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Simulation update is time-based and separate from rendering.
 
-Every generated planet receives a deterministic prototype surface from its biome, galaxy seed, and radius. Planet sizes use proportionally sized square maps, so smaller planets have fewer buildable and navigable surface cells while retaining the same close-up tile scale. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles when the homeworld-equivalent diameter reaches 360 screen pixels; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Ships become visible at a 480 pixel homeworld diameter while this transition is underway. The ship threshold is a screen-size setting; physical size varies with monitor size and display scaling. The test command center has a 3×3 footprint; its footprint cells can be defined independently of the sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked, off-planet, or too zoomed out. It has no cost or production behavior. Planetary units are not implemented yet. This is a technical prototype, not a complete game. There is no economy, combat, AI, multiplayer, or save system.
+Every generated planet receives a deterministic prototype surface from its biome, galaxy seed, and radius. Planet sizes use proportionally sized square maps, so smaller planets have fewer buildable and navigable surface cells while retaining the same close-up tile scale. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles when the homeworld-equivalent diameter reaches 360 screen pixels; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Buildings fade in between 360 and 480 pixels homeworld diameter. The command centre has a 3×3 footprint; footprint cells are defined independently of a sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked, off-planet, or too zoomed out.
+
+This is a technical prototype, not a complete game. Known gaps:
+
+- Credits come only from starports (5 per second). Research is calculated per planet but not yet collected or spent.
+- Energy is only a minimum requirement for construction; buildings do not consume it yet.
+- Ship movement and drawing code exists, but nothing creates or selects ships yet.
+- The AI does not expand, explore or fight.
+- There are no planetary units, combat, multiplayer, or save system.
 
 The initial galaxy setup is defined in `Game::initialize`: 8 additional planets per biome plus the fixed Thea homeworld (33 total), with a deterministic seed and editable position bounds/spacing. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 
-Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps scale with planet radius relative to the 32×32 homeworld; biome terrain patterns are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (zoom 35.31), Level 2 at 24 px per homeworld map cell (zoom about 13.24), and Level 3 at the far view (zoom 3.10). Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
+Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps scale with planet radius relative to the 32×32 homeworld; biome terrain patterns are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `data/config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (zoom 35.31), Level 2 at 24 px per homeworld map cell (zoom about 13.24), and Level 3 at the far view (zoom 3.10). Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
 
 ## Requirements (Ubuntu)
 
@@ -49,9 +61,10 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 
 ## Controls
 
-- 1–7: jump to faction homeworld in faction ID order
+- 1–9: jump to faction homeworld in faction ID order
 - Bottom interface: click the command-centre button to colonize or the other building buttons to place buildings
-- Mouse wheel: move one zoom level in or out around the cursor; transitions take one second
+- Left click: place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
+- Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area
 - Escape: quit
@@ -60,11 +73,13 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 
 ```text
 src/
-  core/        Game loop and high-level coordination
-  world/       Galaxy, planets, species and faction data
+  core/        Game loop, world state, match setup and game rules
+  ai/          Rule-based AI
+  world/       Galaxy, planet maps, building placement, species and faction data
   navigation/  Continuous movement prototype
   render/      SDL3 rendering and camera
-  input/       Mouse and keyboard handling
+  input/       Mouse and keyboard handling, game commands
+  ui/          Bottom panel layout and hit-testing
 ```
 
 ## Design notes

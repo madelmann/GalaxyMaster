@@ -75,13 +75,20 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                 }
                 continue;
             }
+        }
+        // The panel covers the world, so clicks on it never reach the map.
+        if (bottomPanel.containsPoint(buttonEvent.x, buttonEvent.y)) continue;
+
+        if (buttonEvent.button == NeutralMouseButton::Left) {
             if (interface.mode == InterfaceMode::Colonize) {
                 result.commands.emplace_back(ColonizePlanet{controllerId, world});
-            } else if (interface.buildingPlacementType) {
+            } else if (interface.buildingPlacementType &&
+                       camera.allowsBuildingPlacement()) {
                 result.commands.emplace_back(
                     PlaceBuilding{controllerId, world, *interface.buildingPlacementType});
             }
-        } else if (interface.mode == InterfaceMode::None) {
+        } else if (interface.mode == InterfaceMode::None &&
+                   !interface.buildingPlacementType) {
             result.commands.emplace_back(MoveSelectedShips{controllerId, world});
         }
     }

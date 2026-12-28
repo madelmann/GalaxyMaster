@@ -39,6 +39,7 @@ struct InterfaceButton {
 class BottomPanel {
 public:
     void layout(int screenWidth, int screenHeight);
+    bool containsPoint(float screenX, float screenY) const;
     std::optional<InterfaceButton> hitTest(float screenX, float screenY) const;
 
     const UiRect& panelRect() const { return panelRect_; }

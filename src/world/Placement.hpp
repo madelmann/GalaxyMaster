@@ -2,7 +2,7 @@
 
 #include "world/Types.hpp"
 #include "world/PlanetMap.hpp"
-#include "ui/PlacementPreview.hpp"
+#include "world/PlacementPreview.hpp"
 
 #include <optional>
 #include <vector>

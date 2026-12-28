@@ -34,6 +34,9 @@ struct Camera {
     int screenWidth{1280};
     int screenHeight{800};
 
+    // Buildings can only be placed once surface tiles are fully visible.
+    bool allowsBuildingPlacement() const { return zoom >= kZoomLevel2; }
+
     Vec2 screenToWorld(const Vec2& point) const {
         return {center.x + (point.x - screenWidth * 0.5) / zoom,
                 center.y + (point.y - screenHeight * 0.5) / zoom};

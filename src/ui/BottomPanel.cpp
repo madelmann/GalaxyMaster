@@ -50,6 +50,10 @@ void BottomPanel::layout(int screenWidth, int screenHeight) {
     };
 }
 
+bool BottomPanel::containsPoint(float screenX, float screenY) const {
+    return contains(panelRect_, screenX, screenY);
+}
+
 std::optional<InterfaceButton> BottomPanel::hitTest(float screenX, float screenY) const {
     if (!contains(panelRect_, screenX, screenY)) return std::nullopt;
     for (const InterfaceButton& button : buttons_) {
