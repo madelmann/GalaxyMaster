@@ -37,11 +37,15 @@ private:
     bool running_{false};
     PresentationState presentation_;
 
+    void toggleMode(InterfaceMode mode);
+
     void executeCommand(const QuitGame&);
     void executeCommand(const ResetCamera&);
     void executeCommand(const JumpToFactionHomeworld&);
     void executeCommand(const CancelAction&);
     void executeCommand(const ToggleColonization&);
+    void executeCommand(const ToggleDemolition&);
+    void executeCommand(const ToggleResearchWindow&);
     void executeCommand(const ToggleBuildingPlacement&);
     void executeCommand(const PanCamera&);
     void executeCommand(const ZoomCameraContinuous&);
@@ -50,7 +54,11 @@ private:
     void executeCommand(const SelectPlanet&);
     void executeCommand(const SelectShip&);
     void executeCommand(const MoveSelectedShips&);
+    void executeCommand(const ContextClick&);
     void executeCommand(const PlaceBuilding&);
+    void executeCommand(const CancelConstruction&);
+    void executeCommand(const DemolishBuilding&);
+    void executeCommand(const SelectResearch&);
     void executeCommand(const ColonizePlanet&);
 };
 

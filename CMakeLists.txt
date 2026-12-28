@@ -23,7 +23,10 @@ add_executable(galaxy-master
     src/core/Platform.cpp
     src/core/MatchSetup.cpp
     src/core/WorldRules.cpp
+    src/core/Economy.cpp
     src/ai/NeutralAI.cpp
+    src/world/Buildings.cpp
+    src/world/Technologies.cpp
     src/world/Galaxy.cpp
     src/world/PlanetMap.cpp
     src/world/Placement.cpp

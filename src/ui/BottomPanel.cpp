@@ -1,6 +1,10 @@
 #include "ui/BottomPanel.hpp"
 
+#include "world/Technologies.hpp"
+
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace gm {
 namespace {
@@ -11,11 +15,18 @@ constexpr float kFirstButtonX = 160.0F;
 constexpr float kButtonSpacing = 88.0F;
 constexpr float kButtonOffsetY = 38.0F;
 constexpr float kButtonSize = 80.0F;
+constexpr float kResearchWidth = 420.0F;
+constexpr float kResearchTop = 60.0F;
+constexpr float kResearchHeader = 30.0F;
+constexpr float kResearchRowHeight = 36.0F;
+constexpr float kResearchRowSpacing = 42.0F;
+constexpr float kResearchPadding = 10.0F;
 
+// Barracks and repair facility return once ground units and ships exist.
 constexpr std::array<BuildingType, 6> kBuildMenu{
-    BuildingType::Windtrap,      BuildingType::DrillingTower,
-    BuildingType::IronMine,      BuildingType::Barracks,
-    BuildingType::Repair,        BuildingType::Starport,
+    BuildingType::Windtrap,    BuildingType::DrillingTower,
+    BuildingType::IronMine,    BuildingType::Laboratory,
+    BuildingType::TradingPost, BuildingType::Starport,
 };
 
 bool contains(const UiRect& rect, float x, float y) {
@@ -25,17 +36,52 @@ bool contains(const UiRect& rect, float x, float y) {
 
 } // namespace
 
-void BottomPanel::layout(int screenWidth, int screenHeight) {
+void BottomPanel::layout(int screenWidth, int screenHeight,
+                         const std::vector<ConstructionOrder>* queue,
+                         bool researchOpen) {
     const float panelY = static_cast<float>(screenHeight) - kInterfaceHeight;
     panelRect_ = {0.0F, panelY, static_cast<float>(screenWidth), kInterfaceHeight};
     topBarRect_ = {0.0F, 0.0F, static_cast<float>(screenWidth), kTopBarHeight};
 
     buttons_.clear();
+    // The current construction and the next one each get a button.
+    const std::size_t shownOrders = queue ? std::min<std::size_t>(queue->size(), 2) : 0;
+    for (std::size_t i = 0; i < shownOrders; ++i) {
+        buttons_.push_back({InterfaceAction::CancelConstruction,
+                            {127.0F, panelY + 93.0F + 14.0F * static_cast<float>(i),
+                             11.0F, 11.0F},
+                            std::nullopt, std::nullopt, (*queue)[i].id});
+    }
+
+    const float right = static_cast<float>(screenWidth);
+    buttons_.push_back({InterfaceAction::Demolish,
+                        {right - 100.0F, panelY + 7.0F, 80.0F, 14.0F}});
+    buttons_.push_back({InterfaceAction::ToggleResearch,
+                        {right - 240.0F, 4.0F, 232.0F, 15.0F}});
+
+    researchRect_ = {};
+    if (researchOpen) {
+        const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
+        researchRect_ = {std::round((right - kResearchWidth) * 0.5F), kResearchTop,
+                         kResearchWidth,
+                         kResearchHeader + kResearchPadding +
+                             kResearchRowSpacing * static_cast<float>(technologies.size())};
+        float y = researchRect_.y + kResearchHeader;
+        for (const TechnologyDefinition& definition : technologies) {
+            buttons_.push_back({InterfaceAction::SelectResearch,
+                                {researchRect_.x + kResearchPadding, y,
+                                 kResearchWidth - 2.0F * kResearchPadding,
+                                 kResearchRowHeight},
+                                std::nullopt, definition.technology});
+            y += kResearchRowSpacing;
+        }
+    }
+
+    float x = kFirstButtonX;
     const auto addButton = [&](InterfaceAction action, BuildingType type) {
-        const float x = kFirstButtonX +
-                        kButtonSpacing * static_cast<float>(buttons_.size());
         buttons_.push_back(
             {action, {x, panelY + kButtonOffsetY, kButtonSize, kButtonSize}, type});
+        x += kButtonSpacing;
     };
     addButton(InterfaceAction::Colonize, BuildingType::CommandCenter);
     for (BuildingType type : kBuildMenu) {
@@ -45,11 +91,11 @@ void BottomPanel::layout(int screenWidth, int screenHeight) {
 
 bool BottomPanel::containsPoint(float screenX, float screenY) const {
     return contains(panelRect_, screenX, screenY) ||
-           contains(topBarRect_, screenX, screenY);
+           contains(topBarRect_, screenX, screenY) ||
+           contains(researchRect_, screenX, screenY);
 }
 
 std::optional<InterfaceButton> BottomPanel::hitTest(float screenX, float screenY) const {
-    if (!contains(panelRect_, screenX, screenY)) return std::nullopt;
     for (const InterfaceButton& button : buttons_) {
         if (contains(button.rect, screenX, screenY)) return button;
     }

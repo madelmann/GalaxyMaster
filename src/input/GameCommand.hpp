@@ -14,6 +14,8 @@ struct JumpToFactionHomeworld {
 };
 struct CancelAction {};
 struct ToggleColonization {};
+struct ToggleDemolition {};
+struct ToggleResearchWindow {};
 struct ToggleBuildingPlacement {
     BuildingType buildingType{BuildingType::CommandCenter};
 };
@@ -42,10 +44,28 @@ struct MoveSelectedShips {
     std::uint32_t controllerId{0};
     Vec2 destination;
 };
+// Right click on the world: cancel an unfinished building or move selected ships.
+struct ContextClick {
+    std::uint32_t controllerId{0};
+    Vec2 worldPosition;
+};
 struct PlaceBuilding {
     std::uint32_t controllerId{0};
     Vec2 worldPosition;
     BuildingType type{BuildingType::CommandCenter};
+};
+struct CancelConstruction {
+    std::uint32_t controllerId{0};
+    std::uint32_t planetId{0};
+    std::uint32_t orderId{0};
+};
+struct DemolishBuilding {
+    std::uint32_t controllerId{0};
+    Vec2 worldPosition;
+};
+struct SelectResearch {
+    std::uint32_t controllerId{0};
+    Technology technology{Technology::Mining};
 };
 struct ColonizePlanet {
     std::uint32_t controllerId{0};
@@ -58,6 +78,8 @@ using GameCommand = std::variant<
     JumpToFactionHomeworld,
     CancelAction,
     ToggleColonization,
+    ToggleDemolition,
+    ToggleResearchWindow,
     ToggleBuildingPlacement,
     PanCamera,
     ZoomCameraContinuous,
@@ -66,7 +88,11 @@ using GameCommand = std::variant<
     SelectPlanet,
     SelectShip,
     MoveSelectedShips,
+    ContextClick,
     PlaceBuilding,
+    CancelConstruction,
+    DemolishBuilding,
+    SelectResearch,
     ColonizePlanet>;
 
 } // namespace gm

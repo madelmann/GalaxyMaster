@@ -1,14 +1,20 @@
 #include "ai/NeutralAI.hpp"
 
+#include "world/Buildings.hpp"
 #include "world/PlanetMap.hpp"
+#include "world/Technologies.hpp"
 
 #include <cstdlib>
 
 namespace gm {
 
-const std::array<BuildingType, 4> NeutralAI::kBuildingPlan{{
-    BuildingType::Windtrap,
+const std::array<BuildingType, 8> NeutralAI::kBuildingPlan{{
     BuildingType::DrillingTower,
+    BuildingType::Laboratory,
+    BuildingType::TradingPost,
+    BuildingType::Laboratory,
+    BuildingType::Windtrap,
+    BuildingType::Laboratory,
     BuildingType::IronMine,
     BuildingType::Starport,
 }};
@@ -40,6 +46,16 @@ std::vector<GameCommand> NeutralAI::update(
     if (updateAccumulatorSeconds_ < kUpdateIntervalSeconds) return commands;
     updateAccumulatorSeconds_ -= kUpdateIntervalSeconds;
 
+    const Faction* faction = world.findFaction(factionId);
+    if (!faction) return commands;
+    if (!faction->currentResearch) {
+        for (const TechnologyDefinition& definition : technologyDefinitions()) {
+            if (!canResearch(*faction, definition.technology)) continue;
+            commands.emplace_back(SelectResearch{factionId, definition.technology});
+            break;
+        }
+    }
+
     if (nextBuildingIndex_ >= kBuildingPlan.size()) return commands;
 
     const Planet* planet = world.findPlanet(homeworldId);
@@ -52,6 +68,9 @@ std::vector<GameCommand> NeutralAI::update(
     const int centerY = map.size / 2;
     const BuildingType buildingType =
         kBuildingPlan[nextBuildingIndex_];
+    const BuildingDefinition* definition = buildingDefinition(buildingType);
+    // Wait for the technology instead of searching for a site in vain.
+    if (!definition || !isUnlocked(*faction, *definition)) return commands;
 
     for (int ring = 0; ring < map.size; ++ring) {
         for (int y = centerY - ring; y <= centerY + ring; ++y) {

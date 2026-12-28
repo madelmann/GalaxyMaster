@@ -29,7 +29,7 @@ private:
     double updateAccumulatorSeconds_{0.0};
     std::size_t nextBuildingIndex_{0};
     static constexpr double kUpdateIntervalSeconds = 2.0;
-    static const std::array<BuildingType, 4> kBuildingPlan;
+    static const std::array<BuildingType, 8> kBuildingPlan;
 };
 
 } // namespace gm

@@ -7,12 +7,14 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Procedurally generated 2D galaxy with an editable per-biome planet count and deterministic seed.
 - Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources.
 - One player faction and one AI faction, each with a homeworld matching its species' biome.
-- Seven buildings with credit costs, construction time and production; one construction order per planet.
-- Basic economy: faction-wide credits, plus industry, energy and research per planet.
-- Credit income: 2 per second from each command centre and 5 from each starport.
-- Completed buildings use energy. When a planet runs short, its industry and research slow down in proportion.
-- Simple rule-based AI that develops its homeworld with a fixed build order.
-- Colonization of unowned planets, currently free and instant.
+- Buildings alone decide what a planet produces: industry, research, credits or energy.
+- Empire-wide credits and research; industry and energy stay on their planet.
+- Buildings cost local industry to build and credits as upkeep. Each planet has a build queue of up to five orders; only more industry makes construction faster.
+- Completed buildings use energy. When a planet runs short, all its output slows down in proportion.
+- Research: one technology at a time. Mining unlocks the Iron Mine; Rocketry leads to Spaceflight, which unlocks the Starport.
+- Buildings can be demolished without a refund, except the Command Centre.
+- Simple rule-based AI that researches and develops its homeworld with a fixed build order.
+- Colonization of unowned planets for 250 credits (instant; no ship needed yet).
 - All generated planets are revealed for the current galaxy-view milestone; sensor discovery remains in the gameplay direction.
 - Camera panning and zooming.
 - The Command Centre is placed automatically near the centre of the homeworld at game start.
@@ -23,7 +25,8 @@ Every generated planet receives a deterministic prototype surface from its biome
 
 This is a technical prototype, not a complete game. Known gaps:
 
-- Research is calculated per planet but not yet collected or spent.
+- The starport has no effect yet. Barracks and repair facility are defined but not offered in the build menu.
+- Only the first three technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
 - Ship movement and drawing code exists, but nothing creates or selects ships yet.
 - The AI does not expand, explore or fight.
 - There are no planetary units, combat, multiplayer, or save system.
@@ -63,23 +66,27 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 ## Controls
 
 - 1–9: jump to faction homeworld in faction ID order
-- Top bar: credits, income per second and number of owned planets
-- Bottom left: the selected planet's production and construction progress (no figures for rival planets)
+- Top bar: credits, income per second and research points
+- Research button (top right): open the research window and pick a technology; right click or Escape closes it
+- Demolish button: then left click one of your buildings (zoom Level 2 or closer); unfinished ones can be removed the same way
+- Fully zoomed out: each of your planets shows its credits, industry, research and energy (used/available)
+- Bottom left: the selected planet's production, its current construction and the next one in the queue, each with an x button to cancel it (no figures for rival planets)
+- A progress bar on the building under construction shows how far it is
 - Bottom interface: hover over a button for details; click the command-centre button to colonize or the other building buttons to place buildings
 - Left click: select a planet; with a button active, place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
-- Right click: cancel building placement or colonization
+- Right click: cancel building placement or colonization; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area
-- Escape: quit
+- Escape: quit (or close the research window)
 
 ## Project structure
 
 ```text
 src/
-  core/        Game loop, world state, match setup and game rules
+  core/        Game loop, world state, match setup, economy and game rules
   ai/          Rule-based AI
-  world/       Galaxy, planet maps, building placement, species and faction data
+  world/       Galaxy, planet maps, building definitions and placement, species and faction data
   navigation/  Continuous movement prototype
   render/      SDL3 rendering, interface drawing and camera
   input/       Mouse and keyboard handling, game commands

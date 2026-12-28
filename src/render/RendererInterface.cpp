@@ -1,17 +1,23 @@
-// Interface part of Renderer: top bar, planet info box and build menu.
+// Interface part of Renderer: top bar, planet info, build menu and research window.
 #include "render/Renderer.hpp"
 
+#include "core/Economy.hpp"
 #include "core/WorldRules.hpp"
+#include "world/Buildings.hpp"
+#include "world/Technologies.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace gm {
 namespace {
 
 constexpr float kGlyphSize = static_cast<float>(SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
+
+constexpr float kSmallTextMaxWidth = 256.0F;
 
 // Slot geometry inside interface_top.bmp.
 constexpr std::array<float, 3> kTopSlotX{6.0F, 86.0F, 166.0F};
@@ -27,32 +33,69 @@ constexpr SDL_Color kTextColor{235, 238, 245, 255};
 constexpr SDL_Color kLabelColor{140, 150, 185, 255};
 constexpr SDL_Color kOwnColor{90, 230, 110, 255};
 constexpr SDL_Color kWarningColor{255, 95, 80, 255};
+constexpr SDL_Color kNoticeColor{255, 210, 70, 255};
 
 float textWidth(const std::string& text) {
     return static_cast<float>(text.size()) * kGlyphSize;
 }
 
-std::string credits(int amount) {
-    return std::to_string(amount) + " Cr";
+std::string credits(double amount) {
+    return std::to_string(static_cast<long>(std::floor(amount))) + " Cr";
+}
+
+// At most one decimal, and none for whole numbers.
+std::string decimal(double value) {
+    const long tenths = std::lround(std::abs(value) * 10.0);
+    std::string text = value < 0.0 && tenths != 0 ? "-" : "";
+    text += std::to_string(tenths / 10);
+    if (tenths % 10 != 0) text += "." + std::to_string(tenths % 10);
+    return text;
+}
+
+std::string percent(double value) {
+    return std::to_string(std::lround(value * 100.0)) + "%";
+}
+
+std::string signedDecimal(double value) {
+    const std::string text = decimal(value);
+    return text.front() == '-' ? text : "+" + text;
+}
+
+bool isHovered(const InterfaceState& interface, const InterfaceButton& button) {
+    return interface.hoveredButton &&
+           interface.hoveredButton->action == button.action &&
+           interface.hoveredButton->buildingType == button.buildingType &&
+           interface.hoveredButton->technology == button.technology &&
+           interface.hoveredButton->orderId == button.orderId;
+}
+
+std::string researchProgress(const Faction& faction,
+                             const TechnologyDefinition& definition) {
+    // Rounded down, so 100% only appears once the technology is complete.
+    const double share = std::clamp(
+        faction.researchPoints / definition.researchRequired, 0.0, 0.99);
+    return std::to_string(static_cast<int>(share * 100.0)) + "%";
 }
 
 std::string describeBuilding(const BuildingDefinition& definition) {
-    std::string text = definition.name + ": " + credits(definition.cost.credits) +
-                       ", " + std::to_string(definition.industryRequired) +
-                       " industry";
-    if (definition.energyDemand > 0) {
-        text += ", uses " + std::to_string(definition.energyDemand) + " energy";
+    std::string text = definition.name + ":";
+    const auto add = [&](const std::string& part) { text += "  " + part; };
+    if (definition.energySupply > 0) {
+        add("+" + std::to_string(definition.energySupply) + " energy");
     }
-    const BuildingProduction& production = definition.production;
-    std::string gains;
-    const auto addGain = [&](int amount, const char* unit) {
-        if (amount != 0) gains += "  +" + std::to_string(amount) + unit;
-    };
-    addGain(production.planet.industry, " industry");
-    addGain(production.planet.energy, " energy");
-    addGain(production.planet.research, " research");
-    addGain(production.factionPerSecond.credits, " Cr/s");
-    return text + gains;
+    const BuildingOutput& output = definition.output;
+    if (output.industry > 0.0) add("+" + decimal(output.industry) + " industry/s");
+    if (output.research > 0.0) add("+" + decimal(output.research) + " research/s");
+    if (output.credits > 0.0) add("+" + decimal(output.credits) + " Cr/s");
+    if (definition.energyDemand > 0) {
+        add("uses " + std::to_string(definition.energyDemand) + " energy");
+    }
+    if (definition.upkeep > 0.0) {
+        char upkeep[32];
+        SDL_snprintf(upkeep, sizeof(upkeep), "costs %.2f Cr/s", definition.upkeep);
+        add(upkeep);
+    }
+    return text;
 }
 
 } // namespace
@@ -80,6 +123,16 @@ bool Renderer::loadInterface() {
         return true;
     };
 
+    interface_.smallText = SDL_CreateTexture(
+        renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
+        static_cast<int>(kSmallTextMaxWidth), static_cast<int>(kGlyphSize));
+    if (!interface_.smallText) {
+        SDL_Log("Could not create small text texture: %s", SDL_GetError());
+        return false;
+    }
+    SDL_SetTextureBlendMode(interface_.smallText, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(interface_.smallText, SDL_SCALEMODE_LINEAR);
+
     return loadTexture("interface_top.bmp", interface_.top) &&
            loadTexture("interface_topright.bmp", interface_.topRight) &&
            loadTexture("interface_minimap.bmp", interface_.bottomLeft) &&
@@ -95,7 +148,7 @@ void Renderer::unloadInterface() {
          {interface_.top, interface_.topRight, interface_.bottomLeft,
           interface_.bottomMiddle, interface_.bottomRight,
           interface_.buttonFrame, interface_.colonizeIcon,
-          interface_.planetSelection}) {
+          interface_.planetSelection, interface_.smallText}) {
         if (texture) SDL_DestroyTexture(texture);
     }
     interface_ = {};
@@ -104,6 +157,22 @@ void Renderer::unloadInterface() {
 void Renderer::drawText(float x, float y, const std::string& text, SDL_Color color) {
     SDL_SetRenderDrawColor(renderer_, color.r, color.g, color.b, color.a);
     SDL_RenderDebugText(renderer_, x, y, text.c_str());
+}
+
+void Renderer::drawSmallText(float x, float y, const std::string& text, SDL_Color color) {
+    // The built-in pixel font loses whole rows when it is drawn at a smaller
+    // scale, so draw it at full size first and shrink the result smoothly.
+    constexpr float kScale = 0.85F;
+    SDL_SetRenderTarget(renderer_, interface_.smallText);
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 0);
+    SDL_RenderClear(renderer_);
+    drawText(0.0F, 0.0F, text, color);
+    SDL_SetRenderTarget(renderer_, nullptr);
+
+    const SDL_FRect source{0.0F, 0.0F,
+                           std::min(textWidth(text), kSmallTextMaxWidth), kGlyphSize};
+    const SDL_FRect destination{x, y, source.w * kScale, source.h * kScale};
+    SDL_RenderTexture(renderer_, interface_.smallText, &source, &destination);
 }
 
 void Renderer::drawOutlinedText(float x, float y, const std::string& text,
@@ -130,6 +199,42 @@ void Renderer::drawPlanetSelection(const GameContext& context) {
     SDL_RenderTexture(renderer_, interface_.planetSelection, nullptr, &ring);
 }
 
+void Renderer::drawPlanetOverviews(const GameContext& context) {
+    const Camera& camera = context.presentation.camera;
+    // Like the selection ring, this belongs to the galaxy overview only.
+    if (camera.zoom > kMinCameraZoom) return;
+    constexpr float kLineHeight = 11.0F;
+    constexpr float kPadding = 4.0F;
+    constexpr float kWidth = 12.0F * kGlyphSize + 2.0F * kPadding;
+    constexpr float kHeight = 4.0F * kLineHeight + 2.0F * kPadding - 3.0F;
+
+    for (const Planet& planet : context.world.galaxy.planets()) {
+        if (planet.ownerFactionId != context.world.localFactionId) continue;
+        const Vec2 screen = camera.worldToScreen(planet.position);
+        const SDL_FRect plate{std::round(static_cast<float>(screen.x) - kWidth * 0.5F),
+                              std::round(static_cast<float>(screen.y) - kHeight * 0.5F),
+                              kWidth, kHeight};
+        SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer_, 8, 10, 28, 170);
+        SDL_RenderFillRect(renderer_, &plate);
+        SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
+
+        const economy::ColonyOutput output = economy::colonyOutput(context.world, planet);
+        const SDL_Color color = output.efficiency < 1.0 ? kWarningColor : kTextColor;
+        float y = plate.y + kPadding;
+        const auto line = [&](const std::string& label, const std::string& value) {
+            drawText(plate.x + kPadding, y, label, kLabelColor);
+            drawText(plate.x + kWidth - kPadding - textWidth(value), y, value, color);
+            y += kLineHeight;
+        };
+        line("Cr", signedDecimal(output.credits - output.upkeep));
+        line("Ind", decimal(output.industry));
+        line("Res", decimal(output.research));
+        line("En", std::to_string(output.energyDemand) + "/" +
+                       std::to_string(output.energySupply));
+    }
+}
+
 void Renderer::drawInterface(const GameContext& context) {
     drawTopBar(context);
 
@@ -150,6 +255,119 @@ void Renderer::drawInterface(const GameContext& context) {
 
     drawPlanetInfo(context);
     drawBuildMenu(context);
+    drawActionHint(context);
+    drawResearchWindow(context);
+}
+
+// Explains what a click on the world would do. Hovered buttons describe
+// themselves in the same place, so they take precedence.
+void Renderer::drawActionHint(const GameContext& context) {
+    const InterfaceState& interface = context.interface;
+    for (const InterfaceButton& button : context.bottomPanel.buttons()) {
+        if (button.action != InterfaceAction::Demolish) continue;
+        drawTextButton(button, "Demolish", isHovered(interface, button),
+                       interface.mode == InterfaceMode::Demolish ? kNoticeColor
+                                                                 : kTextColor);
+    }
+
+    const bool describedByButton =
+        interface.hoveredButton &&
+        (interface.hoveredButton->action == InterfaceAction::Colonize ||
+         interface.hoveredButton->action == InterfaceAction::CancelConstruction ||
+         interface.hoveredButton->action == InterfaceAction::PlaceBuilding);
+    if (describedByButton) return;
+
+    if (interface.mode == InterfaceMode::Demolish) {
+        if (!context.presentation.camera.allowsBuildingPlacement()) {
+            drawDetails(context, "Zoom in to demolish a building");
+        } else if (!interface.demolitionTarget) {
+            drawDetails(context, "Click one of your buildings to demolish it");
+        } else if (interface.demolitionTarget->type == BuildingType::CommandCenter) {
+            drawDetails(context, "The Command Centre cannot be demolished");
+        } else if (const BuildingDefinition* definition =
+                       buildingDefinition(interface.demolitionTarget->type)) {
+            drawDetails(context, "Click to demolish " + definition->name + " (no refund)");
+        }
+    } else if (interface.cancellableBuilding) {
+        const BuildingDefinition* definition =
+            buildingDefinition(*interface.cancellableBuilding);
+        if (definition) {
+            drawDetails(context, "Right-click to cancel " + definition->name +
+                                     " (progress is lost)");
+        }
+    }
+}
+
+void Renderer::drawResearchButton(const GameContext& context) {
+    const Faction& faction = context.world.localFaction();
+    const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
+    std::string text = "Choose research";
+    SDL_Color color = kNoticeColor;
+    if (faction.technologies.size() == technologies.size()) {
+        text = "All research completed";
+        color = kLabelColor;
+    } else if (faction.currentResearch) {
+        const TechnologyDefinition* definition =
+            technologyDefinition(*faction.currentResearch);
+        if (!definition) return;
+        text = "Research: " + definition->name + " " +
+               researchProgress(faction, *definition);
+        color = kTextColor;
+    }
+    for (const InterfaceButton& button : context.bottomPanel.buttons()) {
+        if (button.action != InterfaceAction::ToggleResearch) continue;
+        drawTextButton(button, text, isHovered(context.interface, button), color);
+    }
+}
+
+void Renderer::drawResearchWindow(const GameContext& context) {
+    if (context.interface.mode != InterfaceMode::Research) return;
+    const UiRect& window = context.bottomPanel.researchRect();
+    const SDL_FRect frame{window.x, window.y, window.width, window.height};
+    SDL_SetRenderDrawColor(renderer_, 12, 14, 34, 255);
+    SDL_RenderFillRect(renderer_, &frame);
+    SDL_SetRenderDrawColor(renderer_, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255);
+    SDL_RenderRect(renderer_, &frame);
+
+    const Faction& faction = context.world.localFaction();
+    drawText(window.x + 10.0F, window.y + 11.0F, "Research", kTextColor);
+    const std::string rate =
+        "+" + decimal(economy::empireOutput(context.world, faction.id).research) + "/s";
+    drawText(window.x + window.width - 10.0F - textWidth(rate), window.y + 11.0F,
+             rate, kTextColor);
+
+    for (const InterfaceButton& button : context.bottomPanel.buttons()) {
+        if (button.action != InterfaceAction::SelectResearch || !button.technology) continue;
+        const TechnologyDefinition* definition = technologyDefinition(*button.technology);
+        if (!definition) continue;
+        const bool current = faction.currentResearch == button.technology;
+        const bool available = canResearch(faction, *button.technology);
+
+        std::string status = std::to_string(definition->researchRequired) + " RP";
+        SDL_Color statusColor = kTextColor;
+        if (hasTechnology(faction, *button.technology)) {
+            status = "Researched";
+            statusColor = kOwnColor;
+        } else if (current) {
+            status = researchProgress(faction, *definition) + " of " + status;
+            statusColor = kNoticeColor;
+        } else if (!available && definition->prerequisite) {
+            const TechnologyDefinition* needed =
+                technologyDefinition(*definition->prerequisite);
+            if (needed) status += ", needs " + needed->name;
+            statusColor = kLabelColor;
+        }
+
+        // Only rows that can be picked react to the pointer.
+        drawTextButton(button, "", available && isHovered(context.interface, button),
+                       kTextColor);
+        const float left = button.rect.x + 8.0F;
+        const float right = button.rect.x + button.rect.width - 8.0F;
+        drawText(left, button.rect.y + 7.0F, definition->name,
+                 available ? kTextColor : kLabelColor);
+        drawText(right - textWidth(status), button.rect.y + 7.0F, status, statusColor);
+        drawText(left, button.rect.y + 21.0F, definition->description, kLabelColor);
+    }
 }
 
 void Renderer::drawTopBar(const GameContext& context) {
@@ -162,22 +380,24 @@ void Renderer::drawTopBar(const GameContext& context) {
     SDL_RenderTexture(renderer_, interface_.topRight, nullptr, &rest);
     SDL_RenderTexture(renderer_, interface_.top, nullptr, &left);
 
-    const WorldState& world = context.world;
-    const Faction& faction = world.localFaction();
-    const auto ownedPlanets = std::count_if(
-        world.galaxy.planets().begin(), world.galaxy.planets().end(),
-        [&](const Planet& planet) { return planet.ownerFactionId == faction.id; });
-    const std::array<std::string, 3> values{
-        credits(faction.resources.credits),
-        "+" + std::to_string(
-                  WorldRules::incomePerSecond(world, faction.id).credits) + " Cr/s",
-        std::to_string(ownedPlanets) + (ownedPlanets == 1 ? " planet" : " planets")};
-    for (std::size_t slot = 0; slot < values.size(); ++slot) {
-        drawOutlinedText(
-            std::round(bar.x + kTopSlotX[slot] +
-                       (kTopSlotWidth - textWidth(values[slot])) * 0.5F),
-            bar.y + 6.0F, values[slot], kTextColor);
-    }
+    const Faction& faction = context.world.localFaction();
+    const economy::EmpireOutput output =
+        economy::empireOutput(context.world, faction.id);
+    const auto valueColor = [](double value) {
+        return value < 0.0 ? kWarningColor : kTextColor;
+    };
+    const auto drawSlot = [&](std::size_t slot, const std::string& text,
+                              SDL_Color color) {
+        drawOutlinedText(std::round(bar.x + kTopSlotX[slot] +
+                                    (kTopSlotWidth - textWidth(text)) * 0.5F),
+                         bar.y + 6.0F, text, color);
+    };
+    drawSlot(0, credits(faction.resources.credits),
+             valueColor(faction.resources.credits));
+    drawSlot(1, signedDecimal(output.credits) + "/s", valueColor(output.credits));
+    drawSlot(2, std::to_string(static_cast<long>(faction.researchPoints)) + " RP",
+             kTextColor);
+    drawResearchButton(context);
 }
 
 void Renderer::drawPlanetInfo(const GameContext& context) {
@@ -194,89 +414,116 @@ void Renderer::drawPlanetInfo(const GameContext& context) {
         y += kInfoLineHeight;
     };
     const auto valueLine = [&](const std::string& label, const std::string& value,
-                               SDL_Color color) {
+                               SDL_Color color = kTextColor) {
         drawText(right - textWidth(value), y, value, color);
         line(label, kLabelColor);
     };
 
-    line("Planet " + std::to_string(planet->id), kTextColor);
-    line(planetTypeName(planet->type), kLabelColor);
     const bool own = planet->ownerFactionId == world.localFactionId;
-    if (own) {
-        line("Your planet", kOwnColor);
-    } else if (planet->ownerFactionId == 0) {
+    const Species& species = world.localFaction().species;
+    line("Planet " + std::to_string(planet->id), own ? kOwnColor : kTextColor);
+    line(planetTypeName(planet->type), kLabelColor);
+    if (planet->ownerFactionId == 0) {
         line("Unclaimed", kTextColor);
-    } else {
+        y += 3.0F;
+        valueLine("Fit", economy::suitabilityName(
+                                 economy::suitability(species, planet->type)));
+        // How well buildings would work here compared with an average homeworld.
+        const economy::PlanetYield yield = economy::planetYield(species, *planet);
+        valueLine("Industry", percent(yield.industry));
+        valueLine("Research", percent(yield.research));
+        valueLine("Credits", percent(yield.credits));
+        valueLine("Energy", std::to_string(planet->baseEnergy));
+        return;
+    }
+    if (!own) {
         // What a rival planet reveals is an open design question; show no numbers.
         line("Rival planet", kWarningColor);
         return;
     }
+    const economy::ColonyOutput output = economy::colonyOutput(world, *planet);
+    valueLine("Credits", signedDecimal(output.credits - output.upkeep) + "/s",
+              output.efficiency < 1.0 ? kWarningColor : kTextColor);
 
-    y += 4.0F;
-    // An energy shortage slows industry and research, so mark all three lines.
-    const SDL_Color color = planet->efficiency() < 1.0 ? kWarningColor : kTextColor;
-    valueLine("Industry",
-              std::to_string(std::lround(planet->effectiveIndustry())) + "/s", color);
-    valueLine("Energy",
-              std::to_string(planet->energyDemand) + "/" +
-                  std::to_string(planet->production.energy), color);
-    valueLine("Research",
-              std::to_string(std::lround(planet->effectiveResearch())), color);
-    if (!own) return;
+    y += 3.0F;
+    // An energy shortage slows all output, so mark every line.
+    const SDL_Color color = output.efficiency < 1.0 ? kWarningColor : kTextColor;
+    valueLine("Industry", decimal(output.industry) + "/s", color);
+    valueLine("Energy", std::to_string(output.energyDemand) + "/" +
+                            std::to_string(output.energySupply), color);
+    valueLine("Research", decimal(output.research) + "/s", color);
 
-    y += 4.0F;
+    y += 3.0F;
     const auto orderIt = world.constructionQueues.find(planet->id);
-    if (orderIt == world.constructionQueues.end()) {
+    if (orderIt == world.constructionQueues.end() || orderIt->second.empty()) {
         line("No construction", kLabelColor);
         return;
     }
-    const ConstructionOrder& order = orderIt->second;
-    const BuildingDefinition* definition =
-        WorldRules::buildingDefinition(order.buildingType);
-    line(definition ? definition->name : "Building", kTextColor);
+    const std::vector<ConstructionOrder>& queue = orderIt->second;
+    for (const InterfaceButton& button : context.bottomPanel.buttons()) {
+        if (button.action != InterfaceAction::CancelConstruction) continue;
+        const auto order = std::find_if(
+            queue.begin(), queue.end(), [&](const ConstructionOrder& candidate) {
+                return candidate.id == button.orderId;
+            });
+        if (order == queue.end()) continue; // Completed since the last layout.
+        const BuildingDefinition* definition = buildingDefinition(order->buildingType);
+        const std::string name = definition ? definition->name : "Building";
+        const float textY = button.rect.y + 2.0F;
+        if (order == queue.begin()) drawText(left, textY, name, kTextColor);
+        else drawSmallText(left, textY + 1.0F, name, kLabelColor);
+        const bool hovered = isHovered(context.interface, button);
+        drawTextButton(button, "x", hovered, kWarningColor);
+        if (hovered) {
+            drawDetails(context, "Cancel " + name + " (progress is lost)");
+        }
+    }
+    if (queue.size() > 2) {
+        drawSmallText(left, panel.y + 124.0F,
+                      "+" + std::to_string(queue.size() - 2) + " more", kLabelColor);
+    }
+}
 
-    const double progress = order.requiredIndustry > 0
-                                ? std::clamp(order.accumulatedIndustry /
-                                                 order.requiredIndustry, 0.0, 1.0)
-                                : 1.0;
-    const SDL_FRect frame{left, y - 1.0F, right - left, 8.0F};
-    const SDL_FRect fill{frame.x + 1.0F, frame.y + 1.0F,
-                         (frame.w - 2.0F) * static_cast<float>(progress),
-                         frame.h - 2.0F};
-    SDL_SetRenderDrawColor(renderer_, 40, 200, 60, 255);
-    SDL_RenderFillRect(renderer_, &fill);
+void Renderer::drawTextButton(const InterfaceButton& button, const std::string& text,
+                              bool hovered, SDL_Color color) {
+    const SDL_FRect rect{button.rect.x, button.rect.y,
+                         button.rect.width, button.rect.height};
+    if (hovered) SDL_SetRenderDrawColor(renderer_, 60, 75, 150, 255);
+    else SDL_SetRenderDrawColor(renderer_, 30, 36, 72, 255);
+    SDL_RenderFillRect(renderer_, &rect);
     SDL_SetRenderDrawColor(renderer_, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255);
-    SDL_RenderRect(renderer_, &frame);
-    y += kInfoLineHeight - 1.0F;
+    SDL_RenderRect(renderer_, &rect);
+    drawText(std::round(rect.x + (rect.w - textWidth(text)) * 0.5F),
+             std::round(rect.y + (rect.h - kGlyphSize) * 0.5F), text, color);
+}
 
-    drawText(left, y, std::to_string(static_cast<int>(progress * 100.0)) + "%",
-             kTextColor);
-    const double industry = planet->effectiveIndustry();
-    const bool stalled = industry <= 0.0;
-    const std::string remaining =
-        stalled ? "stalled"
-                : std::to_string(static_cast<int>(std::ceil(
-                      (order.requiredIndustry - order.accumulatedIndustry) /
-                      industry))) + "s";
-    drawText(right - textWidth(remaining), y, remaining,
-             stalled ? kWarningColor : kTextColor);
+void Renderer::drawDetails(const GameContext& context, const std::string& text) {
+    const UiRect& panel = context.bottomPanel.panelRect();
+    drawOutlinedText(panel.x + 160.0F, panel.y + 10.0F, text, kTextColor);
 }
 
 void Renderer::drawBuildMenu(const GameContext& context) {
-    const int availableCredits = context.world.localFaction().resources.credits;
     const InterfaceState& interface = context.interface;
+    const ResourceStock& resources = context.world.localFaction().resources;
+    const bool queueFull = WorldRules::isBuildQueueFull(
+        context.world, interface.selectedPlanetId);
 
     for (const InterfaceButton& button : context.bottomPanel.buttons()) {
         const bool colonize = button.action == InterfaceAction::Colonize;
+        if (!colonize && button.action != InterfaceAction::PlaceBuilding) continue;
         const bool active =
             colonize ? interface.mode == InterfaceMode::Colonize
                      : button.buildingType &&
                            interface.buildingPlacementType == button.buildingType;
-        const bool hovered = interface.hoveredButton &&
-                             interface.hoveredButton->action == button.action &&
-                             interface.hoveredButton->buildingType == button.buildingType;
+        const bool hovered = isHovered(interface, button);
         const SDL_FRect frame{button.rect.x, button.rect.y,
                               button.rect.width, button.rect.height};
+        const BuildingDefinition* definition =
+            button.buildingType ? buildingDefinition(*button.buildingType) : nullptr;
+        const bool locked = !colonize && definition &&
+                            !isUnlocked(context.world.localFaction(), *definition);
+        const bool disabled =
+            !colonize && (locked || queueFull || resources.inDebt());
         SDL_RenderTexture(renderer_, interface_.buttonFrame, nullptr, &frame);
 
         SDL_Texture* icon = colonize ? interface_.colonizeIcon
@@ -291,7 +538,10 @@ void Renderer::drawBuildMenu(const GameContext& context) {
                 frame.x + (frame.w - iconWidth * scale) * 0.5F,
                 frame.y + (frame.h - iconHeight * scale) * 0.5F,
                 iconWidth * scale, iconHeight * scale};
+            const float brightness = disabled ? 0.35F : 1.0F;
+            SDL_SetTextureColorModFloat(icon, brightness, brightness, brightness);
             SDL_RenderTexture(renderer_, icon, nullptr, &iconRect);
+            SDL_SetTextureColorModFloat(icon, 1.0F, 1.0F, 1.0F);
         }
         if (active || hovered) {
             if (active) SDL_SetRenderDrawColor(renderer_, 255, 210, 70, 255);
@@ -301,24 +551,36 @@ void Renderer::drawBuildMenu(const GameContext& context) {
             SDL_RenderRect(renderer_, &outline);
         }
 
-        const BuildingDefinition* definition =
-            button.buildingType ? WorldRules::buildingDefinition(*button.buildingType)
-                                : nullptr;
-        std::string price = "free";
-        SDL_Color priceColor = kTextColor;
-        if (!colonize && definition) {
-            price = credits(definition->cost.credits);
-            if (definition->cost.credits > availableCredits) priceColor = kWarningColor;
+        std::string price;
+        SDL_Color priceColor = disabled ? kLabelColor : kTextColor;
+        if (colonize) {
+            price = credits(economy::kColonyCost);
+            if (!resources.canAfford({economy::kColonyCost})) priceColor = kWarningColor;
+        } else if (locked) {
+            price = "locked";
+        } else if (definition) {
+            price = std::to_string(definition->industryRequired) + " ind";
         }
         drawText(std::round(frame.x + (frame.w - textWidth(price)) * 0.5F),
                  frame.y + frame.h + 5.0F, price, priceColor);
 
-        if (hovered) {
-            const std::string details =
-                colonize ? "Colonize an unclaimed planet"
-                         : definition ? describeBuilding(*definition) : "";
-            const UiRect& panel = context.bottomPanel.panelRect();
-            drawOutlinedText(panel.x + 160.0F, panel.y + 10.0F, details, kTextColor);
+        if (!hovered) continue;
+        if (colonize) {
+            drawDetails(context, "Colonize an unclaimed planet: " +
+                                     credits(economy::kColonyCost));
+        } else if (locked) {
+            const TechnologyDefinition* needed =
+                technologyDefinition(*definition->requiredTechnology);
+            drawDetails(context, definition->name + ": requires the technology " +
+                                     (needed ? needed->name : "unknown"));
+        } else if (queueFull) {
+            drawDetails(context, "Build queue of planet " +
+                                     std::to_string(interface.selectedPlanetId) +
+                                     " is full");
+        } else if (resources.inDebt()) {
+            drawDetails(context, "No new buildings while you are in debt");
+        } else if (definition) {
+            drawDetails(context, describeBuilding(*definition));
         }
     }
 }

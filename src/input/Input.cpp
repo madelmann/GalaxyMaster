@@ -21,7 +21,11 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
 
     for (const NeutralKeyEvent& keyEvent : inputState.keyEvents) {
         if (keyEvent.key == NeutralKey::Escape) {
-            result.commands.emplace_back(QuitGame{});
+            if (interface.mode != InterfaceMode::Research) {
+                result.commands.emplace_back(QuitGame{});
+            } else if (!keyEvent.repeat) {
+                result.commands.emplace_back(CancelAction{});
+            }
         } else if (keyEvent.key == NeutralKey::Home) {
             result.commands.emplace_back(ResetCamera{});
         } else if (!keyEvent.repeat) {
@@ -65,13 +69,33 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
             const std::optional<InterfaceButton> button =
                 bottomPanel.hitTest(buttonEvent.x, buttonEvent.y);
             if (button) {
-                if (button->action == InterfaceAction::Colonize) {
-                    result.commands.emplace_back(ToggleColonization{});
-                } else {
-                    if (button->buildingType) {
+                switch (button->action) {
+                    case InterfaceAction::Colonize:
+                        result.commands.emplace_back(ToggleColonization{});
+                        break;
+                    case InterfaceAction::Demolish:
+                        result.commands.emplace_back(ToggleDemolition{});
+                        break;
+                    case InterfaceAction::ToggleResearch:
+                        result.commands.emplace_back(ToggleResearchWindow{});
+                        break;
+                    case InterfaceAction::SelectResearch:
+                        if (button->technology) {
+                            result.commands.emplace_back(
+                                SelectResearch{controllerId, *button->technology});
+                        }
+                        break;
+                    case InterfaceAction::PlaceBuilding:
+                        if (button->buildingType) {
+                            result.commands.emplace_back(
+                                ToggleBuildingPlacement{*button->buildingType});
+                        }
+                        break;
+                    case InterfaceAction::CancelConstruction:
                         result.commands.emplace_back(
-                            ToggleBuildingPlacement{*button->buildingType});
-                    }
+                            CancelConstruction{controllerId, interface.selectedPlanetId,
+                                               button->orderId});
+                        break;
                 }
                 continue;
             }
@@ -88,6 +112,10 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
         if (buttonEvent.button == NeutralMouseButton::Left) {
             if (interface.mode == InterfaceMode::Colonize) {
                 result.commands.emplace_back(ColonizePlanet{controllerId, world});
+            } else if (interface.mode == InterfaceMode::Demolish) {
+                if (camera.allowsBuildingPlacement()) {
+                    result.commands.emplace_back(DemolishBuilding{controllerId, world});
+                }
             } else if (interface.buildingPlacementType &&
                        camera.allowsBuildingPlacement()) {
                 result.commands.emplace_back(
@@ -96,7 +124,7 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                 result.commands.emplace_back(SelectPlanet{world});
             }
         } else {
-            result.commands.emplace_back(MoveSelectedShips{controllerId, world});
+            result.commands.emplace_back(ContextClick{controllerId, world});
         }
     }
 

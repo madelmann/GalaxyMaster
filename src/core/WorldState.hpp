@@ -18,7 +18,8 @@ struct WorldState {
     std::uint32_t localFactionId{1};
     std::unordered_map<std::uint32_t, PlanetMap> planetMaps;
     std::unordered_map<std::uint32_t, std::vector<BuildingInstance>> buildings;
-    std::unordered_map<std::uint32_t, ConstructionOrder> constructionQueues;
+    // Orders per planet; the first is under construction, the rest are waiting.
+    std::unordered_map<std::uint32_t, std::vector<ConstructionOrder>> constructionQueues;
     std::uint32_t nextBuildingId{1};
     std::unordered_map<std::uint32_t, double> economyAccumulatorSeconds;
 

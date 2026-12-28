@@ -1,5 +1,7 @@
 #include "core/Game.hpp"
 #include "navigation/Movement.hpp"
+#include "world/Buildings.hpp"
+#include "world/Technologies.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -66,14 +68,30 @@ void Game::executeCommand(const CancelAction&) {
     interface_.buildingPlacementType = std::nullopt;
 }
 
-void Game::executeCommand(const ToggleColonization&) {
+void Game::toggleMode(InterfaceMode mode) {
     interface_.buildingPlacementType = std::nullopt;
-    interface_.mode = interface_.mode == InterfaceMode::Colonize
-                          ? InterfaceMode::None
-                          : InterfaceMode::Colonize;
+    interface_.mode = interface_.mode == mode ? InterfaceMode::None : mode;
+}
+
+void Game::executeCommand(const ToggleColonization&) {
+    toggleMode(InterfaceMode::Colonize);
+}
+
+void Game::executeCommand(const ToggleDemolition&) {
+    toggleMode(InterfaceMode::Demolish);
+}
+
+void Game::executeCommand(const ToggleResearchWindow&) {
+    toggleMode(InterfaceMode::Research);
 }
 
 void Game::executeCommand(const ToggleBuildingPlacement& command) {
+    const BuildingDefinition* definition = buildingDefinition(command.buildingType);
+    if (!definition || !isUnlocked(world_.localFaction(), *definition)) return;
+    // Cancelling stays possible, but debt or a full queue blocks new buildings.
+    if (interface_.buildingPlacementType != command.buildingType &&
+        (world_.localFaction().resources.inDebt() ||
+         WorldRules::isBuildQueueFull(world_, interface_.selectedPlanetId))) return;
     if (interface_.buildingPlacementType == command.buildingType) {
         interface_.mode = InterfaceMode::None;
         interface_.buildingPlacementType = std::nullopt;
@@ -186,6 +204,17 @@ void Game::executeCommand(const MoveSelectedShips& command) {
     }
 }
 
+void Game::executeCommand(const ContextClick& command) {
+    if (command.controllerId != world_.localFactionId) return;
+    // Only cancel at zoom levels where the building can be clearly seen.
+    if (presentation_.camera.allowsBuildingPlacement() &&
+        worldRules_.cancelOrderAt(
+            world_, command.controllerId, command.worldPosition)) {
+        return;
+    }
+    executeCommand(MoveSelectedShips{command.controllerId, command.worldPosition});
+}
+
 void Game::executeCommand(const PlaceBuilding& command) {
     const bool succeeded = worldRules_.placeBuildingAtWorldPosition(
         world_, command.controllerId, command.worldPosition, command.type);
@@ -212,6 +241,29 @@ void Game::executeCommand(const ColonizePlanet& command) {
     }
 }
 
+void Game::executeCommand(const CancelConstruction& command) {
+    worldRules_.cancelOrder(
+        world_, command.controllerId, command.planetId, command.orderId);
+}
+
+void Game::executeCommand(const DemolishBuilding& command) {
+    const bool succeeded = worldRules_.demolishAt(
+        world_, command.controllerId, command.worldPosition);
+    // Each demolition is armed separately, so a stray click destroys nothing.
+    if (command.controllerId == world_.localFactionId && succeeded) {
+        interface_.mode = InterfaceMode::None;
+        executeCommand(SelectPlanet{command.worldPosition});
+    }
+}
+
+void Game::executeCommand(const SelectResearch& command) {
+    const bool succeeded = worldRules_.selectResearch(
+        world_, command.controllerId, command.technology);
+    if (command.controllerId == world_.localFactionId && succeeded) {
+        interface_.mode = InterfaceMode::None;
+    }
+}
+
 int Game::run() {
     using clock = std::chrono::steady_clock;
     auto previous = clock::now();
@@ -227,7 +279,14 @@ int Game::run() {
         platform_.getWindowSize(width, height);
         presentation_.camera.screenWidth = width;
         presentation_.camera.screenHeight = height;
-        bottomPanel_.layout(width, height);
+        // Only the player's own construction can be shown and cancelled.
+        const Planet* selected = world_.findPlanet(interface_.selectedPlanetId);
+        const auto queueIt = world_.constructionQueues.find(interface_.selectedPlanetId);
+        const bool showQueue =
+            selected && selected->ownerFactionId == world_.localFactionId &&
+            queueIt != world_.constructionQueues.end();
+        bottomPanel_.layout(width, height, showQueue ? &queueIt->second : nullptr,
+                            interface_.mode == InterfaceMode::Research);
 
         const InputState inputState = platform_.pollInput();
         std::vector<std::uint32_t> factionIds;
@@ -281,6 +340,8 @@ int Game::run() {
         const Vec2 world = presentation_.camera.screenToWorld(mouse);
         interface_.hoveredButton = bottomPanel_.hitTest(
             static_cast<float>(mouse.x), static_cast<float>(mouse.y));
+        interface_.cancellableBuilding = std::nullopt;
+        interface_.demolitionTarget = std::nullopt;
         if (bottomPanel_.containsPoint(static_cast<float>(mouse.x),
                                        static_cast<float>(mouse.y))) {
             // The pointer is on the interface, not on the world behind it.
@@ -294,7 +355,24 @@ int Game::run() {
             }
         } else if (interface_.mode == InterfaceMode::Colonize) {
             placementPreview =
-                worldRules_.previewColonization(world_, world);
+                worldRules_.previewColonization(world_, world_.localFactionId, world);
+        } else if (interface_.mode == InterfaceMode::Demolish) {
+            if (presentation_.camera.allowsBuildingPlacement()) {
+                const BuildingInstance* building = WorldRules::findBuildingAt(
+                    world_, world_.localFactionId, world);
+                const ConstructionOrder* order = WorldRules::findOrderAt(
+                    world_, world_.localFactionId, world);
+                if (!building && order) building = &order->building;
+                if (building) {
+                    interface_.demolitionTarget =
+                        DemolitionTarget{building->id, building->type};
+                }
+            }
+        } else if (interface_.mode == InterfaceMode::None &&
+                   presentation_.camera.allowsBuildingPlacement()) {
+            const ConstructionOrder* order = WorldRules::findOrderAt(
+                world_, world_.localFactionId, world);
+            if (order) interface_.cancellableBuilding = order->buildingType;
         }
         const GameContext context{
             world_,

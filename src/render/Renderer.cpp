@@ -90,7 +90,7 @@ bool Renderer::loadBuildingImage() {
         Uint32 keyGreen;
         Uint32 keyBlue;
     };
-    const std::array<BuildingAsset, 7> buildingAssets{{
+    const std::array<BuildingAsset, 9> buildingAssets{{
         {BuildingType::CommandCenter,
          "data/Buildings/commandcentre.bmp", 111, 67, 44},
         {BuildingType::DrillingTower,
@@ -105,6 +105,10 @@ bool Renderer::loadBuildingImage() {
          "data/Buildings/starport.bmp", 255, 255, 255},
         {BuildingType::Windtrap,
          "data/Buildings/windtrap.bmp", 255, 255, 255},
+        {BuildingType::Laboratory,
+         "data/Buildings/hitech.bmp", 255, 0, 255},
+        {BuildingType::TradingPost,
+         "data/Buildings/outpost.bmp", 255, 255, 255},
     }};
 
     for (const BuildingAsset& asset : buildingAssets) {
@@ -190,6 +194,39 @@ void Renderer::drawBuildingInstance(
     SDL_RenderTexture(renderer_, texture, nullptr, &destination);
     SDL_SetTextureColorModFloat(texture, 1.0F, 1.0F, 1.0F);
     SDL_SetTextureAlphaModFloat(texture, 1.0F);
+}
+
+void Renderer::drawConstructionProgress(
+    const Planet& planet, const PlanetMap& planetMap, const ConstructionOrder& order,
+    const Camera& camera, float tileScreenSize, float opacity) {
+    const BuildingInstance& building = order.building;
+    const Vec2 pivot = camera.worldToScreen(
+        planetMapTileCenter(planet, planetMap, building.tileX, building.tileY));
+    const float centerX = static_cast<float>(pivot.x) +
+                          building.visualPivotOffsetXTiles * tileScreenSize;
+    const float centerY = static_cast<float>(pivot.y) +
+                          building.visualPivotOffsetYTiles * tileScreenSize;
+    const float width = building.visualWidthTiles * tileScreenSize * 0.8F;
+    const float height = std::clamp(tileScreenSize * 0.25F, 5.0F, 12.0F);
+    const float progress = order.requiredIndustry > 0
+        ? static_cast<float>(std::clamp(
+              order.accumulatedIndustry / order.requiredIndustry, 0.0, 1.0))
+        : 1.0F;
+
+    const SDL_FRect frame{std::round(centerX - width * 0.5F),
+                          std::round(centerY - height * 0.5F),
+                          std::round(width), std::round(height)};
+    const SDL_FRect fill{frame.x + 1.0F, frame.y + 1.0F,
+                         (frame.w - 2.0F) * progress, frame.h - 2.0F};
+    const Uint8 alpha = static_cast<Uint8>(opacity * 255.0F);
+    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer_, 10, 12, 30, alpha);
+    SDL_RenderFillRect(renderer_, &frame);
+    SDL_SetRenderDrawColor(renderer_, 40, 200, 60, alpha);
+    SDL_RenderFillRect(renderer_, &fill);
+    SDL_SetRenderDrawColor(renderer_, 235, 238, 245, alpha);
+    SDL_RenderRect(renderer_, &frame);
+    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
 }
 
 void Renderer::drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera,
@@ -396,49 +433,68 @@ void Renderer::drawBuildings(const GameContext& context) {
             0.0, 1.0));
         const float buildingScreenSize = static_cast<float>(
             (planet.radius * 2.0 / planetMap.size) * context.presentation.camera.zoom);
+        // Marks the building that a click would demolish.
+        const std::optional<DemolitionTarget>& target = context.interface.demolitionTarget;
+        const auto demolitionTint = [&](const BuildingInstance& building)
+            -> std::optional<std::array<float, 3>> {
+            if (!target || target->buildingId != building.id ||
+                building.type == BuildingType::CommandCenter) return std::nullopt;
+            return std::array<float, 3>{1.0F, 0.3F, 0.3F};
+        };
         // Unowned planets have no buildings yet but can show a colony preview.
         if (buildingsIt != context.world.buildings.end()) {
             for (const BuildingInstance& building : buildingsIt->second) {
                 drawBuildingInstance(planet, planetMap, building,
                                      context.presentation.camera,
                                      buildingScreenSize, buildingOpacity,
-                                     buildingImage(building.type), std::nullopt);
+                                     buildingImage(building.type),
+                                     demolitionTint(building));
             }
         }
 
         const auto constructionIt =
             context.world.constructionQueues.find(planet.id);
         if (constructionIt != context.world.constructionQueues.end()) {
-            const ConstructionOrder& order = constructionIt->second;
-            const BuildingInstance& building = order.building;
-            if (order.factionId != context.world.localFactionId) {
-                SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
-                SDL_SetRenderDrawColor(renderer_, 120, 120, 120, 90);
-                for (const TileOffset& offset : building.footprint) {
-                    const int tileX = building.tileX + offset.x;
-                    const int tileY = building.tileY + offset.y;
-                    const Vec2 tileScreen =
-                        context.presentation.camera.worldToScreen(
-                            planetMapTileCenter(
-                                planet, planetMap, tileX, tileY));
-                    const float tileScreenSize = static_cast<float>(
-                        (planet.radius * 2.0 / planetMap.size) *
-                        context.presentation.camera.zoom);
-                    const SDL_FRect tileRect{
-                        static_cast<float>(tileScreen.x -
-                                            tileScreenSize * 0.5F),
-                        static_cast<float>(tileScreen.y -
-                                            tileScreenSize * 0.5F),
-                        tileScreenSize, tileScreenSize};
-                    SDL_RenderFillRect(renderer_, &tileRect);
+            for (const ConstructionOrder& order : constructionIt->second) {
+                const BuildingInstance& building = order.building;
+                if (order.factionId != context.world.localFactionId) {
+                    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+                    SDL_SetRenderDrawColor(renderer_, 120, 120, 120, 90);
+                    for (const TileOffset& offset : building.footprint) {
+                        const int tileX = building.tileX + offset.x;
+                        const int tileY = building.tileY + offset.y;
+                        const Vec2 tileScreen =
+                            context.presentation.camera.worldToScreen(
+                                planetMapTileCenter(
+                                    planet, planetMap, tileX, tileY));
+                        const float tileScreenSize = static_cast<float>(
+                            (planet.radius * 2.0 / planetMap.size) *
+                            context.presentation.camera.zoom);
+                        const SDL_FRect tileRect{
+                            static_cast<float>(tileScreen.x -
+                                                tileScreenSize * 0.5F),
+                            static_cast<float>(tileScreen.y -
+                                                tileScreenSize * 0.5F),
+                            tileScreenSize, tileScreenSize};
+                        SDL_RenderFillRect(renderer_, &tileRect);
+                    }
+                    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
+                } else {
+                    // Waiting orders are fainter than the one being built.
+                    const bool inProgress = &order == &constructionIt->second.front();
+                    const float opacity = inProgress ? 0.72F : 0.45F;
+                    drawBuildingInstance(planet, planetMap, building,
+                                         context.presentation.camera,
+                                         buildingScreenSize, buildingOpacity * opacity,
+                                         buildingImage(building.type),
+                                         demolitionTint(building).value_or(
+                                             std::array<float, 3>{0.55F, 0.55F, 0.55F}));
+                    if (inProgress) {
+                        drawConstructionProgress(planet, planetMap, order,
+                                                 context.presentation.camera,
+                                                 buildingScreenSize, buildingOpacity);
+                    }
                 }
-                SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
-            } else {
-                drawBuildingInstance(planet, planetMap, building,
-                                     context.presentation.camera,
-                                     buildingScreenSize, buildingOpacity * 0.72F,
-                                     buildingImage(building.type),
-                                     std::array<float, 3>{0.55F, 0.55F, 0.55F});
             }
         }
         if (context.placementPreview &&
@@ -499,6 +555,7 @@ void Renderer::draw(const GameContext& context) {
     drawPlacementPreview(context, homeworldPlanet);
     drawBuildings(context);
     drawShips(context);
+    drawPlanetOverviews(context);
     drawInterface(context);
     SDL_RenderPresent(renderer_);
 }

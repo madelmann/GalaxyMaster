@@ -20,9 +20,15 @@ The project deliberately starts with a low complexity target. The first objectiv
 5. Ships explore the galaxy and discover planets.
 6. Additional planets can be settled or conquered.
 7. Players build fleets, defend territory, and attack opponents.
-8. The match is ultimately decided by military defeat of the opponent/faction.
+8. The match is won by reaching one of the victory conditions in section 8.
 
-**Open:** Starting buildings, resource quantities, exact victory conditions, and combat rules.
+**Decided pacing:**
+- A match lasts about 60–120 minutes, depending on the battles; 120 is the upper end.
+- The home planet is a short opening. The spaceport should stand after 5–10 minutes, depending on how much the player invests in research.
+- Discovering, colonizing and conquering planets starts with the spaceport.
+- After 30 minutes at the latest, a player should own at least one colony that adds wealth or research.
+
+**Open:** Starting buildings, resource quantities, and combat rules.
 
 ## 3. Economy and production
 **Decided:**
@@ -31,17 +37,20 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Resources are used to construct buildings and produce units.
 - Resources are stored globally per faction. Planet deposits and production do not require resource transport between planets.
 - Credits are the global faction currency.
-- Industry, energy and research are planetary production types and are not held as global stockpiles.
-- **Industry** is used by the planet that produces it. It contributes directly to that planet's construction queue for buildings and, later, ships or units.
-- **Energy** is managed locally on each planet. Windtraps and other power buildings increase planetary energy capacity, while buildings or units may consume it. If demand exceeds supply, the planet's industry and research slow down in proportion (supply ÷ demand); no building is disabled. Only completed buildings use energy, and a shortage does not prevent construction.
-- **Research** is produced locally by planetary buildings, but research points are pooled into the faction-wide research budget.
-- **Credits** are stored globally per faction and are spent for construction, maintenance and purchases. Industry is not transported between planets; research and credits can be shared faction-wide.
-- The initial building set includes a command centre, a 2×2 drilling tower and a 2×2 iron mine. The drilling tower costs 150 credits and increases planetary industry by 2; the iron mine costs 200 credits and increases planetary industry by 3.
-- Barracks, repair facility, starport and windtrap are available as prototype buildings. Windtraps increase planetary energy; drilling towers and iron mines increase planetary industry. Each command centre earns 2 credits per second, so a faction always has some income and colonies are worthwhile.
+- **Buildings alone decide what a planet produces.** More laboratories mean more research, more industry buildings mean faster construction. There is no job assignment or other fine-tuning of a colony's output.
+- **Credits and research** belong to the whole empire, while **industry, energy and the build queue** stay on their planet.
+- The **command centre** (like the Kontor in Anno 1602) founds a colony and gives it a small basic output. The **spaceport** (like the Werft) builds ships. Both are fixed parts of the game; all other current buildings are stubs for testing.
+- **Industry** is used by the planet that produces it, for its own buildings and, later, ships or units. Buildings cost industry only.
+- Each planet has a build queue of up to five orders. They reserve their tiles and are built one after another with the planet's full industry. Any unfinished building can be cancelled; its progress is lost.
+- Players can demolish their own completed buildings, without a refund. The command centre cannot be demolished because it holds the colony.
+- **Credits** come from command centres and trading posts and pay building upkeep. They also found colonies (250 credits). A faction in debt cannot order buildings or colonize.
+- **Time is a resource.** Construction of buildings and, later, ships cannot be sped up with credits; only more industry on the planet makes it faster.
+- **Energy** is managed locally on each planet. Power buildings add energy and completed buildings use it. If demand exceeds supply, all output of the planet slows down in proportion (supply ÷ demand), but not its upkeep; no building is disabled, and a shortage does not prevent construction.
+- Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
 - No Anno-style complex production chains, goods circulation, or detailed transport logistics are required initially.
 - The economy may be expanded later.
 
-**Open:** Resource list and balance; whether production belongs to buildings, planets, or both; construction/production timing; storage limits.
+**Open:** Balance of all numbers above; storage limits; whether inhabitants living in buildings and needing food from farms are added later; whether a building's location (terrain, neighbours) should affect its output.
 
 ## 4. Galaxy and planets
 
@@ -91,9 +100,9 @@ The project deliberately starts with a low complexity target. The first objectiv
 
 A **species** defines faction characteristics. A **player/controller** makes decisions and may be human or AI; do not conflate the two.
 
-**Proposed:** Use a small set of tolerance levels (e.g. ideal, suitable, harsh, uninhabitable) if useful for the first version.
+**Decided for the first version:** Three tolerance levels multiply all building output on a planet: ideal (100%, the home biome), suitable (80%) and harsh (60%). Thea–Desert, Thea–Ice and Desert–Vulcanic suit each other; all other pairs are harsh. No biome is uninhabitable.
 
-**Open:** Exact tolerance levels/effects; whether harsh planets are impossible or merely less productive; possible technology/building/terraforming effects.
+**Open:** Further tolerance effects; possible technology/building/terraforming effects.
 
 ## 6. Starting conditions
 **Decided:** Every species/player starts on its own home planet and explores the galaxy from there.
@@ -108,20 +117,57 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 **Open:** What information discovery reveals; whether sensors reveal enemy units/other objects; whether knowledge can become stale.
 
 ## 8. Combat and victory
-**Decided:** Combat and military expansion are central. Ships and fleets are important. The intended match outcome is military defeat of the opponent.
+**Decided:** Combat and military expansion are central. Ships and fleets are important. A match offers several ways to win: conquering the whole galaxy, or reaching a research or a diplomatic goal.
 
-**Open:** Weapons, defenses, targeting, damage, ship roles; whether combat occurs in space, on planets, or both; precise victory/defeat conditions.
+**Proposed:** Implement conquest first, then the research victory (completing one very expensive final project), and diplomacy last.
+
+**Open:** Weapons, defenses, targeting, damage, ship roles; whether combat occurs in space, on planets, or both; precise victory/defeat conditions, including what counts as a diplomatic victory.
 
 ## 9. AI and multiplayer
 **Decided:**
-- First target is single-player with a simple AI opponent, if a basic AI proves feasible.
+- Multiplayer with friends is the intended heart of the finished game.
+- The first target remains single-player with a simple AI, both as opponent and for neutral planets, if a basic AI proves feasible.
 - A rule-based AI is sufficient initially; it need not be strategically sophisticated.
-- Multiplayer is a possible later feature, not an initial requirement.
+- Multiplayer is implemented after the core game loop works. Until then, all game actions go through commands that carry the acting player, for humans and AI alike.
+
+**Proposed:** One player hosts and runs the simulation; the others send commands and receive the results.
 
 Multiplayer is not assumed to be easier than AI: networking, synchronization, authority, latency, and disconnect handling add complexity. Keep future options in mind without designing the prototype around speculative multiplayer requirements.
 
 ## 10. First prototype direction
 **Decided direction:** Keep scope deliberately small: one or a few species, a small set of planet types, simple resources, basic buildings and ship production, exploration/discovery, basic ship movement, a basic combat loop, and a simple AI. The exact implementation order remains open.
 
-## 11. Deferred features
-Do not treat these as initial requirements unless explicitly brought back into scope: complex production chains/logistics; sophisticated AI; multiplayer; elaborate diplomacy; technology trees and terraforming; complex intelligence systems; realistic ship physics.
+## 11. Technology tree
+**Decided:** Research unlocks technologies, and these unlock new buildings and ships.
+
+**Proposed:** There is one tree; a separate build tree is not needed. The player picks one technology at a time and the empire's research flows into it; switching loses nothing, and research is saved while nothing is picked. Mining, Rocketry and Spaceflight are implemented. Power, basic industry, trading post and laboratory are available from the start, so the player can choose a direction immediately.
+
+The table describes what a technology is for. The concrete buildings and ships are decided when they are designed.
+
+| Technology | Research | Requires | Purpose |
+|---|---|---|---|
+| Mining | 300 | – | Better industry building |
+| Rocketry | 900 | Mining | First planetary defence |
+| Spaceflight | 1,800 | Rocketry | **Spaceport** and scout |
+| Colonization | open | Spaceflight | Colony ship |
+| Infantry | open | Mining | Ground troops for conquest |
+| Warships | open | Spaceflight | First combat ship |
+| Repair | open | Warships | Repairing ships |
+| Heavy weapons | open | Warships | Stronger ships and defences |
+| Advanced science | open | – | Better laboratory |
+| Adaptation | open | Colonization | Better output on suitable and harsh planets |
+| Final project | open | several | Research victory |
+
+The path to the spaceport costs 3,000 research and the spaceport 1,500 industry. Simulated with the current stub buildings:
+
+| Opening | Spaceflight | Spaceport built |
+|---|---|---|
+| 1 laboratory, rest economy | 12.7 min | about 13 min, if a site is still free |
+| 5 laboratories, mixed | 5.0 min | about 5.5 min |
+| 10 laboratories, little industry | 4.0 min | about 6 min |
+| Up to 20 laboratories | 4.0 min | about 6.5 min |
+
+**Open:** All costs; whether founding a colony costs its home planet something besides the ship.
+
+## 12. Deferred features
+Do not treat these as initial requirements unless explicitly brought back into scope: complex production chains/logistics; sophisticated AI; multiplayer; elaborate diplomacy; terraforming; complex intelligence systems; realistic ship physics.

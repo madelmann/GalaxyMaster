@@ -30,6 +30,7 @@ private:
         SDL_Texture* buttonFrame{nullptr};
         SDL_Texture* colonizeIcon{nullptr};
         SDL_Texture* planetSelection{nullptr};
+        SDL_Texture* smallText{nullptr}; // Render target for drawSmallText.
     };
     InterfaceTextures interface_;
     void drawCircle(float x, float y, float radius);
@@ -45,6 +46,9 @@ private:
                               float buildingScreenSize, float opacity,
                               SDL_Texture* texture,
                               std::optional<std::array<float, 3>> colorMod) const;
+    void drawConstructionProgress(const Planet& planet, const PlanetMap& planetMap,
+                                  const ConstructionOrder& order, const Camera& camera,
+                                  float tileScreenSize, float opacity);
     void drawStars(const Camera& camera);
     void drawGalaxyAndPlanets(const GameContext& context,
                               double& homeworldScreenDiameter,
@@ -58,12 +62,20 @@ private:
     bool loadInterface();
     void unloadInterface();
     void drawText(float x, float y, const std::string& text, SDL_Color color);
+    void drawSmallText(float x, float y, const std::string& text, SDL_Color color);
     void drawOutlinedText(float x, float y, const std::string& text, SDL_Color color);
     void drawPlanetSelection(const GameContext& context);
+    void drawPlanetOverviews(const GameContext& context);
     void drawInterface(const GameContext& context);
+    void drawResearchButton(const GameContext& context);
+    void drawResearchWindow(const GameContext& context);
+    void drawActionHint(const GameContext& context);
     void drawTopBar(const GameContext& context);
     void drawPlanetInfo(const GameContext& context);
     void drawBuildMenu(const GameContext& context);
+    void drawDetails(const GameContext& context, const std::string& text);
+    void drawTextButton(const InterfaceButton& button, const std::string& text,
+                        bool hovered, SDL_Color color);
 };
 
 } // namespace gm

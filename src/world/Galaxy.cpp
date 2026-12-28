@@ -32,8 +32,7 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
     homeworld.type = PlanetType::Thea;
     homeworld.radius = 29.0;
     homeworld.isHomeworld = true;
-    homeworld.production = {20, 15, 10};
-    homeworld.baseProduction = homeworld.production;
+    homeworld.baseEnergy = 15;
     planets_.push_back(homeworld);
 
     std::vector<PlanetType> additionalTypes;
@@ -53,11 +52,10 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
             planet.position = {xDist(rng), yDist(rng)};
             planet.radius = radiusDist(rng);
             planet.type = type;
-            planet.production = {
-                planetProductionDist(rng),
-                planetProductionDist(rng),
-                planetProductionDist(rng)};
-            planet.baseProduction = planet.production;
+            // Richness ranges from 80% to 140%, energy from 5 to 20.
+            planet.industryRichness = 0.6 + planetProductionDist(rng) * 0.04;
+            planet.baseEnergy = planetProductionDist(rng);
+            planet.researchRichness = 0.6 + planetProductionDist(rng) * 0.04;
 
             if (std::hypot(planet.position.x, planet.position.y) < config.homeworldExclusionRadius) {
                 continue;
