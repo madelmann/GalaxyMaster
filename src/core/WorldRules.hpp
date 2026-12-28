@@ -36,6 +36,10 @@ public:
     std::optional<PlacementPreview> previewColonization(
         const WorldState& world, const Vec2& position) const;
 
+    static const BuildingDefinition* buildingDefinition(BuildingType type);
+    static ResourceStock incomePerSecond(const WorldState& world,
+                                         std::uint32_t factionId);
+
 private:
     PlacementService placementService_;
     void recalculatePlanetProduction(WorldState& world,

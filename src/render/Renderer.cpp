@@ -136,81 +136,6 @@ SDL_Texture* Renderer::buildingImage(BuildingType type) const {
     return it == buildingImages_.end() ? nullptr : it->second;
 }
 
-bool Renderer::loadInterface() {
-    const auto loadTexture = [&](const char* path, SDL_Texture*& texture,
-                                 bool magentaKey) {
-        SDL_Surface* surface = SDL_LoadBMP(path);
-        if (!surface) {
-            SDL_Log("Could not load interface image %s: %s", path, SDL_GetError());
-            return false;
-        }
-        if (magentaKey) {
-            const Uint32 transparent = SDL_MapSurfaceRGB(surface, 255, 0, 255);
-            SDL_SetSurfaceColorKey(surface, true, transparent);
-        }
-        texture = SDL_CreateTextureFromSurface(renderer_, surface);
-        SDL_DestroySurface(surface);
-        if (!texture) {
-            SDL_Log("Could not create interface texture %s: %s", path, SDL_GetError());
-            return false;
-        }
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-        return true;
-    };
-
-    return loadTexture("data/Images/Interface/interface_bottom.bmp",
-                       interfaceBottomImage_, false) &&
-           loadTexture("data/Images/Interface/Interface_Button.bmp",
-                       interfaceButtonImage_, false);
-}
-
-void Renderer::drawInterface(const GameContext& context) {
-    const UiRect& panel = context.bottomPanel.panelRect();
-    const SDL_FRect panelRect{panel.x, panel.y, panel.width, panel.height};
-    SDL_RenderTexture(renderer_, interfaceBottomImage_, nullptr, &panelRect);
-
-    const Faction& faction = context.world.localFaction();
-    SDL_SetRenderDrawColor(renderer_, 255, 255, 255, 255);
-    SDL_RenderDebugTextFormat(
-        renderer_, 20.0F, panel.y + 12.0F,
-        "Credits: %d",
-        faction.resources.credits);
-
-    const auto drawActionButton = [&](const InterfaceButton& button,
-                                      SDL_Texture* icon, bool active) {
-        const SDL_FRect frame{button.rect.x, button.rect.y,
-                              button.rect.width, button.rect.height};
-        SDL_RenderTexture(renderer_, interfaceButtonImage_, nullptr, &frame);
-        if (active) {
-            SDL_SetRenderDrawColor(renderer_, 255, 210, 70, 255);
-            const SDL_FRect activeRect{frame.x - 2.0F, frame.y - 2.0F,
-                                       frame.w + 4.0F, frame.h + 4.0F};
-            SDL_RenderRect(renderer_, &activeRect);
-        }
-        if (icon) {
-            SDL_FRect iconRect{frame.x + 8.0F, frame.y + 8.0F,
-                               frame.w - 16.0F, frame.h - 16.0F};
-            SDL_RenderTexture(renderer_, icon, nullptr, &iconRect);
-        }
-    };
-
-    for (const InterfaceButton& button : context.bottomPanel.buttons()) {
-        if (button.action == InterfaceAction::Colonize) {
-            drawActionButton(button,
-                             buildingImage(BuildingType::CommandCenter),
-                             context.interface.mode == InterfaceMode::Colonize);
-        } else if (button.action == InterfaceAction::PlaceBuilding) {
-            SDL_Texture* icon =
-                button.buildingType
-                    ? buildingImage(*button.buildingType)
-                    : nullptr;
-            drawActionButton(
-                button, icon,
-                context.interface.buildingPlacementType == button.buildingType);
-        }
-    }
-}
-
 void Renderer::drawCircle(float x, float y, float radius) {
     constexpr int segments = 48;
     float previousX = x + radius;
@@ -570,6 +495,7 @@ void Renderer::draw(const GameContext& context) {
                                      context.presentation.camera.zoom;
     const Planet* homeworldPlanet = nullptr;
     drawGalaxyAndPlanets(context, homeworldScreenDiameter, homeworldPlanet);
+    drawPlanetSelection(context);
     drawPlacementPreview(context, homeworldPlanet);
     drawBuildings(context);
     drawShips(context);
@@ -588,10 +514,7 @@ void Renderer::shutdown() {
         if (texture) SDL_DestroyTexture(texture);
     }
     buildingImages_.clear();
-    if (interfaceBottomImage_) SDL_DestroyTexture(interfaceBottomImage_);
-    interfaceBottomImage_ = nullptr;
-    if (interfaceButtonImage_) SDL_DestroyTexture(interfaceButtonImage_);
-    interfaceButtonImage_ = nullptr;
+    unloadInterface();
     if (renderer_) SDL_DestroyRenderer(renderer_);
     renderer_ = nullptr;
 }

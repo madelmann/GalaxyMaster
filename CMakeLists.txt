@@ -29,6 +29,7 @@ add_executable(galaxy-master
     src/world/Placement.cpp
     src/navigation/Movement.cpp
     src/render/Renderer.cpp
+    src/render/RendererInterface.cpp
     src/input/Input.cpp
     src/ui/BottomPanel.cpp
 )

@@ -76,6 +76,12 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                 continue;
             }
         }
+        const bool actionActive = interface.mode != InterfaceMode::None ||
+                                  interface.buildingPlacementType.has_value();
+        if (buttonEvent.button == NeutralMouseButton::Right && actionActive) {
+            result.commands.emplace_back(CancelAction{});
+            continue;
+        }
         // The panel covers the world, so clicks on it never reach the map.
         if (bottomPanel.containsPoint(buttonEvent.x, buttonEvent.y)) continue;
 
@@ -86,9 +92,10 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                        camera.allowsBuildingPlacement()) {
                 result.commands.emplace_back(
                     PlaceBuilding{controllerId, world, *interface.buildingPlacementType});
+            } else if (!interface.buildingPlacementType) {
+                result.commands.emplace_back(SelectPlanet{world});
             }
-        } else if (interface.mode == InterfaceMode::None &&
-                   !interface.buildingPlacementType) {
+        } else {
             result.commands.emplace_back(MoveSelectedShips{controllerId, world});
         }
     }

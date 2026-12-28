@@ -36,7 +36,10 @@ bool Platform::initialize(int width, int height) {
 
     window_ = SDL_CreateWindow(
         "Galaxy Master 0.1", width, height, SDL_WINDOW_RESIZABLE);
-    return window_ != nullptr;
+    if (!window_) return false;
+    // The build menu needs the 800 pixel width of the original interface.
+    SDL_SetWindowMinimumSize(window_, 800, 600);
+    return true;
 }
 
 void Platform::shutdown() {

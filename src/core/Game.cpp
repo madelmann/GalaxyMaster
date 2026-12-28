@@ -34,6 +34,8 @@ bool Game::initialize(ZoomMode zoomMode) {
         neutralAIs_.push_back(ai);
     }
 
+    interface_ = {};
+    interface_.selectedPlanetId = world_.localFaction().homeworldId;
     presentation_.camera.center = {0.0, 0.0};
     presentation_.camera.zoomMode = zoomMode;
     running_ = true;
@@ -56,6 +58,12 @@ void Game::executeCommand(const JumpToFactionHomeworld& command) {
         world_.galaxy.findPlanet(faction->homeworldId);
     if (!homeworld) return;
     presentation_.camera.center = homeworld->position;
+    executeCommand(SelectPlanet{homeworld->position});
+}
+
+void Game::executeCommand(const CancelAction&) {
+    interface_.mode = InterfaceMode::None;
+    interface_.buildingPlacementType = std::nullopt;
 }
 
 void Game::executeCommand(const ToggleColonization&) {
@@ -137,6 +145,22 @@ void Game::executeCommand(const UpdateCameraZoom& command) {
     }
 }
 
+void Game::executeCommand(const SelectPlanet& command) {
+    const std::vector<std::uint32_t>& discovered =
+        world_.localFaction().discoveredPlanetIds;
+    for (const Planet& planet : world_.galaxy.planets()) {
+        if (std::hypot(command.worldPosition.x - planet.position.x,
+                       command.worldPosition.y - planet.position.y) > planet.radius) {
+            continue;
+        }
+        if (std::find(discovered.begin(), discovered.end(), planet.id) !=
+            discovered.end()) {
+            interface_.selectedPlanetId = planet.id;
+        }
+        return;
+    }
+}
+
 void Game::executeCommand(const SelectShip& command) {
     if (command.controllerId != world_.localFactionId) return;
     world_.selectedShipIds.clear();
@@ -168,6 +192,7 @@ void Game::executeCommand(const PlaceBuilding& command) {
     if (command.controllerId == world_.localFactionId && succeeded) {
         interface_.mode = InterfaceMode::None;
         interface_.buildingPlacementType = std::nullopt;
+        executeCommand(SelectPlanet{command.worldPosition});
     }
     if (succeeded) {
         for (NeutralAI& ai : neutralAIs_) {
@@ -183,6 +208,7 @@ void Game::executeCommand(const ColonizePlanet& command) {
     if (command.controllerId == world_.localFactionId && succeeded) {
         interface_.mode = InterfaceMode::None;
         interface_.buildingPlacementType = std::nullopt;
+        executeCommand(SelectPlanet{command.worldPosition});
     }
 }
 
@@ -253,6 +279,8 @@ int Game::run() {
         std::optional<PlacementPreview> placementPreview;
         const Vec2 mouse = platform_.getMouseScreenPosition();
         const Vec2 world = presentation_.camera.screenToWorld(mouse);
+        interface_.hoveredButton = bottomPanel_.hitTest(
+            static_cast<float>(mouse.x), static_cast<float>(mouse.y));
         if (bottomPanel_.containsPoint(static_cast<float>(mouse.x),
                                        static_cast<float>(mouse.y))) {
             // The pointer is on the interface, not on the world behind it.

@@ -12,6 +12,7 @@ struct ResetCamera {};
 struct JumpToFactionHomeworld {
     std::uint32_t factionId{0};
 };
+struct CancelAction {};
 struct ToggleColonization {};
 struct ToggleBuildingPlacement {
     BuildingType buildingType{BuildingType::CommandCenter};
@@ -29,6 +30,9 @@ struct ZoomCameraStepped {
 };
 struct UpdateCameraZoom {
     double deltaSeconds;
+};
+struct SelectPlanet {
+    Vec2 worldPosition;
 };
 struct SelectShip {
     std::uint32_t controllerId{0};
@@ -52,12 +56,14 @@ using GameCommand = std::variant<
     QuitGame,
     ResetCamera,
     JumpToFactionHomeworld,
+    CancelAction,
     ToggleColonization,
     ToggleBuildingPlacement,
     PanCamera,
     ZoomCameraContinuous,
     ZoomCameraStepped,
     UpdateCameraZoom,
+    SelectPlanet,
     SelectShip,
     MoveSelectedShips,
     PlaceBuilding,

@@ -1,19 +1,22 @@
 #include "ui/BottomPanel.hpp"
 
-#include <utility>
+#include <array>
 
 namespace gm {
 namespace {
 
 constexpr float kInterfaceHeight = 150.0F;
-constexpr float kColonizeButtonX = 180.0F;
-constexpr float kDrillingTowerButtonX = 270.0F;
-constexpr float kIronMineButtonX = 360.0F;
-constexpr float kBarracksButtonX = 450.0F;
-constexpr float kRepairButtonX = 540.0F;
-constexpr float kStarportButtonX = 630.0F;
-constexpr float kWindtrapButtonX = 720.0F;
+constexpr float kTopBarHeight = 23.0F;
+constexpr float kFirstButtonX = 160.0F;
+constexpr float kButtonSpacing = 88.0F;
+constexpr float kButtonOffsetY = 38.0F;
 constexpr float kButtonSize = 80.0F;
+
+constexpr std::array<BuildingType, 6> kBuildMenu{
+    BuildingType::Windtrap,      BuildingType::DrillingTower,
+    BuildingType::IronMine,      BuildingType::Barracks,
+    BuildingType::Repair,        BuildingType::Starport,
+};
 
 bool contains(const UiRect& rect, float x, float y) {
     return x >= rect.x && x < rect.x + rect.width &&
@@ -25,33 +28,24 @@ bool contains(const UiRect& rect, float x, float y) {
 void BottomPanel::layout(int screenWidth, int screenHeight) {
     const float panelY = static_cast<float>(screenHeight) - kInterfaceHeight;
     panelRect_ = {0.0F, panelY, static_cast<float>(screenWidth), kInterfaceHeight};
-    buttons_ = {
-        {InterfaceAction::Colonize,
-         {kColonizeButtonX, panelY + 35.0F, kButtonSize, kButtonSize},
-         BuildingType::CommandCenter},
-        {InterfaceAction::PlaceBuilding,
-         {kDrillingTowerButtonX, panelY + 35.0F, kButtonSize, kButtonSize},
-         BuildingType::DrillingTower},
-        {InterfaceAction::PlaceBuilding,
-         {kIronMineButtonX, panelY + 35.0F, kButtonSize, kButtonSize},
-         BuildingType::IronMine},
-        {InterfaceAction::PlaceBuilding,
-         {kBarracksButtonX, panelY + 35.0F, kButtonSize, kButtonSize},
-         BuildingType::Barracks},
-        {InterfaceAction::PlaceBuilding,
-         {kRepairButtonX, panelY + 35.0F, kButtonSize, kButtonSize},
-         BuildingType::Repair},
-        {InterfaceAction::PlaceBuilding,
-         {kStarportButtonX, panelY + 35.0F, kButtonSize, kButtonSize},
-         BuildingType::Starport},
-        {InterfaceAction::PlaceBuilding,
-         {kWindtrapButtonX, panelY + 35.0F, kButtonSize, kButtonSize},
-         BuildingType::Windtrap},
+    topBarRect_ = {0.0F, 0.0F, static_cast<float>(screenWidth), kTopBarHeight};
+
+    buttons_.clear();
+    const auto addButton = [&](InterfaceAction action, BuildingType type) {
+        const float x = kFirstButtonX +
+                        kButtonSpacing * static_cast<float>(buttons_.size());
+        buttons_.push_back(
+            {action, {x, panelY + kButtonOffsetY, kButtonSize, kButtonSize}, type});
     };
+    addButton(InterfaceAction::Colonize, BuildingType::CommandCenter);
+    for (BuildingType type : kBuildMenu) {
+        addButton(InterfaceAction::PlaceBuilding, type);
+    }
 }
 
 bool BottomPanel::containsPoint(float screenX, float screenY) const {
-    return contains(panelRect_, screenX, screenY);
+    return contains(panelRect_, screenX, screenY) ||
+           contains(topBarRect_, screenX, screenY);
 }
 
 std::optional<InterfaceButton> BottomPanel::hitTest(float screenX, float screenY) const {

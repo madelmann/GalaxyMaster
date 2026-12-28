@@ -33,11 +33,11 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Credits are the global faction currency.
 - Industry, energy and research are planetary production types and are not held as global stockpiles.
 - **Industry** is used by the planet that produces it. It contributes directly to that planet's construction queue for buildings and, later, ships or units.
-- **Energy** is managed locally on each planet. Windtraps and other power buildings increase planetary energy capacity, while buildings or units may consume it. If demand exceeds supply, affected buildings may operate inefficiently or be disabled.
+- **Energy** is managed locally on each planet. Windtraps and other power buildings increase planetary energy capacity, while buildings or units may consume it. If demand exceeds supply, the planet's industry and research slow down in proportion (supply ÷ demand); no building is disabled. Only completed buildings use energy, and a shortage does not prevent construction.
 - **Research** is produced locally by planetary buildings, but research points are pooled into the faction-wide research budget.
 - **Credits** are stored globally per faction and are spent for construction, maintenance and purchases. Industry is not transported between planets; research and credits can be shared faction-wide.
 - The initial building set includes a command centre, a 2×2 drilling tower and a 2×2 iron mine. The drilling tower costs 150 credits and increases planetary industry by 2; the iron mine costs 200 credits and increases planetary industry by 3.
-- Barracks, repair facility, starport and windtrap are available as prototype buildings. Windtraps increase planetary energy; drilling towers and iron mines increase planetary industry. The command centre does not generate resources.
+- Barracks, repair facility, starport and windtrap are available as prototype buildings. Windtraps increase planetary energy; drilling towers and iron mines increase planetary industry. Each command centre earns 2 credits per second, so a faction always has some income and colonies are worthwhile.
 - No Anno-style complex production chains, goods circulation, or detailed transport logistics are required initially.
 - The economy may be expanded later.
 

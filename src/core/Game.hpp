@@ -40,12 +40,14 @@ private:
     void executeCommand(const QuitGame&);
     void executeCommand(const ResetCamera&);
     void executeCommand(const JumpToFactionHomeworld&);
+    void executeCommand(const CancelAction&);
     void executeCommand(const ToggleColonization&);
     void executeCommand(const ToggleBuildingPlacement&);
     void executeCommand(const PanCamera&);
     void executeCommand(const ZoomCameraContinuous&);
     void executeCommand(const ZoomCameraStepped&);
     void executeCommand(const UpdateCameraZoom&);
+    void executeCommand(const SelectPlanet&);
     void executeCommand(const SelectShip&);
     void executeCommand(const MoveSelectedShips&);
     void executeCommand(const PlaceBuilding&);

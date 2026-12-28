@@ -21,8 +21,17 @@ private:
     std::array<float, 4> planetImageAspect_{};
     SDL_Texture* planetSurfaceAtlas_{nullptr};
     std::unordered_map<BuildingType, SDL_Texture*> buildingImages_;
-    SDL_Texture* interfaceBottomImage_{nullptr};
-    SDL_Texture* interfaceButtonImage_{nullptr};
+    struct InterfaceTextures {
+        SDL_Texture* top{nullptr};
+        SDL_Texture* topRight{nullptr};
+        SDL_Texture* bottomLeft{nullptr};
+        SDL_Texture* bottomMiddle{nullptr};
+        SDL_Texture* bottomRight{nullptr};
+        SDL_Texture* buttonFrame{nullptr};
+        SDL_Texture* colonizeIcon{nullptr};
+        SDL_Texture* planetSelection{nullptr};
+    };
+    InterfaceTextures interface_;
     void drawCircle(float x, float y, float radius);
     void drawLine(const Vec2& a, const Vec2& b);
     void drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera,
@@ -36,7 +45,6 @@ private:
                               float buildingScreenSize, float opacity,
                               SDL_Texture* texture,
                               std::optional<std::array<float, 3>> colorMod) const;
-    bool loadInterface();
     void drawStars(const Camera& camera);
     void drawGalaxyAndPlanets(const GameContext& context,
                               double& homeworldScreenDiameter,
@@ -45,7 +53,17 @@ private:
                               const Planet* homeworldPlanet);
     void drawBuildings(const GameContext& context);
     void drawShips(const GameContext& context);
+
+    // Implemented in RendererInterface.cpp.
+    bool loadInterface();
+    void unloadInterface();
+    void drawText(float x, float y, const std::string& text, SDL_Color color);
+    void drawOutlinedText(float x, float y, const std::string& text, SDL_Color color);
+    void drawPlanetSelection(const GameContext& context);
     void drawInterface(const GameContext& context);
+    void drawTopBar(const GameContext& context);
+    void drawPlanetInfo(const GameContext& context);
+    void drawBuildMenu(const GameContext& context);
 };
 
 } // namespace gm

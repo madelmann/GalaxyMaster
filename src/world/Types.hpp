@@ -61,10 +61,21 @@ struct Planet {
     Vec2 position{};
     PlanetType type{PlanetType::Thea};
     double radius{20.0};
-    PlanetProduction production{};
+    PlanetProduction production{}; // Full output, before any energy shortage.
     PlanetProduction baseProduction{};
+    int energyDemand{0}; // Used by completed buildings.
     bool isHomeworld{false};
     std::uint32_t ownerFactionId{0};
+
+    // Share of industry and research that runs with the available energy.
+    double efficiency() const {
+        if (energyDemand <= production.energy) return 1.0;
+        return production.energy > 0
+                   ? static_cast<double>(production.energy) / energyDemand
+                   : 0.0;
+    }
+    double effectiveIndustry() const { return production.industry * efficiency(); }
+    double effectiveResearch() const { return production.research * efficiency(); }
 };
 
 struct TileOffset {
@@ -105,7 +116,7 @@ struct BuildingDefinition {
     std::string name;
     ResourceStock cost;
     int industryRequired{0};
-    int energyRequired{0};
+    int energyDemand{0}; // Used continuously once completed.
     BuildingProduction production;
     SurfaceBuilding surface;
 };
@@ -117,7 +128,6 @@ struct ConstructionOrder {
     BuildingType buildingType{BuildingType::CommandCenter};
     BuildingInstance building;
     int requiredIndustry{0};
-    int requiredEnergy{0};
     double accumulatedIndustry{0.0};
 };
 

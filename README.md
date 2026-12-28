@@ -9,6 +9,8 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - One player faction and one AI faction, each with a homeworld matching its species' biome.
 - Seven buildings with credit costs, construction time and production; one construction order per planet.
 - Basic economy: faction-wide credits, plus industry, energy and research per planet.
+- Credit income: 2 per second from each command centre and 5 from each starport.
+- Completed buildings use energy. When a planet runs short, its industry and research slow down in proportion.
 - Simple rule-based AI that develops its homeworld with a fixed build order.
 - Colonization of unowned planets, currently free and instant.
 - All generated planets are revealed for the current galaxy-view milestone; sensor discovery remains in the gameplay direction.
@@ -21,8 +23,7 @@ Every generated planet receives a deterministic prototype surface from its biome
 
 This is a technical prototype, not a complete game. Known gaps:
 
-- Credits come only from starports (5 per second). Research is calculated per planet but not yet collected or spent.
-- Energy is only a minimum requirement for construction; buildings do not consume it yet.
+- Research is calculated per planet but not yet collected or spent.
 - Ship movement and drawing code exists, but nothing creates or selects ships yet.
 - The AI does not expand, explore or fight.
 - There are no planetary units, combat, multiplayer, or save system.
@@ -62,8 +63,11 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 ## Controls
 
 - 1–9: jump to faction homeworld in faction ID order
-- Bottom interface: click the command-centre button to colonize or the other building buttons to place buildings
-- Left click: place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
+- Top bar: credits, income per second and number of owned planets
+- Bottom left: the selected planet's production and construction progress (no figures for rival planets)
+- Bottom interface: hover over a button for details; click the command-centre button to colonize or the other building buttons to place buildings
+- Left click: select a planet; with a button active, place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
+- Right click: cancel building placement or colonization
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area
@@ -77,9 +81,9 @@ src/
   ai/          Rule-based AI
   world/       Galaxy, planet maps, building placement, species and faction data
   navigation/  Continuous movement prototype
-  render/      SDL3 rendering and camera
+  render/      SDL3 rendering, interface drawing and camera
   input/       Mouse and keyboard handling, game commands
-  ui/          Bottom panel layout and hit-testing
+  ui/          Interface layout and hit-testing
 ```
 
 ## Design notes

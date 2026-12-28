@@ -73,7 +73,7 @@ The prototype uses the following boundaries:
 - `Game` applies commands and owns the `WorldState`, the interaction mode, the AI controllers, and the `PresentationState` (camera).
 - Action commands carry controller IDs; `Game` validates controller ownership before applying them.
 - `PlacementService` owns building-placement validity and command-centre search.
-- `BottomPanel` owns interface geometry and hit-testing.
+- `BottomPanel` owns interface geometry (top bar and bottom panel) and hit-testing; `RendererInterface.cpp` draws it.
 - `GameContext` provides the renderer with the complete world and UI context for one draw call.
 - `Renderer` remains the one unified SDL scene and delegates internally to galaxy, planet, placement, building, ship, and interface drawing methods.
 - `Platform` owns SDL window lifecycle, window size, and mouse-position queries.
