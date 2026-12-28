@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -229,6 +230,43 @@ void Renderer::drawLine(const Vec2& a, const Vec2& b) {
                    static_cast<float>(b.x), static_cast<float>(b.y));
 }
 
+void Renderer::drawBuildingInstance(
+    const Planet& planet,
+    const PlanetMap& planetMap,
+    const SurfaceBuilding& building,
+    const Camera& camera,
+    float buildingScreenSize,
+    float opacity,
+    SDL_Texture* texture,
+    std::optional<std::array<float, 3>> colorMod) const {
+    if (!texture || building.visualWidthTiles <= 0.0F ||
+        building.visualHeightTiles <= 0.0F) {
+        return;
+    }
+    const double tileWorldSize = planet.radius * 2.0 / static_cast<double>(planetMap.size);
+    const double buildingWorldX =
+        planetMapTileCenter(planet, planetMap, building.tileX, building.tileY).x +
+        building.visualPivotOffsetXTiles * tileWorldSize;
+    const double buildingWorldY =
+        planetMapTileCenter(planet, planetMap, building.tileX, building.tileY).y +
+        building.visualPivotOffsetYTiles * tileWorldSize;
+    const Vec2 screen = camera.worldToScreen({buildingWorldX, buildingWorldY});
+    const float buildingWidth = buildingScreenSize * building.visualWidthTiles;
+    const float buildingHeight = buildingScreenSize * building.visualHeightTiles;
+    const SDL_FRect destination{
+        static_cast<float>(screen.x) - buildingWidth * 0.5F,
+        static_cast<float>(screen.y) - buildingHeight * 0.5F,
+        buildingWidth, buildingHeight};
+
+    if (colorMod) {
+        SDL_SetTextureColorModFloat(texture, (*colorMod)[0], (*colorMod)[1], (*colorMod)[2]);
+    }
+    SDL_SetTextureAlphaModFloat(texture, opacity);
+    SDL_RenderTexture(renderer_, texture, nullptr, &destination);
+    SDL_SetTextureColorModFloat(texture, 1.0F, 1.0F, 1.0F);
+    SDL_SetTextureAlphaModFloat(texture, 1.0F);
+}
+
 void Renderer::drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera,
                                  float opacity) {
     if (map.size < 1 || map.size > kMaxPlanetMapSize) return;
@@ -427,33 +465,10 @@ void Renderer::drawBuildings(const GameContext& context) {
         const float buildingScreenSize = static_cast<float>(
             (planet.radius * 2.0 / planetMap.size) * context.presentation.camera.zoom);
         for (const BuildingInstance& building : buildingsIt->second) {
-            if (building.visualWidthTiles <= 0.0F ||
-                building.visualHeightTiles <= 0.0F) continue;
-            const double buildingWorldX =
-                planetMapTileCenter(planet, planetMap,
-                                    building.tileX, building.tileY).x +
-                building.visualPivotOffsetXTiles *
-                    (planet.radius * 2.0 / planetMap.size);
-            const double buildingWorldY =
-                planetMapTileCenter(planet, planetMap,
-                                    building.tileX, building.tileY).y +
-                building.visualPivotOffsetYTiles *
-                    (planet.radius * 2.0 / planetMap.size);
-            const Vec2 screen = context.presentation.camera.worldToScreen(
-                {buildingWorldX, buildingWorldY});
-            const float buildingWidth =
-                buildingScreenSize * building.visualWidthTiles;
-            const float buildingHeight =
-                buildingScreenSize * building.visualHeightTiles;
-            const SDL_FRect destination{
-                static_cast<float>(screen.x) - buildingWidth * 0.5F,
-                static_cast<float>(screen.y) - buildingHeight * 0.5F,
-                buildingWidth, buildingHeight};
             SDL_Texture* texture = buildingImage(building.type);
-            if (!texture) continue;
-            SDL_SetTextureAlphaModFloat(texture, buildingOpacity);
-            SDL_RenderTexture(renderer_, texture,
-                              nullptr, &destination);
+            drawBuildingInstance(planet, planetMap, building,
+                                 context.presentation.camera, buildingScreenSize,
+                                 buildingOpacity, texture, std::nullopt);
         }
 
         const auto constructionIt =
@@ -485,37 +500,11 @@ void Renderer::drawBuildings(const GameContext& context) {
                 SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
                 continue;
             }
-            const double buildingWorldX =
-                planetMapTileCenter(planet, planetMap,
-                                    building.tileX, building.tileY).x +
-                building.visualPivotOffsetXTiles *
-                    (planet.radius * 2.0 / planetMap.size);
-            const double buildingWorldY =
-                planetMapTileCenter(planet, planetMap,
-                                    building.tileX, building.tileY).y +
-                building.visualPivotOffsetYTiles *
-                    (planet.radius * 2.0 / planetMap.size);
-            const Vec2 screen =
-                context.presentation.camera.worldToScreen(
-                    {buildingWorldX, buildingWorldY});
-            const float buildingWidth =
-                buildingScreenSize * building.visualWidthTiles;
-            const float buildingHeight =
-                buildingScreenSize * building.visualHeightTiles;
-            const SDL_FRect destination{
-                static_cast<float>(screen.x) - buildingWidth * 0.5F,
-                static_cast<float>(screen.y) - buildingHeight * 0.5F,
-                buildingWidth, buildingHeight};
             SDL_Texture* texture = buildingImage(building.type);
-            if (!texture) continue;
-            SDL_SetTextureColorModFloat(
-                texture, 0.55F, 0.55F, 0.55F);
-            SDL_SetTextureAlphaModFloat(
-                texture, buildingOpacity * 0.72F);
-            SDL_RenderTexture(
-                renderer_, texture, nullptr, &destination);
-            SDL_SetTextureColorModFloat(texture, 1.0F, 1.0F, 1.0F);
-            SDL_SetTextureAlphaModFloat(texture, 1.0F);
+            drawBuildingInstance(planet, planetMap, building,
+                                 context.presentation.camera, buildingScreenSize,
+                                 buildingOpacity * 0.72F, texture,
+                                 std::array<float, 3>{0.55F, 0.55F, 0.55F});
         }
         if (context.placementPreview &&
             context.placementPreview->canPlace &&

@@ -30,7 +30,7 @@ public:
     void updateConstruction(WorldState& world, double deltaSeconds);
 
     std::optional<PlacementPreview> previewBuilding(
-        WorldState& world, std::uint32_t factionId,
+        const WorldState& world, std::uint32_t factionId,
         const Vec2& position,
         BuildingType type) const;
     std::optional<PlacementPreview> previewColonization(

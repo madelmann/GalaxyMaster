@@ -186,7 +186,7 @@ bool WorldRules::colonizePlanet(WorldState& world, std::uint32_t planetId,
 }
 
 std::optional<PlacementPreview> WorldRules::previewBuilding(
-    WorldState& world, std::uint32_t factionId,
+    const WorldState& world, std::uint32_t factionId,
     const Vec2& position, BuildingType type) const {
     for (const Planet& planet : world.galaxy.planets()) {
         const double dx = position.x - planet.position.x;

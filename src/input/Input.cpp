@@ -68,7 +68,7 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                 if (button->action == InterfaceAction::Colonize) {
                     result.commands.emplace_back(ToggleColonization{});
                 } else {
-                    if (button && button->buildingType) {
+                    if (button->buildingType) {
                         result.commands.emplace_back(
                             ToggleBuildingPlacement{*button->buildingType});
                     }

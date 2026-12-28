@@ -3,6 +3,7 @@
 #include "core/GameContext.hpp"
 #include <SDL3/SDL.h>
 #include <array>
+#include <optional>
 #include <unordered_map>
 #include <string>
 
@@ -30,6 +31,11 @@ private:
     bool loadPlanetImages();
     bool loadBuildingImage();
     SDL_Texture* buildingImage(BuildingType type) const;
+    void drawBuildingInstance(const Planet& planet, const PlanetMap& planetMap,
+                              const SurfaceBuilding& building, const Camera& camera,
+                              float buildingScreenSize, float opacity,
+                              SDL_Texture* texture,
+                              std::optional<std::array<float, 3>> colorMod) const;
     bool loadInterface();
     void drawStars(const Camera& camera);
     void drawGalaxyAndPlanets(const GameContext& context,
