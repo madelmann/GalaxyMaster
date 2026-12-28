@@ -20,7 +20,7 @@ namespace gm {
 
 class Game {
 public:
-    bool initialize(ZoomMode zoomMode = ZoomMode::Continuous);
+    bool initialize(ZoomMode zoomMode = ZoomMode::Stepped);
     int run();
     void shutdown();
 

@@ -21,6 +21,7 @@ struct WorldState {
     std::unordered_map<std::uint32_t, PlanetMap> planetMaps;
     std::unordered_map<std::uint32_t, std::vector<BuildingInstance>> buildings;
     std::uint32_t nextBuildingId{1};
+    std::unordered_map<std::uint32_t, double> economyAccumulatorSeconds;
 
     Planet* findPlanet(std::uint32_t planetId);
     const Planet* findPlanet(std::uint32_t planetId) const;

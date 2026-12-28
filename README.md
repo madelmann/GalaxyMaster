@@ -50,8 +50,11 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 ## Controls
 
 - 1: toggle command-centre colonization mode; left-click an unowned planet to colonize it
+- 2: toggle Bohrturm placement; left-click an owned planet to place a drilling tower
+- 3: toggle Erzmine placement; left-click an owned planet to place an iron mine
+- 4–7: place Barracks, REPAIR, STARPORT, and WINDTRAP
 - B: toggle Kommandozentrale placement; hover shows a 3×3 preview, left-click its center tile to place
-- Bottom interface: click the planet-selection button to colonize or the Kommandozentrale button to place buildings
+- Bottom interface: click the command-centre button to colonize or the other building buttons to place buildings
 - Mouse wheel: move one zoom level in or out around the cursor; transitions take one second
 - WASD or arrow keys: move the camera
 - Home: return camera to the starting area

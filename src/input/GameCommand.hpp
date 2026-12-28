@@ -10,7 +10,9 @@ namespace gm {
 struct QuitGame {};
 struct ResetCamera {};
 struct ToggleColonization {};
-struct ToggleBuildingPlacement {};
+struct ToggleBuildingPlacement {
+    BuildingType buildingType{BuildingType::CommandCenter};
+};
 struct PanCamera {
     Vec2 delta;
 };
@@ -36,6 +38,7 @@ struct MoveSelectedShips {
 struct PlaceBuilding {
     std::uint32_t controllerId{0};
     Vec2 worldPosition;
+    BuildingType type{BuildingType::CommandCenter};
 };
 struct ColonizePlanet {
     std::uint32_t controllerId{0};

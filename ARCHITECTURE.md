@@ -35,6 +35,7 @@ Conceptual responsibilities (not a mandate for one class/module each):
 Planets are compact, round bodies in galaxy world coordinates. At close zoom each generated planet has a pixelated circular arrangement of terrain tiles. Generated prototype maps scale with planet radius, using a 32×32 homeworld as the reference; smaller planets therefore have fewer surface cells. Maps remain deterministic from the galaxy seed, planet ID, and biome. Each of the four biomes has its own prepared image, converted to a color-key BMP for SDL_LoadBMP. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; biome images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
 
 Planet surface tile data does not define the planet's world size. The tile grid is fitted inside the planet's circular footprint; tile artwork pixels, world geometry, collision geometry, and navigation resolution remain separate.
+Building footprints are logical tile sets. Visual sprite pivots are separate offsets in tile units, so asymmetrical buildings can be centered independently from their placement footprint.
 
 ## 5. Planet map and tile assets
 **Decided direction:**

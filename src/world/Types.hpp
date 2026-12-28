@@ -23,10 +23,37 @@ enum class PlanetType : std::uint8_t {
     Ice
 };
 
-struct ResourceProfile {
-    int minerals{0};
+struct PlanetProduction {
+    int industry{0};
     int energy{0};
-    int rareMaterials{0};
+    int research{0};
+};
+
+struct ResourceStock {
+    int credits{0};
+
+    bool canAfford(const ResourceStock& cost) const {
+        return credits >= cost.credits;
+    }
+
+    void add(const ResourceStock& amount) {
+        credits += amount.credits;
+    }
+
+    bool subtract(const ResourceStock& cost) {
+        if (!canAfford(cost)) return false;
+        credits -= cost.credits;
+        return true;
+    }
+};
+
+struct BuildingProduction {
+    PlanetProduction planet;
+    ResourceStock factionPerSecond;
+};
+
+struct BuildingCost {
+    ResourceStock resources;
 };
 
 struct Planet {
@@ -34,7 +61,7 @@ struct Planet {
     Vec2 position{};
     PlanetType type{PlanetType::Thea};
     double radius{20.0};
-    ResourceProfile resources{};
+    PlanetProduction production{};
     bool isHomeworld{false};
     std::uint32_t ownerFactionId{0};
 };
@@ -49,6 +76,8 @@ struct SurfaceBuilding {
     int tileY{0};
     float visualWidthTiles{3.0F};
     float visualHeightTiles{3.0F};
+    float visualPivotOffsetXTiles{0.0F};
+    float visualPivotOffsetYTiles{0.0F};
     std::vector<TileOffset> footprint{{-1, -1}, {0, -1}, {1, -1},
                                       {-1, 0},  {0, 0},  {1, 0},
                                       {-1, 1},  {0, 1},  {1, 1}};
@@ -56,12 +85,26 @@ struct SurfaceBuilding {
 
 enum class BuildingType : std::uint8_t {
     CommandCenter,
+    DrillingTower,
+    IronMine,
+    Barracks,
+    Repair,
+    Starport,
+    Windtrap,
 };
 
 struct BuildingInstance : SurfaceBuilding {
     std::uint32_t id{0};
     std::uint32_t factionId{0};
     BuildingType type{BuildingType::CommandCenter};
+};
+
+struct BuildingDefinition {
+    BuildingType type{BuildingType::CommandCenter};
+    std::string name;
+    ResourceStock cost;
+    BuildingProduction production;
+    SurfaceBuilding surface;
 };
 
 struct Species {
@@ -87,6 +130,7 @@ struct Faction {
     Species species;
     std::uint32_t homeworldId{0};
     std::vector<std::uint32_t> discoveredPlanetIds;
+    ResourceStock resources;
 };
 
 inline const char* planetTypeName(PlanetType type) {

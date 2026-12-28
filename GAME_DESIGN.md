@@ -29,6 +29,15 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Resource production is initially simple.
 - Buildings or planets may generate resources over time.
 - Resources are used to construct buildings and produce units.
+- Resources are stored globally per faction. Planet deposits and production do not require resource transport between planets.
+- Credits are the global faction currency.
+- Industry, energy and research are planetary production types and are not held as global stockpiles.
+- **Industry** is used by the planet that produces it. It contributes directly to that planet's construction queue for buildings and, later, ships or units.
+- **Energy** is managed locally on each planet. Windtraps and other power buildings increase planetary energy capacity, while buildings or units may consume it. If demand exceeds supply, affected buildings may operate inefficiently or be disabled.
+- **Research** is produced locally by planetary buildings, but research points are pooled into the faction-wide research budget.
+- **Credits** are stored globally per faction and are spent for construction, maintenance and purchases. Industry is not transported between planets; research and credits can be shared faction-wide.
+- The initial building set includes a command centre, a 2×2 drilling tower and a 2×2 iron mine. The drilling tower costs 150 credits and increases planetary industry by 2; the iron mine costs 200 credits and increases planetary industry by 3.
+- Barracks, repair facility, starport and windtrap are available as prototype buildings. Windtraps increase planetary energy; drilling towers and iron mines increase planetary industry. The command centre does not generate resources.
 - No Anno-style complex production chains, goods circulation, or detailed transport logistics are required initially.
 - The economy may be expanded later.
 

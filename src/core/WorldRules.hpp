@@ -4,6 +4,7 @@
 #include "core/WorldState.hpp"
 #include "ui/PlacementPreview.hpp"
 #include "world/Placement.hpp"
+#include "world/Types.hpp"
 
 #include <optional>
 #include <string>
@@ -20,14 +21,17 @@ public:
 
     bool placeBuildingAtWorldPosition(WorldState& world,
                                       std::uint32_t factionId,
-                                      const Vec2& position);
+                                      const Vec2& position,
+                                      BuildingType type);
     bool colonizePlanetAtWorldPosition(WorldState& world,
                                        std::uint32_t factionId,
                                        const Vec2& position);
+    void updateEconomy(WorldState& world, double deltaSeconds);
 
     std::optional<PlacementPreview> previewBuilding(
         WorldState& world, std::uint32_t factionId,
-        const Vec2& position) const;
+        const Vec2& position,
+        BuildingType type) const;
     std::optional<PlacementPreview> previewColonization(
         WorldState& world, const Vec2& position) const;
 

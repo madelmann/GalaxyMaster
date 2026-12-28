@@ -3,6 +3,7 @@
 #include "core/GameContext.hpp"
 #include <SDL3/SDL.h>
 #include <array>
+#include <unordered_map>
 #include <string>
 
 namespace gm {
@@ -18,10 +19,9 @@ private:
     std::array<SDL_Texture*, 4> planetImages_{};
     std::array<float, 4> planetImageAspect_{};
     SDL_Texture* planetSurfaceAtlas_{nullptr};
-    SDL_Texture* commandCenterImage_{nullptr};
+    std::unordered_map<BuildingType, SDL_Texture*> buildingImages_;
     SDL_Texture* interfaceBottomImage_{nullptr};
     SDL_Texture* interfaceButtonImage_{nullptr};
-    SDL_Texture* colonizationButtonImage_{nullptr};
     void drawCircle(float x, float y, float radius);
     void drawLine(const Vec2& a, const Vec2& b);
     void drawPlanetSurface(const Planet& planet, const PlanetMap& map, const Camera& camera,
@@ -29,6 +29,7 @@ private:
     bool loadPlanetSurfaceAtlas();
     bool loadPlanetImages();
     bool loadBuildingImage();
+    SDL_Texture* buildingImage(BuildingType type) const;
     bool loadInterface();
     void drawStars(const Camera& camera);
     void drawGalaxyAndPlanets(const GameContext& context,

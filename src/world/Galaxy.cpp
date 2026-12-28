@@ -20,7 +20,7 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
     std::uniform_real_distribution<double> xDist(-config.halfWidth, config.halfWidth);
     std::uniform_real_distribution<double> yDist(-config.halfHeight, config.halfHeight);
     std::uniform_real_distribution<double> radiusDist(config.minimumRadius, config.maximumRadius);
-    std::uniform_int_distribution<int> resourceDist(10, 100);
+    std::uniform_int_distribution<int> planetProductionDist(5, 20);
 
     std::size_t requestedPlanetCount = 1;
     for (std::size_t count : config.additionalPlanetsByBiome) requestedPlanetCount += count;
@@ -32,7 +32,7 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
     homeworld.type = PlanetType::Thea;
     homeworld.radius = 29.0;
     homeworld.isHomeworld = true;
-    homeworld.resources = {75, 65, 30};
+    homeworld.production = {20, 15, 10};
     planets_.push_back(homeworld);
 
     std::vector<PlanetType> additionalTypes;
@@ -52,7 +52,10 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
             planet.position = {xDist(rng), yDist(rng)};
             planet.radius = radiusDist(rng);
             planet.type = type;
-            planet.resources = {resourceDist(rng), resourceDist(rng), resourceDist(rng)};
+            planet.production = {
+                planetProductionDist(rng),
+                planetProductionDist(rng),
+                planetProductionDist(rng)};
 
             if (std::hypot(planet.position.x, planet.position.y) < config.homeworldExclusionRadius) {
                 continue;

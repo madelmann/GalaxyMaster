@@ -15,7 +15,8 @@ MatchSetup prototypeMatchSetup() {
         1,
         "Thea Union",
         {"Thea", PlanetType::Thea},
-        1});
+        1,
+        {1000}});
     return setup;
 }
 

@@ -5,6 +5,65 @@
 namespace gm {
 namespace {
 const std::vector<BuildingInstance> kNoBuildings;
+
+SurfaceBuilding smallBuilding(float visualWidth, float visualHeight,
+                              float pivotX, float pivotY,
+                              std::vector<TileOffset> footprint) {
+    SurfaceBuilding building;
+    building.visualWidthTiles = visualWidth;
+    building.visualHeightTiles = visualHeight;
+    building.visualPivotOffsetXTiles = pivotX;
+    building.visualPivotOffsetYTiles = pivotY;
+    building.footprint = std::move(footprint);
+    return building;
+}
+
+const std::array<BuildingDefinition, 7>& buildingDefinitions() {
+    static const std::array<BuildingDefinition, 7> definitions{{
+        {BuildingType::CommandCenter, "Command Centre", {250},
+         {{0, 0, 0}, {0}},
+         smallBuilding(3.0F, 3.0F, 0.0F, 0.0F,
+                       {{-1, -1}, {0, -1}, {1, -1},
+                        {-1, 0}, {0, 0}, {1, 0},
+                        {-1, 1}, {0, 1}, {1, 1}})},
+        {BuildingType::DrillingTower, "Bohrturm", {150},
+         {{2, 0, 0}, {0}},
+         smallBuilding(2.0F, 2.0F, -0.5F, -0.5F,
+                       {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
+        {BuildingType::IronMine, "Erzmine", {200},
+         {{3, 0, 0}, {0}},
+         smallBuilding(2.0F, 2.0F, -0.5F, -0.5F,
+                       {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
+        {BuildingType::Barracks, "Barracks", {180},
+         {{0, 0, 0}, {0}},
+         smallBuilding(2.0F, 2.0F, -0.5F, -0.5F,
+                       {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
+        {BuildingType::Repair, "Repair", {220},
+         {{0, 0, 0}, {0}},
+         smallBuilding(3.0F, 2.0F, -1.0F, -0.5F,
+                       {{-1, -1}, {0, -1}, {1, -1},
+                        {-1, 0}, {0, 0}, {1, 0}})},
+        {BuildingType::Starport, "Starport", {400},
+         {{0, 0, 0}, {5}},
+         smallBuilding(3.0F, 3.0F, -1.0F, -1.0F,
+                       {{-1, -1}, {0, -1}, {1, -1},
+                        {-1, 0}, {0, 0}, {1, 0},
+                        {-1, 1}, {0, 1}, {1, 1}})},
+        {BuildingType::Windtrap, "Windtrap", {120},
+         {{0, 4, 0}, {0}},
+         smallBuilding(2.0F, 2.0F, -0.5F, -0.5F,
+                       {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
+    }};
+    return definitions;
+}
+
+const BuildingDefinition* buildingDefinition(BuildingType type) {
+    for (const BuildingDefinition& definition : buildingDefinitions()) {
+        if (definition.type == type) return &definition;
+    }
+    return nullptr;
+}
+
 }
 
 bool WorldRules::initializeMatch(WorldState& world, const MatchSetup& setup,
@@ -37,6 +96,7 @@ bool WorldRules::initializeMatch(WorldState& world, const MatchSetup& setup,
         faction.name = factionSetup.name;
         faction.species = factionSetup.species;
         faction.homeworldId = factionSetup.homeworldId;
+        faction.resources = factionSetup.startingResources;
         if (setup.revealGalaxyToLocalFaction &&
             factionSetup.id == setup.localFactionId) {
             for (const Planet& planet : world.galaxy.planets()) {
@@ -77,6 +137,8 @@ bool WorldRules::placeCommandCenter(WorldState& world, std::uint32_t planetId) {
     building.tileY = center->tileY;
     building.visualWidthTiles = center->visualWidthTiles;
     building.visualHeightTiles = center->visualHeightTiles;
+    building.visualPivotOffsetXTiles = center->visualPivotOffsetXTiles;
+    building.visualPivotOffsetYTiles = center->visualPivotOffsetYTiles;
     building.footprint = center->footprint;
     building.id = world.nextBuildingId++;
     building.factionId = planet->ownerFactionId;
@@ -96,7 +158,7 @@ bool WorldRules::colonizePlanet(WorldState& world, std::uint32_t planetId,
 
 std::optional<PlacementPreview> WorldRules::previewBuilding(
     WorldState& world, std::uint32_t factionId,
-    const Vec2& position) const {
+    const Vec2& position, BuildingType type) const {
     for (const Planet& planet : world.galaxy.planets()) {
         const double dx = position.x - planet.position.x;
         const double dy = position.y - planet.position.y;
@@ -114,7 +176,25 @@ std::optional<PlacementPreview> WorldRules::previewBuilding(
         std::optional<PlacementPreview> preview =
             placementService_.previewSurfaceBuilding(
                 planet, mapIt->second, position, existing);
-        if (preview) preview->planetId = planet.id;
+        if (preview) {
+            preview->planetId = planet.id;
+            preview->type = type;
+            const int candidateX = preview->building.tileX;
+            const int candidateY = preview->building.tileY;
+            const BuildingDefinition* definition = buildingDefinition(type);
+            if (!definition) return std::nullopt;
+            preview->building = definition->surface;
+            preview->building.tileX = candidateX;
+            preview->building.tileY = candidateY;
+            preview->canPlace =
+                placementService_.canPlaceSurfaceBuilding(
+                    planet, mapIt->second, preview->building, existing);
+            const Faction* faction = world.findFaction(factionId);
+            preview->canPlace = preview->canPlace &&
+                (type != BuildingType::CommandCenter ||
+                 !world.hasBuilding(planet.id, BuildingType::CommandCenter)) &&
+                faction && faction->resources.canAfford(definition->cost);
+        }
         return preview;
     }
     return std::nullopt;
@@ -122,21 +202,40 @@ std::optional<PlacementPreview> WorldRules::previewBuilding(
 
 bool WorldRules::placeBuildingAtWorldPosition(
     WorldState& world, std::uint32_t factionId,
-    const Vec2& position) {
+    const Vec2& position, BuildingType type) {
     const std::optional<PlacementPreview> preview =
-        previewBuilding(world, factionId, position);
+        previewBuilding(world, factionId, position, type);
     if (!preview || !preview->canPlace || !preview->planetId) return false;
+
+    if (type == BuildingType::CommandCenter &&
+        world.hasBuilding(*preview->planetId, BuildingType::CommandCenter)) {
+        return false;
+    }
+
+    Faction* faction = world.findFaction(factionId);
+    const BuildingDefinition* definition = buildingDefinition(type);
+    if (!definition || !faction ||
+        !faction->resources.subtract(definition->cost)) return false;
 
     BuildingInstance building;
     building.tileX = preview->building.tileX;
     building.tileY = preview->building.tileY;
     building.visualWidthTiles = preview->building.visualWidthTiles;
     building.visualHeightTiles = preview->building.visualHeightTiles;
+    building.visualPivotOffsetXTiles = preview->building.visualPivotOffsetXTiles;
+    building.visualPivotOffsetYTiles = preview->building.visualPivotOffsetYTiles;
     building.footprint = preview->building.footprint;
     building.id = world.nextBuildingId++;
     building.factionId = factionId;
-    building.type = BuildingType::CommandCenter;
+    building.type = type;
     world.buildings[*preview->planetId].push_back(building);
+    Planet* planet = world.galaxy.findPlanet(*preview->planetId);
+    if (planet) planet->production.industry +=
+        definition->production.planet.industry;
+    if (planet) planet->production.energy +=
+        definition->production.planet.energy;
+    if (planet) planet->production.research +=
+        definition->production.planet.research;
     return true;
 }
 
@@ -172,6 +271,34 @@ bool WorldRules::colonizePlanetAtWorldPosition(
         previewColonization(world, position);
     if (!preview || !preview->planetId) return false;
     return colonizePlanet(world, *preview->planetId, factionId);
+}
+
+void WorldRules::updateEconomy(WorldState& world, double deltaSeconds) {
+    if (deltaSeconds <= 0.0) return;
+
+    for (auto& [factionId, faction] : world.factions) {
+        double& accumulator = world.economyAccumulatorSeconds[factionId];
+        accumulator += deltaSeconds;
+        if (accumulator < 1.0) continue;
+
+        const int wholeSeconds = static_cast<int>(accumulator);
+        accumulator -= static_cast<double>(wholeSeconds);
+
+        ResourceStock income;
+        for (const auto& [planetId, buildings] : world.buildings) {
+            (void)planetId;
+            for (const BuildingInstance& building : buildings) {
+                if (building.factionId != factionId) continue;
+                const BuildingDefinition* definition =
+                    buildingDefinition(building.type);
+                if (!definition) continue;
+                income.credits +=
+                    definition->production.factionPerSecond.credits *
+                    wholeSeconds;
+            }
+        }
+        faction.resources.add(income);
+    }
 }
 
 } // namespace gm

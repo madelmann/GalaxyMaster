@@ -43,15 +43,20 @@ void Game::executeCommand(const ResetCamera&) {
 }
 
 void Game::executeCommand(const ToggleColonization&) {
+    interface_.buildingPlacementType = std::nullopt;
     interface_.mode = interface_.mode == InterfaceMode::Colonize
                           ? InterfaceMode::None
                           : InterfaceMode::Colonize;
 }
 
-void Game::executeCommand(const ToggleBuildingPlacement&) {
-    interface_.mode = interface_.mode == InterfaceMode::PlaceBuilding
-                          ? InterfaceMode::None
-                          : InterfaceMode::PlaceBuilding;
+void Game::executeCommand(const ToggleBuildingPlacement& command) {
+    if (interface_.buildingPlacementType == command.buildingType) {
+        interface_.mode = InterfaceMode::None;
+        interface_.buildingPlacementType = std::nullopt;
+    } else {
+        interface_.mode = InterfaceMode::None;
+        interface_.buildingPlacementType = command.buildingType;
+    }
 }
 
 void Game::executeCommand(const PanCamera& command) {
@@ -145,8 +150,9 @@ void Game::executeCommand(const PlaceBuilding& command) {
     if (command.controllerId != world_.localFactionId) return;
     if (world_.camera.zoom < kZoomLevel2) return;
     if (worldRules_.placeBuildingAtWorldPosition(
-            world_, command.controllerId, command.worldPosition)) {
+            world_, command.controllerId, command.worldPosition, command.type)) {
         interface_.mode = InterfaceMode::None;
+        interface_.buildingPlacementType = std::nullopt;
     }
 }
 
@@ -155,6 +161,7 @@ void Game::executeCommand(const ColonizePlanet& command) {
     if (worldRules_.colonizePlanetAtWorldPosition(
             world_, command.controllerId, command.worldPosition)) {
         interface_.mode = InterfaceMode::None;
+        interface_.buildingPlacementType = std::nullopt;
     }
 }
 
@@ -187,6 +194,7 @@ int Game::run() {
         simulationAccumulator += deltaSeconds;
         while (simulationAccumulator >= kFixedSimulationStep) {
             executeCommand(UpdateCameraZoom{kFixedSimulationStep});
+            worldRules_.updateEconomy(world_, kFixedSimulationStep);
             for (auto& [shipId, ship] : world_.ships) {
                 navigation::updateShip(ship, kFixedSimulationStep);
                 (void)shipId;
@@ -195,12 +203,13 @@ int Game::run() {
         }
 
         std::optional<PlacementPreview> placementPreview;
-        if (interface_.mode == InterfaceMode::PlaceBuilding) {
+        if (interface_.buildingPlacementType) {
             const Vec2 mouse = platform_.getMouseScreenPosition();
             const Vec2 world = world_.camera.screenToWorld(mouse);
             if (world_.camera.zoom >= kZoomLevel2) {
                 placementPreview = worldRules_.previewBuilding(
-                    world_, world_.localFactionId, world);
+                    world_, world_.localFactionId, world,
+                    *interface_.buildingPlacementType);
             }
         } else if (interface_.mode == InterfaceMode::Colonize) {
             const Vec2 mouse = platform_.getMouseScreenPosition();

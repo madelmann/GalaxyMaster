@@ -25,9 +25,28 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
         } else if (keyEvent.key == NeutralKey::Home) {
             result.commands.emplace_back(ResetCamera{});
         } else if (keyEvent.key == NeutralKey::B && !keyEvent.repeat) {
-            result.commands.emplace_back(ToggleBuildingPlacement{});
+            result.commands.emplace_back(
+                ToggleBuildingPlacement{BuildingType::CommandCenter});
         } else if (keyEvent.key == NeutralKey::Digit1 && !keyEvent.repeat) {
             result.commands.emplace_back(ToggleColonization{});
+        } else if (keyEvent.key == NeutralKey::Digit2 && !keyEvent.repeat) {
+            result.commands.emplace_back(
+                ToggleBuildingPlacement{BuildingType::DrillingTower});
+        } else if (keyEvent.key == NeutralKey::Digit3 && !keyEvent.repeat) {
+            result.commands.emplace_back(
+                ToggleBuildingPlacement{BuildingType::IronMine});
+        } else if (keyEvent.key == NeutralKey::Digit4 && !keyEvent.repeat) {
+            result.commands.emplace_back(
+                ToggleBuildingPlacement{BuildingType::Barracks});
+        } else if (keyEvent.key == NeutralKey::Digit5 && !keyEvent.repeat) {
+            result.commands.emplace_back(
+                ToggleBuildingPlacement{BuildingType::Repair});
+        } else if (keyEvent.key == NeutralKey::Digit6 && !keyEvent.repeat) {
+            result.commands.emplace_back(
+                ToggleBuildingPlacement{BuildingType::Starport});
+        } else if (keyEvent.key == NeutralKey::Digit7 && !keyEvent.repeat) {
+            result.commands.emplace_back(
+                ToggleBuildingPlacement{BuildingType::Windtrap});
         }
     }
 
@@ -48,22 +67,24 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
         const Vec2 world =
             camera.screenToWorld({buttonEvent.x, buttonEvent.y});
         if (buttonEvent.button == NeutralMouseButton::Left) {
-            const std::optional<InterfaceAction> action =
+            const std::optional<InterfaceButton> button =
                 bottomPanel.hitTest(buttonEvent.x, buttonEvent.y);
-            if (action) {
-                if (*action == InterfaceAction::Colonize) {
+            if (button) {
+                if (button->action == InterfaceAction::Colonize) {
                     result.commands.emplace_back(ToggleColonization{});
                 } else {
-                    result.commands.emplace_back(ToggleBuildingPlacement{});
+                    if (button && button->buildingType) {
+                        result.commands.emplace_back(
+                            ToggleBuildingPlacement{*button->buildingType});
+                    }
                 }
                 continue;
             }
             if (interface.mode == InterfaceMode::Colonize) {
                 result.commands.emplace_back(ColonizePlanet{controllerId, world});
-            } else if (interface.mode == InterfaceMode::PlaceBuilding) {
-                result.commands.emplace_back(PlaceBuilding{controllerId, world});
-            } else {
-                result.commands.emplace_back(SelectShip{controllerId, world});
+            } else if (interface.buildingPlacementType) {
+                result.commands.emplace_back(
+                    PlaceBuilding{controllerId, world, *interface.buildingPlacementType});
             }
         } else if (interface.mode == InterfaceMode::None) {
             result.commands.emplace_back(MoveSelectedShips{controllerId, world});

@@ -8,6 +8,12 @@ NeutralKey mapKey(SDL_Keycode key) {
     if (key == SDLK_HOME) return NeutralKey::Home;
     if (key == SDLK_B) return NeutralKey::B;
     if (key == SDLK_1) return NeutralKey::Digit1;
+    if (key == SDLK_2) return NeutralKey::Digit2;
+    if (key == SDLK_3) return NeutralKey::Digit3;
+    if (key == SDLK_4) return NeutralKey::Digit4;
+    if (key == SDLK_5) return NeutralKey::Digit5;
+    if (key == SDLK_6) return NeutralKey::Digit6;
+    if (key == SDLK_7) return NeutralKey::Digit7;
     if (key == SDLK_A) return NeutralKey::A;
     if (key == SDLK_D) return NeutralKey::D;
     if (key == SDLK_W) return NeutralKey::W;

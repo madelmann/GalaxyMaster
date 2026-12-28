@@ -82,22 +82,57 @@ bool Renderer::loadPlanetImages() {
 }
 
 bool Renderer::loadBuildingImage() {
-    constexpr std::string_view assetPath = "data/Buildings/Kommandozentrale.bmp";
-    SDL_Surface* surface = SDL_LoadBMP(assetPath.data());
-    if (!surface) {
-        SDL_Log("Could not load building image %s: %s", assetPath.data(), SDL_GetError());
-        return false;
+    struct BuildingAsset {
+        BuildingType type;
+        std::string_view path;
+        Uint32 keyRed;
+        Uint32 keyGreen;
+        Uint32 keyBlue;
+    };
+    const std::array<BuildingAsset, 7> buildingAssets{{
+        {BuildingType::CommandCenter,
+         "data/Buildings/Kommandozentrale.bmp", 111, 67, 44},
+        {BuildingType::DrillingTower,
+         "data/Images/Interface/Bohrturm.bmp", 204, 204, 204},
+        {BuildingType::IronMine,
+         "data/Images/Interface/Erzmine.bmp", 204, 204, 204},
+        {BuildingType::Barracks,
+         "data/Buildings/BARRACKS.bmp", 125, 117, 94},
+        {BuildingType::Repair,
+         "data/Buildings/REPAIR.bmp", 124, 118, 94},
+        {BuildingType::Starport,
+         "data/Buildings/STARPORT.bmp", 255, 255, 255},
+        {BuildingType::Windtrap,
+         "data/Buildings/WINDTRAP.bmp", 255, 255, 255},
+    }};
+
+    for (const BuildingAsset& asset : buildingAssets) {
+        SDL_Surface* surface = SDL_LoadBMP(asset.path.data());
+        if (!surface) {
+            SDL_Log("Could not load building image %s: %s",
+                    asset.path.data(), SDL_GetError());
+            return false;
+        }
+        const Uint32 transparent =
+            SDL_MapSurfaceRGB(surface, asset.keyRed,
+                              asset.keyGreen, asset.keyBlue);
+        SDL_SetSurfaceColorKey(surface, true, transparent);
+        SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer_, surface);
+        SDL_DestroySurface(surface);
+        if (!texture) {
+            SDL_Log("Could not create building texture %s: %s",
+                    asset.path.data(), SDL_GetError());
+            return false;
+        }
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+        buildingImages_[asset.type] = texture;
     }
-    const Uint32 transparent = SDL_MapSurfaceRGB(surface, 111, 67, 44);
-    SDL_SetSurfaceColorKey(surface, true, transparent);
-    commandCenterImage_ = SDL_CreateTextureFromSurface(renderer_, surface);
-    SDL_DestroySurface(surface);
-    if (!commandCenterImage_) {
-        SDL_Log("Could not create texture for %s: %s", assetPath.data(), SDL_GetError());
-        return false;
-    }
-    SDL_SetTextureScaleMode(commandCenterImage_, SDL_SCALEMODE_NEAREST);
     return true;
+}
+
+SDL_Texture* Renderer::buildingImage(BuildingType type) const {
+    const auto it = buildingImages_.find(type);
+    return it == buildingImages_.end() ? nullptr : it->second;
 }
 
 bool Renderer::loadInterface() {
@@ -125,15 +160,20 @@ bool Renderer::loadInterface() {
     return loadTexture("data/Images/Interface/interface_bottom.bmp",
                        interfaceBottomImage_, false) &&
            loadTexture("data/Images/Interface/Interface_Button.bmp",
-                       interfaceButtonImage_, false) &&
-           loadTexture("data/Images/Interface/PlanetSelection.bmp",
-                       colonizationButtonImage_, true);
+                       interfaceButtonImage_, false);
 }
 
 void Renderer::drawInterface(const GameContext& context) {
     const UiRect& panel = context.bottomPanel.panelRect();
     const SDL_FRect panelRect{panel.x, panel.y, panel.width, panel.height};
     SDL_RenderTexture(renderer_, interfaceBottomImage_, nullptr, &panelRect);
+
+    const Faction& faction = context.world.localFaction();
+    SDL_SetRenderDrawColor(renderer_, 255, 255, 255, 255);
+    SDL_RenderDebugTextFormat(
+        renderer_, 20.0F, panel.y + 12.0F,
+        "Credits: %d",
+        faction.resources.credits);
 
     const auto drawActionButton = [&](const InterfaceButton& button,
                                       SDL_Texture* icon, bool active) {
@@ -155,11 +195,17 @@ void Renderer::drawInterface(const GameContext& context) {
 
     for (const InterfaceButton& button : context.bottomPanel.buttons()) {
         if (button.action == InterfaceAction::Colonize) {
-            drawActionButton(button, colonizationButtonImage_,
+            drawActionButton(button,
+                             buildingImage(BuildingType::CommandCenter),
                              context.interface.mode == InterfaceMode::Colonize);
-        } else {
-            drawActionButton(button, commandCenterImage_,
-                             context.interface.mode == InterfaceMode::PlaceBuilding);
+        } else if (button.action == InterfaceAction::PlaceBuilding) {
+            SDL_Texture* icon =
+                button.buildingType
+                    ? buildingImage(*button.buildingType)
+                    : nullptr;
+            drawActionButton(
+                button, icon,
+                context.interface.buildingPlacementType == button.buildingType);
         }
     }
 }
@@ -383,9 +429,18 @@ void Renderer::drawBuildings(const GameContext& context) {
         for (const BuildingInstance& building : buildingsIt->second) {
             if (building.visualWidthTiles <= 0.0F ||
                 building.visualHeightTiles <= 0.0F) continue;
-            const Vec2 screen = context.world.camera.worldToScreen(
+            const double buildingWorldX =
                 planetMapTileCenter(planet, planetMap,
-                                    building.tileX, building.tileY));
+                                    building.tileX, building.tileY).x +
+                building.visualPivotOffsetXTiles *
+                    (planet.radius * 2.0 / planetMap.size);
+            const double buildingWorldY =
+                planetMapTileCenter(planet, planetMap,
+                                    building.tileX, building.tileY).y +
+                building.visualPivotOffsetYTiles *
+                    (planet.radius * 2.0 / planetMap.size);
+            const Vec2 screen = context.world.camera.worldToScreen(
+                {buildingWorldX, buildingWorldY});
             const float buildingWidth =
                 buildingScreenSize * building.visualWidthTiles;
             const float buildingHeight =
@@ -394,8 +449,10 @@ void Renderer::drawBuildings(const GameContext& context) {
                 static_cast<float>(screen.x) - buildingWidth * 0.5F,
                 static_cast<float>(screen.y) - buildingHeight * 0.5F,
                 buildingWidth, buildingHeight};
-            SDL_SetTextureAlphaModFloat(commandCenterImage_, buildingOpacity);
-            SDL_RenderTexture(renderer_, commandCenterImage_,
+            SDL_Texture* texture = buildingImage(building.type);
+            if (!texture) continue;
+            SDL_SetTextureAlphaModFloat(texture, buildingOpacity);
+            SDL_RenderTexture(renderer_, texture,
                               nullptr, &destination);
         }
         if (context.placementPreview &&
@@ -405,10 +462,20 @@ void Renderer::drawBuildings(const GameContext& context) {
               *context.placementPreview->planetId == planet.id))) {
             const SurfaceBuilding& previewBuilding =
                 context.placementPreview->building;
-            const Vec2 screen = context.world.camera.worldToScreen(
+            const double previewWorldX =
                 planetMapTileCenter(planet, planetMap,
                                     previewBuilding.tileX,
-                                    previewBuilding.tileY));
+                                    previewBuilding.tileY).x +
+                previewBuilding.visualPivotOffsetXTiles *
+                    (planet.radius * 2.0 / planetMap.size);
+            const double previewWorldY =
+                planetMapTileCenter(planet, planetMap,
+                                    previewBuilding.tileX,
+                                    previewBuilding.tileY).y +
+                previewBuilding.visualPivotOffsetYTiles *
+                    (planet.radius * 2.0 / planetMap.size);
+            const Vec2 screen = context.world.camera.worldToScreen(
+                {previewWorldX, previewWorldY});
             const float buildingWidth =
                 buildingScreenSize * previewBuilding.visualWidthTiles;
             const float buildingHeight =
@@ -417,12 +484,18 @@ void Renderer::drawBuildings(const GameContext& context) {
                 static_cast<float>(screen.x) - buildingWidth * 0.5F,
                 static_cast<float>(screen.y) - buildingHeight * 0.5F,
                 buildingWidth, buildingHeight};
-            SDL_SetTextureAlphaModFloat(commandCenterImage_, buildingOpacity);
-            SDL_RenderTexture(renderer_, commandCenterImage_,
+            SDL_Texture* texture =
+                buildingImage(context.placementPreview->type);
+            if (!texture) continue;
+            SDL_SetTextureAlphaModFloat(texture, buildingOpacity);
+            SDL_RenderTexture(renderer_, texture,
                               nullptr, &destination);
         }
     }
-    SDL_SetTextureAlphaModFloat(commandCenterImage_, 1.0F);
+    for (const auto& [type, texture] : buildingImages_) {
+        (void)type;
+        SDL_SetTextureAlphaModFloat(texture, 1.0F);
+    }
 }
 
 void Renderer::drawShips(const GameContext& context) {
@@ -477,14 +550,15 @@ void Renderer::shutdown() {
         if (image) SDL_DestroyTexture(image);
         image = nullptr;
     }
-    if (commandCenterImage_) SDL_DestroyTexture(commandCenterImage_);
-    commandCenterImage_ = nullptr;
+    for (const auto& [type, texture] : buildingImages_) {
+        (void)type;
+        if (texture) SDL_DestroyTexture(texture);
+    }
+    buildingImages_.clear();
     if (interfaceBottomImage_) SDL_DestroyTexture(interfaceBottomImage_);
     interfaceBottomImage_ = nullptr;
     if (interfaceButtonImage_) SDL_DestroyTexture(interfaceButtonImage_);
     interfaceButtonImage_ = nullptr;
-    if (colonizationButtonImage_) SDL_DestroyTexture(colonizationButtonImage_);
-    colonizationButtonImage_ = nullptr;
     if (renderer_) SDL_DestroyRenderer(renderer_);
     renderer_ = nullptr;
 }

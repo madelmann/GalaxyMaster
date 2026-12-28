@@ -11,6 +11,7 @@ struct PlacementPreview {
     SurfaceBuilding building;
     bool canPlace{false};
     std::optional<std::uint32_t> planetId;
+    BuildingType type{BuildingType::CommandCenter};
 };
 
 } // namespace gm
