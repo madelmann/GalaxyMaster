@@ -15,7 +15,7 @@ std::string_view trim(std::string_view value) {
 }
 
 gm::ZoomMode loadZoomMode() {
-    std::ifstream config("config.ini");
+    std::ifstream config("data/config.ini");
     std::string line;
     while (std::getline(config, line)) {
         const std::string_view view(line);

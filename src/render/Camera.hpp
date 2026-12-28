@@ -24,7 +24,7 @@ enum class ZoomMode {
 struct Camera {
     Vec2 center{0.0, 0.0};
     double zoom{kMinCameraZoom};
-    ZoomMode zoomMode{ZoomMode::Continuous};
+    ZoomMode zoomMode{ZoomMode::Stepped};
     int targetZoomLevel{0}; // Levels are ordered farthest to closest in kCameraZoomLevels.
     double zoomTransitionStart{kMinCameraZoom};
     double zoomTransitionTarget{kMinCameraZoom};
