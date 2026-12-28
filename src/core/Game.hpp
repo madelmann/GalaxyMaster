@@ -7,6 +7,8 @@
 #include "world/Placement.hpp"
 #include "ui/BottomPanel.hpp"
 #include "core/GameContext.hpp"
+#include "core/WorldState.hpp"
+#include "core/Platform.hpp"
 #include "input/GameCommand.hpp"
 
 #include <unordered_map>
@@ -22,14 +24,9 @@ public:
     bool colonizePlanet(std::uint32_t planetId, std::uint32_t factionId);
 
 private:
-    SDL_Window* window_{nullptr};
+    Platform platform_;
     Renderer renderer_;
-    Galaxy galaxy_;
-    Faction player_;
-    Ship scout_;
-    Camera camera_;
-    std::unordered_map<std::uint32_t, PlanetMap> planetMaps_;
-    std::unordered_map<std::uint32_t, std::vector<SurfaceBuilding>> surfaceBuildings_;
+    WorldState world_;
     BottomPanel bottomPanel_;
     InterfaceState interface_;
     PlacementService placementService_;

@@ -15,6 +15,7 @@ struct InputResult {
 
 InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                          const InterfaceState& interface,
+                         std::uint32_t controllerId,
                          double deltaSeconds);
 
 } // namespace gm

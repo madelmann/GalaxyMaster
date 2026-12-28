@@ -15,18 +15,18 @@ public:
         const Planet& planet,
         const PlanetMap& map,
         const SurfaceBuilding& building,
-        const std::vector<SurfaceBuilding>& existingBuildings) const;
+        const std::vector<BuildingInstance>& existingBuildings) const;
 
     std::optional<SurfaceBuilding> findCommandCenter(
         const Planet& planet,
         const PlanetMap& map,
-        const std::vector<SurfaceBuilding>& existingBuildings) const;
+        const std::vector<BuildingInstance>& existingBuildings) const;
 
     std::optional<PlacementPreview> previewSurfaceBuilding(
         const Planet& planet,
         const PlanetMap& map,
         const Vec2& worldPosition,
-        const std::vector<SurfaceBuilding>& existingBuildings) const;
+        const std::vector<BuildingInstance>& existingBuildings) const;
 };
 
 } // namespace gm

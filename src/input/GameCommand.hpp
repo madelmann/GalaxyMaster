@@ -26,15 +26,19 @@ struct UpdateCameraZoom {
     double deltaSeconds;
 };
 struct SelectShip {
+    std::uint32_t controllerId{0};
     Vec2 worldPosition;
 };
 struct MoveShip {
+    std::uint32_t controllerId{0};
     Vec2 destination;
 };
 struct PlaceBuilding {
+    std::uint32_t controllerId{0};
     Vec2 worldPosition;
 };
 struct ColonizePlanet {
+    std::uint32_t controllerId{0};
     Vec2 worldPosition;
 };
 

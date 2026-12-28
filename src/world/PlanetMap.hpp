@@ -45,9 +45,9 @@ Vec2 planetMapTileCenter(const Planet& planet, const PlanetMap& map, int tileX, 
 int planetMapSizeForRadius(double radius);
 bool canPlaceSurfaceBuilding(const Planet& planet, const PlanetMap& map,
                              const SurfaceBuilding& building,
-                             const std::vector<SurfaceBuilding>& existingBuildings);
+                             const std::vector<BuildingInstance>& existingBuildings);
 bool findSurfaceBuildingPlacement(const Planet& planet, const PlanetMap& map,
                                   SurfaceBuilding& building,
-                                  const std::vector<SurfaceBuilding>& existingBuildings);
+                                  const std::vector<BuildingInstance>& existingBuildings);
 
 } // namespace gm

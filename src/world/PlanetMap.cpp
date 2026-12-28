@@ -313,7 +313,7 @@ Vec2 planetMapTileCenter(const Planet& planet, const PlanetMap& map, int tileX, 
 
 bool canPlaceSurfaceBuilding(const Planet& planet, const PlanetMap& map,
                              const SurfaceBuilding& building,
-                             const std::vector<SurfaceBuilding>& existingBuildings) {
+                             const std::vector<BuildingInstance>& existingBuildings) {
     if (map.size < 1 || map.size > kMaxPlanetMapSize || building.footprint.empty()) return false;
 
     for (const TileOffset& offset : building.footprint) {
@@ -325,7 +325,7 @@ bool canPlaceSurfaceBuilding(const Planet& planet, const PlanetMap& map,
         }
     }
 
-    for (const SurfaceBuilding& placed : existingBuildings) {
+    for (const BuildingInstance& placed : existingBuildings) {
         for (const TileOffset& candidateOffset : building.footprint) {
             const int candidateX = building.tileX + candidateOffset.x;
             const int candidateY = building.tileY + candidateOffset.y;
@@ -342,7 +342,7 @@ bool canPlaceSurfaceBuilding(const Planet& planet, const PlanetMap& map,
 
 bool findSurfaceBuildingPlacement(const Planet& planet, const PlanetMap& map,
                                   SurfaceBuilding& building,
-                                  const std::vector<SurfaceBuilding>& existingBuildings) {
+                                  const std::vector<BuildingInstance>& existingBuildings) {
     if (map.size < 1 || map.size > kMaxPlanetMapSize) return false;
 
     const int centerX = map.size / 2;

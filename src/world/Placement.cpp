@@ -8,14 +8,14 @@ bool PlacementService::canPlaceSurfaceBuilding(
     const Planet& planet,
     const PlanetMap& map,
     const SurfaceBuilding& building,
-    const std::vector<SurfaceBuilding>& existingBuildings) const {
+    const std::vector<BuildingInstance>& existingBuildings) const {
     return gm::canPlaceSurfaceBuilding(planet, map, building, existingBuildings);
 }
 
 std::optional<SurfaceBuilding> PlacementService::findCommandCenter(
     const Planet& planet,
     const PlanetMap& map,
-    const std::vector<SurfaceBuilding>& existingBuildings) const {
+    const std::vector<BuildingInstance>& existingBuildings) const {
     SurfaceBuilding candidate;
     if (!gm::findSurfaceBuildingPlacement(planet, map, candidate, existingBuildings)) {
         return std::nullopt;
@@ -27,7 +27,7 @@ std::optional<PlacementPreview> PlacementService::previewSurfaceBuilding(
     const Planet& planet,
     const PlanetMap& map,
     const Vec2& worldPosition,
-    const std::vector<SurfaceBuilding>& existingBuildings) const {
+    const std::vector<BuildingInstance>& existingBuildings) const {
     SurfaceBuilding candidate;
     int tileX = 0;
     int tileY = 0;

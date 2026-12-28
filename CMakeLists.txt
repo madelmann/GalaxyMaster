@@ -19,6 +19,8 @@ FetchContent_MakeAvailable(SDL3)
 add_executable(galaxy-master
     src/main.cpp
     src/core/Game.cpp
+    src/core/WorldState.cpp
+    src/core/Platform.cpp
     src/world/Galaxy.cpp
     src/world/PlanetMap.cpp
     src/world/Placement.cpp

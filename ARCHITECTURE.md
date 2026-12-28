@@ -66,11 +66,15 @@ Planet surface tile data does not define the planet's world size. The tile grid 
 
 The prototype uses the following boundaries:
 - `Input` translates SDL events and UI hit-testing into `GameCommand` values.
+- `WorldState` owns the galaxy, planet maps, faction, scout, camera, and typed building instances.
 - `Game` applies commands and owns interaction mode, camera, player state, planet maps, and placed buildings.
+- Action commands carry controller IDs; `Game` validates controller ownership before applying them.
 - `PlacementService` owns building-placement validity and command-centre search.
 - `BottomPanel` owns interface geometry and hit-testing.
 - `GameContext` provides the renderer with the complete world and UI context for one draw call.
 - `Renderer` remains the one unified SDL scene and delegates internally to galaxy, planet, placement, building, ship, and interface drawing methods.
+- `Platform` owns SDL window lifecycle, window size, and mouse-position queries.
+- Movement and camera transitions use a 60 Hz fixed simulation accumulator; rendering remains frame-driven.
 
 **Open:** Exact timestep/update frequency, interpolation, and threading model unless already established in source.
 

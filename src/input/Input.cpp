@@ -13,6 +13,7 @@ constexpr double kContinuousZoomFactorPerWheelUnit = 1.15;
 
 InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                          const InterfaceState& interface,
+                         std::uint32_t controllerId,
                          double deltaSeconds) {
     InputResult result;
     SDL_Event event;
@@ -63,15 +64,15 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                     continue;
                 }
                 if (interface.mode == InterfaceMode::Colonize) {
-                    result.commands.emplace_back(ColonizePlanet{world});
+                    result.commands.emplace_back(ColonizePlanet{controllerId, world});
                 } else if (interface.mode == InterfaceMode::PlaceBuilding) {
-                    result.commands.emplace_back(PlaceBuilding{world});
+                    result.commands.emplace_back(PlaceBuilding{controllerId, world});
                 } else {
-                    result.commands.emplace_back(SelectShip{world});
+                    result.commands.emplace_back(SelectShip{controllerId, world});
                 }
             } else if (event.button.button == SDL_BUTTON_RIGHT &&
                        interface.mode == InterfaceMode::None) {
-                result.commands.emplace_back(MoveShip{world});
+                result.commands.emplace_back(MoveShip{controllerId, world});
             }
         }
     }
@@ -87,8 +88,6 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
         pan.y /= camera.zoom;
         result.commands.emplace_back(PanCamera{pan});
     }
-    result.commands.emplace_back(UpdateCameraZoom{deltaSeconds});
-
     return result;
 }
 

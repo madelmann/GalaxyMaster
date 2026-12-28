@@ -54,6 +54,16 @@ struct SurfaceBuilding {
                                       {-1, 1},  {0, 1},  {1, 1}};
 };
 
+enum class BuildingType : std::uint8_t {
+    CommandCenter,
+};
+
+struct BuildingInstance : SurfaceBuilding {
+    std::uint32_t id{0};
+    std::uint32_t factionId{0};
+    BuildingType type{BuildingType::CommandCenter};
+};
+
 struct Species {
     std::string name;
     PlanetType homeworldType{PlanetType::Thea};
@@ -61,6 +71,7 @@ struct Species {
 
 struct Ship {
     std::uint32_t id{0};
+    std::uint32_t factionId{0};
     std::string name;
     Vec2 position{};
     Vec2 destination{};
