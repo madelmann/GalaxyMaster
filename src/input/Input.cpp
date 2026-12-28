@@ -21,50 +21,41 @@ namespace gm
 
     Vec2 edgeScrollDirection( const Camera& camera, const BottomPanel& bottomPanel, const InputState& inputState )
     {
-        Vec2        direction;
-        const Vec2& mouse = inputState.mousePosition;
+        const Vec2& mouse = inputState.mMousePosition;
         // Buttons near an edge stay usable without moving the map.
-        if( !inputState.pointerInWindow || bottomPanel.hitTest( static_cast<float>( mouse.x ), static_cast<float>( mouse.y ) ) )
-            return direction;
-        const double margin = std::max( camera.screenHeight * kEdgeScrollShare, kMinimumEdgeScrollPixels );
-        if( mouse.x < margin )
-            direction.x = -1.0;
-        else if( mouse.x >= camera.screenWidth - margin )
-            direction.x = 1.0;
-        if( mouse.y < margin )
-            direction.y = -1.0;
-        else if( mouse.y >= camera.screenHeight - margin )
-            direction.y = 1.0;
-        return direction;
+        if( !inputState.mPointerInWindow || !inputState.mEdgeScrollAllowed
+            || bottomPanel.hitTest( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) )
+            return {};
+        return screenEdgeAt( camera, mouse );
     }
 
     InputResult processInput( const Camera& camera, const BottomPanel& bottomPanel, const InterfaceState& interface,
                               std::uint32_t controllerId, const std::vector<std::uint32_t>& factionIds, const InputState& inputState )
     {
         InputResult result;
-        const bool  actionActive = interface.mode != InterfaceMode::None || interface.buildingPlacementType.has_value();
+        const bool  actionActive = interface.mMode != InterfaceMode::None || interface.mBuildingPlacementType.has_value();
 
-        for( const NeutralKeyEvent& keyEvent : inputState.keyEvents )
+        for( const NeutralKeyEvent& keyEvent : inputState.mKeyEvents )
         {
-            if( keyEvent.key == NeutralKey::Escape )
+            if( keyEvent.mKey == NeutralKey::Escape )
             {
                 // End the current action first; a held key must not go on to leave.
-                if( !keyEvent.repeat )
+                if( !keyEvent.mRepeat )
                 {
                     if( actionActive )
-                        result.viewCommands.emplace_back( CancelAction{} );
+                        result.mViewCommands.emplace_back( CancelAction{} );
                     else
-                        result.viewCommands.emplace_back( OpenStartScreen{} );
+                        result.mViewCommands.emplace_back( OpenStartScreen{} );
                 }
             }
-            else if( keyEvent.key == NeutralKey::Home )
+            else if( keyEvent.mKey == NeutralKey::Home )
             {
-                result.viewCommands.emplace_back( ResetCamera{} );
+                result.mViewCommands.emplace_back( ResetCamera{} );
             }
-            else if( !keyEvent.repeat )
+            else if( !keyEvent.mRepeat )
             {
                 std::size_t factionIndex = factionIds.size();
-                switch( keyEvent.key )
+                switch( keyEvent.mKey )
                 {
                     case NeutralKey::Digit1: factionIndex = 0; break;
                     case NeutralKey::Digit2: factionIndex = 1; break;
@@ -79,120 +70,135 @@ namespace gm
                 }
                 if( factionIndex < factionIds.size() )
                 {
-                    result.viewCommands.emplace_back( JumpToFactionHomeworld{ factionIds[ factionIndex ] } );
+                    result.mViewCommands.emplace_back( JumpToFactionHomeworld{ factionIds[ factionIndex ] } );
                 }
             }
         }
 
-        for( const NeutralMouseWheelEvent& wheel : inputState.mouseWheel )
+        for( const NeutralMouseWheelEvent& wheel : inputState.mMouseWheel )
         {
-            if( camera.zoomMode == ZoomMode::Continuous )
+            if( camera.mZoomMode == ZoomMode::Continuous )
             {
-                const double factor = std::pow( kContinuousZoomFactorPerWheelUnit, wheel.y );
-                result.viewCommands.emplace_back( ZoomCameraContinuous{ inputState.mousePosition, factor } );
+                const double factor = std::pow( kContinuousZoomFactorPerWheelUnit, wheel.mY );
+                result.mViewCommands.emplace_back( ZoomCameraContinuous{ inputState.mMousePosition, factor } );
             }
             else
             {
-                const int direction = wheel.y > 0.0F ? 1 : -1;
-                result.viewCommands.emplace_back( ZoomCameraStepped{ inputState.mousePosition, direction } );
+                const int direction = wheel.mY > 0.0F ? 1 : -1;
+                result.mViewCommands.emplace_back( ZoomCameraStepped{ inputState.mMousePosition, direction } );
             }
         }
 
-        for( const NeutralMouseButtonEvent& buttonEvent : inputState.mouseButtonDown )
+        for( const NeutralMouseButtonEvent& buttonEvent : inputState.mMouseButtonDown )
         {
-            const Vec2 world = camera.screenToWorld( { buttonEvent.x, buttonEvent.y } );
-            if( buttonEvent.button == NeutralMouseButton::Left )
+            const Vec2 world = camera.screenToWorld( { buttonEvent.mX, buttonEvent.mY } );
+            if( buttonEvent.mButton == NeutralMouseButton::Left )
             {
-                const std::optional<InterfaceButton> button = bottomPanel.hitTest( buttonEvent.x, buttonEvent.y );
+                const std::optional<InterfaceButton> button = bottomPanel.hitTest( buttonEvent.mX, buttonEvent.mY );
                 // A click elsewhere closes the research window and still does what it
                 // normally does. The research button closes the window by itself.
-                if( interface.mode == InterfaceMode::Research && !bottomPanel.researchWindowContains( buttonEvent.x, buttonEvent.y )
-                    && !( button && button->action == InterfaceAction::ToggleResearch ) )
+                if( interface.mMode == InterfaceMode::Research && !bottomPanel.researchWindowContains( buttonEvent.mX, buttonEvent.mY )
+                    && !( button && button->mAction == InterfaceAction::ToggleResearch ) )
                 {
-                    result.viewCommands.emplace_back( CancelAction{} );
+                    result.mViewCommands.emplace_back( CancelAction{} );
                 }
                 if( button )
                 {
-                    switch( button->action )
+                    switch( button->mAction )
                     {
-                        case InterfaceAction::Colonize: result.viewCommands.emplace_back( ToggleColonization{} ); break;
-                        case InterfaceAction::Demolish: result.viewCommands.emplace_back( ToggleDemolition{} ); break;
-                        case InterfaceAction::ToggleResearch: result.viewCommands.emplace_back( ToggleResearchWindow{} ); break;
+                        case InterfaceAction::Colonize: result.mViewCommands.emplace_back( ToggleColonization{} ); break;
+                        case InterfaceAction::Demolish: result.mViewCommands.emplace_back( ToggleDemolition{} ); break;
+                        case InterfaceAction::ToggleResearch: result.mViewCommands.emplace_back( ToggleResearchWindow{} ); break;
                         case InterfaceAction::SelectResearch:
-                            if( button->technology )
+                            if( button->mTechnology )
                             {
-                                result.gameCommands.emplace_back( SelectResearch{ controllerId, *button->technology } );
+                                result.mGameCommands.emplace_back( SelectResearch{ controllerId, *button->mTechnology } );
                             }
                             break;
                         case InterfaceAction::PlaceBuilding:
-                            if( button->buildingType )
+                            if( button->mBuildingType )
                             {
-                                result.viewCommands.emplace_back( ToggleBuildingPlacement{ *button->buildingType } );
+                                result.mViewCommands.emplace_back( ToggleBuildingPlacement{ *button->mBuildingType } );
                             }
                             break;
                         case InterfaceAction::CancelConstruction:
-                            result.gameCommands.emplace_back(
-                            CancelConstruction{ controllerId, interface.selectedPlanetId, button->orderId } );
+                            result.mGameCommands.emplace_back(
+                            CancelConstruction{ controllerId, interface.mSelectedPlanetId, button->mOrderId } );
                             break;
                     }
                     continue;
                 }
             }
-            if( buttonEvent.button == NeutralMouseButton::Right && actionActive )
+            if( buttonEvent.mButton == NeutralMouseButton::Right && actionActive )
             {
-                result.viewCommands.emplace_back( CancelAction{} );
+                result.mViewCommands.emplace_back( CancelAction{} );
                 continue;
             }
             // The panel covers the world, so clicks on it never reach the map.
-            if( bottomPanel.containsPoint( buttonEvent.x, buttonEvent.y ) )
+            if( bottomPanel.containsPoint( buttonEvent.mX, buttonEvent.mY ) )
                 continue;
 
-            if( buttonEvent.button == NeutralMouseButton::Left )
+            if( buttonEvent.mButton == NeutralMouseButton::Left )
             {
-                if( interface.mode == InterfaceMode::Colonize )
+                if( interface.mMode == InterfaceMode::Colonize )
                 {
-                    result.gameCommands.emplace_back( ColonizePlanet{ controllerId, world } );
+                    result.mGameCommands.emplace_back( ColonizePlanet{ controllerId, world } );
                 }
-                else if( interface.mode == InterfaceMode::Demolish )
+                else if( interface.mMode == InterfaceMode::Demolish )
                 {
                     if( camera.allowsBuildingPlacement() )
                     {
-                        result.gameCommands.emplace_back( DemolishBuilding{ controllerId, world } );
+                        result.mGameCommands.emplace_back( DemolishBuilding{ controllerId, world } );
                     }
                 }
-                else if( interface.buildingPlacementType && camera.allowsBuildingPlacement() )
+                else if( interface.mBuildingPlacementType && camera.allowsBuildingPlacement() )
                 {
-                    result.gameCommands.emplace_back(
-                    PlaceBuilding{ controllerId, interface.selectedPlanetId, world, *interface.buildingPlacementType } );
+                    result.mGameCommands.emplace_back(
+                    PlaceBuilding{ controllerId, interface.mSelectedPlanetId, world, *interface.mBuildingPlacementType } );
                 }
-                else if( !interface.buildingPlacementType )
+                else if( !interface.mBuildingPlacementType )
                 {
-                    result.viewCommands.emplace_back( SelectAt{ world } );
+                    result.mViewCommands.emplace_back( SelectAt{ world } );
                 }
             }
             else
             {
-                result.viewCommands.emplace_back( ContextClick{ world } );
+                result.mViewCommands.emplace_back( ContextClick{ world } );
             }
         }
 
         Vec2 pan = edgeScrollDirection( camera, bottomPanel, inputState );
-        if( inputState.keyA || inputState.keyLeft )
-            pan.x -= 1.0;
-        if( inputState.keyD || inputState.keyRight )
-            pan.x += 1.0;
-        if( inputState.keyW || inputState.keyUp )
-            pan.y -= 1.0;
-        if( inputState.keyS || inputState.keyDownHeld )
-            pan.y += 1.0;
+        if( inputState.mKeyA || inputState.mKeyLeft )
+            pan.mX -= 1.0;
+        if( inputState.mKeyD || inputState.mKeyRight )
+            pan.mX += 1.0;
+        if( inputState.mKeyW || inputState.mKeyUp )
+            pan.mY -= 1.0;
+        if( inputState.mKeyS || inputState.mKeyDownHeld )
+            pan.mY += 1.0;
         // Keyboard and edge scrolling together are not faster than one of them.
-        pan.x = std::clamp( pan.x, -1.0, 1.0 );
-        pan.y = std::clamp( pan.y, -1.0, 1.0 );
-        if( pan.x != 0.0 || pan.y != 0.0 )
+        pan.mX = std::clamp( pan.mX, -1.0, 1.0 );
+        pan.mY = std::clamp( pan.mY, -1.0, 1.0 );
+        if( pan.mX != 0.0 || pan.mY != 0.0 )
         {
-            result.viewCommands.emplace_back( PanCamera{ pan } );
+            result.mViewCommands.emplace_back( PanCamera{ pan } );
         }
         return result;
+    }
+
+    Vec2 screenEdgeAt( const Camera& camera, const Vec2& position )
+    {
+        Vec2         edge;
+        const double margin = std::max( camera.mScreenHeight * kEdgeScrollShare, kMinimumEdgeScrollPixels );
+        if( position.mX < margin )
+            edge.mX = -1.0;
+        else if( position.mX >= camera.mScreenWidth - margin )
+            edge.mX = 1.0;
+        if( position.mY < margin )
+            edge.mY = -1.0;
+        else if( position.mY >= camera.mScreenHeight - margin )
+            edge.mY = 1.0;
+        return edge;
     }
 
 } // namespace gm

@@ -25,27 +25,27 @@ namespace gm::economy
     // Multipliers for building output, from biome suitability and natural richness.
     struct PlanetYield
     {
-        double industry{ 1.0 };
-        double research{ 1.0 };
-        double credits{ 1.0 };
+        double mIndustry{ 1.0 };
+        double mResearch{ 1.0 };
+        double mCredits{ 1.0 };
     };
 
     // All values are per second and include the effect of an energy shortage.
     struct ColonyOutput
     {
-        double industry{ 0.0 };
-        double research{ 0.0 };
-        double credits{ 0.0 };
-        double upkeep{ 0.0 }; // Credits; not reduced by a shortage.
-        int    energySupply{ 0 };
-        int    energyDemand{ 0 };
-        double efficiency{ 1.0 }; // Share of output the available energy allows.
+        double mIndustry{ 0.0 };
+        double mResearch{ 0.0 };
+        double mCredits{ 0.0 };
+        double mUpkeep{ 0.0 }; // Credits; not reduced by a shortage.
+        int    mEnergySupply{ 0 };
+        int    mEnergyDemand{ 0 };
+        double mEfficiency{ 1.0 }; // Share of output the available energy allows.
     };
 
     struct EmpireOutput
     {
-        double credits{ 0.0 }; // After upkeep.
-        double research{ 0.0 };
+        double mCredits{ 0.0 }; // After upkeep.
+        double mResearch{ 0.0 };
     };
 
     Suitability suitability( const Species& species, PlanetType type );

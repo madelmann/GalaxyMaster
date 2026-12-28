@@ -32,29 +32,29 @@ namespace gm
     // What the player chooses on the start screen.
     struct MatchOptions
     {
-        PlanetType      homeworldType{ PlanetType::Thea };
-        int             opponents{ 1 };
-        GalaxySize      galaxySize{ GalaxySize::Medium };
-        StartingCredits startingCredits{ StartingCredits::Normal };
-        std::uint32_t   galaxySeed{ 1 };
+        PlanetType      mHomeworldType{ PlanetType::Thea };
+        int             mOpponents{ 1 };
+        GalaxySize      mGalaxySize{ GalaxySize::Medium };
+        StartingCredits mStartingCredits{ StartingCredits::Normal };
+        std::uint32_t   mGalaxySeed{ 1 };
     };
 
     struct MatchFactionSetup
     {
-        std::uint32_t id{ 0 };
-        std::string   name;
-        Species       species;
-        std::uint32_t homeworldId{ 0 }; // 0 picks the planet farthest from other homeworlds.
-        ResourceStock startingResources;
-        bool          controlledByAI{ false };
+        std::uint32_t mId{ 0 };
+        std::string   mName;
+        Species       mSpecies;
+        std::uint32_t mHomeworldId{ 0 }; // 0 picks the planet farthest from other homeworlds.
+        ResourceStock mStartingResources;
+        bool          mControlledByAI{ false };
     };
 
     struct MatchSetup
     {
-        GalaxyGenerationConfig         galaxy;
-        std::vector<MatchFactionSetup> factions;
-        std::uint32_t                  localFactionId{ 0 };
-        bool                           revealGalaxyToLocalFaction{ true };
+        GalaxyGenerationConfig         mGalaxy;
+        std::vector<MatchFactionSetup> mFactions;
+        std::uint32_t                  mLocalFactionId{ 0 };
+        bool                           mRevealGalaxyToLocalFaction{ true };
     };
 
     std::size_t planetCount( GalaxySize size );

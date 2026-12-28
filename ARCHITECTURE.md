@@ -79,7 +79,7 @@ The prototype uses the following boundaries:
 - `BottomPanel` owns interface geometry (top bar, bottom panel and research window) and hit-testing; `RendererInterface.cpp` draws it.
 - `GameContext` provides the renderer with the complete world and UI context for one draw call.
 - `Renderer` remains the one unified SDL scene and delegates internally to galaxy, planet, placement, building, ship, and interface drawing methods.
-- `Platform` owns SDL window lifecycle, window size, and mouse-position queries.
+- `Platform` owns SDL window lifecycle, fullscreen, cursors, and input. It also chooses a whole-number scale from the window's pixel size (2 at 4K). Camera, interface layout and mouse positions all use screen coordinates, which are pixels divided by that scale; `Renderer` enlarges the whole picture, map included, by the same factor. All pixel sizes in this document are screen coordinates.
 - Movement and camera transitions use a 60 Hz fixed simulation accumulator; rendering remains frame-driven.
 
 **Open:** Exact timestep/update frequency, interpolation, and threading model unless already established in source.

@@ -31,7 +31,11 @@ Galaxy Master is a space-based real-time strategy game inspired by Anno 1602, wi
    ```
 3. Library includes use `<...>` (standard library and SDL); project includes use `"..."` with paths relative to `src/`. A `.cpp` file's own header belongs to the project includes.
 4. Sort each group alphabetically by hand, uppercase before lowercase (so SDL comes first); clang-format does not sort includes here (`SortIncludes: false`).
-5. Do not use asserts in game code.
+5. Name all data members of classes and structs with a leading `m` followed by PascalCase: `mPlanetId`, `mRenderer`. No trailing underscore. Constants keep their `k` prefix (`kMaxBuildQueueLength`); parameters and local variables stay camelCase.
+6. In headers, order each visibility section of a class like this: nested types, constants, methods, data members. Group the methods of larger classes by area under headings such as `// --- Camera ---`. Sort groups, methods within a group, and data members alphabetically, ignoring case; sort overloads by their command type.
+7. In `.cpp` files, define all methods of a class, and all free functions of a namespace, in plain alphabetical order, regardless of visibility or header groups. Unnamed-namespace helpers come first, after their constants and types; add a forward declaration where one is used before its definition.
+8. Keep the fields of plain data structs in their logical order, because they are filled in by position.
+9. Do not use asserts in game code.
 
 ## Collaboration and reporting
 Explain significant trade-offs. Before broad changes, summarize intended scope and affected areas. Avoid unrelated refactoring. When finishing, report what changed, assumptions, commands/tests actually run and their results, and remaining limitations. Never claim a successful build/test unless it was actually run successfully.

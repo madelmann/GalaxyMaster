@@ -14,16 +14,16 @@ namespace gm
 
     struct WorldState
     {
-        Galaxy                                                           galaxy;
-        std::unordered_map<std::uint32_t, Faction>                       factions;
-        std::unordered_map<std::uint32_t, Ship>                          ships;
-        std::uint32_t                                                    localFactionId{ 1 };
-        std::unordered_map<std::uint32_t, PlanetMap>                     planetMaps;
-        std::unordered_map<std::uint32_t, std::vector<BuildingInstance>> buildings;
+        Galaxy                                                           mGalaxy;
+        std::unordered_map<std::uint32_t, Faction>                       mFactions;
+        std::unordered_map<std::uint32_t, Ship>                          mShips;
+        std::uint32_t                                                    mLocalFactionId{ 1 };
+        std::unordered_map<std::uint32_t, PlanetMap>                     mPlanetMaps;
+        std::unordered_map<std::uint32_t, std::vector<BuildingInstance>> mBuildings;
         // Orders per planet; the first is under construction, the rest are waiting.
-        std::unordered_map<std::uint32_t, std::vector<ConstructionOrder>> constructionQueues;
-        std::uint32_t                                                     nextBuildingId{ 1 };
-        std::unordered_map<std::uint32_t, double>                         economyAccumulatorSeconds;
+        std::unordered_map<std::uint32_t, std::vector<ConstructionOrder>> mConstructionQueues;
+        std::uint32_t                                                     mNextBuildingId{ 1 };
+        std::unordered_map<std::uint32_t, double>                         mEconomyAccumulatorSeconds;
 
         Planet*        findPlanet( std::uint32_t planetId );
         const Planet*  findPlanet( std::uint32_t planetId ) const;

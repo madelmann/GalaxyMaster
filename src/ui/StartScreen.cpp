@@ -29,7 +29,7 @@ namespace gm
 
         bool contains( const UiRect& rect, float x, float y )
         {
-            return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+            return x >= rect.mX && x < rect.mX + rect.mWidth && y >= rect.mY && y < rect.mY + rect.mHeight;
         }
 
         // Steps through an enumeration with count values and wraps around.
@@ -46,19 +46,35 @@ namespace gm
         switch( option )
         {
             case StartOption::Homeworld:
-                options.homeworldType = cycled( options.homeworldType, direction, static_cast<int>( kPlanetBiomeCount ) );
+                options.mHomeworldType = cycled( options.mHomeworldType, direction, static_cast<int>( kPlanetBiomeCount ) );
                 break;
-            case StartOption::Opponents: options.opponents = cycled( options.opponents, direction, kMaxOpponents + 1 ); break;
-            case StartOption::GalaxySize: options.galaxySize = cycled( options.galaxySize, direction, 3 ); break;
-            case StartOption::Credits: options.startingCredits = cycled( options.startingCredits, direction, 3 ); break;
+            case StartOption::Opponents: options.mOpponents = cycled( options.mOpponents, direction, kMaxOpponents + 1 ); break;
+            case StartOption::GalaxySize: options.mGalaxySize = cycled( options.mGalaxySize, direction, 3 ); break;
+            case StartOption::Credits: options.mStartingCredits = cycled( options.mStartingCredits, direction, 3 ); break;
             case StartOption::Seed:
                 // Seeds run from 1 to the maximum and wrap around.
                 if( direction < 0 )
-                    options.galaxySeed = options.galaxySeed <= 1 ? kMaxGalaxySeed : options.galaxySeed - 1;
+                    options.mGalaxySeed = options.mGalaxySeed <= 1 ? kMaxGalaxySeed : options.mGalaxySeed - 1;
                 else
-                    options.galaxySeed = options.galaxySeed >= kMaxGalaxySeed ? 1 : options.galaxySeed + 1;
+                    options.mGalaxySeed = options.mGalaxySeed >= kMaxGalaxySeed ? 1 : options.mGalaxySeed + 1;
                 break;
         }
+    }
+
+    std::string optionDescription( StartOption option )
+    {
+        switch( option )
+        {
+            case StartOption::Homeworld: return "Your species' home biome. It decides which planets suit your colonies.";
+            case StartOption::Opponents: return "Computer players, each with a different home biome.";
+            case StartOption::GalaxySize:
+                return "Small has " + std::to_string( planetCount( GalaxySize::Small ) ) + " planets, medium "
+                       + std::to_string( planetCount( GalaxySize::Medium ) ) + " and large "
+                       + std::to_string( planetCount( GalaxySize::Large ) ) + ".";
+            case StartOption::Credits: return "Starting credits for every player.";
+            case StartOption::Seed: return "The same seed and settings always create the same galaxy.";
+        }
+        return {};
     }
 
     std::string optionName( StartOption option )
@@ -78,36 +94,30 @@ namespace gm
     {
         switch( option )
         {
-            case StartOption::Homeworld: return planetTypeName( options.homeworldType );
-            case StartOption::Opponents: return options.opponents == 0 ? "None" : std::to_string( options.opponents );
+            case StartOption::Homeworld: return planetTypeName( options.mHomeworldType );
+            case StartOption::Opponents: return options.mOpponents == 0 ? "None" : std::to_string( options.mOpponents );
             case StartOption::GalaxySize:
-                switch( options.galaxySize )
+                switch( options.mGalaxySize )
                 {
                     case GalaxySize::Small: return "Small";
                     case GalaxySize::Medium: return "Medium";
                     case GalaxySize::Large: return "Large";
                 }
                 break;
-            case StartOption::Credits: return std::to_string( std::lround( creditAmount( options.startingCredits ) ) );
-            case StartOption::Seed: return std::to_string( options.galaxySeed );
+            case StartOption::Credits: return std::to_string( std::lround( creditAmount( options.mStartingCredits ) ) );
+            case StartOption::Seed: return std::to_string( options.mGalaxySeed );
         }
         return {};
     }
 
-    std::string optionDescription( StartOption option )
+    std::optional<StartButton> StartScreen::hitTest( float screenX, float screenY ) const
     {
-        switch( option )
+        for( const StartButton& button : mButtons )
         {
-            case StartOption::Homeworld: return "Your species' home biome. It decides which planets suit your colonies.";
-            case StartOption::Opponents: return "Computer players, each with a different home biome.";
-            case StartOption::GalaxySize:
-                return "Small has " + std::to_string( planetCount( GalaxySize::Small ) ) + " planets, medium "
-                       + std::to_string( planetCount( GalaxySize::Medium ) ) + " and large "
-                       + std::to_string( planetCount( GalaxySize::Large ) ) + ".";
-            case StartOption::Credits: return "Starting credits for every player.";
-            case StartOption::Seed: return "The same seed and settings always create the same galaxy.";
+            if( contains( button.mRect, screenX, screenY ) )
+                return button;
         }
-        return {};
+        return std::nullopt;
     }
 
     void StartScreen::layout( int screenWidth, int screenHeight, bool matchRunning )
@@ -115,25 +125,27 @@ namespace gm
         const float width  = static_cast<float>( screenWidth );
         const float height = static_cast<float>( screenHeight );
         const float top    = std::max( ( height - kWindowHeight - kTitleHeight ) * 0.5F, 0.0F ) + kTitleHeight;
-        windowRect_        = { std::round( ( width - kWindowWidth ) * 0.5F ), std::round( top ), kWindowWidth, kWindowHeight };
+        mWindowRect        = { std::round( ( width - kWindowWidth ) * 0.5F ), std::round( top ), kWindowWidth, kWindowHeight };
 
-        rows_.clear();
-        buttons_.clear();
-        float y = windowRect_.y + kPadding;
+        mRows.clear();
+        mButtons.clear();
+        float y = mWindowRect.mY + kPadding;
         for( StartOption option : kOptions )
         {
-            rows_.push_back( { option, { windowRect_.x + kPadding, y, kWindowWidth - 2.0F * kPadding, kRowHeight } } );
+            mRows.push_back( { option, { mWindowRect.mX + kPadding, y, kWindowWidth - 2.0F * kPadding, kRowHeight } } );
             const float arrowY = y + ( kRowHeight - kArrowHeight ) * 0.5F;
-            buttons_.push_back(
-            { StartAction::ChangeOption, { windowRect_.x + kValueLeft, arrowY, kArrowWidth, kArrowHeight }, option, -1 } );
-            buttons_.push_back(
-            { StartAction::ChangeOption, { windowRect_.x + kValueRight - kArrowWidth, arrowY, kArrowWidth, kArrowHeight }, option, 1 } );
+            mButtons.push_back(
+            { StartAction::ChangeOption, { mWindowRect.mX + kValueLeft, arrowY, kArrowWidth, kArrowHeight }, option, -1 } );
+            mButtons.push_back(
+            { StartAction::ChangeOption, { mWindowRect.mX + kValueRight - kArrowWidth, arrowY, kArrowWidth, kArrowHeight }, option, 1 } );
             if( option == StartOption::Seed )
             {
-                buttons_.push_back( { StartAction::RandomSeed, { windowRect_.x + kValueRight + 16.0F, y + 10.0F, 88.0F, 24.0F } } );
+                mButtons.push_back( { StartAction::RandomSeed, { mWindowRect.mX + kValueRight + 16.0F, y + 10.0F, 88.0F, 24.0F } } );
             }
             y += kRowHeight;
         }
+
+        mButtons.push_back( { StartAction::ToggleFullscreen, { width - 116.0F, 12.0F, 104.0F, 24.0F } } );
 
         std::vector<StartAction> actions;
         if( matchRunning )
@@ -142,30 +154,20 @@ namespace gm
         actions.push_back( StartAction::Quit );
         const float count       = static_cast<float>( actions.size() );
         const float actionWidth = ( kWindowWidth - 2.0F * kPadding - kActionSpacing * ( count - 1.0F ) ) / count;
-        float       x           = windowRect_.x + kPadding;
+        float       x           = mWindowRect.mX + kPadding;
         for( StartAction action : actions )
         {
-            buttons_.push_back( { action, { x, windowRect_.y + kWindowHeight - kPadding - kActionHeight, actionWidth, kActionHeight } } );
+            mButtons.push_back( { action, { x, mWindowRect.mY + kWindowHeight - kPadding - kActionHeight, actionWidth, kActionHeight } } );
             x += actionWidth + kActionSpacing;
         }
     }
 
-    std::optional<StartButton> StartScreen::hitTest( float screenX, float screenY ) const
-    {
-        for( const StartButton& button : buttons_ )
-        {
-            if( contains( button.rect, screenX, screenY ) )
-                return button;
-        }
-        return std::nullopt;
-    }
-
     std::optional<StartOption> StartScreen::optionAt( float screenX, float screenY ) const
     {
-        for( const StartOptionRow& row : rows_ )
+        for( const StartOptionRow& row : mRows )
         {
-            if( contains( row.rect, screenX, screenY ) )
-                return row.option;
+            if( contains( row.mRect, screenX, screenY ) )
+                return row.mOption;
         }
         return std::nullopt;
     }

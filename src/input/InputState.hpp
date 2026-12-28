@@ -41,38 +41,40 @@ namespace gm
 
     struct NeutralKeyEvent
     {
-        NeutralKey key{ NeutralKey::None };
-        bool       repeat{ false };
+        NeutralKey mKey{ NeutralKey::None };
+        bool       mRepeat{ false };
     };
 
     struct NeutralMouseButtonEvent
     {
-        NeutralMouseButton button{ NeutralMouseButton::Left };
-        float              x{ 0.0F };
-        float              y{ 0.0F };
+        NeutralMouseButton mButton{ NeutralMouseButton::Left };
+        float              mX{ 0.0F };
+        float              mY{ 0.0F };
     };
 
     struct NeutralMouseWheelEvent
     {
-        float y{ 0.0F };
+        float mY{ 0.0F };
     };
 
     struct InputState
     {
-        bool                                 quitRequested{ false };
-        std::vector<NeutralKeyEvent>         keyEvents;
-        std::vector<NeutralMouseButtonEvent> mouseButtonDown;
-        std::vector<NeutralMouseWheelEvent>  mouseWheel;
-        bool                                 keyA{ false };
-        bool                                 keyD{ false };
-        bool                                 keyW{ false };
-        bool                                 keyS{ false };
-        bool                                 keyLeft{ false };
-        bool                                 keyRight{ false };
-        bool                                 keyUp{ false };
-        bool                                 keyDownHeld{ false };
-        Vec2                                 mousePosition{};
-        bool                                 pointerInWindow{ false }; // The focused window contains the pointer.
+        bool                                 mQuitRequested{ false };
+        bool                                 mFullscreenToggled{ false };
+        std::vector<NeutralKeyEvent>         mKeyEvents;
+        std::vector<NeutralMouseButtonEvent> mMouseButtonDown;
+        std::vector<NeutralMouseWheelEvent>  mMouseWheel;
+        bool                                 mKeyA{ false };
+        bool                                 mKeyD{ false };
+        bool                                 mKeyW{ false };
+        bool                                 mKeyS{ false };
+        bool                                 mKeyLeft{ false };
+        bool                                 mKeyRight{ false };
+        bool                                 mKeyUp{ false };
+        bool                                 mKeyDownHeld{ false };
+        Vec2                                 mMousePosition{};
+        bool                                 mPointerInWindow{ false }; // The focused window contains the pointer.
+        bool                                 mEdgeScrollAllowed{ true };
     };
 
 } // namespace gm

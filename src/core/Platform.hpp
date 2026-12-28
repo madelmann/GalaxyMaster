@@ -14,25 +14,49 @@ namespace gm
     class Platform
     {
      public:
-        bool initialize( int width, int height );
-        void shutdown();
+        // --- Cursor ---
+        void setCursor( CursorShape shape );
 
-        SDL_Window* window() const
-        {
-            return window_;
-        }
-        void       getWindowSize( int& width, int& height ) const;
+        // --- Input ---
+        // In screen coordinates, see getScreenSize.
         Vec2       getMouseScreenPosition() const;
         InputState pollInput() const;
-        void       setCursor( CursorShape shape );
+
+        // --- Lifecycle ---
+        bool initialize( int width, int height, bool fullscreen );
+        void shutdown();
+
+        // --- Window ---
+        // The size everything is laid out in: the window's pixels divided by scale.
+        void getScreenSize( int& width, int& height ) const;
+        bool isFullscreen() const;
+        // Whole factor by which the picture is enlarged on large screens.
+        int scale() const
+        {
+            return mScale;
+        }
+        void toggleFullscreen();
+        // Adapts the scale and the cursors to the window's present size.
+        void        updateScale();
+        SDL_Window* window() const
+        {
+            return mWindow;
+        }
 
      private:
+        // --- Cursor ---
         void loadCursors();
+        void unloadCursors();
 
-        SDL_Window* window_{ nullptr };
+        // --- Input ---
+        Vec2 toScreen( float windowX, float windowY ) const;
+
         // Missing graphics leave a null entry, which shows the system's cursor.
-        std::array<SDL_Cursor*, kCursorShapeCount> cursors_{};
-        CursorShape                                cursorShape_{ CursorShape::Arrow };
+        std::array<SDL_Cursor*, kCursorShapeCount> mCursors{};
+        int                                        mCursorScale{ 1 };
+        CursorShape                                mCursorShape{ CursorShape::Arrow };
+        int                                        mScale{ 1 };
+        SDL_Window*                                mWindow{ nullptr };
     };
 
 } // namespace gm

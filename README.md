@@ -79,8 +79,9 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 - Left click: select a planet, or one of your buildings to see what it produces and uses (zoom Level 2 or closer); with a button active, place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
 - Right click: cancel building placement or colonization; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
-- WASD, arrow keys, or the pointer at a window edge: move the camera, up to the outermost planets
+- WASD, arrow keys, or the pointer at a window edge: move the camera, up to the outermost planets. After the window changes size, edge scrolling starts once the pointer has been away from the edges
 - The mouse cursor shows what a click would do: gold over anything clickable, plus building, colonizing, demolishing, blocked, ship orders, and scrolling. Its images are in `data/Images/Cursors` (32×32, magenta is transparent) and can be replaced; `python3 tools/generate_cursors.py` restores the originals (requires Pillow)
+- F11 or Alt+Enter, or the button at the top right of the start screen: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match
 

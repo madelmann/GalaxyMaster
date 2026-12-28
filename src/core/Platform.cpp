@@ -1,4 +1,6 @@
 // library includes
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 // project includes
@@ -8,6 +10,14 @@ namespace gm
 {
     namespace
     {
+
+        // The build menu needs the 800 pixel width of the original interface.
+        constexpr int kMinimumScreenWidth  = 800;
+        constexpr int kMinimumScreenHeight = 600;
+        // A window gets one more step of enlargement for each multiple of this many
+        // pixels: 1 at 1080p and 1440p, 2 at 4K, even below a desktop's own bars.
+        constexpr int kScaleStepWidth  = 900;
+        constexpr int kScaleStepHeight = 1000;
 
         NeutralKey mapKey( SDL_Keycode key )
         {
@@ -54,7 +64,27 @@ namespace gm
 
     } // namespace
 
-    bool Platform::initialize( int width, int height )
+    Vec2 Platform::getMouseScreenPosition() const
+    {
+        float x = 0.0F;
+        float y = 0.0F;
+        SDL_GetMouseState( &x, &y );
+        return toScreen( x, y );
+    }
+
+    void Platform::getScreenSize( int& width, int& height ) const
+    {
+        width  = 0;
+        height = 0;
+        if( !mWindow )
+            return;
+        SDL_GetWindowSizeInPixels( mWindow, &width, &height );
+        // Round up, so that nothing stays uncovered at the right and bottom edge.
+        width  = ( width + mScale - 1 ) / mScale;
+        height = ( height + mScale - 1 ) / mScale;
+    }
+
+    bool Platform::initialize( int width, int height, bool fullscreen )
     {
         if( !SDL_Init( SDL_INIT_VIDEO ) )
         {
@@ -62,13 +92,21 @@ namespace gm
             return false;
         }
 
-        window_ = SDL_CreateWindow( "Galaxy Master 0.1", width, height, SDL_WINDOW_RESIZABLE );
-        if( !window_ )
+        // Draw in real pixels; the desktop would enlarge the picture and blur it.
+        const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+        mWindow                     = SDL_CreateWindow( "Galaxy Master 0.1", width, height, flags );
+        if( !mWindow )
             return false;
-        // The build menu needs the 800 pixel width of the original interface.
-        SDL_SetWindowMinimumSize( window_, 800, 600 );
-        loadCursors();
+        SDL_SetWindowMinimumSize( mWindow, kMinimumScreenWidth, kMinimumScreenHeight );
+        if( fullscreen )
+            toggleFullscreen();
+        updateScale();
         return true;
+    }
+
+    bool Platform::isFullscreen() const
+    {
+        return mWindow && ( SDL_GetWindowFlags( mWindow ) & SDL_WINDOW_FULLSCREEN ) != 0;
     }
 
     void Platform::loadCursors()
@@ -76,10 +114,10 @@ namespace gm
         // The hot spot is the pixel that clicks.
         struct CursorAsset
         {
-            CursorShape shape;
-            const char* name;
-            int         hotX;
-            int         hotY;
+            CursorShape mShape;
+            const char* mName;
+            int         mHotX;
+            int         mHotY;
         };
         constexpr std::array<CursorAsset, kCursorShapeCount> assets{ {
         { CursorShape::Arrow, "arrow", 1, 1 },
@@ -100,58 +138,27 @@ namespace gm
         } };
         for( const CursorAsset& asset : assets )
         {
-            const std::string path    = std::string( "data/Images/Cursors/" ) + asset.name + ".bmp";
+            const std::string path    = std::string( "data/Images/Cursors/" ) + asset.mName + ".bmp";
             SDL_Surface*      surface = SDL_LoadBMP( path.c_str() );
+            if( surface && mCursorScale > 1 )
+            {
+                SDL_Surface* enlarged = SDL_ScaleSurface( surface, surface->w * mCursorScale, surface->h * mCursorScale,
+                                                          SDL_SCALEMODE_NEAREST );
+                SDL_DestroySurface( surface );
+                surface = enlarged;
+            }
             if( surface )
             {
                 SDL_SetSurfaceColorKey( surface, true, SDL_MapSurfaceRGB( surface, 255, 0, 255 ) );
-                cursors_[ static_cast<std::size_t>( asset.shape ) ] = SDL_CreateColorCursor( surface, asset.hotX, asset.hotY );
+                mCursors[ static_cast<std::size_t>( asset.mShape ) ] = SDL_CreateColorCursor( surface, asset.mHotX * mCursorScale,
+                                                                                              asset.mHotY * mCursorScale );
                 SDL_DestroySurface( surface );
             }
-            if( !cursors_[ static_cast<std::size_t>( asset.shape ) ] )
+            if( !mCursors[ static_cast<std::size_t>( asset.mShape ) ] )
                 SDL_Log( "Could not load cursor %s: %s", path.c_str(), SDL_GetError() );
         }
-        if( SDL_Cursor* arrow = cursors_[ static_cast<std::size_t>( cursorShape_ ) ] )
+        if( SDL_Cursor* arrow = mCursors[ static_cast<std::size_t>( mCursorShape ) ] )
             SDL_SetCursor( arrow );
-    }
-
-    void Platform::setCursor( CursorShape shape )
-    {
-        if( shape == cursorShape_ )
-            return;
-        cursorShape_       = shape;
-        SDL_Cursor* cursor = cursors_[ static_cast<std::size_t>( shape ) ];
-        SDL_SetCursor( cursor ? cursor : SDL_GetDefaultCursor() );
-    }
-
-    void Platform::shutdown()
-    {
-        for( SDL_Cursor*& cursor : cursors_ )
-        {
-            if( cursor )
-                SDL_DestroyCursor( cursor );
-            cursor = nullptr;
-        }
-        if( window_ )
-            SDL_DestroyWindow( window_ );
-        window_ = nullptr;
-        SDL_Quit();
-    }
-
-    void Platform::getWindowSize( int& width, int& height ) const
-    {
-        width  = 0;
-        height = 0;
-        if( window_ )
-            SDL_GetWindowSize( window_, &width, &height );
-    }
-
-    Vec2 Platform::getMouseScreenPosition() const
-    {
-        float x = 0.0F;
-        float y = 0.0F;
-        SDL_GetMouseState( &x, &y );
-        return { x, y };
     }
 
     InputState Platform::pollInput() const
@@ -162,39 +169,113 @@ namespace gm
         while( SDL_PollEvent( &event ) )
         {
             if( event.type == SDL_EVENT_QUIT )
-                state.quitRequested = true;
+                state.mQuitRequested = true;
             if( event.type == SDL_EVENT_KEY_DOWN )
             {
-                state.keyEvents.push_back( { mapKey( event.key.key ), event.key.repeat != 0 } );
+                state.mKeyEvents.push_back( { mapKey( event.key.key ), event.key.repeat != 0 } );
+                const bool altEnter = event.key.key == SDLK_RETURN && ( event.key.mod & SDL_KMOD_ALT ) != 0;
+                if( ( event.key.key == SDLK_F11 || altEnter ) && !event.key.repeat )
+                    state.mFullscreenToggled = true;
             }
             if( event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
                 && ( event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT ) )
             {
-                const NeutralMouseButton button = event.button.button == SDL_BUTTON_RIGHT ? NeutralMouseButton::Right
-                                                                                          : NeutralMouseButton::Left;
-                state.mouseButtonDown.push_back( { button, event.button.x, event.button.y } );
+                const NeutralMouseButton button   = event.button.button == SDL_BUTTON_RIGHT ? NeutralMouseButton::Right
+                                                                                            : NeutralMouseButton::Left;
+                const Vec2               position = toScreen( event.button.x, event.button.y );
+                state.mMouseButtonDown.push_back( { button, static_cast<float>( position.mX ), static_cast<float>( position.mY ) } );
             }
+            // Keep the pointer on this screen, so that edges next to a second monitor
+            // still scroll the map. The desktop can change the mode, too.
+            if( event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN )
+                SDL_SetWindowMouseGrab( mWindow, true );
+            if( event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN )
+                SDL_SetWindowMouseGrab( mWindow, false );
             if( event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0.0F )
             {
-                state.mouseWheel.push_back( { event.wheel.y } );
+                state.mMouseWheel.push_back( { event.wheel.y } );
             }
         }
 
         // Outside the window SDL keeps reporting the last position inside it.
-        state.mousePosition         = getMouseScreenPosition();
+        state.mMousePosition        = getMouseScreenPosition();
         const SDL_WindowFlags focus = SDL_WINDOW_MOUSE_FOCUS | SDL_WINDOW_INPUT_FOCUS;
-        state.pointerInWindow       = window_ && ( SDL_GetWindowFlags( window_ ) & focus ) == focus;
+        state.mPointerInWindow      = mWindow && ( SDL_GetWindowFlags( mWindow ) & focus ) == focus;
 
-        const bool* keys  = SDL_GetKeyboardState( nullptr );
-        state.keyA        = keys[ SDL_SCANCODE_A ] != 0;
-        state.keyD        = keys[ SDL_SCANCODE_D ] != 0;
-        state.keyW        = keys[ SDL_SCANCODE_W ] != 0;
-        state.keyS        = keys[ SDL_SCANCODE_S ] != 0;
-        state.keyLeft     = keys[ SDL_SCANCODE_LEFT ] != 0;
-        state.keyRight    = keys[ SDL_SCANCODE_RIGHT ] != 0;
-        state.keyUp       = keys[ SDL_SCANCODE_UP ] != 0;
-        state.keyDownHeld = keys[ SDL_SCANCODE_DOWN ] != 0;
+        const bool* keys   = SDL_GetKeyboardState( nullptr );
+        state.mKeyA        = keys[ SDL_SCANCODE_A ] != 0;
+        state.mKeyD        = keys[ SDL_SCANCODE_D ] != 0;
+        state.mKeyW        = keys[ SDL_SCANCODE_W ] != 0;
+        state.mKeyS        = keys[ SDL_SCANCODE_S ] != 0;
+        state.mKeyLeft     = keys[ SDL_SCANCODE_LEFT ] != 0;
+        state.mKeyRight    = keys[ SDL_SCANCODE_RIGHT ] != 0;
+        state.mKeyUp       = keys[ SDL_SCANCODE_UP ] != 0;
+        state.mKeyDownHeld = keys[ SDL_SCANCODE_DOWN ] != 0;
         return state;
+    }
+
+    void Platform::setCursor( CursorShape shape )
+    {
+        if( shape == mCursorShape )
+            return;
+        mCursorShape       = shape;
+        SDL_Cursor* cursor = mCursors[ static_cast<std::size_t>( shape ) ];
+        SDL_SetCursor( cursor ? cursor : SDL_GetDefaultCursor() );
+    }
+
+    void Platform::shutdown()
+    {
+        unloadCursors();
+        if( mWindow )
+            SDL_DestroyWindow( mWindow );
+        mWindow = nullptr;
+        SDL_Quit();
+    }
+
+    void Platform::toggleFullscreen()
+    {
+        if( mWindow && !SDL_SetWindowFullscreen( mWindow, !isFullscreen() ) )
+            SDL_Log( "Could not change the fullscreen mode: %s", SDL_GetError() );
+    }
+
+    Vec2 Platform::toScreen( float windowX, float windowY ) const
+    {
+        const double factor = mWindow ? static_cast<double>( SDL_GetWindowPixelDensity( mWindow ) ) / mScale : 1.0;
+        return { windowX * factor, windowY * factor };
+    }
+
+    void Platform::unloadCursors()
+    {
+        for( SDL_Cursor*& cursor : mCursors )
+        {
+            if( cursor )
+                SDL_DestroyCursor( cursor );
+            cursor = nullptr;
+        }
+    }
+
+    void Platform::updateScale()
+    {
+        int width  = 0;
+        int height = 0;
+        if( !mWindow || !SDL_GetWindowSizeInPixels( mWindow, &width, &height ) )
+            return;
+        // Follow the desktop's own scaling if that is larger, but always leave room
+        // for the whole interface.
+        const float density    = SDL_GetWindowPixelDensity( mWindow );
+        const int   forSize    = std::min( width / kScaleStepWidth, height / kScaleStepHeight );
+        const int   forDesktop = static_cast<int>( std::lround( density ) );
+        const int   largest    = std::min( width / kMinimumScreenWidth, height / kMinimumScreenHeight );
+        mScale                 = std::max( std::min( std::max( forSize, forDesktop ), largest ), 1 );
+
+        // The desktop already enlarges cursors by its own scaling.
+        const int cursorScale = std::max( static_cast<int>( std::lround( mScale / std::max( density, 1.0F ) ) ), 1 );
+        if( cursorScale != mCursorScale )
+        {
+            mCursorScale = cursorScale;
+            unloadCursors();
+            loadCursors();
+        }
     }
 
 } // namespace gm

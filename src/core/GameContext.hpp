@@ -18,11 +18,11 @@ namespace gm
 
     struct GameContext
     {
-        const WorldState&        world;
-        const PresentationState& presentation;
-        const BottomPanel&       bottomPanel;
-        const InterfaceState&    interface;
-        const PlacementPreview*  placementPreview;
+        const WorldState&        mWorld;
+        const PresentationState& mPresentation;
+        const BottomPanel&       mBottomPanel;
+        const InterfaceState&    mInterface;
+        const PlacementPreview*  mPlacementPreview;
     };
 
 } // namespace gm

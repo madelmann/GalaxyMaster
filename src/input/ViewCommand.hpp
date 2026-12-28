@@ -21,7 +21,7 @@ namespace gm
     };
     struct JumpToFactionHomeworld
     {
-        std::uint32_t factionId{ 0 };
+        std::uint32_t mFactionId{ 0 };
     };
     struct CancelAction
     {
@@ -37,31 +37,31 @@ namespace gm
     };
     struct ToggleBuildingPlacement
     {
-        BuildingType buildingType{ BuildingType::CommandCenter };
+        BuildingType mBuildingType{ BuildingType::CommandCenter };
     };
     struct PanCamera
     {
-        Vec2 direction;
+        Vec2 mDirection;
     };
     struct ZoomCameraContinuous
     {
-        Vec2   anchor;
-        double factor;
+        Vec2   mAnchor;
+        double mFactor;
     };
     struct ZoomCameraStepped
     {
-        Vec2 anchor;
-        int  direction;
+        Vec2 mAnchor;
+        int  mDirection;
     };
     // Left click on the world: select a ship, a building or, failing that, a planet.
     struct SelectAt
     {
-        Vec2 worldPosition;
+        Vec2 mWorldPosition;
     };
     // Right click on the world: issues the game command that fits what is there.
     struct ContextClick
     {
-        Vec2 worldPosition;
+        Vec2 mWorldPosition;
     };
 
     using ViewCommand =

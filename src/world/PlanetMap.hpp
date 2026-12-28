@@ -18,25 +18,25 @@ namespace gm
 
     struct PlanetMapTile
     {
-        std::int32_t  empire{ 0 };
-        std::uint16_t surfaceTileIndex{ 0 };
-        bool          passable{ true };
-        std::int32_t  shipIndex{ -1 };
-        std::int32_t  tag{ -1 };
+        std::int32_t  mEmpire{ 0 };
+        std::uint16_t mSurfaceTileIndex{ 0 };
+        bool          mPassable{ true };
+        std::int32_t  mShipIndex{ -1 };
+        std::int32_t  mTag{ -1 };
     };
 
     struct PlanetMap
     {
-        int                                                              size{ kMaxPlanetMapSize };
-        std::array<PlanetMapTile, kMaxPlanetMapSize * kMaxPlanetMapSize> tiles{};
+        int                                                              mSize{ kMaxPlanetMapSize };
+        std::array<PlanetMapTile, kMaxPlanetMapSize * kMaxPlanetMapSize> mTiles{};
 
         PlanetMapTile& at( int x, int y )
         {
-            return tiles[ static_cast<std::size_t>( y * kMaxPlanetMapSize + x ) ];
+            return mTiles[ static_cast<std::size_t>( y * kMaxPlanetMapSize + x ) ];
         }
         const PlanetMapTile& at( int x, int y ) const
         {
-            return tiles[ static_cast<std::size_t>( y * kMaxPlanetMapSize + x ) ];
+            return mTiles[ static_cast<std::size_t>( y * kMaxPlanetMapSize + x ) ];
         }
     };
 

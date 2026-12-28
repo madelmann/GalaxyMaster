@@ -12,9 +12,9 @@ namespace gm
         // The bounds grow with the number of planets, so the distances stay similar.
         struct GalaxyDimensions
         {
-            std::size_t planetsPerBiome;
-            double      halfWidth;
-            double      halfHeight;
+            std::size_t mPlanetsPerBiome;
+            double      mHalfWidth;
+            double      mHalfHeight;
         };
 
         GalaxyDimensions galaxyDimensions( GalaxySize size )
@@ -30,10 +30,34 @@ namespace gm
 
     } // namespace
 
-    std::size_t planetCount( GalaxySize size )
+    MatchSetup createMatchSetup( const MatchOptions& options )
     {
-        // The first homeworld comes in addition to the planets per biome.
-        return galaxyDimensions( size ).planetsPerBiome * kPlanetBiomeCount + 1;
+        const GalaxyDimensions dimensions = galaxyDimensions( options.mGalaxySize );
+        MatchSetup             setup;
+        setup.mGalaxy.mSeed = options.mGalaxySeed;
+        setup.mGalaxy.mAdditionalPlanetsByBiome.fill( dimensions.mPlanetsPerBiome );
+        setup.mGalaxy.mHalfWidth          = dimensions.mHalfWidth;
+        setup.mGalaxy.mHalfHeight         = dimensions.mHalfHeight;
+        setup.mLocalFactionId             = 1;
+        setup.mRevealGalaxyToLocalFaction = true;
+
+        // The player comes first and starts in the centre. Each opponent gets a
+        // species with a different home biome.
+        const int factionCount = 1 + std::clamp( options.mOpponents, 0, kMaxOpponents );
+        for( int index = 0; index < factionCount; ++index )
+        {
+            const auto type = static_cast<PlanetType>(
+            ( static_cast<std::size_t>( options.mHomeworldType ) + static_cast<std::size_t>( index ) ) % kPlanetBiomeCount );
+            MatchFactionSetup faction;
+            faction.mId                = static_cast<std::uint32_t>( index + 1 );
+            faction.mName              = std::string( planetTypeName( type ) ) + " Union";
+            faction.mSpecies           = { planetTypeName( type ), type };
+            faction.mHomeworldId       = index == 0 ? 1 : 0;
+            faction.mStartingResources = { creditAmount( options.mStartingCredits ) };
+            faction.mControlledByAI    = index != 0;
+            setup.mFactions.push_back( faction );
+        }
+        return setup;
     }
 
     double creditAmount( StartingCredits credits )
@@ -47,34 +71,10 @@ namespace gm
         return 1000.0;
     }
 
-    MatchSetup createMatchSetup( const MatchOptions& options )
+    std::size_t planetCount( GalaxySize size )
     {
-        const GalaxyDimensions dimensions = galaxyDimensions( options.galaxySize );
-        MatchSetup             setup;
-        setup.galaxy.seed = options.galaxySeed;
-        setup.galaxy.additionalPlanetsByBiome.fill( dimensions.planetsPerBiome );
-        setup.galaxy.halfWidth           = dimensions.halfWidth;
-        setup.galaxy.halfHeight          = dimensions.halfHeight;
-        setup.localFactionId             = 1;
-        setup.revealGalaxyToLocalFaction = true;
-
-        // The player comes first and starts in the centre. Each opponent gets a
-        // species with a different home biome.
-        const int factionCount = 1 + std::clamp( options.opponents, 0, kMaxOpponents );
-        for( int index = 0; index < factionCount; ++index )
-        {
-            const auto type = static_cast<PlanetType>(
-            ( static_cast<std::size_t>( options.homeworldType ) + static_cast<std::size_t>( index ) ) % kPlanetBiomeCount );
-            MatchFactionSetup faction;
-            faction.id                = static_cast<std::uint32_t>( index + 1 );
-            faction.name              = std::string( planetTypeName( type ) ) + " Union";
-            faction.species           = { planetTypeName( type ), type };
-            faction.homeworldId       = index == 0 ? 1 : 0;
-            faction.startingResources = { creditAmount( options.startingCredits ) };
-            faction.controlledByAI    = index != 0;
-            setup.factions.push_back( faction );
-        }
-        return setup;
+        // The first homeworld comes in addition to the planets per biome.
+        return galaxyDimensions( size ).mPlanetsPerBiome * kPlanetBiomeCount + 1;
     }
 
 } // namespace gm

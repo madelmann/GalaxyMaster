@@ -33,55 +33,71 @@ namespace gm
 
         bool contains( const UiRect& rect, float x, float y )
         {
-            return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+            return x >= rect.mX && x < rect.mX + rect.mWidth && y >= rect.mY && y < rect.mY + rect.mHeight;
         }
 
     } // namespace
+
+    bool BottomPanel::containsPoint( float screenX, float screenY ) const
+    {
+        return contains( mPanelRect, screenX, screenY ) || contains( mTopBarRect, screenX, screenY )
+               || researchWindowContains( screenX, screenY );
+    }
+
+    std::optional<InterfaceButton> BottomPanel::hitTest( float screenX, float screenY ) const
+    {
+        for( const InterfaceButton& button : mButtons )
+        {
+            if( contains( button.mRect, screenX, screenY ) )
+                return button;
+        }
+        return std::nullopt;
+    }
 
     void BottomPanel::layout( int screenWidth, int screenHeight, const std::vector<ConstructionOrder>* queue, bool researchOpen,
                               ConstructionMenu constructionMenu )
     {
         const float panelY = static_cast<float>( screenHeight ) - kInterfaceHeight;
-        panelRect_         = { 0.0F, panelY, static_cast<float>( screenWidth ), kInterfaceHeight };
-        topBarRect_        = { 0.0F, 0.0F, static_cast<float>( screenWidth ), kTopBarHeight };
+        mPanelRect         = { 0.0F, panelY, static_cast<float>( screenWidth ), kInterfaceHeight };
+        mTopBarRect        = { 0.0F, 0.0F, static_cast<float>( screenWidth ), kTopBarHeight };
 
-        buttons_.clear();
+        mButtons.clear();
         // The current construction and the next one each get a button.
         const std::size_t shownOrders = queue ? std::min<std::size_t>( queue->size(), 2 ) : 0;
         for( std::size_t i = 0; i < shownOrders; ++i )
         {
-            buttons_.push_back( { InterfaceAction::CancelConstruction,
+            mButtons.push_back( { InterfaceAction::CancelConstruction,
                                   { 127.0F, panelY + 93.0F + 14.0F * static_cast<float>( i ), 11.0F, 11.0F },
                                   std::nullopt,
                                   std::nullopt,
-                                  ( *queue )[ i ].id } );
+                                  ( *queue )[ i ].mId } );
         }
 
         const float right = static_cast<float>( screenWidth );
-        buttons_.push_back( { InterfaceAction::Demolish, { right - 100.0F, panelY + 7.0F, 80.0F, 14.0F } } );
-        buttons_.push_back( { InterfaceAction::ToggleResearch, { right - 240.0F, 4.0F, 232.0F, 15.0F } } );
+        mButtons.push_back( { InterfaceAction::Demolish, { right - 100.0F, panelY + 7.0F, 80.0F, 14.0F } } );
+        mButtons.push_back( { InterfaceAction::ToggleResearch, { right - 240.0F, 4.0F, 232.0F, 15.0F } } );
 
-        researchRect_ = {};
+        mResearchRect = {};
         if( researchOpen )
         {
             const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
-            researchRect_ = { std::round( ( right - kResearchWidth ) * 0.5F ), kResearchTop, kResearchWidth,
+            mResearchRect = { std::round( ( right - kResearchWidth ) * 0.5F ), kResearchTop, kResearchWidth,
                               kResearchHeader + kResearchPadding + kResearchRowSpacing * static_cast<float>( technologies.size() ) };
-            float y       = researchRect_.y + kResearchHeader;
+            float y       = mResearchRect.mY + kResearchHeader;
             for( const TechnologyDefinition& definition : technologies )
             {
-                buttons_.push_back(
+                mButtons.push_back(
                 { InterfaceAction::SelectResearch,
-                  { researchRect_.x + kResearchPadding, y, kResearchWidth - 2.0F * kResearchPadding, kResearchRowHeight },
+                  { mResearchRect.mX + kResearchPadding, y, kResearchWidth - 2.0F * kResearchPadding, kResearchRowHeight },
                   std::nullopt,
-                  definition.technology } );
+                  definition.mTechnology } );
                 y += kResearchRowSpacing;
             }
         }
 
         float      x         = kFirstButtonX;
         const auto addButton = [ & ]( InterfaceAction action, BuildingType type ) {
-            buttons_.push_back( { action, { x, panelY + kButtonOffsetY, kButtonSize, kButtonSize }, type } );
+            mButtons.push_back( { action, { x, panelY + kButtonOffsetY, kButtonSize, kButtonSize }, type } );
             x += kButtonSpacing;
         };
         switch( constructionMenu )
@@ -100,25 +116,9 @@ namespace gm
         }
     }
 
-    bool BottomPanel::containsPoint( float screenX, float screenY ) const
-    {
-        return contains( panelRect_, screenX, screenY ) || contains( topBarRect_, screenX, screenY )
-               || researchWindowContains( screenX, screenY );
-    }
-
     bool BottomPanel::researchWindowContains( float screenX, float screenY ) const
     {
-        return contains( researchRect_, screenX, screenY );
-    }
-
-    std::optional<InterfaceButton> BottomPanel::hitTest( float screenX, float screenY ) const
-    {
-        for( const InterfaceButton& button : buttons_ )
-        {
-            if( contains( button.rect, screenX, screenY ) )
-                return button;
-        }
-        return std::nullopt;
+        return contains( mResearchRect, screenX, screenY );
     }
 
 } // namespace gm

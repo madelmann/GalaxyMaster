@@ -39,77 +39,79 @@ namespace gm
 
     struct UiRect
     {
-        float x{ 0.0F };
-        float y{ 0.0F };
-        float width{ 0.0F };
-        float height{ 0.0F };
+        float mX{ 0.0F };
+        float mY{ 0.0F };
+        float mWidth{ 0.0F };
+        float mHeight{ 0.0F };
     };
 
     struct InterfaceButton
     {
-        InterfaceAction             action;
-        UiRect                      rect;
-        std::optional<BuildingType> buildingType{};
-        std::optional<Technology>   technology{};
-        std::uint32_t               orderId{ 0 }; // Construction order to cancel.
+        InterfaceAction             mAction;
+        UiRect                      mRect;
+        std::optional<BuildingType> mBuildingType{};
+        std::optional<Technology>   mTechnology{};
+        std::uint32_t               mOrderId{ 0 }; // Construction order to cancel.
     };
 
     struct DemolitionTarget
     {
-        std::uint32_t buildingId{ 0 };
-        BuildingType  type{ BuildingType::CommandCenter };
+        std::uint32_t mBuildingId{ 0 };
+        BuildingType  mType{ BuildingType::CommandCenter };
     };
 
     struct InterfaceState
     {
-        InterfaceMode                  mode{ InterfaceMode::None };
-        std::optional<BuildingType>    buildingPlacementType;
-        std::optional<InterfaceButton> hoveredButton;
+        InterfaceMode                  mMode{ InterfaceMode::None };
+        std::optional<BuildingType>    mBuildingPlacementType;
+        std::optional<InterfaceButton> mHoveredButton;
         // Unfinished building under the pointer that a right click would cancel.
-        std::optional<BuildingType> cancellableBuilding;
+        std::optional<BuildingType> mCancellableBuilding;
         // Building under the pointer while demolishing.
-        std::optional<DemolitionTarget> demolitionTarget;
-        std::uint32_t                   selectedPlanetId{ 0 }; // 0 means no selection.
+        std::optional<DemolitionTarget> mDemolitionTarget;
+        std::uint32_t                   mSelectedPlanetId{ 0 }; // 0 means no selection.
         // Own building on the selected planet; 0 means the planet itself.
-        std::uint32_t              selectedBuildingId{ 0 };
-        ConstructionMenu           constructionMenu{ ConstructionMenu::None };
-        std::vector<std::uint32_t> selectedShipIds;
+        std::uint32_t              mSelectedBuildingId{ 0 };
+        ConstructionMenu           mConstructionMenu{ ConstructionMenu::None };
+        std::vector<std::uint32_t> mSelectedShipIds;
     };
 
     // Geometry and hit-testing of the top bar, bottom panel and research window.
     class BottomPanel
     {
      public:
-        // The queue is the selected planet's, or null if there is none to show.
-        void layout( int screenWidth, int screenHeight, const std::vector<ConstructionOrder>* queue, bool researchOpen,
-                     ConstructionMenu constructionMenu );
-        bool containsPoint( float screenX, float screenY ) const;
-        bool researchWindowContains( float screenX, float screenY ) const;
-        std::optional<InterfaceButton> hitTest( float screenX, float screenY ) const;
-
-        const UiRect& topBarRect() const
+        // --- Geometry ---
+        const std::vector<InterfaceButton>& buttons() const
         {
-            return topBarRect_;
+            return mButtons;
         }
+        // The queue is the selected planet's, or null if there is none to show.
+        void          layout( int screenWidth, int screenHeight, const std::vector<ConstructionOrder>* queue, bool researchOpen,
+                              ConstructionMenu constructionMenu );
         const UiRect& panelRect() const
         {
-            return panelRect_;
+            return mPanelRect;
         }
         // Empty while the window is closed.
         const UiRect& researchRect() const
         {
-            return researchRect_;
+            return mResearchRect;
         }
-        const std::vector<InterfaceButton>& buttons() const
+        const UiRect& topBarRect() const
         {
-            return buttons_;
+            return mTopBarRect;
         }
 
+        // --- Hit-testing ---
+        bool                           containsPoint( float screenX, float screenY ) const;
+        std::optional<InterfaceButton> hitTest( float screenX, float screenY ) const;
+        bool                           researchWindowContains( float screenX, float screenY ) const;
+
      private:
-        UiRect                       topBarRect_{};
-        UiRect                       panelRect_{};
-        UiRect                       researchRect_{};
-        std::vector<InterfaceButton> buttons_;
+        std::vector<InterfaceButton> mButtons;
+        UiRect                       mPanelRect{};
+        UiRect                       mResearchRect{};
+        UiRect                       mTopBarRect{};
     };
 
 } // namespace gm

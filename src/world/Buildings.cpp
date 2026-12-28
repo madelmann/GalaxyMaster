@@ -11,16 +11,8 @@ namespace gm
     namespace
     {
 
-        SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY, std::vector<TileOffset> footprint )
-        {
-            SurfaceBuilding building;
-            building.visualWidthTiles        = visualWidth;
-            building.visualHeightTiles       = visualHeight;
-            building.visualPivotOffsetXTiles = pivotX;
-            building.visualPivotOffsetYTiles = pivotY;
-            building.footprint               = std::move( footprint );
-            return building;
-        }
+        SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY,
+                                       std::vector<TileOffset> footprint );
 
         const std::array<BuildingDefinition, 9>& buildingDefinitions()
         {
@@ -108,13 +100,24 @@ namespace gm
             return definitions;
         }
 
+        SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY, std::vector<TileOffset> footprint )
+        {
+            SurfaceBuilding building;
+            building.mVisualWidthTiles        = visualWidth;
+            building.mVisualHeightTiles       = visualHeight;
+            building.mVisualPivotOffsetXTiles = pivotX;
+            building.mVisualPivotOffsetYTiles = pivotY;
+            building.mFootprint               = std::move( footprint );
+            return building;
+        }
+
     } // namespace
 
     const BuildingDefinition* buildingDefinition( BuildingType type )
     {
         for( const BuildingDefinition& definition : buildingDefinitions() )
         {
-            if( definition.type == type )
+            if( definition.mType == type )
                 return &definition;
         }
         return nullptr;

@@ -11,25 +11,25 @@ namespace gm
 
     struct Vec2
     {
-        double x{ 0.0 };
-        double y{ 0.0 };
+        double mX{ 0.0 };
+        double mY{ 0.0 };
 
         Vec2 operator+( const Vec2& rhs ) const
         {
-            return { x + rhs.x, y + rhs.y };
+            return { mX + rhs.mX, mY + rhs.mY };
         }
         Vec2 operator-( const Vec2& rhs ) const
         {
-            return { x - rhs.x, y - rhs.y };
+            return { mX - rhs.mX, mY - rhs.mY };
         }
         Vec2 operator*( double scalar ) const
         {
-            return { x * scalar, y * scalar };
+            return { mX * scalar, mY * scalar };
         }
         Vec2& operator+=( const Vec2& rhs )
         {
-            x += rhs.x;
-            y += rhs.y;
+            mX += rhs.mX;
+            mY += rhs.mY;
             return *this;
         }
     };
@@ -44,28 +44,28 @@ namespace gm
 
     struct ResourceStock
     {
-        double credits{ 0.0 }; // Negative while in debt.
+        double mCredits{ 0.0 }; // Negative while in debt.
 
         bool inDebt() const
         {
-            return credits < 0.0;
+            return mCredits < 0.0;
         }
 
         bool canAfford( const ResourceStock& cost ) const
         {
-            return credits >= cost.credits;
+            return mCredits >= cost.mCredits;
         }
 
         void add( const ResourceStock& amount )
         {
-            credits += amount.credits;
+            mCredits += amount.mCredits;
         }
 
         bool subtract( const ResourceStock& cost )
         {
             if( !canAfford( cost ) )
                 return false;
-            credits -= cost.credits;
+            mCredits -= cost.mCredits;
             return true;
         }
     };
@@ -76,34 +76,34 @@ namespace gm
 
     struct Planet
     {
-        std::uint32_t id{ 0 };
-        Vec2          position{};
-        PlanetType    type{ PlanetType::Thea };
-        double        radius{ 20.0 };
-        bool          isHomeworld{ false };
-        std::uint32_t ownerFactionId{ 0 };
+        std::uint32_t mId{ 0 };
+        Vec2          mPosition{};
+        PlanetType    mType{ PlanetType::Thea };
+        double        mRadius{ 20.0 };
+        bool          mIsHomeworld{ false };
+        std::uint32_t mOwnerFactionId{ 0 };
 
         // Natural richness; 1.0 is the homeworld's level.
-        double industryRichness{ 1.0 };
-        double researchRichness{ 1.0 };
-        int    baseEnergy{ 10 };
+        double mIndustryRichness{ 1.0 };
+        double mResearchRichness{ 1.0 };
+        int    mBaseEnergy{ 10 };
     };
 
     struct TileOffset
     {
-        int x{ 0 };
-        int y{ 0 };
+        int mX{ 0 };
+        int mY{ 0 };
     };
 
     struct SurfaceBuilding
     {
-        int                     tileX{ 0 }; // Sprite pivot tile; footprint offsets are relative to it.
-        int                     tileY{ 0 };
-        float                   visualWidthTiles{ 3.0F };
-        float                   visualHeightTiles{ 3.0F };
-        float                   visualPivotOffsetXTiles{ 0.0F };
-        float                   visualPivotOffsetYTiles{ 0.0F };
-        std::vector<TileOffset> footprint{ { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
+        int   mTileX{ 0 }; // Sprite pivot tile; footprint offsets are relative to it.
+        int   mTileY{ 0 };
+        float mVisualWidthTiles{ 3.0F };
+        float mVisualHeightTiles{ 3.0F };
+        float mVisualPivotOffsetXTiles{ 0.0F };
+        float mVisualPivotOffsetYTiles{ 0.0F };
+        std::vector<TileOffset> mFootprint{ { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
     };
 
     enum class BuildingType : std::uint8_t
@@ -128,74 +128,74 @@ namespace gm
 
     struct BuildingInstance : SurfaceBuilding
     {
-        std::uint32_t id{ 0 };
-        std::uint32_t factionId{ 0 };
-        BuildingType  type{ BuildingType::CommandCenter };
+        std::uint32_t mId{ 0 };
+        std::uint32_t mFactionId{ 0 };
+        BuildingType  mType{ BuildingType::CommandCenter };
     };
 
     // Output per second of one completed building.
     struct BuildingOutput
     {
-        double industry{ 0.0 };
-        double research{ 0.0 };
-        double credits{ 0.0 };
+        double mIndustry{ 0.0 };
+        double mResearch{ 0.0 };
+        double mCredits{ 0.0 };
     };
 
     struct BuildingDefinition
     {
-        BuildingType              type{ BuildingType::CommandCenter };
-        std::string               name;
-        int                       industryRequired{ 0 };
-        BuildingOutput            output;
-        int                       energySupply{ 0 };
-        int                       energyDemand{ 0 }; // Used continuously once completed.
-        double                    upkeep{ 0.0 };     // Credits per second once completed.
-        SurfaceBuilding           surface;
-        std::optional<Technology> requiredTechnology{};
+        BuildingType              mType{ BuildingType::CommandCenter };
+        std::string               mName;
+        int                       mIndustryRequired{ 0 };
+        BuildingOutput            mOutput;
+        int                       mEnergySupply{ 0 };
+        int                       mEnergyDemand{ 0 }; // Used continuously once completed.
+        double                    mUpkeep{ 0.0 };     // Credits per second once completed.
+        SurfaceBuilding           mSurface;
+        std::optional<Technology> mRequiredTechnology{};
     };
 
     struct ConstructionOrder
     {
-        std::uint32_t    id{ 0 };
-        std::uint32_t    planetId{ 0 };
-        std::uint32_t    factionId{ 0 };
-        BuildingType     buildingType{ BuildingType::CommandCenter };
-        BuildingInstance building;
-        int              requiredIndustry{ 0 };
-        double           accumulatedIndustry{ 0.0 };
+        std::uint32_t    mId{ 0 };
+        std::uint32_t    mPlanetId{ 0 };
+        std::uint32_t    mFactionId{ 0 };
+        BuildingType     mBuildingType{ BuildingType::CommandCenter };
+        BuildingInstance mBuilding;
+        int              mRequiredIndustry{ 0 };
+        double           mAccumulatedIndustry{ 0.0 };
     };
 
     struct Species
     {
-        std::string name;
-        PlanetType  homeworldType{ PlanetType::Thea };
+        std::string mName;
+        PlanetType  mHomeworldType{ PlanetType::Thea };
     };
 
     struct Ship
     {
-        std::uint32_t id{ 0 };
-        std::uint32_t factionId{ 0 };
-        std::string   name;
-        Vec2          position{};
-        Vec2          destination{};
-        double        speed{ 85.0 };
-        double        sensorRange{ 260.0 };
-        double        radius{ 8.0 };
-        bool          hasDestination{ false };
+        std::uint32_t mId{ 0 };
+        std::uint32_t mFactionId{ 0 };
+        std::string   mName;
+        Vec2          mPosition{};
+        Vec2          mDestination{};
+        double        mSpeed{ 85.0 };
+        double        mSensorRange{ 260.0 };
+        double        mRadius{ 8.0 };
+        bool          mHasDestination{ false };
     };
 
     struct Faction
     {
-        std::uint32_t              id{ 0 };
-        std::string                name;
-        Species                    species;
-        std::uint32_t              homeworldId{ 0 };
-        std::vector<std::uint32_t> discoveredPlanetIds;
-        ResourceStock              resources;
+        std::uint32_t              mId{ 0 };
+        std::string                mName;
+        Species                    mSpecies;
+        std::uint32_t              mHomeworldId{ 0 };
+        std::vector<std::uint32_t> mDiscoveredPlanetIds;
+        ResourceStock              mResources;
         // Pooled from all owned planets and spent when a technology is completed.
-        double                    researchPoints{ 0.0 };
-        std::optional<Technology> currentResearch;
-        std::vector<Technology>   technologies;
+        double                    mResearchPoints{ 0.0 };
+        std::optional<Technology> mCurrentResearch;
+        std::vector<Technology>   mTechnologies;
     };
 
     inline const char* planetTypeName( PlanetType type )

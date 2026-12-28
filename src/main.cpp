@@ -12,14 +12,21 @@
 namespace
 {
 
-    std::string_view trim( std::string_view value )
+    std::string_view trim( std::string_view value );
+
+    // Returns the setting's value from data/config.ini, or nothing if it is missing.
+    std::string configValue( std::string_view name )
     {
-        constexpr std::string_view whitespace = " \t\r\n";
-        const std::size_t          first      = value.find_first_not_of( whitespace );
-        if( first == std::string_view::npos )
-            return {};
-        const std::size_t last = value.find_last_not_of( whitespace );
-        return value.substr( first, last - first + 1 );
+        std::ifstream config( "data/config.ini" );
+        std::string   line;
+        while( std::getline( config, line ) )
+        {
+            const std::string_view view( line );
+            const std::size_t      separator = view.find( '=' );
+            if( separator != std::string_view::npos && trim( view.substr( 0, separator ) ) == name )
+                return std::string( trim( view.substr( separator + 1 ) ) );
+        }
+        return {};
     }
 
     // Assets are opened relative to the folder that contains data/. It is searched
@@ -47,21 +54,14 @@ namespace
         }
     }
 
-    gm::ZoomMode loadZoomMode()
+    std::string_view trim( std::string_view value )
     {
-        std::ifstream config( "data/config.ini" );
-        std::string   line;
-        while( std::getline( config, line ) )
-        {
-            const std::string_view view( line );
-            const std::size_t      separator = view.find( '=' );
-            if( separator == std::string_view::npos )
-                continue;
-            if( trim( view.substr( 0, separator ) ) != "zoom_mode" )
-                continue;
-            return trim( view.substr( separator + 1 ) ) == "stepped" ? gm::ZoomMode::Stepped : gm::ZoomMode::Continuous;
-        }
-        return gm::ZoomMode::Continuous;
+        constexpr std::string_view whitespace = " \t\r\n";
+        const std::size_t          first      = value.find_first_not_of( whitespace );
+        if( first == std::string_view::npos )
+            return {};
+        const std::size_t last = value.find_last_not_of( whitespace );
+        return value.substr( first, last - first + 1 );
     }
 
 } // namespace
@@ -73,8 +73,9 @@ int main()
         SDL_Log( "No data folder found next to the program or above it; "
                  "trying the working directory." );
     }
-    gm::Game game;
-    if( !game.initialize( loadZoomMode() ) )
+    gm::Game           game;
+    const gm::ZoomMode zoomMode = configValue( "zoom_mode" ) == "stepped" ? gm::ZoomMode::Stepped : gm::ZoomMode::Continuous;
+    if( !game.initialize( zoomMode, configValue( "fullscreen" ) == "yes" ) )
     {
         game.shutdown();
         return 1;

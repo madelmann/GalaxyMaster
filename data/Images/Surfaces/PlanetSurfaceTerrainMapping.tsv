@@ -1,9 +1,9 @@
 kind	biome	terrain_a	terrain_b	source_art	preparation	status_or_note
 base	Thea	grass		Images/Surfaces/LegacyEarthTiles/17_Gras.bmp	copy	Existing full tile
-base	Thea	sand/beach		Images/Surfaces/Tiles/gras4/sand.bmp	copy	Existing full tile
-base	Thea	water		Images/Surfaces/Tiles/gras4/water.bmp	copy	Existing full tile
-transition	Thea	grass	sand/beach	Images/Surfaces/Tiles/landscape2/1.bmp through 8.bmp	bake into complete tiles	Existing organic grass/soil edges
-transition	Thea	sand/beach	water	Images/Surfaces/Tiles/gras4/sand1.bmp through sand8.bmp	bake into complete tiles	Existing shoreline edges
+base	Thea	sand/beach		Images/Surfaces/LegacyEarthTiles/27_Sand.bmp	copy	Existing full tile
+base	Thea	water		Images/Surfaces/LegacyEarthTiles/26_Wasser.bmp	copy	Existing full tile
+transition	Thea	grass	sand/beach	Images/Surfaces/LegacyEarthTiles/17_Gras.bmp + 27_Sand.bmp	bake into complete tiles	Edges computed by tools/generate_planet_surface_atlas.py
+transition	Thea	sand/beach	water	Images/Surfaces/LegacyEarthTiles/27_Sand.bmp + 26_Wasser.bmp	bake into complete tiles	Edges computed by tools/generate_planet_surface_atlas.py
 base	Desert	dunes		Images/Surfaces/Tiles/Plain_Desert.bmp	copy	Existing full tile
 base	Desert	scrub		Images/Surfaces/Tiles/Desert/earth5.bmp + Desert/gras5.bmp	bake together as one tile	Existing desert ground and scrub art
 base	Desert	rock		Images/Surfaces/Tiles/Desert/earth5.bmp + Mountain_Desert variants	bake together as one tile	Use existing rock sprites over desert ground

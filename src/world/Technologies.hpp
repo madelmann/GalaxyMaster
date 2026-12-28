@@ -11,11 +11,11 @@ namespace gm
 
     struct TechnologyDefinition
     {
-        Technology                technology{ Technology::Mining };
-        std::string               name;
-        int                       researchRequired{ 0 };
-        std::optional<Technology> prerequisite;
-        std::string               description;
+        Technology                mTechnology{ Technology::Mining };
+        std::string               mName;
+        int                       mResearchRequired{ 0 };
+        std::optional<Technology> mPrerequisite;
+        std::string               mDescription;
     };
 
     const std::vector<TechnologyDefinition>& technologyDefinitions();

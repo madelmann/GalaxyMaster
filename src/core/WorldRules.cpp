@@ -15,22 +15,17 @@ namespace gm
     namespace
     {
 
-        // Tiles are taken by completed buildings and by every queued order.
-        std::vector<BuildingInstance> occupiedSites( const WorldState& world, std::uint32_t planetId )
+        // Completes the chosen technology once the pooled research covers its cost.
+        void advanceResearch( Faction& faction )
         {
-            std::vector<BuildingInstance> sites;
-            const auto                    buildingsIt = world.buildings.find( planetId );
-            if( buildingsIt != world.buildings.end() )
-                sites = buildingsIt->second;
-            const auto queueIt = world.constructionQueues.find( planetId );
-            if( queueIt != world.constructionQueues.end() )
-            {
-                for( const ConstructionOrder& order : queueIt->second )
-                {
-                    sites.push_back( order.building );
-                }
-            }
-            return sites;
+            if( !faction.mCurrentResearch )
+                return;
+            const TechnologyDefinition* definition = technologyDefinition( *faction.mCurrentResearch );
+            if( !definition || faction.mResearchPoints < definition->mResearchRequired )
+                return;
+            faction.mResearchPoints -= definition->mResearchRequired;
+            faction.mTechnologies.push_back( definition->mTechnology );
+            faction.mCurrentResearch = std::nullopt;
         }
 
         // Everything about an order except its site.
@@ -39,61 +34,48 @@ namespace gm
         {
             const Faction* faction = world.findFaction( factionId );
             const Planet*  planet  = world.findPlanet( planetId );
-            return faction && planet && planet->ownerFactionId == factionId && !faction->resources.inDebt()
+            return faction && planet && planet->mOwnerFactionId == factionId && !faction->mResources.inDebt()
                    && isUnlocked( *faction, definition ) && !WorldRules::isBuildQueueFull( world, planetId )
-                   && ( definition.type != BuildingType::CommandCenter || !world.hasBuilding( planetId, BuildingType::CommandCenter ) );
-        }
-
-        bool coversTile( const BuildingInstance& building, int tileX, int tileY )
-        {
-            return std::any_of( building.footprint.begin(), building.footprint.end(), [ & ]( const TileOffset& offset ) {
-                return building.tileX + offset.x == tileX && building.tileY + offset.y == tileY;
-            } );
-        }
-
-        // Completes the chosen technology once the pooled research covers its cost.
-        void advanceResearch( Faction& faction )
-        {
-            if( !faction.currentResearch )
-                return;
-            const TechnologyDefinition* definition = technologyDefinition( *faction.currentResearch );
-            if( !definition || faction.researchPoints < definition->researchRequired )
-                return;
-            faction.researchPoints -= definition->researchRequired;
-            faction.technologies.push_back( definition->technology );
-            faction.currentResearch = std::nullopt;
+                   && ( definition.mType != BuildingType::CommandCenter || !world.hasBuilding( planetId, BuildingType::CommandCenter ) );
         }
 
         // Gives factions without a homeworld the planet farthest from all others.
         bool chooseHomeworlds( const Galaxy& galaxy, MatchSetup& setup )
         {
-            for( MatchFactionSetup& faction : setup.factions )
+            for( MatchFactionSetup& faction : setup.mFactions )
             {
-                if( faction.homeworldId != 0 )
+                if( faction.mHomeworldId != 0 )
                     continue;
                 double bestDistance = 0.0;
                 for( const Planet& candidate : galaxy.planets() )
                 {
                     double distance = std::numeric_limits<double>::max();
-                    for( const MatchFactionSetup& other : setup.factions )
+                    for( const MatchFactionSetup& other : setup.mFactions )
                     {
-                        const Planet* homeworld = galaxy.findPlanet( other.homeworldId );
+                        const Planet* homeworld = galaxy.findPlanet( other.mHomeworldId );
                         if( homeworld )
                         {
-                            distance = std::min( distance, std::hypot( candidate.position.x - homeworld->position.x,
-                                                                       candidate.position.y - homeworld->position.y ) );
+                            distance = std::min( distance, std::hypot( candidate.mPosition.mX - homeworld->mPosition.mX,
+                                                                       candidate.mPosition.mY - homeworld->mPosition.mY ) );
                         }
                     }
                     if( distance > bestDistance )
                     {
-                        bestDistance        = distance;
-                        faction.homeworldId = candidate.id;
+                        bestDistance         = distance;
+                        faction.mHomeworldId = candidate.mId;
                     }
                 }
-                if( faction.homeworldId == 0 )
+                if( faction.mHomeworldId == 0 )
                     return false;
             }
             return true;
+        }
+
+        bool coversTile( const BuildingInstance& building, int tileX, int tileY )
+        {
+            return std::any_of( building.mFootprint.begin(), building.mFootprint.end(), [ & ]( const TileOffset& offset ) {
+                return building.mTileX + offset.mX == tileX && building.mTileY + offset.mY == tileY;
+            } );
         }
 
         // Share of the planet's surface that can be built on.
@@ -101,18 +83,36 @@ namespace gm
         {
             int land  = 0;
             int total = 0;
-            for( int y = 0; y < map.size; ++y )
+            for( int y = 0; y < map.mSize; ++y )
             {
-                for( int x = 0; x < map.size; ++x )
+                for( int x = 0; x < map.mSize; ++x )
                 {
                     if( !planetMapTileIsWithinPlanet( planet, map, x, y ) )
                         continue;
                     ++total;
-                    if( map.at( x, y ).passable )
+                    if( map.at( x, y ).mPassable )
                         ++land;
                 }
             }
             return total == 0 ? 0.0 : static_cast<double>( land ) / total;
+        }
+
+        // Tiles are taken by completed buildings and by every queued order.
+        std::vector<BuildingInstance> occupiedSites( const WorldState& world, std::uint32_t planetId )
+        {
+            std::vector<BuildingInstance> sites;
+            const auto                    buildingsIt = world.mBuildings.find( planetId );
+            if( buildingsIt != world.mBuildings.end() )
+                sites = buildingsIt->second;
+            const auto queueIt = world.mConstructionQueues.find( planetId );
+            if( queueIt != world.mConstructionQueues.end() )
+            {
+                for( const ConstructionOrder& order : queueIt->second )
+                {
+                    sites.push_back( order.mBuilding );
+                }
+            }
+            return sites;
         }
 
         // Gives every faction the same starting conditions and its species' biome. Types
@@ -121,113 +121,169 @@ namespace gm
         void prepareHomeworlds( Galaxy& galaxy, const MatchSetup& setup )
         {
             const auto isHomeworld = [ & ]( std::uint32_t planetId ) {
-                return std::any_of( setup.factions.begin(), setup.factions.end(),
-                                    [ & ]( const MatchFactionSetup& faction ) { return faction.homeworldId == planetId; } );
+                return std::any_of( setup.mFactions.begin(), setup.mFactions.end(),
+                                    [ & ]( const MatchFactionSetup& faction ) { return faction.mHomeworldId == planetId; } );
             };
-            for( const MatchFactionSetup& faction : setup.factions )
+            for( const MatchFactionSetup& faction : setup.mFactions )
             {
-                Planet* homeworld = galaxy.findPlanet( faction.homeworldId );
+                Planet* homeworld = galaxy.findPlanet( faction.mHomeworldId );
                 if( !homeworld )
                     continue;
-                homeworld->isHomeworld      = true;
-                homeworld->radius           = kHomeworldRadius;
-                homeworld->baseEnergy       = kHomeworldBaseEnergy;
-                homeworld->industryRichness = 1.0;
-                homeworld->researchRichness = 1.0;
+                homeworld->mIsHomeworld      = true;
+                homeworld->mRadius           = kHomeworldRadius;
+                homeworld->mBaseEnergy       = kHomeworldBaseEnergy;
+                homeworld->mIndustryRichness = 1.0;
+                homeworld->mResearchRichness = 1.0;
 
-                const PlanetType wanted = faction.species.homeworldType;
-                if( homeworld->type == wanted )
+                const PlanetType wanted = faction.mSpecies.mHomeworldType;
+                if( homeworld->mType == wanted )
                     continue;
                 for( const Planet& candidate : galaxy.planets() )
                 {
-                    if( candidate.type != wanted || isHomeworld( candidate.id ) )
+                    if( candidate.mType != wanted || isHomeworld( candidate.mId ) )
                         continue;
-                    galaxy.findPlanet( candidate.id )->type = homeworld->type;
+                    galaxy.findPlanet( candidate.mId )->mType = homeworld->mType;
                     break;
                 }
-                homeworld->type = wanted;
+                homeworld->mType = wanted;
             }
         }
 
     } // namespace
+
+    bool WorldRules::apply( WorldState& world, const CancelConstruction& command )
+    {
+        return cancelOrder( world, command.mControllerId, command.mPlanetId, command.mOrderId );
+    }
+
+    bool WorldRules::apply( WorldState& world, const ColonizePlanet& command )
+    {
+        return colonizePlanetAtWorldPosition( world, command.mControllerId, command.mWorldPosition );
+    }
+
+    bool WorldRules::apply( WorldState& world, const DemolishBuilding& command )
+    {
+        return demolishAt( world, command.mControllerId, command.mWorldPosition );
+    }
+
+    bool WorldRules::apply( WorldState& world, const MoveShips& command )
+    {
+        return moveShips( world, command.mControllerId, command.mShipIds, command.mDestination );
+    }
+
+    bool WorldRules::apply( WorldState& world, const PlaceBuilding& command )
+    {
+        const std::optional<PlacementPreview> preview = previewBuilding( world, command.mControllerId, command.mWorldPosition,
+                                                                         command.mType );
+        return preview && preview->mPlanetId == command.mPlanetId
+               && placeBuildingAtWorldPosition( world, command.mControllerId, command.mWorldPosition, command.mType );
+    }
+
+    bool WorldRules::apply( WorldState& world, const SelectResearch& command )
+    {
+        return selectResearch( world, command.mControllerId, command.mTechnology );
+    }
+
+    bool WorldRules::cancelOrder( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t orderId )
+    {
+        const auto queueIt = world.mConstructionQueues.find( planetId );
+        if( queueIt == world.mConstructionQueues.end() )
+            return false;
+        const auto removed = std::erase_if(
+        queueIt->second, [ & ]( const ConstructionOrder& order ) { return order.mId == orderId && order.mFactionId == factionId; } );
+        if( queueIt->second.empty() )
+            world.mConstructionQueues.erase( queueIt );
+        return removed > 0;
+    }
+
+    bool WorldRules::cancelOrderAt( WorldState& world, std::uint32_t factionId, const Vec2& position )
+    {
+        const ConstructionOrder* order = findOrderAt( world, factionId, position );
+        return order && cancelOrder( world, factionId, order->mPlanetId, order->mId );
+    }
+
+    bool WorldRules::colonizePlanet( WorldState& world, std::uint32_t planetId, std::uint32_t factionId )
+    {
+        Planet* planet = world.mGalaxy.findPlanet( planetId );
+        if( !planet )
+            return false;
+        if( planet->mOwnerFactionId != 0 && planet->mOwnerFactionId == factionId )
+            return false;
+
+        // Reject planets without a command-centre site before changing any state.
+        if( !world.hasBuilding( planetId, BuildingType::CommandCenter ) )
+        {
+            const auto mapIt = world.mPlanetMaps.find( planetId );
+            if( mapIt == world.mPlanetMaps.end()
+                || !mPlacementService.findCommandCenter( *planet, mapIt->second, world.mBuildings[ planetId ] ) )
+            {
+                return false;
+            }
+        }
+
+        for( BuildingInstance& building : world.mBuildings[ planetId ] )
+        {
+            building.mFactionId = factionId;
+        }
+        planet->mOwnerFactionId = factionId;
+        world.mConstructionQueues.erase( planetId );
+        return placeCommandCenter( world, planetId );
+    }
+
+    bool WorldRules::colonizePlanetAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position )
+    {
+        const std::optional<PlacementPreview> preview = previewColonization( world, factionId, position );
+        if( !preview || !preview->mCanPlace )
+            return false;
+        if( !colonizePlanet( world, preview->mPlanetId, factionId ) )
+            return false;
+
+        // The preview has already confirmed that the faction can afford this.
+        Faction* faction = world.findFaction( factionId );
+        return faction && faction->mResources.subtract( { economy::kColonyCost } );
+    }
+
+    bool WorldRules::demolishAt( WorldState& world, std::uint32_t factionId, const Vec2& position )
+    {
+        const BuildingInstance* building = findBuildingAt( world, factionId, position );
+        if( !building )
+            return cancelOrderAt( world, factionId, position );
+        if( building->mType == BuildingType::CommandCenter )
+            return false;
+
+        const std::uint32_t buildingId = building->mId;
+        for( auto& [ planetId, buildings ] : world.mBuildings )
+        {
+            (void)planetId;
+            if( std::erase_if( buildings, [ buildingId ]( const BuildingInstance& candidate ) { return candidate.mId == buildingId; } ) > 0 )
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     bool WorldRules::execute( WorldState& world, const GameCommand& command )
     {
         return std::visit( [ & ]( const auto& value ) { return apply( world, value ); }, command );
     }
 
-    bool WorldRules::apply( WorldState& world, const PlaceBuilding& command )
-    {
-        const std::optional<PlacementPreview> preview = previewBuilding( world, command.controllerId, command.worldPosition, command.type );
-        return preview && preview->planetId == command.planetId
-               && placeBuildingAtWorldPosition( world, command.controllerId, command.worldPosition, command.type );
-    }
-
-    bool WorldRules::apply( WorldState& world, const CancelConstruction& command )
-    {
-        return cancelOrder( world, command.controllerId, command.planetId, command.orderId );
-    }
-
-    bool WorldRules::apply( WorldState& world, const DemolishBuilding& command )
-    {
-        return demolishAt( world, command.controllerId, command.worldPosition );
-    }
-
-    bool WorldRules::apply( WorldState& world, const SelectResearch& command )
-    {
-        return selectResearch( world, command.controllerId, command.technology );
-    }
-
-    bool WorldRules::apply( WorldState& world, const ColonizePlanet& command )
-    {
-        return colonizePlanetAtWorldPosition( world, command.controllerId, command.worldPosition );
-    }
-
-    bool WorldRules::apply( WorldState& world, const MoveShips& command )
-    {
-        return moveShips( world, command.controllerId, command.shipIds, command.destination );
-    }
-
-    const ConstructionOrder* WorldRules::findOrderAt( const WorldState& world, std::uint32_t factionId, const Vec2& position )
-    {
-        for( const auto& [ planetId, queue ] : world.constructionQueues )
-        {
-            const Planet* planet = world.findPlanet( planetId );
-            const auto    mapIt  = world.planetMaps.find( planetId );
-            int           tileX  = 0;
-            int           tileY  = 0;
-            if( !planet || mapIt == world.planetMaps.end()
-                || !planetMapTileAtWorldPosition( *planet, mapIt->second, position, tileX, tileY ) )
-            {
-                continue;
-            }
-            for( const ConstructionOrder& order : queue )
-            {
-                if( order.factionId == factionId && coversTile( order.building, tileX, tileY ) )
-                {
-                    return &order;
-                }
-            }
-        }
-        return nullptr;
-    }
-
     const BuildingInstance* WorldRules::findBuildingAt( const WorldState& world, std::uint32_t factionId, const Vec2& position )
     {
-        for( const auto& [ planetId, buildings ] : world.buildings )
+        for( const auto& [ planetId, buildings ] : world.mBuildings )
         {
             const Planet* planet = world.findPlanet( planetId );
-            const auto    mapIt  = world.planetMaps.find( planetId );
+            const auto    mapIt  = world.mPlanetMaps.find( planetId );
             int           tileX  = 0;
             int           tileY  = 0;
-            if( !planet || mapIt == world.planetMaps.end()
+            if( !planet || mapIt == world.mPlanetMaps.end()
                 || !planetMapTileAtWorldPosition( *planet, mapIt->second, position, tileX, tileY ) )
             {
                 continue;
             }
             for( const BuildingInstance& building : buildings )
             {
-                if( building.factionId == factionId && coversTile( building, tileX, tileY ) )
+                if( building.mFactionId == factionId && coversTile( building, tileX, tileY ) )
                 {
                     return &building;
                 }
@@ -236,10 +292,46 @@ namespace gm
         return nullptr;
     }
 
-    bool WorldRules::isBuildQueueFull( const WorldState& world, std::uint32_t planetId )
+    std::optional<Vec2> WorldRules::findBuildingSite( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId,
+                                                      BuildingType type ) const
     {
-        const auto it = world.constructionQueues.find( planetId );
-        return it != world.constructionQueues.end() && it->second.size() >= kMaxBuildQueueLength;
+        const BuildingDefinition* definition = buildingDefinition( type );
+        const Planet*             planet     = world.findPlanet( planetId );
+        const auto                mapIt      = world.mPlanetMaps.find( planetId );
+        if( !definition || !planet || mapIt == world.mPlanetMaps.end() || !canOrderBuilding( world, factionId, planetId, *definition ) )
+        {
+            return std::nullopt;
+        }
+        SurfaceBuilding site = definition->mSurface;
+        if( !findSurfaceBuildingPlacement( *planet, mapIt->second, site, occupiedSites( world, planetId ) ) )
+        {
+            return std::nullopt;
+        }
+        return planetMapTileCenter( *planet, mapIt->second, site.mTileX, site.mTileY );
+    }
+
+    const ConstructionOrder* WorldRules::findOrderAt( const WorldState& world, std::uint32_t factionId, const Vec2& position )
+    {
+        for( const auto& [ planetId, queue ] : world.mConstructionQueues )
+        {
+            const Planet* planet = world.findPlanet( planetId );
+            const auto    mapIt  = world.mPlanetMaps.find( planetId );
+            int           tileX  = 0;
+            int           tileY  = 0;
+            if( !planet || mapIt == world.mPlanetMaps.end()
+                || !planetMapTileAtWorldPosition( *planet, mapIt->second, position, tileX, tileY ) )
+            {
+                continue;
+            }
+            for( const ConstructionOrder& order : queue )
+            {
+                if( order.mFactionId == factionId && coversTile( order.mBuilding, tileX, tileY ) )
+                {
+                    return &order;
+                }
+            }
+        }
+        return nullptr;
     }
 
     bool WorldRules::initializeMatch( WorldState& world, const MatchSetup& requestedSetup, std::string& error )
@@ -247,21 +339,21 @@ namespace gm
         MatchSetup setup = requestedSetup;
         world            = WorldState{};
 
-        if( !world.galaxy.generate( setup.galaxy, error ) )
+        if( !world.mGalaxy.generate( setup.mGalaxy, error ) )
             return false;
-        if( !chooseHomeworlds( world.galaxy, setup ) )
+        if( !chooseHomeworlds( world.mGalaxy, setup ) )
         {
             error = "The galaxy has too few planets for all players.";
             return false;
         }
-        prepareHomeworlds( world.galaxy, setup );
+        prepareHomeworlds( world.mGalaxy, setup );
 
-        for( const Planet& planet : world.galaxy.planets() )
+        for( const Planet& planet : world.mGalaxy.planets() )
         {
             PlanetMap     map;
-            std::uint32_t mapSeed = setup.galaxy.seed ^ ( planet.id * 0x9E3779B9U );
-            const int     mapSize = planetMapSizeForRadius( planet.radius );
-            if( !generatePlanetMap( map, planet.type, mapSeed, mapSize ) )
+            std::uint32_t mapSeed = setup.mGalaxy.mSeed ^ ( planet.mId * 0x9E3779B9U );
+            const int     mapSize = planetMapSizeForRadius( planet.mRadius );
+            if( !generatePlanetMap( map, planet.mType, mapSeed, mapSize ) )
             {
                 error = "Could not generate surface map.";
                 return false;
@@ -269,40 +361,40 @@ namespace gm
             // A homeworld that is mostly water would leave no room to play.
             constexpr double kMinimumHomeworldLand = 0.6;
             constexpr int    kMaxMapAttempts       = 100;
-            for( int attempt = 1; planet.isHomeworld && attempt < kMaxMapAttempts && landShare( planet, map ) < kMinimumHomeworldLand;
+            for( int attempt = 1; planet.mIsHomeworld && attempt < kMaxMapAttempts && landShare( planet, map ) < kMinimumHomeworldLand;
                  ++attempt )
             {
-                generatePlanetMap( map, planet.type, ++mapSeed, mapSize );
+                generatePlanetMap( map, planet.mType, ++mapSeed, mapSize );
             }
-            world.planetMaps.emplace( planet.id, std::move( map ) );
+            world.mPlanetMaps.emplace( planet.mId, std::move( map ) );
         }
 
-        world.localFactionId = setup.localFactionId;
-        for( const MatchFactionSetup& factionSetup : setup.factions )
+        world.mLocalFactionId = setup.mLocalFactionId;
+        for( const MatchFactionSetup& factionSetup : setup.mFactions )
         {
             Faction faction;
-            faction.id          = factionSetup.id;
-            faction.name        = factionSetup.name;
-            faction.species     = factionSetup.species;
-            faction.homeworldId = factionSetup.homeworldId;
-            faction.resources   = factionSetup.startingResources;
-            if( setup.revealGalaxyToLocalFaction && factionSetup.id == setup.localFactionId )
+            faction.mId          = factionSetup.mId;
+            faction.mName        = factionSetup.mName;
+            faction.mSpecies     = factionSetup.mSpecies;
+            faction.mHomeworldId = factionSetup.mHomeworldId;
+            faction.mResources   = factionSetup.mStartingResources;
+            if( setup.mRevealGalaxyToLocalFaction && factionSetup.mId == setup.mLocalFactionId )
             {
-                for( const Planet& planet : world.galaxy.planets() )
+                for( const Planet& planet : world.mGalaxy.planets() )
                 {
-                    faction.discoveredPlanetIds.push_back( planet.id );
+                    faction.mDiscoveredPlanetIds.push_back( planet.mId );
                 }
             }
-            world.factions.emplace( faction.id, faction );
+            world.mFactions.emplace( faction.mId, faction );
 
-            Planet* homeworld = world.galaxy.findPlanet( faction.homeworldId );
+            Planet* homeworld = world.mGalaxy.findPlanet( faction.mHomeworldId );
             if( homeworld )
-                homeworld->ownerFactionId = faction.id;
+                homeworld->mOwnerFactionId = faction.mId;
         }
 
-        for( const MatchFactionSetup& factionSetup : setup.factions )
+        for( const MatchFactionSetup& factionSetup : setup.mFactions )
         {
-            if( !placeCommandCenter( world, factionSetup.homeworldId ) )
+            if( !placeCommandCenter( world, factionSetup.mHomeworldId ) )
             {
                 error = "Could not place the command centre on a homeworld.";
                 return false;
@@ -313,238 +405,10 @@ namespace gm
         return true;
     }
 
-    bool WorldRules::placeCommandCenter( WorldState& world, std::uint32_t planetId )
+    bool WorldRules::isBuildQueueFull( const WorldState& world, std::uint32_t planetId )
     {
-        const Planet* planet = world.galaxy.findPlanet( planetId );
-        const auto    mapIt  = world.planetMaps.find( planetId );
-        if( !planet || mapIt == world.planetMaps.end() )
-            return false;
-
-        std::vector<BuildingInstance>& existing = world.buildings[ planetId ];
-        if( world.hasBuilding( planetId, BuildingType::CommandCenter ) )
-            return true;
-
-        const std::optional<SurfaceBuilding> center = placementService_.findCommandCenter( *planet, mapIt->second, existing );
-        if( !center )
-            return false;
-
-        BuildingInstance building;
-        building.tileX                   = center->tileX;
-        building.tileY                   = center->tileY;
-        building.visualWidthTiles        = center->visualWidthTiles;
-        building.visualHeightTiles       = center->visualHeightTiles;
-        building.visualPivotOffsetXTiles = center->visualPivotOffsetXTiles;
-        building.visualPivotOffsetYTiles = center->visualPivotOffsetYTiles;
-        building.footprint               = center->footprint;
-        building.id                      = world.nextBuildingId++;
-        building.factionId               = planet->ownerFactionId;
-        building.type                    = BuildingType::CommandCenter;
-        existing.push_back( building );
-        return true;
-    }
-
-    bool WorldRules::colonizePlanet( WorldState& world, std::uint32_t planetId, std::uint32_t factionId )
-    {
-        Planet* planet = world.galaxy.findPlanet( planetId );
-        if( !planet )
-            return false;
-        if( planet->ownerFactionId != 0 && planet->ownerFactionId == factionId )
-            return false;
-
-        // Reject planets without a command-centre site before changing any state.
-        if( !world.hasBuilding( planetId, BuildingType::CommandCenter ) )
-        {
-            const auto mapIt = world.planetMaps.find( planetId );
-            if( mapIt == world.planetMaps.end()
-                || !placementService_.findCommandCenter( *planet, mapIt->second, world.buildings[ planetId ] ) )
-            {
-                return false;
-            }
-        }
-
-        for( BuildingInstance& building : world.buildings[ planetId ] )
-        {
-            building.factionId = factionId;
-        }
-        planet->ownerFactionId = factionId;
-        world.constructionQueues.erase( planetId );
-        return placeCommandCenter( world, planetId );
-    }
-
-    std::optional<PlacementPreview> WorldRules::previewBuilding( const WorldState& world, std::uint32_t factionId, const Vec2& position,
-                                                                 BuildingType type ) const
-    {
-        for( const Planet& planet : world.galaxy.planets() )
-        {
-            const double dx = position.x - planet.position.x;
-            const double dy = position.y - planet.position.y;
-            if( dx * dx + dy * dy > planet.radius * planet.radius || planet.ownerFactionId != factionId )
-            {
-                continue;
-            }
-            const auto mapIt = world.planetMaps.find( planet.id );
-            if( mapIt == world.planetMaps.end() )
-                return std::nullopt;
-            const BuildingDefinition* definition = buildingDefinition( type );
-            PlacementPreview          preview;
-            preview.planetId = planet.id;
-            preview.type     = type;
-            int tileX        = 0;
-            int tileY        = 0;
-            if( !definition || !planetMapCoordinatesAtWorldPosition( planet, mapIt->second, position, tileX, tileY ) )
-            {
-                return std::nullopt;
-            }
-            preview.building       = definition->surface;
-            preview.building.tileX = tileX;
-            preview.building.tileY = tileY;
-            preview.canPlace       = canOrderBuilding( world, factionId, planet.id, *definition )
-                               && placementService_.canPlaceSurfaceBuilding( planet, mapIt->second, preview.building,
-                                                                             occupiedSites( world, planet.id ) );
-            return preview;
-        }
-        return std::nullopt;
-    }
-
-    std::optional<Vec2> WorldRules::findBuildingSite( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId,
-                                                      BuildingType type ) const
-    {
-        const BuildingDefinition* definition = buildingDefinition( type );
-        const Planet*             planet     = world.findPlanet( planetId );
-        const auto                mapIt      = world.planetMaps.find( planetId );
-        if( !definition || !planet || mapIt == world.planetMaps.end() || !canOrderBuilding( world, factionId, planetId, *definition ) )
-        {
-            return std::nullopt;
-        }
-        SurfaceBuilding site = definition->surface;
-        if( !findSurfaceBuildingPlacement( *planet, mapIt->second, site, occupiedSites( world, planetId ) ) )
-        {
-            return std::nullopt;
-        }
-        return planetMapTileCenter( *planet, mapIt->second, site.tileX, site.tileY );
-    }
-
-    bool WorldRules::placeBuildingAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position, BuildingType type )
-    {
-        const std::optional<PlacementPreview> preview = previewBuilding( world, factionId, position, type );
-        if( !preview || !preview->canPlace )
-            return false;
-
-        const BuildingDefinition* definition = buildingDefinition( type );
-        if( !definition )
-            return false;
-
-        BuildingInstance building;
-        building.tileX                   = preview->building.tileX;
-        building.tileY                   = preview->building.tileY;
-        building.visualWidthTiles        = preview->building.visualWidthTiles;
-        building.visualHeightTiles       = preview->building.visualHeightTiles;
-        building.visualPivotOffsetXTiles = preview->building.visualPivotOffsetXTiles;
-        building.visualPivotOffsetYTiles = preview->building.visualPivotOffsetYTiles;
-        building.footprint               = preview->building.footprint;
-        building.id                      = world.nextBuildingId++;
-        building.factionId               = factionId;
-        building.type                    = type;
-
-        ConstructionOrder order;
-        order.id                  = building.id;
-        order.planetId            = preview->planetId;
-        order.factionId           = factionId;
-        order.buildingType        = type;
-        order.building            = building;
-        order.requiredIndustry    = definition->industryRequired;
-        order.accumulatedIndustry = 0;
-        world.constructionQueues[ preview->planetId ].push_back( std::move( order ) );
-        return true;
-    }
-
-    std::optional<PlacementPreview> WorldRules::previewColonization( const WorldState& world, std::uint32_t factionId,
-                                                                     const Vec2& position ) const
-    {
-        const Faction* faction = world.findFaction( factionId );
-        if( !faction )
-            return std::nullopt;
-        for( const Planet& planet : world.galaxy.planets() )
-        {
-            const double dx = position.x - planet.position.x;
-            const double dy = position.y - planet.position.y;
-            if( dx * dx + dy * dy > planet.radius * planet.radius || planet.ownerFactionId != 0 )
-            {
-                continue;
-            }
-            const auto mapIt = world.planetMaps.find( planet.id );
-            if( mapIt == world.planetMaps.end() )
-                return std::nullopt;
-            std::vector<BuildingInstance>        noExistingBuildings;
-            const std::optional<SurfaceBuilding> center = placementService_.findCommandCenter( planet, mapIt->second, noExistingBuildings );
-            if( !center )
-                return std::nullopt;
-            return PlacementPreview{ *center,
-                                     faction->resources.canAfford( { economy::kColonyCost } )
-                                     && placementService_.canPlaceSurfaceBuilding( planet, mapIt->second, *center, noExistingBuildings ),
-                                     planet.id };
-        }
-        return std::nullopt;
-    }
-
-    bool WorldRules::colonizePlanetAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position )
-    {
-        const std::optional<PlacementPreview> preview = previewColonization( world, factionId, position );
-        if( !preview || !preview->canPlace )
-            return false;
-        if( !colonizePlanet( world, preview->planetId, factionId ) )
-            return false;
-
-        // The preview has already confirmed that the faction can afford this.
-        Faction* faction = world.findFaction( factionId );
-        return faction && faction->resources.subtract( { economy::kColonyCost } );
-    }
-
-    bool WorldRules::cancelOrder( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t orderId )
-    {
-        const auto queueIt = world.constructionQueues.find( planetId );
-        if( queueIt == world.constructionQueues.end() )
-            return false;
-        const auto removed = std::erase_if(
-        queueIt->second, [ & ]( const ConstructionOrder& order ) { return order.id == orderId && order.factionId == factionId; } );
-        if( queueIt->second.empty() )
-            world.constructionQueues.erase( queueIt );
-        return removed > 0;
-    }
-
-    bool WorldRules::cancelOrderAt( WorldState& world, std::uint32_t factionId, const Vec2& position )
-    {
-        const ConstructionOrder* order = findOrderAt( world, factionId, position );
-        return order && cancelOrder( world, factionId, order->planetId, order->id );
-    }
-
-    bool WorldRules::demolishAt( WorldState& world, std::uint32_t factionId, const Vec2& position )
-    {
-        const BuildingInstance* building = findBuildingAt( world, factionId, position );
-        if( !building )
-            return cancelOrderAt( world, factionId, position );
-        if( building->type == BuildingType::CommandCenter )
-            return false;
-
-        const std::uint32_t buildingId = building->id;
-        for( auto& [ planetId, buildings ] : world.buildings )
-        {
-            (void)planetId;
-            if( std::erase_if( buildings, [ buildingId ]( const BuildingInstance& candidate ) { return candidate.id == buildingId; } ) > 0 )
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool WorldRules::selectResearch( WorldState& world, std::uint32_t factionId, Technology technology )
-    {
-        Faction* faction = world.findFaction( factionId );
-        if( !faction || !canResearch( *faction, technology ) )
-            return false;
-        faction->currentResearch = technology;
-        return true;
+        const auto it = world.mConstructionQueues.find( planetId );
+        return it != world.mConstructionQueues.end() && it->second.size() >= kMaxBuildQueueLength;
     }
 
     bool WorldRules::moveShips( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds,
@@ -554,13 +418,180 @@ namespace gm
         for( const std::uint32_t shipId : shipIds )
         {
             Ship* ship = world.findShip( shipId );
-            if( !ship || ship->factionId != factionId )
+            if( !ship || ship->mFactionId != factionId )
                 continue;
-            ship->destination    = destination;
-            ship->hasDestination = true;
-            moved                = true;
+            ship->mDestination    = destination;
+            ship->mHasDestination = true;
+            moved                 = true;
         }
         return moved;
+    }
+
+    bool WorldRules::placeBuildingAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position, BuildingType type )
+    {
+        const std::optional<PlacementPreview> preview = previewBuilding( world, factionId, position, type );
+        if( !preview || !preview->mCanPlace )
+            return false;
+
+        const BuildingDefinition* definition = buildingDefinition( type );
+        if( !definition )
+            return false;
+
+        BuildingInstance building;
+        building.mTileX                   = preview->mBuilding.mTileX;
+        building.mTileY                   = preview->mBuilding.mTileY;
+        building.mVisualWidthTiles        = preview->mBuilding.mVisualWidthTiles;
+        building.mVisualHeightTiles       = preview->mBuilding.mVisualHeightTiles;
+        building.mVisualPivotOffsetXTiles = preview->mBuilding.mVisualPivotOffsetXTiles;
+        building.mVisualPivotOffsetYTiles = preview->mBuilding.mVisualPivotOffsetYTiles;
+        building.mFootprint               = preview->mBuilding.mFootprint;
+        building.mId                      = world.mNextBuildingId++;
+        building.mFactionId               = factionId;
+        building.mType                    = type;
+
+        ConstructionOrder order;
+        order.mId                  = building.mId;
+        order.mPlanetId            = preview->mPlanetId;
+        order.mFactionId           = factionId;
+        order.mBuildingType        = type;
+        order.mBuilding            = building;
+        order.mRequiredIndustry    = definition->mIndustryRequired;
+        order.mAccumulatedIndustry = 0;
+        world.mConstructionQueues[ preview->mPlanetId ].push_back( std::move( order ) );
+        return true;
+    }
+
+    bool WorldRules::placeCommandCenter( WorldState& world, std::uint32_t planetId )
+    {
+        const Planet* planet = world.mGalaxy.findPlanet( planetId );
+        const auto    mapIt  = world.mPlanetMaps.find( planetId );
+        if( !planet || mapIt == world.mPlanetMaps.end() )
+            return false;
+
+        std::vector<BuildingInstance>& existing = world.mBuildings[ planetId ];
+        if( world.hasBuilding( planetId, BuildingType::CommandCenter ) )
+            return true;
+
+        const std::optional<SurfaceBuilding> center = mPlacementService.findCommandCenter( *planet, mapIt->second, existing );
+        if( !center )
+            return false;
+
+        BuildingInstance building;
+        building.mTileX                   = center->mTileX;
+        building.mTileY                   = center->mTileY;
+        building.mVisualWidthTiles        = center->mVisualWidthTiles;
+        building.mVisualHeightTiles       = center->mVisualHeightTiles;
+        building.mVisualPivotOffsetXTiles = center->mVisualPivotOffsetXTiles;
+        building.mVisualPivotOffsetYTiles = center->mVisualPivotOffsetYTiles;
+        building.mFootprint               = center->mFootprint;
+        building.mId                      = world.mNextBuildingId++;
+        building.mFactionId               = planet->mOwnerFactionId;
+        building.mType                    = BuildingType::CommandCenter;
+        existing.push_back( building );
+        return true;
+    }
+
+    std::optional<PlacementPreview> WorldRules::previewBuilding( const WorldState& world, std::uint32_t factionId, const Vec2& position,
+                                                                 BuildingType type ) const
+    {
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            const double dx = position.mX - planet.mPosition.mX;
+            const double dy = position.mY - planet.mPosition.mY;
+            if( dx * dx + dy * dy > planet.mRadius * planet.mRadius || planet.mOwnerFactionId != factionId )
+            {
+                continue;
+            }
+            const auto mapIt = world.mPlanetMaps.find( planet.mId );
+            if( mapIt == world.mPlanetMaps.end() )
+                return std::nullopt;
+            const BuildingDefinition* definition = buildingDefinition( type );
+            PlacementPreview          preview;
+            preview.mPlanetId = planet.mId;
+            preview.mType     = type;
+            int tileX         = 0;
+            int tileY         = 0;
+            if( !definition || !planetMapCoordinatesAtWorldPosition( planet, mapIt->second, position, tileX, tileY ) )
+            {
+                return std::nullopt;
+            }
+            preview.mBuilding        = definition->mSurface;
+            preview.mBuilding.mTileX = tileX;
+            preview.mBuilding.mTileY = tileY;
+            preview.mCanPlace        = canOrderBuilding( world, factionId, planet.mId, *definition )
+                                && mPlacementService.canPlaceSurfaceBuilding( planet, mapIt->second, preview.mBuilding,
+                                                                              occupiedSites( world, planet.mId ) );
+            return preview;
+        }
+        return std::nullopt;
+    }
+
+    std::optional<PlacementPreview> WorldRules::previewColonization( const WorldState& world, std::uint32_t factionId,
+                                                                     const Vec2& position ) const
+    {
+        const Faction* faction = world.findFaction( factionId );
+        if( !faction )
+            return std::nullopt;
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            const double dx = position.mX - planet.mPosition.mX;
+            const double dy = position.mY - planet.mPosition.mY;
+            if( dx * dx + dy * dy > planet.mRadius * planet.mRadius || planet.mOwnerFactionId != 0 )
+            {
+                continue;
+            }
+            const auto mapIt = world.mPlanetMaps.find( planet.mId );
+            if( mapIt == world.mPlanetMaps.end() )
+                return std::nullopt;
+            std::vector<BuildingInstance>        noExistingBuildings;
+            const std::optional<SurfaceBuilding> center = mPlacementService.findCommandCenter( planet, mapIt->second, noExistingBuildings );
+            if( !center )
+                return std::nullopt;
+            return PlacementPreview{ *center,
+                                     faction->mResources.canAfford( { economy::kColonyCost } )
+                                     && mPlacementService.canPlaceSurfaceBuilding( planet, mapIt->second, *center, noExistingBuildings ),
+                                     planet.mId };
+        }
+        return std::nullopt;
+    }
+
+    bool WorldRules::selectResearch( WorldState& world, std::uint32_t factionId, Technology technology )
+    {
+        Faction* faction = world.findFaction( factionId );
+        if( !faction || !canResearch( *faction, technology ) )
+            return false;
+        faction->mCurrentResearch = technology;
+        return true;
+    }
+
+    void WorldRules::updateConstruction( WorldState& world, double deltaSeconds )
+    {
+        if( deltaSeconds <= 0.0 )
+            return;
+
+        for( auto it = world.mConstructionQueues.begin(); it != world.mConstructionQueues.end(); )
+        {
+            const std::uint32_t             planetId = it->first;
+            std::vector<ConstructionOrder>& queue    = it->second;
+            Planet*                         planet   = world.findPlanet( planetId );
+            if( !planet || queue.empty() )
+            {
+                it = world.mConstructionQueues.erase( it );
+                continue;
+            }
+            ConstructionOrder& order = queue.front();
+            order.mAccumulatedIndustry += economy::colonyOutput( world, *planet ).mIndustry * deltaSeconds;
+            if( order.mAccumulatedIndustry >= order.mRequiredIndustry )
+            {
+                world.mBuildings[ planetId ].push_back( order.mBuilding );
+                queue.erase( queue.begin() );
+            }
+            // An empty queue has no entry in the map.
+            if( queue.empty() )
+                it = world.mConstructionQueues.erase( it );
+            else
+                ++it;
+        }
     }
 
     void WorldRules::updateEconomy( WorldState& world, double deltaSeconds )
@@ -568,9 +599,9 @@ namespace gm
         if( deltaSeconds <= 0.0 )
             return;
 
-        for( auto& [ factionId, faction ] : world.factions )
+        for( auto& [ factionId, faction ] : world.mFactions )
         {
-            double& accumulator = world.economyAccumulatorSeconds[ factionId ];
+            double& accumulator = world.mEconomyAccumulatorSeconds[ factionId ];
             accumulator += deltaSeconds;
             if( accumulator < 1.0 )
                 continue;
@@ -579,39 +610,9 @@ namespace gm
             accumulator -= static_cast<double>( wholeSeconds );
 
             const economy::EmpireOutput output = economy::empireOutput( world, factionId );
-            faction.resources.add( { output.credits * wholeSeconds } );
-            faction.researchPoints += output.research * wholeSeconds;
+            faction.mResources.add( { output.mCredits * wholeSeconds } );
+            faction.mResearchPoints += output.mResearch * wholeSeconds;
             advanceResearch( faction );
-        }
-    }
-
-    void WorldRules::updateConstruction( WorldState& world, double deltaSeconds )
-    {
-        if( deltaSeconds <= 0.0 )
-            return;
-
-        for( auto it = world.constructionQueues.begin(); it != world.constructionQueues.end(); )
-        {
-            const std::uint32_t             planetId = it->first;
-            std::vector<ConstructionOrder>& queue    = it->second;
-            Planet*                         planet   = world.findPlanet( planetId );
-            if( !planet || queue.empty() )
-            {
-                it = world.constructionQueues.erase( it );
-                continue;
-            }
-            ConstructionOrder& order = queue.front();
-            order.accumulatedIndustry += economy::colonyOutput( world, *planet ).industry * deltaSeconds;
-            if( order.accumulatedIndustry >= order.requiredIndustry )
-            {
-                world.buildings[ planetId ].push_back( order.building );
-                queue.erase( queue.begin() );
-            }
-            // An empty queue has no entry in the map.
-            if( queue.empty() )
-                it = world.constructionQueues.erase( it );
-            else
-                ++it;
         }
     }
 

@@ -25,6 +25,7 @@ namespace gm
     {
         ChangeOption,
         RandomSeed,
+        ToggleFullscreen,
         ContinueMatch,
         NewMatch,
         Quit,
@@ -32,32 +33,33 @@ namespace gm
 
     struct StartButton
     {
-        StartAction action;
-        UiRect      rect;
-        StartOption option{ StartOption::Homeworld }; // For ChangeOption.
-        int         direction{ 0 };                   // For ChangeOption: -1 or 1.
+        StartAction mAction;
+        UiRect      mRect;
+        StartOption mOption{ StartOption::Homeworld }; // For ChangeOption.
+        int         mDirection{ 0 };                   // For ChangeOption: -1 or 1.
 
         bool isSameAs( const StartButton& other ) const
         {
-            return action == other.action && option == other.option && direction == other.direction;
+            return mAction == other.mAction && mOption == other.mOption && mDirection == other.mDirection;
         }
     };
 
     struct StartOptionRow
     {
-        StartOption option;
-        UiRect      rect;
+        StartOption mOption;
+        UiRect      mRect;
     };
 
     struct StartScreenState
     {
-        MatchOptions               options;
-        std::optional<StartButton> hoveredButton;
-        std::optional<StartOption> hoveredOption;
+        MatchOptions               mOptions;
+        std::optional<StartButton> mHoveredButton;
+        std::optional<StartOption> mHoveredOption;
         // Leaving a running match needs a second click on the same button.
-        std::optional<StartAction> confirming;
-        bool                       matchRunning{ false };
-        std::string                error;
+        std::optional<StartAction> mConfirming;
+        bool                       mMatchRunning{ false };
+        bool                       mFullscreen{ false };
+        std::string                mError;
     };
 
     void        changeOption( MatchOptions& options, StartOption option, int direction );
@@ -69,27 +71,29 @@ namespace gm
     class StartScreen
     {
      public:
-        void                       layout( int screenWidth, int screenHeight, bool matchRunning );
+        // --- Geometry ---
+        const std::vector<StartButton>& buttons() const
+        {
+            return mButtons;
+        }
+        void                               layout( int screenWidth, int screenHeight, bool matchRunning );
+        const std::vector<StartOptionRow>& rows() const
+        {
+            return mRows;
+        }
+        const UiRect& windowRect() const
+        {
+            return mWindowRect;
+        }
+
+        // --- Hit-testing ---
         std::optional<StartButton> hitTest( float screenX, float screenY ) const;
         std::optional<StartOption> optionAt( float screenX, float screenY ) const;
 
-        const UiRect& windowRect() const
-        {
-            return windowRect_;
-        }
-        const std::vector<StartOptionRow>& rows() const
-        {
-            return rows_;
-        }
-        const std::vector<StartButton>& buttons() const
-        {
-            return buttons_;
-        }
-
      private:
-        UiRect                      windowRect_{};
-        std::vector<StartOptionRow> rows_;
-        std::vector<StartButton>    buttons_;
+        std::vector<StartButton>    mButtons;
+        std::vector<StartOptionRow> mRows;
+        UiRect                      mWindowRect{};
     };
 
 } // namespace gm

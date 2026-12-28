@@ -26,32 +26,32 @@ namespace gm
 
     struct Camera
     {
-        Vec2     center{ 0.0, 0.0 };
-        double   zoom{ kMinCameraZoom };
-        ZoomMode zoomMode{ ZoomMode::Stepped };
-        int      targetZoomLevel{ 0 }; // Levels are ordered farthest to closest in kCameraZoomLevels.
-        double   zoomTransitionStart{ kMinCameraZoom };
-        double   zoomTransitionTarget{ kMinCameraZoom };
-        double   zoomTransitionElapsed{ 1.0 };
-        Vec2     zoomAnchorScreen{};
-        bool     zoomTransitioning{ false };
-        int      screenWidth{ 1280 };
-        int      screenHeight{ 800 };
+        Vec2     mCenter{ 0.0, 0.0 };
+        double   mZoom{ kMinCameraZoom };
+        ZoomMode mZoomMode{ ZoomMode::Stepped };
+        int      mTargetZoomLevel{ 0 }; // Levels are ordered farthest to closest in kCameraZoomLevels.
+        double   mZoomTransitionStart{ kMinCameraZoom };
+        double   mZoomTransitionTarget{ kMinCameraZoom };
+        double   mZoomTransitionElapsed{ 1.0 };
+        Vec2     mZoomAnchorScreen{};
+        bool     mZoomTransitioning{ false };
+        int      mScreenWidth{ 1280 };
+        int      mScreenHeight{ 800 };
 
         // Buildings can only be placed once surface tiles are fully visible. The
         // tolerance absorbs rounding at the end of a zoom transition.
         bool allowsBuildingPlacement() const
         {
-            return zoom >= kZoomLevel2 * ( 1.0 - 1e-9 );
+            return mZoom >= kZoomLevel2 * ( 1.0 - 1e-9 );
         }
 
         Vec2 screenToWorld( const Vec2& point ) const
         {
-            return { center.x + ( point.x - screenWidth * 0.5 ) / zoom, center.y + ( point.y - screenHeight * 0.5 ) / zoom };
+            return { mCenter.mX + ( point.mX - mScreenWidth * 0.5 ) / mZoom, mCenter.mY + ( point.mY - mScreenHeight * 0.5 ) / mZoom };
         }
         Vec2 worldToScreen( const Vec2& point ) const
         {
-            return { ( point.x - center.x ) * zoom + screenWidth * 0.5, ( point.y - center.y ) * zoom + screenHeight * 0.5 };
+            return { ( point.mX - mCenter.mX ) * mZoom + mScreenWidth * 0.5, ( point.mY - mCenter.mY ) * mZoom + mScreenHeight * 0.5 };
         }
     };
 

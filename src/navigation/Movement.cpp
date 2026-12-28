@@ -10,20 +10,20 @@ namespace gm::navigation
 
     void updateShip( Ship& ship, double deltaSeconds )
     {
-        if( !ship.hasDestination || deltaSeconds <= 0.0 )
+        if( !ship.mHasDestination || deltaSeconds <= 0.0 )
             return;
 
-        const Vec2   delta     = ship.destination - ship.position;
-        const double remaining = std::hypot( delta.x, delta.y );
+        const Vec2   delta     = ship.mDestination - ship.mPosition;
+        const double remaining = std::hypot( delta.mX, delta.mY );
         if( remaining < 1.0 )
         {
-            ship.position       = ship.destination;
-            ship.hasDestination = false;
+            ship.mPosition       = ship.mDestination;
+            ship.mHasDestination = false;
             return;
         }
 
-        const double travel = std::min( ship.speed * deltaSeconds, remaining );
-        ship.position += delta * ( travel / remaining );
+        const double travel = std::min( ship.mSpeed * deltaSeconds, remaining );
+        ship.mPosition += delta * ( travel / remaining );
     }
 
 } // namespace gm::navigation

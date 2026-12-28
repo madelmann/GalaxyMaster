@@ -9,8 +9,8 @@ namespace gm
 
     struct PresentationState
     {
-        Camera camera;
-        Vec2   pendingPan{};
+        Camera mCamera;
+        Vec2   mPendingPan{};
     };
 
 } // namespace gm

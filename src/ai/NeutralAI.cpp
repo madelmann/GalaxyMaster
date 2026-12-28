@@ -21,53 +21,53 @@ namespace gm
 
     void NeutralAI::configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue )
     {
-        factionId                 = factionIdValue;
-        homeworldId               = homeworldIdValue;
-        updateAccumulatorSeconds_ = 0.0;
-        nextBuildingIndex_        = 0;
+        mFactionId                = factionIdValue;
+        mHomeworldId              = homeworldIdValue;
+        mUpdateAccumulatorSeconds = 0.0;
+        mNextBuildingIndex        = 0;
     }
 
     void NeutralAI::onPlacementResult( std::uint32_t factionIdValue, BuildingType buildingType, bool succeeded )
     {
-        if( !succeeded || factionIdValue != factionId || nextBuildingIndex_ >= kBuildingPlan.size() )
+        if( !succeeded || factionIdValue != mFactionId || mNextBuildingIndex >= kBuildingPlan.size() )
         {
             return;
         }
-        if( kBuildingPlan[ nextBuildingIndex_ ] != buildingType )
+        if( kBuildingPlan[ mNextBuildingIndex ] != buildingType )
             return;
-        ++nextBuildingIndex_;
+        ++mNextBuildingIndex;
     }
 
     std::vector<GameCommand> NeutralAI::update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds )
     {
         std::vector<GameCommand> commands;
-        updateAccumulatorSeconds_ += deltaSeconds;
-        if( updateAccumulatorSeconds_ < kUpdateIntervalSeconds )
+        mUpdateAccumulatorSeconds += deltaSeconds;
+        if( mUpdateAccumulatorSeconds < kUpdateIntervalSeconds )
             return commands;
-        updateAccumulatorSeconds_ -= kUpdateIntervalSeconds;
+        mUpdateAccumulatorSeconds -= kUpdateIntervalSeconds;
 
-        const Faction* faction = world.findFaction( factionId );
+        const Faction* faction = world.findFaction( mFactionId );
         if( !faction )
             return commands;
-        if( !faction->currentResearch )
+        if( !faction->mCurrentResearch )
         {
             for( const TechnologyDefinition& definition : technologyDefinitions() )
             {
-                if( !canResearch( *faction, definition.technology ) )
+                if( !canResearch( *faction, definition.mTechnology ) )
                     continue;
-                commands.emplace_back( SelectResearch{ factionId, definition.technology } );
+                commands.emplace_back( SelectResearch{ mFactionId, definition.mTechnology } );
                 break;
             }
         }
 
-        if( nextBuildingIndex_ >= kBuildingPlan.size() )
+        if( mNextBuildingIndex >= kBuildingPlan.size() )
             return commands;
 
-        const BuildingType        buildingType = kBuildingPlan[ nextBuildingIndex_ ];
-        const std::optional<Vec2> site         = worldRules.findBuildingSite( world, factionId, homeworldId, buildingType );
+        const BuildingType        buildingType = kBuildingPlan[ mNextBuildingIndex ];
+        const std::optional<Vec2> site         = worldRules.findBuildingSite( world, mFactionId, mHomeworldId, buildingType );
         if( site )
         {
-            commands.emplace_back( PlaceBuilding{ factionId, homeworldId, *site, buildingType } );
+            commands.emplace_back( PlaceBuilding{ mFactionId, mHomeworldId, *site, buildingType } );
         }
         return commands;
     }

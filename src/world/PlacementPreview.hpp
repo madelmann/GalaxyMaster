@@ -11,10 +11,10 @@ namespace gm
 
     struct PlacementPreview
     {
-        SurfaceBuilding building;
-        bool            canPlace{ false };
-        std::uint32_t   planetId{ 0 };
-        BuildingType    type{ BuildingType::CommandCenter };
+        SurfaceBuilding mBuilding;
+        bool            mCanPlace{ false };
+        std::uint32_t   mPlanetId{ 0 };
+        BuildingType    mType{ BuildingType::CommandCenter };
     };
 
 } // namespace gm

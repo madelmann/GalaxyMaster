@@ -7,6 +7,33 @@
 namespace gm
 {
 
+    bool canResearch( const Faction& faction, Technology technology )
+    {
+        const TechnologyDefinition* definition = technologyDefinition( technology );
+        return definition && !hasTechnology( faction, technology )
+               && ( !definition->mPrerequisite || hasTechnology( faction, *definition->mPrerequisite ) );
+    }
+
+    bool hasTechnology( const Faction& faction, Technology technology )
+    {
+        return std::find( faction.mTechnologies.begin(), faction.mTechnologies.end(), technology ) != faction.mTechnologies.end();
+    }
+
+    bool isUnlocked( const Faction& faction, const BuildingDefinition& building )
+    {
+        return !building.mRequiredTechnology || hasTechnology( faction, *building.mRequiredTechnology );
+    }
+
+    const TechnologyDefinition* technologyDefinition( Technology technology )
+    {
+        for( const TechnologyDefinition& definition : technologyDefinitions() )
+        {
+            if( definition.mTechnology == technology )
+                return &definition;
+        }
+        return nullptr;
+    }
+
     const std::vector<TechnologyDefinition>& technologyDefinitions()
     {
         static const std::vector<TechnologyDefinition> definitions{
@@ -15,33 +42,6 @@ namespace gm
             { Technology::Spaceflight, "Spaceflight", 1800, Technology::Rocketry, "Unlocks the Starport" },
         };
         return definitions;
-    }
-
-    const TechnologyDefinition* technologyDefinition( Technology technology )
-    {
-        for( const TechnologyDefinition& definition : technologyDefinitions() )
-        {
-            if( definition.technology == technology )
-                return &definition;
-        }
-        return nullptr;
-    }
-
-    bool hasTechnology( const Faction& faction, Technology technology )
-    {
-        return std::find( faction.technologies.begin(), faction.technologies.end(), technology ) != faction.technologies.end();
-    }
-
-    bool canResearch( const Faction& faction, Technology technology )
-    {
-        const TechnologyDefinition* definition = technologyDefinition( technology );
-        return definition && !hasTechnology( faction, technology )
-               && ( !definition->prerequisite || hasTechnology( faction, *definition->prerequisite ) );
-    }
-
-    bool isUnlocked( const Faction& faction, const BuildingDefinition& building )
-    {
-        return !building.requiredTechnology || hasTechnology( faction, *building.requiredTechnology );
     }
 
 } // namespace gm
