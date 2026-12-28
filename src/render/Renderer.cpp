@@ -1,10 +1,13 @@
 // library includes
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
 // project includes
 #include "render/Renderer.hpp"
@@ -19,6 +22,61 @@ namespace gm
         constexpr double kBuildingFullZoom           = 480.0 / kHomeworldDiameterWorldUnits;
         constexpr double kSurfaceTransitionStartZoom = kBuildingFadeStartDiameter / kHomeworldDiameterWorldUnits;
         constexpr int    kPlanetSurfaceAtlasGridSize = 12;
+
+        // Cuts the part outside a disc off a rectangle. The disc is a polygon with
+        // fixed corners, so neighbouring tiles meet exactly along the rim.
+        std::vector<SDL_FPoint> clippedToDisc( const SDL_FRect& rect, const Vec2& center, double radius )
+        {
+            constexpr int           kSegments     = 256;
+            constexpr double        kSegmentAngle = 2.0 * std::numbers::pi / kSegments;
+            std::vector<SDL_FPoint> polygon{
+                { rect.x, rect.y }, { rect.x + rect.w, rect.y }, { rect.x + rect.w, rect.y + rect.h }, { rect.x, rect.y + rect.h }
+            };
+
+            // Only the sides of the disc that lie in the rectangle's direction matter.
+            const double middleX = rect.x + rect.w * 0.5 - center.mX;
+            const double middleY = rect.y + rect.h * 0.5 - center.mY;
+            const double middle  = std::atan2( middleY, middleX );
+            double       spread  = 0.0;
+            for( const SDL_FPoint& corner : polygon )
+            {
+                const double angle = std::atan2( corner.y - center.mY, corner.x - center.mX );
+                spread             = std::max( spread, std::abs( std::remainder( angle - middle, 2.0 * std::numbers::pi ) ) );
+            }
+            if( std::abs( middleX ) <= rect.w * 0.5 && std::abs( middleY ) <= rect.h * 0.5 )
+                spread = std::numbers::pi;
+
+            const int first = static_cast<int>( std::floor( ( middle - spread ) / kSegmentAngle ) );
+            const int last  = static_cast<int>( std::floor( ( middle + spread ) / kSegmentAngle ) );
+            // Distance of each side from the centre.
+            const double inner = radius * std::cos( kSegmentAngle * 0.5 );
+            for( int segment = first; segment <= last && !polygon.empty(); ++segment )
+            {
+                const double normal  = ( segment + 0.5 ) * kSegmentAngle;
+                const double normalX = std::cos( normal );
+                const double normalY = std::sin( normal );
+                const auto   outside = [ & ]( const SDL_FPoint& point ) {
+                    return ( point.x - center.mX ) * normalX + ( point.y - center.mY ) * normalY - inner;
+                };
+                std::vector<SDL_FPoint> kept;
+                for( std::size_t i = 0; i < polygon.size(); ++i )
+                {
+                    const SDL_FPoint& from     = polygon[ i ];
+                    const SDL_FPoint& to       = polygon[ ( i + 1 ) % polygon.size() ];
+                    const double      fromSide = outside( from );
+                    const double      toSide   = outside( to );
+                    if( fromSide <= 0.0 )
+                        kept.push_back( from );
+                    if( ( fromSide < 0.0 && toSide > 0.0 ) || ( fromSide > 0.0 && toSide < 0.0 ) )
+                    {
+                        const float share = static_cast<float>( fromSide / ( fromSide - toSide ) );
+                        kept.push_back( { from.x + ( to.x - from.x ) * share, from.y + ( to.y - from.y ) * share } );
+                    }
+                }
+                polygon = std::move( kept );
+            }
+            return polygon;
+        }
 
     } // namespace
 
@@ -343,6 +401,11 @@ namespace gm
             return static_cast<float>( std::round( start + index * tileWorldSize * camera.mZoom ) );
         };
 
+        constexpr float  kAtlasSide = static_cast<float>( kPlanetSurfaceAtlasGridSize * kPlanetTileGraphicSize );
+        const Vec2       center     = camera.worldToScreen( planet.mPosition );
+        const double     radius     = planet.mRadius * camera.mZoom;
+        const SDL_FColor tint{ tintRed, tintGreen, tintBlue, opacity };
+
         SDL_SetTextureColorModFloat( mPlanetSurfaceAtlas, tintRed, tintGreen, tintBlue );
         SDL_SetTextureAlphaModFloat( mPlanetSurfaceAtlas, opacity );
         for( int y = 0; y < map.mSize; ++y )
@@ -353,9 +416,6 @@ namespace gm
                 continue;
             for( int x = 0; x < map.mSize; ++x )
             {
-                if( !planetMapTileIsWithinPlanet( planet, map, x, y ) )
-                    continue;
-
                 const PlanetMapTile& tile  = map.at( x, y );
                 const float          left  = tileEdge( origin.mX, x );
                 const float          right = tileEdge( origin.mX, x + 1 );
@@ -369,7 +429,30 @@ namespace gm
                 const SDL_FRect   source{ static_cast<float>( ( atlasIndex % kPlanetSurfaceAtlasGridSize ) * kPlanetTileGraphicSize ),
                                         static_cast<float>( ( atlasIndex / kPlanetSurfaceAtlasGridSize ) * kPlanetTileGraphicSize ),
                                         static_cast<float>( kPlanetTileGraphicSize ), static_cast<float>( kPlanetTileGraphicSize ) };
-                SDL_RenderTexture( mRenderer, mPlanetSurfaceAtlas, &source, &destination );
+
+                // The farthest corner decides whether the rim crosses this tile.
+                const double farX = std::max( std::abs( left - center.mX ), std::abs( right - center.mX ) );
+                const double farY = std::max( std::abs( top - center.mY ), std::abs( bottom - center.mY ) );
+                if( std::hypot( farX, farY ) <= radius )
+                {
+                    SDL_RenderTexture( mRenderer, mPlanetSurfaceAtlas, &source, &destination );
+                    continue;
+                }
+                const std::vector<SDL_FPoint> polygon = clippedToDisc( destination, center, radius );
+                if( polygon.size() < 3 )
+                    continue;
+                std::vector<SDL_Vertex> vertices;
+                for( const SDL_FPoint& point : polygon )
+                {
+                    const SDL_FPoint texturePoint{ ( source.x + ( point.x - left ) / destination.w * source.w ) / kAtlasSide,
+                                                   ( source.y + ( point.y - top ) / destination.h * source.h ) / kAtlasSide };
+                    vertices.push_back( { point, tint, texturePoint } );
+                }
+                std::vector<int> indices;
+                for( int i = 2; i < static_cast<int>( vertices.size() ); ++i )
+                    indices.insert( indices.end(), { 0, i - 1, i } );
+                SDL_RenderGeometry( mRenderer, mPlanetSurfaceAtlas, vertices.data(), static_cast<int>( vertices.size() ), indices.data(),
+                                    static_cast<int>( indices.size() ) );
             }
         }
         SDL_SetTextureAlphaModFloat( mPlanetSurfaceAtlas, 1.0F );
