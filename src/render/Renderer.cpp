@@ -91,19 +91,19 @@ bool Renderer::loadBuildingImage() {
     };
     const std::array<BuildingAsset, 7> buildingAssets{{
         {BuildingType::CommandCenter,
-         "data/Buildings/Kommandozentrale.bmp", 111, 67, 44},
+         "data/Buildings/commandcentre.bmp", 111, 67, 44},
         {BuildingType::DrillingTower,
-         "data/Images/Interface/Bohrturm.bmp", 204, 204, 204},
+         "data/Buildings/drillingtower.bmp", 204, 204, 204},
         {BuildingType::IronMine,
-         "data/Images/Interface/Erzmine.bmp", 204, 204, 204},
+         "data/Buildings/ironmine.bmp", 204, 204, 204},
         {BuildingType::Barracks,
-         "data/Buildings/BARRACKS.bmp", 125, 117, 94},
+         "data/Buildings/barracks.bmp", 125, 117, 94},
         {BuildingType::Repair,
-         "data/Buildings/REPAIR.bmp", 124, 118, 94},
+         "data/Buildings/repairstation.bmp", 124, 118, 94},
         {BuildingType::Starport,
-         "data/Buildings/STARPORT.bmp", 255, 255, 255},
+         "data/Buildings/starport.bmp", 255, 255, 255},
         {BuildingType::Windtrap,
-         "data/Buildings/WINDTRAP.bmp", 255, 255, 255},
+         "data/Buildings/windtrap.bmp", 255, 255, 255},
     }};
 
     for (const BuildingAsset& asset : buildingAssets) {
