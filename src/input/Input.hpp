@@ -2,9 +2,9 @@
 
 #include "render/Camera.hpp"
 #include "input/GameCommand.hpp"
+#include "input/InputState.hpp"
 #include "ui/BottomPanel.hpp"
 #include "world/Types.hpp"
-#include <SDL3/SDL.h>
 #include <vector>
 
 namespace gm {
@@ -16,6 +16,7 @@ struct InputResult {
 InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                          const InterfaceState& interface,
                          std::uint32_t controllerId,
+                         const InputState& inputState,
                          double deltaSeconds);
 
 } // namespace gm

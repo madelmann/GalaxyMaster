@@ -29,7 +29,7 @@ struct SelectShip {
     std::uint32_t controllerId{0};
     Vec2 worldPosition;
 };
-struct MoveShip {
+struct MoveSelectedShips {
     std::uint32_t controllerId{0};
     Vec2 destination;
 };
@@ -52,7 +52,7 @@ using GameCommand = std::variant<
     ZoomCameraStepped,
     UpdateCameraZoom,
     SelectShip,
-    MoveShip,
+    MoveSelectedShips,
     PlaceBuilding,
     ColonizePlanet>;
 

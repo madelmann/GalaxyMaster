@@ -1,0 +1,38 @@
+#pragma once
+
+#include "core/MatchSetup.hpp"
+#include "core/WorldState.hpp"
+#include "ui/PlacementPreview.hpp"
+#include "world/Placement.hpp"
+
+#include <optional>
+#include <string>
+
+namespace gm {
+
+class WorldRules {
+public:
+    bool initializeMatch(WorldState& world, const MatchSetup& setup,
+                         std::string& error);
+    bool placeCommandCenter(WorldState& world, std::uint32_t planetId);
+    bool colonizePlanet(WorldState& world, std::uint32_t planetId,
+                        std::uint32_t factionId);
+
+    bool placeBuildingAtWorldPosition(WorldState& world,
+                                      std::uint32_t factionId,
+                                      const Vec2& position);
+    bool colonizePlanetAtWorldPosition(WorldState& world,
+                                       std::uint32_t factionId,
+                                       const Vec2& position);
+
+    std::optional<PlacementPreview> previewBuilding(
+        WorldState& world, std::uint32_t factionId,
+        const Vec2& position) const;
+    std::optional<PlacementPreview> previewColonization(
+        WorldState& world, const Vec2& position) const;
+
+private:
+    PlacementService placementService_;
+};
+
+} // namespace gm

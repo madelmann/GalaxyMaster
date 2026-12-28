@@ -1,6 +1,7 @@
 #pragma once
 
 #include "render/Camera.hpp"
+#include "input/InputState.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -14,6 +15,7 @@ public:
     SDL_Window* window() const { return window_; }
     void getWindowSize(int& width, int& height) const;
     Vec2 getMouseScreenPosition() const;
+    InputState pollInput() const;
 
 private:
     SDL_Window* window_{nullptr};

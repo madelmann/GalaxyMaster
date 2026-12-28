@@ -37,8 +37,7 @@ private:
     void drawPlacementPreview(const GameContext& context,
                               const Planet* homeworldPlanet);
     void drawBuildings(const GameContext& context);
-    void drawShips(const GameContext& context,
-                   double homeworldScreenDiameter);
+    void drawShips(const GameContext& context);
     void drawInterface(const GameContext& context);
 };
 

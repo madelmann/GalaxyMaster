@@ -1,0 +1,28 @@
+#pragma once
+
+#include "world/Galaxy.hpp"
+#include "world/Types.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace gm {
+
+struct MatchFactionSetup {
+    std::uint32_t id{0};
+    std::string name;
+    Species species;
+    std::uint32_t homeworldId{0};
+};
+
+struct MatchSetup {
+    GalaxyGenerationConfig galaxy;
+    std::vector<MatchFactionSetup> factions;
+    std::uint32_t localFactionId{0};
+    bool revealGalaxyToLocalFaction{true};
+};
+
+MatchSetup prototypeMatchSetup();
+
+} // namespace gm

@@ -33,7 +33,6 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
     homeworld.radius = 29.0;
     homeworld.isHomeworld = true;
     homeworld.resources = {75, 65, 30};
-    homeworld.ownerFactionId = 1;
     planets_.push_back(homeworld);
 
     std::vector<PlanetType> additionalTypes;

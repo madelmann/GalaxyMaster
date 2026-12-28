@@ -66,7 +66,9 @@ Planet surface tile data does not define the planet's world size. The tile grid 
 
 The prototype uses the following boundaries:
 - `Input` translates SDL events and UI hit-testing into `GameCommand` values.
-- `WorldState` owns the galaxy, planet maps, faction, scout, camera, and typed building instances.
+- `WorldState` owns the galaxy, planet maps, factions, ship collections, camera, and typed building instances.
+- `MatchSetup` defines galaxy and faction setup for match initialization.
+- `WorldRules` owns match setup, colonization, command-centre placement, and building placement rules.
 - `Game` applies commands and owns interaction mode, camera, player state, planet maps, and placed buildings.
 - Action commands carry controller IDs; `Game` validates controller ownership before applying them.
 - `PlacementService` owns building-placement validity and command-centre search.

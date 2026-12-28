@@ -1,6 +1,25 @@
 #include "core/Platform.hpp"
 
 namespace gm {
+namespace {
+
+NeutralKey mapKey(SDL_Keycode key) {
+    if (key == SDLK_ESCAPE) return NeutralKey::Escape;
+    if (key == SDLK_HOME) return NeutralKey::Home;
+    if (key == SDLK_B) return NeutralKey::B;
+    if (key == SDLK_1) return NeutralKey::Digit1;
+    if (key == SDLK_A) return NeutralKey::A;
+    if (key == SDLK_D) return NeutralKey::D;
+    if (key == SDLK_W) return NeutralKey::W;
+    if (key == SDLK_S) return NeutralKey::S;
+    if (key == SDLK_LEFT) return NeutralKey::Left;
+    if (key == SDLK_RIGHT) return NeutralKey::Right;
+    if (key == SDLK_UP) return NeutralKey::Up;
+    if (key == SDLK_DOWN) return NeutralKey::Down;
+    return NeutralKey::None;
+}
+
+} // namespace
 
 bool Platform::initialize(int width, int height) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -30,6 +49,46 @@ Vec2 Platform::getMouseScreenPosition() const {
     float y = 0.0F;
     SDL_GetMouseState(&x, &y);
     return {x, y};
+}
+
+InputState Platform::pollInput() const {
+    InputState state;
+    state.mousePosition = getMouseScreenPosition();
+
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_EVENT_QUIT) state.quitRequested = true;
+        if (event.type == SDL_EVENT_KEY_DOWN) {
+            state.keyEvents.push_back({
+                mapKey(event.key.key),
+                event.key.repeat != 0});
+        }
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            const NeutralMouseButton button =
+                event.button.button == SDL_BUTTON_RIGHT
+                    ? NeutralMouseButton::Right
+                    : NeutralMouseButton::Left;
+            state.mouseButtonDown.push_back({
+                button,
+                event.button.x,
+                event.button.y});
+        }
+        if (event.type == SDL_EVENT_MOUSE_WHEEL &&
+            event.wheel.y != 0.0F) {
+            state.mouseWheel.push_back({event.wheel.y});
+        }
+    }
+
+    const bool* keys = SDL_GetKeyboardState(nullptr);
+    state.keyA = keys[SDL_SCANCODE_A] != 0;
+    state.keyD = keys[SDL_SCANCODE_D] != 0;
+    state.keyW = keys[SDL_SCANCODE_W] != 0;
+    state.keyS = keys[SDL_SCANCODE_S] != 0;
+    state.keyLeft = keys[SDL_SCANCODE_LEFT] != 0;
+    state.keyRight = keys[SDL_SCANCODE_RIGHT] != 0;
+    state.keyUp = keys[SDL_SCANCODE_UP] != 0;
+    state.keyDownHeld = keys[SDL_SCANCODE_DOWN] != 0;
+    return state;
 }
 
 } // namespace gm

@@ -6,14 +6,17 @@
 #include "world/Types.hpp"
 
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace gm {
 
 struct WorldState {
     Galaxy galaxy;
-    Faction localFaction;
-    Ship scout;
+    std::unordered_map<std::uint32_t, Faction> factions;
+    std::unordered_map<std::uint32_t, Ship> ships;
+    std::unordered_set<std::uint32_t> selectedShipIds;
+    std::uint32_t localFactionId{1};
     Camera camera;
     std::unordered_map<std::uint32_t, PlanetMap> planetMaps;
     std::unordered_map<std::uint32_t, std::vector<BuildingInstance>> buildings;
@@ -21,6 +24,13 @@ struct WorldState {
 
     Planet* findPlanet(std::uint32_t planetId);
     const Planet* findPlanet(std::uint32_t planetId) const;
+    Faction* findFaction(std::uint32_t factionId);
+    const Faction* findFaction(std::uint32_t factionId) const;
+    Ship* findShip(std::uint32_t shipId);
+    const Ship* findShip(std::uint32_t shipId) const;
+    bool hasBuilding(std::uint32_t planetId, BuildingType type) const;
+    Faction& localFaction();
+    const Faction& localFaction() const;
 };
 
 } // namespace gm

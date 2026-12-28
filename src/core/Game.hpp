@@ -10,6 +10,8 @@
 #include "core/WorldState.hpp"
 #include "core/Platform.hpp"
 #include "input/GameCommand.hpp"
+#include "core/MatchSetup.hpp"
+#include "core/WorldRules.hpp"
 
 #include <unordered_map>
 #include <vector>
@@ -21,7 +23,6 @@ public:
     bool initialize(ZoomMode zoomMode = ZoomMode::Continuous);
     int run();
     void shutdown();
-    bool colonizePlanet(std::uint32_t planetId, std::uint32_t factionId);
 
 private:
     Platform platform_;
@@ -29,12 +30,9 @@ private:
     WorldState world_;
     BottomPanel bottomPanel_;
     InterfaceState interface_;
-    PlacementService placementService_;
-    bool shipSelected_{true};
+    WorldRules worldRules_;
     bool running_{false};
 
-    void discoverPlanets();
-    bool placeCommandCenter(std::uint32_t planetId);
     void executeCommand(const QuitGame&);
     void executeCommand(const ResetCamera&);
     void executeCommand(const ToggleColonization&);
@@ -44,7 +42,7 @@ private:
     void executeCommand(const ZoomCameraStepped&);
     void executeCommand(const UpdateCameraZoom&);
     void executeCommand(const SelectShip&);
-    void executeCommand(const MoveShip&);
+    void executeCommand(const MoveSelectedShips&);
     void executeCommand(const PlaceBuilding&);
     void executeCommand(const ColonizePlanet&);
 };

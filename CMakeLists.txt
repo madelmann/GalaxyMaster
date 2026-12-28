@@ -21,6 +21,8 @@ add_executable(galaxy-master
     src/core/Game.cpp
     src/core/WorldState.cpp
     src/core/Platform.cpp
+    src/core/MatchSetup.cpp
+    src/core/WorldRules.cpp
     src/world/Galaxy.cpp
     src/world/PlanetMap.cpp
     src/world/Placement.cpp

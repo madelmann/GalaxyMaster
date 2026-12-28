@@ -9,12 +9,11 @@
 namespace gm {
 namespace {
 
-constexpr double kShipMinPlanetDiameter = 480.0;
 constexpr double kBuildingFadeStartDiameter = 360.0;
 constexpr double kBuildingFadeStartZoom =
     kBuildingFadeStartDiameter / kHomeworldDiameterWorldUnits;
 constexpr double kBuildingFullZoom =
-    kShipMinPlanetDiameter / kHomeworldDiameterWorldUnits;
+    480.0 / kHomeworldDiameterWorldUnits;
 constexpr double kSurfaceTransitionStartZoom =
     kBuildingFadeStartDiameter / kHomeworldDiameterWorldUnits;
 constexpr int kPlanetSurfaceAtlasGridSize = 12;
@@ -258,9 +257,10 @@ void Renderer::drawGalaxyAndPlanets(
     const Planet*& homeworldPlanet) {
     const Galaxy& galaxy = context.world.galaxy;
     const Camera& camera = context.world.camera;
+    const Faction& localFaction = context.world.localFaction();
     const std::unordered_set<std::uint32_t> discovered(
-        context.world.localFaction.discoveredPlanetIds.begin(),
-        context.world.localFaction.discoveredPlanetIds.end());
+        localFaction.discoveredPlanetIds.begin(),
+        localFaction.discoveredPlanetIds.end());
     homeworldScreenDiameter = kHomeworldDiameterWorldUnits * camera.zoom;
     homeworldPlanet = nullptr;
     for (const Planet& planet : galaxy.planets()) {
@@ -276,7 +276,6 @@ void Renderer::drawGalaxyAndPlanets(
         const std::size_t imageIndex = static_cast<std::size_t>(planet.type);
         SDL_Texture* planetImage = planetImages_[imageIndex];
         const double imageAspect = planetImageAspect_[imageIndex];
-        const float radius = static_cast<float>(diameter * 0.5);
         const float imageHalfWidth = static_cast<float>(std::max(diameter * imageAspect, 8.0) * 0.5);
         const float imageHalfHeight = static_cast<float>(std::max(diameter, 8.0) * 0.5);
         if (screen.x < -imageHalfWidth - 5 || screen.y < -imageHalfHeight - 5 ||
@@ -308,15 +307,11 @@ void Renderer::drawGalaxyAndPlanets(
             if (tileOpacity > 0.0F) {
                 drawPlanetSurface(planet, *planetMap, camera, tileOpacity);
             }
-            SDL_SetRenderDrawColor(renderer_, 220, 230, 205, 255);
-            drawCircle(static_cast<float>(screen.x), static_cast<float>(screen.y), radius);
             continue;
         }
 
         if (planetMap) {
             drawPlanetSurface(planet, *planetMap, camera, 1.0F);
-            SDL_SetRenderDrawColor(renderer_, 220, 230, 205, 255);
-            drawCircle(static_cast<float>(screen.x), static_cast<float>(screen.y), radius);
             continue;
         }
 
@@ -365,9 +360,10 @@ void Renderer::drawPlacementPreview(
 }
 
 void Renderer::drawBuildings(const GameContext& context) {
+    const Faction& localFaction = context.world.localFaction();
     const std::unordered_set<std::uint32_t> discovered(
-        context.world.localFaction.discoveredPlanetIds.begin(),
-        context.world.localFaction.discoveredPlanetIds.end());
+        localFaction.discoveredPlanetIds.begin(),
+        localFaction.discoveredPlanetIds.end());
     for (const Planet& planet : context.world.galaxy.planets()) {
         if (!discovered.contains(planet.id)) continue;
         const auto mapIt = context.world.planetMaps.find(planet.id);
@@ -429,43 +425,33 @@ void Renderer::drawBuildings(const GameContext& context) {
     SDL_SetTextureAlphaModFloat(commandCenterImage_, 1.0F);
 }
 
-void Renderer::drawShips(const GameContext& context,
-                         double homeworldScreenDiameter) {
-    const Ship& scout = context.world.scout;
+void Renderer::drawShips(const GameContext& context) {
     const Camera& camera = context.world.camera;
-    const Vec2 shipScreen = camera.worldToScreen(scout.position);
-    if (homeworldScreenDiameter >= kShipMinPlanetDiameter) {
-        const double sensorRadius = scout.sensorRange * camera.zoom;
-        const double screenDiagonal =
-            std::hypot(static_cast<double>(camera.screenWidth),
-                       static_cast<double>(camera.screenHeight));
-        if (sensorRadius < screenDiagonal * 1.5) {
-            SDL_SetRenderDrawColor(renderer_, 45, 110, 160, 90);
-            drawCircle(static_cast<float>(shipScreen.x),
-                       static_cast<float>(shipScreen.y),
-                       static_cast<float>(sensorRadius));
-        }
+    for (const auto& [shipId, ship] : context.world.ships) {
+        (void)shipId;
+        const Vec2 screen = camera.worldToScreen(ship.position);
+        if (screen.x < -20.0F || screen.y < -20.0F ||
+            screen.x > camera.screenWidth + 20.0F ||
+            screen.y > camera.screenHeight + 20.0F) continue;
 
-        if (scout.hasDestination) {
+        if (ship.hasDestination) {
             const Vec2 destinationScreen =
-                camera.worldToScreen(scout.destination);
+                camera.worldToScreen(ship.destination);
             SDL_SetRenderDrawColor(renderer_, 100, 190, 240, 255);
-            drawLine(shipScreen, destinationScreen);
+            drawLine(screen, destinationScreen);
             drawCircle(static_cast<float>(destinationScreen.x),
                        static_cast<float>(destinationScreen.y), 5.0F);
         }
 
         SDL_SetRenderDrawColor(renderer_, 240, 240, 245, 255);
-        const float sx = static_cast<float>(shipScreen.x);
-        const float sy = static_cast<float>(shipScreen.y);
-        const float r =
-            std::max(7.0F, static_cast<float>(scout.radius * camera.zoom));
-        SDL_RenderLine(renderer_, sx, sy - r,
-                       sx - r * 0.72F, sy + r * 0.75F);
+        const float sx = static_cast<float>(screen.x);
+        const float sy = static_cast<float>(screen.y);
+        const float r = std::max(
+            7.0F, static_cast<float>(ship.radius * camera.zoom));
+        SDL_RenderLine(renderer_, sx, sy - r, sx - r * 0.72F, sy + r * 0.75F);
         SDL_RenderLine(renderer_, sx - r * 0.72F, sy + r * 0.75F,
                        sx + r * 0.72F, sy + r * 0.75F);
-        SDL_RenderLine(renderer_, sx + r * 0.72F, sy + r * 0.75F,
-                       sx, sy - r);
+        SDL_RenderLine(renderer_, sx + r * 0.72F, sy + r * 0.75F, sx, sy - r);
     }
 }
 
@@ -480,7 +466,7 @@ void Renderer::draw(const GameContext& context) {
     drawGalaxyAndPlanets(context, homeworldScreenDiameter, homeworldPlanet);
     drawPlacementPreview(context, homeworldPlanet);
     drawBuildings(context);
-    drawShips(context, homeworldScreenDiameter);
+    drawShips(context);
     drawInterface(context);
     SDL_RenderPresent(renderer_);
 }
