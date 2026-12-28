@@ -14,7 +14,7 @@ constexpr double kFixedSimulationStep = 1.0 / 60.0;
 }
 
 bool Game::initialize(ZoomMode zoomMode) {
-    if (!platform_.initialize(world_.camera.screenWidth, world_.camera.screenHeight)) {
+    if (!platform_.initialize(presentation_.camera.screenWidth, presentation_.camera.screenHeight)) {
         SDL_Log("SDL_CreateWindow failed: %s", SDL_GetError());
         return false;
     }
@@ -26,9 +26,16 @@ bool Game::initialize(ZoomMode zoomMode) {
         SDL_Log("%s", galaxyError.c_str());
         return false;
     }
+    neutralAIs_.clear();
+    for (const MatchFactionSetup& factionSetup : matchSetup.factions) {
+        if (!factionSetup.controlledByAI) continue;
+        NeutralAI ai;
+        ai.configure(factionSetup.id, factionSetup.homeworldId);
+        neutralAIs_.push_back(ai);
+    }
 
-    world_.camera.center = {0.0, 0.0};
-    world_.camera.zoomMode = zoomMode;
+    presentation_.camera.center = {0.0, 0.0};
+    presentation_.camera.zoomMode = zoomMode;
     running_ = true;
     return true;
 }
@@ -39,7 +46,16 @@ void Game::executeCommand(const QuitGame&) {
 }
 
 void Game::executeCommand(const ResetCamera&) {
-    world_.camera.center = {0.0, 0.0};
+    presentation_.camera.center = {0.0, 0.0};
+}
+
+void Game::executeCommand(const JumpToFactionHomeworld& command) {
+    const Faction* faction = world_.findFaction(command.factionId);
+    if (!faction) return;
+    const Planet* homeworld =
+        world_.galaxy.findPlanet(faction->homeworldId);
+    if (!homeworld) return;
+    presentation_.camera.center = homeworld->position;
 }
 
 void Game::executeCommand(const ToggleColonization&) {
@@ -60,64 +76,64 @@ void Game::executeCommand(const ToggleBuildingPlacement& command) {
 }
 
 void Game::executeCommand(const PanCamera& command) {
-    world_.camera.center.x += command.delta.x;
-    world_.camera.center.y += command.delta.y;
+    presentation_.pendingPan.x += command.direction.x;
+    presentation_.pendingPan.y += command.direction.y;
 }
 
 void Game::executeCommand(const ZoomCameraContinuous& command) {
-    const Vec2 before = world_.camera.screenToWorld(command.anchor);
-    world_.camera.zoom = std::clamp(
-        world_.camera.zoom * command.factor, kMinCameraZoom, kMaxCameraZoom);
-    const Vec2 after = world_.camera.screenToWorld(command.anchor);
-    world_.camera.center += before - after;
-    world_.camera.zoomTransitioning = false;
+    const Vec2 before = presentation_.camera.screenToWorld(command.anchor);
+    presentation_.camera.zoom = std::clamp(
+        presentation_.camera.zoom * command.factor, kMinCameraZoom, kMaxCameraZoom);
+    const Vec2 after = presentation_.camera.screenToWorld(command.anchor);
+    presentation_.camera.center += before - after;
+    presentation_.camera.zoomTransitioning = false;
 }
 
 void Game::executeCommand(const ZoomCameraStepped& command) {
-    if (world_.camera.zoomTransitioning) {
+    if (presentation_.camera.zoomTransitioning) {
         const double zoomDistance =
-            world_.camera.zoomTransitionTarget - world_.camera.zoomTransitionStart;
+            presentation_.camera.zoomTransitionTarget - presentation_.camera.zoomTransitionStart;
         const double progress = zoomDistance == 0.0
                                     ? 1.0
-                                    : (world_.camera.zoom - world_.camera.zoomTransitionStart) /
+                                    : (presentation_.camera.zoom - presentation_.camera.zoomTransitionStart) /
                                           zoomDistance;
         if (progress < 0.75) return;
     }
 
     const int nextLevel = std::clamp(
-        world_.camera.targetZoomLevel + command.direction,
+        presentation_.camera.targetZoomLevel + command.direction,
         0,
         static_cast<int>(kCameraZoomLevels.size()) - 1);
-    if (nextLevel == world_.camera.targetZoomLevel) return;
+    if (nextLevel == presentation_.camera.targetZoomLevel) return;
 
-    world_.camera.zoomAnchorScreen = command.anchor;
-    world_.camera.zoomTransitionStart = world_.camera.zoom;
-    world_.camera.zoomTransitionTarget =
+    presentation_.camera.zoomAnchorScreen = command.anchor;
+    presentation_.camera.zoomTransitionStart = presentation_.camera.zoom;
+    presentation_.camera.zoomTransitionTarget =
         kCameraZoomLevels[static_cast<std::size_t>(nextLevel)];
-    world_.camera.zoomTransitionElapsed = 0.0;
-    world_.camera.zoomTransitioning = true;
-    world_.camera.targetZoomLevel = nextLevel;
+    presentation_.camera.zoomTransitionElapsed = 0.0;
+    presentation_.camera.zoomTransitioning = true;
+    presentation_.camera.targetZoomLevel = nextLevel;
 }
 
 void Game::executeCommand(const UpdateCameraZoom& command) {
-    if (!world_.camera.zoomTransitioning) return;
+    if (!presentation_.camera.zoomTransitioning) return;
 
     constexpr double kZoomTransitionSeconds = 1.0;
-    const Vec2 before = world_.camera.screenToWorld(world_.camera.zoomAnchorScreen);
-    world_.camera.zoomTransitionElapsed = std::min(
-        world_.camera.zoomTransitionElapsed + command.deltaSeconds,
+    const Vec2 before = presentation_.camera.screenToWorld(presentation_.camera.zoomAnchorScreen);
+    presentation_.camera.zoomTransitionElapsed = std::min(
+        presentation_.camera.zoomTransitionElapsed + command.deltaSeconds,
         kZoomTransitionSeconds);
-    const double t = world_.camera.zoomTransitionElapsed / kZoomTransitionSeconds;
+    const double t = presentation_.camera.zoomTransitionElapsed / kZoomTransitionSeconds;
     const double eased = t * t * (3.0 - 2.0 * t);
-    world_.camera.zoom = world_.camera.zoomTransitionStart +
-                   (world_.camera.zoomTransitionTarget - world_.camera.zoomTransitionStart) *
+    presentation_.camera.zoom = presentation_.camera.zoomTransitionStart +
+                   (presentation_.camera.zoomTransitionTarget - presentation_.camera.zoomTransitionStart) *
                        eased;
-    const Vec2 after = world_.camera.screenToWorld(world_.camera.zoomAnchorScreen);
-    world_.camera.center += before - after;
+    const Vec2 after = presentation_.camera.screenToWorld(presentation_.camera.zoomAnchorScreen);
+    presentation_.camera.center += before - after;
 
-    if (world_.camera.zoomTransitionElapsed >= kZoomTransitionSeconds) {
-        world_.camera.zoom = world_.camera.zoomTransitionTarget;
-        world_.camera.zoomTransitioning = false;
+    if (presentation_.camera.zoomTransitionElapsed >= kZoomTransitionSeconds) {
+        presentation_.camera.zoom = presentation_.camera.zoomTransitionTarget;
+        presentation_.camera.zoomTransitioning = false;
     }
 }
 
@@ -127,7 +143,7 @@ void Game::executeCommand(const SelectShip& command) {
     for (auto& [shipId, ship] : world_.ships) {
         if (ship.factionId != command.controllerId) continue;
         const double hitRadius =
-            std::max(ship.radius * 1.5, 28.0 / world_.camera.zoom);
+            std::max(ship.radius * 1.5, 28.0 / presentation_.camera.zoom);
         if (std::hypot(command.worldPosition.x - ship.position.x,
                         command.worldPosition.y - ship.position.y) < hitRadius) {
             world_.selectedShipIds.insert(shipId);
@@ -147,12 +163,17 @@ void Game::executeCommand(const MoveSelectedShips& command) {
 }
 
 void Game::executeCommand(const PlaceBuilding& command) {
-    if (command.controllerId != world_.localFactionId) return;
-    if (world_.camera.zoom < kZoomLevel2) return;
-    if (worldRules_.placeBuildingAtWorldPosition(
-            world_, command.controllerId, command.worldPosition, command.type)) {
+    const bool succeeded = worldRules_.placeBuildingAtWorldPosition(
+        world_, command.controllerId, command.worldPosition, command.type);
+    if (command.controllerId == world_.localFactionId && succeeded) {
         interface_.mode = InterfaceMode::None;
         interface_.buildingPlacementType = std::nullopt;
+    }
+    if (succeeded) {
+        for (NeutralAI& ai : neutralAIs_) {
+            ai.onPlacementResult(
+                command.controllerId, command.type, true);
+        }
     }
 }
 
@@ -174,17 +195,25 @@ int Game::run() {
         const auto now = clock::now();
         const double deltaSeconds = std::clamp(std::chrono::duration<double>(now - previous).count(), 0.0, 0.05);
         previous = now;
+        presentation_.pendingPan = {};
 
         int width = 0, height = 0;
         platform_.getWindowSize(width, height);
-        world_.camera.screenWidth = width;
-        world_.camera.screenHeight = height;
+        presentation_.camera.screenWidth = width;
+        presentation_.camera.screenHeight = height;
         bottomPanel_.layout(width, height);
 
         const InputState inputState = platform_.pollInput();
+        std::vector<std::uint32_t> factionIds;
+        factionIds.reserve(world_.factions.size());
+        for (const auto& [factionId, faction] : world_.factions) {
+            (void)faction;
+            factionIds.push_back(factionId);
+        }
+        std::sort(factionIds.begin(), factionIds.end());
         const InputResult input = processInput(
-            world_.camera, bottomPanel_, interface_,
-            world_.localFactionId, inputState, deltaSeconds);
+            presentation_.camera, bottomPanel_, interface_,
+            world_.localFactionId, factionIds, inputState);
         for (const GameCommand& command : input.commands) {
             std::visit([&](const auto& value) {
                 executeCommand(value);
@@ -194,7 +223,26 @@ int Game::run() {
         simulationAccumulator += deltaSeconds;
         while (simulationAccumulator >= kFixedSimulationStep) {
             executeCommand(UpdateCameraZoom{kFixedSimulationStep});
+            if (presentation_.pendingPan.x != 0.0 || presentation_.pendingPan.y != 0.0) {
+                constexpr double kCameraPanWorldUnitsPerSecond = 520.0;
+                presentation_.camera.center.x +=
+                    presentation_.pendingPan.x * kCameraPanWorldUnitsPerSecond *
+                    kFixedSimulationStep / presentation_.camera.zoom;
+                presentation_.camera.center.y +=
+                    presentation_.pendingPan.y * kCameraPanWorldUnitsPerSecond *
+                    kFixedSimulationStep / presentation_.camera.zoom;
+            }
             worldRules_.updateEconomy(world_, kFixedSimulationStep);
+            worldRules_.updateConstruction(world_, kFixedSimulationStep);
+            for (NeutralAI& ai : neutralAIs_) {
+                const std::vector<GameCommand> aiCommands =
+                    ai.update(world_, worldRules_, kFixedSimulationStep);
+                for (const GameCommand& command : aiCommands) {
+                    std::visit([&](const auto& value) {
+                        executeCommand(value);
+                    }, command);
+                }
+            }
             for (auto& [shipId, ship] : world_.ships) {
                 navigation::updateShip(ship, kFixedSimulationStep);
                 (void)shipId;
@@ -205,20 +253,21 @@ int Game::run() {
         std::optional<PlacementPreview> placementPreview;
         if (interface_.buildingPlacementType) {
             const Vec2 mouse = platform_.getMouseScreenPosition();
-            const Vec2 world = world_.camera.screenToWorld(mouse);
-            if (world_.camera.zoom >= kZoomLevel2) {
+            const Vec2 world = presentation_.camera.screenToWorld(mouse);
+            if (presentation_.camera.zoom >= kZoomLevel2) {
                 placementPreview = worldRules_.previewBuilding(
                     world_, world_.localFactionId, world,
                     *interface_.buildingPlacementType);
             }
         } else if (interface_.mode == InterfaceMode::Colonize) {
             const Vec2 mouse = platform_.getMouseScreenPosition();
-            const Vec2 world = world_.camera.screenToWorld(mouse);
+            const Vec2 world = presentation_.camera.screenToWorld(mouse);
             placementPreview =
                 worldRules_.previewColonization(world_, world);
         }
         const GameContext context{
             world_,
+            presentation_,
             bottomPanel_,
             interface_,
             placementPreview ? &*placementPreview : nullptr};

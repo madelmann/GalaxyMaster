@@ -20,36 +20,36 @@ SurfaceBuilding smallBuilding(float visualWidth, float visualHeight,
 
 const std::array<BuildingDefinition, 7>& buildingDefinitions() {
     static const std::array<BuildingDefinition, 7> definitions{{
-        {BuildingType::CommandCenter, "Command Centre", {250},
+        {BuildingType::CommandCenter, "Command Centre", {250}, 400, 0,
          {{0, 0, 0}, {0}},
          smallBuilding(3.0F, 3.0F, 0.0F, 0.0F,
                        {{-1, -1}, {0, -1}, {1, -1},
                         {-1, 0}, {0, 0}, {1, 0},
                         {-1, 1}, {0, 1}, {1, 1}})},
-        {BuildingType::DrillingTower, "Bohrturm", {150},
+        {BuildingType::DrillingTower, "Bohrturm", {150}, 100, 1,
          {{2, 0, 0}, {0}},
          smallBuilding(2.0F, 2.0F, -0.5F, -0.5F,
                        {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
-        {BuildingType::IronMine, "Erzmine", {200},
+        {BuildingType::IronMine, "Erzmine", {200}, 150, 1,
          {{3, 0, 0}, {0}},
          smallBuilding(2.0F, 2.0F, -0.5F, -0.5F,
                        {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
-        {BuildingType::Barracks, "Barracks", {180},
+        {BuildingType::Barracks, "Barracks", {180}, 200, 1,
          {{0, 0, 0}, {0}},
          smallBuilding(2.0F, 2.0F, -0.5F, -0.5F,
                        {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
-        {BuildingType::Repair, "Repair", {220},
+        {BuildingType::Repair, "Repair", {220}, 180, 2,
          {{0, 0, 0}, {0}},
          smallBuilding(3.0F, 2.0F, -1.0F, -0.5F,
                        {{-1, -1}, {0, -1}, {1, -1},
                         {-1, 0}, {0, 0}, {1, 0}})},
-        {BuildingType::Starport, "Starport", {400},
+        {BuildingType::Starport, "Starport", {400}, 500, 3,
          {{0, 0, 0}, {5}},
          smallBuilding(3.0F, 3.0F, -1.0F, -1.0F,
                        {{-1, -1}, {0, -1}, {1, -1},
                         {-1, 0}, {0, 0}, {1, 0},
                         {-1, 1}, {0, 1}, {1, 1}})},
-        {BuildingType::Windtrap, "Windtrap", {120},
+        {BuildingType::Windtrap, "Windtrap", {120}, 100, 0,
          {{0, 4, 0}, {0}},
          smallBuilding(2.0F, 2.0F, -0.5F, -0.5F,
                        {{-1, -1}, {0, -1}, {-1, 0}, {0, 0}})},
@@ -64,6 +64,27 @@ const BuildingDefinition* buildingDefinition(BuildingType type) {
     return nullptr;
 }
 
+}
+
+void WorldRules::recalculatePlanetProduction(
+    WorldState& world, std::uint32_t planetId) {
+    Planet* planet = world.findPlanet(planetId);
+    if (!planet) return;
+    planet->production = planet->baseProduction;
+
+    const auto it = world.buildings.find(planetId);
+    if (it == world.buildings.end()) return;
+    for (const BuildingInstance& building : it->second) {
+        const BuildingDefinition* definition =
+            buildingDefinition(building.type);
+        if (!definition) continue;
+        planet->production.industry +=
+            definition->production.planet.industry;
+        planet->production.energy +=
+            definition->production.planet.energy;
+        planet->production.research +=
+            definition->production.planet.research;
+    }
 }
 
 bool WorldRules::initializeMatch(WorldState& world, const MatchSetup& setup,
@@ -144,15 +165,23 @@ bool WorldRules::placeCommandCenter(WorldState& world, std::uint32_t planetId) {
     building.factionId = planet->ownerFactionId;
     building.type = BuildingType::CommandCenter;
     existing.push_back(building);
+    recalculatePlanetProduction(world, planetId);
     return true;
 }
 
 bool WorldRules::colonizePlanet(WorldState& world, std::uint32_t planetId,
                                 std::uint32_t factionId) {
     Planet* planet = world.galaxy.findPlanet(planetId);
-    if (!planet || planet->ownerFactionId != 0) return false;
+    if (!planet) return false;
+    if (planet->ownerFactionId != 0 &&
+        planet->ownerFactionId == factionId) return false;
+
+    for (BuildingInstance& building : world.buildings[planetId]) {
+        building.factionId = factionId;
+    }
     planet->ownerFactionId = factionId;
-    world.buildings[planetId].clear();
+    world.constructionQueues.erase(planetId);
+    recalculatePlanetProduction(world, planetId);
     return placeCommandCenter(world, planetId);
 }
 
@@ -189,6 +218,14 @@ std::optional<PlacementPreview> WorldRules::previewBuilding(
             preview->canPlace =
                 placementService_.canPlaceSurfaceBuilding(
                     planet, mapIt->second, preview->building, existing);
+            const auto queueIt =
+                world.constructionQueues.find(planet.id);
+            if (queueIt != world.constructionQueues.end()) {
+                preview->canPlace = false;
+            }
+            if (planet.production.energy < definition->energyRequired) {
+                preview->canPlace = false;
+            }
             const Faction* faction = world.findFaction(factionId);
             preview->canPlace = preview->canPlace &&
                 (type != BuildingType::CommandCenter ||
@@ -228,14 +265,17 @@ bool WorldRules::placeBuildingAtWorldPosition(
     building.id = world.nextBuildingId++;
     building.factionId = factionId;
     building.type = type;
-    world.buildings[*preview->planetId].push_back(building);
-    Planet* planet = world.galaxy.findPlanet(*preview->planetId);
-    if (planet) planet->production.industry +=
-        definition->production.planet.industry;
-    if (planet) planet->production.energy +=
-        definition->production.planet.energy;
-    if (planet) planet->production.research +=
-        definition->production.planet.research;
+
+    ConstructionOrder order;
+    order.id = building.id;
+    order.planetId = *preview->planetId;
+    order.factionId = factionId;
+    order.buildingType = type;
+    order.building = building;
+    order.requiredIndustry = definition->industryRequired;
+    order.requiredEnergy = definition->energyRequired;
+    order.accumulatedIndustry = 0;
+    world.constructionQueues[*preview->planetId] = order;
     return true;
 }
 
@@ -298,6 +338,35 @@ void WorldRules::updateEconomy(WorldState& world, double deltaSeconds) {
             }
         }
         faction.resources.add(income);
+    }
+}
+
+void WorldRules::updateConstruction(WorldState& world, double deltaSeconds) {
+    if (deltaSeconds <= 0.0) return;
+
+    for (auto it = world.constructionQueues.begin();
+         it != world.constructionQueues.end();) {
+        const std::uint32_t planetId = it->first;
+        ConstructionOrder& order = it->second;
+        Planet* planet = world.findPlanet(planetId);
+        if (!planet) {
+            it = world.constructionQueues.erase(it);
+            continue;
+        }
+        const int industry = std::max(planet->production.industry, 0);
+        const bool energyAvailable =
+            planet->production.energy >= order.requiredEnergy;
+        if (energyAvailable) {
+            order.accumulatedIndustry +=
+                industry * deltaSeconds;
+        }
+        if (order.accumulatedIndustry >= order.requiredIndustry) {
+            world.buildings[planetId].push_back(order.building);
+            it = world.constructionQueues.erase(it);
+            recalculatePlanetProduction(world, planetId);
+        } else {
+            ++it;
+        }
     }
 }
 

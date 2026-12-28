@@ -62,6 +62,7 @@ struct Planet {
     PlanetType type{PlanetType::Thea};
     double radius{20.0};
     PlanetProduction production{};
+    PlanetProduction baseProduction{};
     bool isHomeworld{false};
     std::uint32_t ownerFactionId{0};
 };
@@ -103,8 +104,21 @@ struct BuildingDefinition {
     BuildingType type{BuildingType::CommandCenter};
     std::string name;
     ResourceStock cost;
+    int industryRequired{0};
+    int energyRequired{0};
     BuildingProduction production;
     SurfaceBuilding surface;
+};
+
+struct ConstructionOrder {
+    std::uint32_t id{0};
+    std::uint32_t planetId{0};
+    std::uint32_t factionId{0};
+    BuildingType buildingType{BuildingType::CommandCenter};
+    BuildingInstance building;
+    int requiredIndustry{0};
+    int requiredEnergy{0};
+    double accumulatedIndustry{0.0};
 };
 
 struct Species {

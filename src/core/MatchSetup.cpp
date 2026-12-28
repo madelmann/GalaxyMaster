@@ -16,7 +16,15 @@ MatchSetup prototypeMatchSetup() {
         "Thea Union",
         {"Thea", PlanetType::Thea},
         1,
-        {1000}});
+        {1000},
+        false});
+    setup.factions.push_back({
+        2,
+        "Neutral Collective",
+        {"Thea", PlanetType::Thea},
+        2,
+        {1000},
+        true});
     return setup;
 }
 

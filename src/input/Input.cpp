@@ -14,8 +14,8 @@ constexpr double kContinuousZoomFactorPerWheelUnit = 1.15;
 InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
                          const InterfaceState& interface,
                          std::uint32_t controllerId,
-                         const InputState& inputState,
-                         double deltaSeconds) {
+                         const std::vector<std::uint32_t>& factionIds,
+                         const InputState& inputState) {
     InputResult result;
     if (inputState.quitRequested) result.commands.emplace_back(QuitGame{});
 
@@ -24,29 +24,24 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
             result.commands.emplace_back(QuitGame{});
         } else if (keyEvent.key == NeutralKey::Home) {
             result.commands.emplace_back(ResetCamera{});
-        } else if (keyEvent.key == NeutralKey::B && !keyEvent.repeat) {
-            result.commands.emplace_back(
-                ToggleBuildingPlacement{BuildingType::CommandCenter});
-        } else if (keyEvent.key == NeutralKey::Digit1 && !keyEvent.repeat) {
-            result.commands.emplace_back(ToggleColonization{});
-        } else if (keyEvent.key == NeutralKey::Digit2 && !keyEvent.repeat) {
-            result.commands.emplace_back(
-                ToggleBuildingPlacement{BuildingType::DrillingTower});
-        } else if (keyEvent.key == NeutralKey::Digit3 && !keyEvent.repeat) {
-            result.commands.emplace_back(
-                ToggleBuildingPlacement{BuildingType::IronMine});
-        } else if (keyEvent.key == NeutralKey::Digit4 && !keyEvent.repeat) {
-            result.commands.emplace_back(
-                ToggleBuildingPlacement{BuildingType::Barracks});
-        } else if (keyEvent.key == NeutralKey::Digit5 && !keyEvent.repeat) {
-            result.commands.emplace_back(
-                ToggleBuildingPlacement{BuildingType::Repair});
-        } else if (keyEvent.key == NeutralKey::Digit6 && !keyEvent.repeat) {
-            result.commands.emplace_back(
-                ToggleBuildingPlacement{BuildingType::Starport});
-        } else if (keyEvent.key == NeutralKey::Digit7 && !keyEvent.repeat) {
-            result.commands.emplace_back(
-                ToggleBuildingPlacement{BuildingType::Windtrap});
+        } else if (!keyEvent.repeat) {
+            std::size_t factionIndex = factionIds.size();
+            switch (keyEvent.key) {
+                case NeutralKey::Digit1: factionIndex = 0; break;
+                case NeutralKey::Digit2: factionIndex = 1; break;
+                case NeutralKey::Digit3: factionIndex = 2; break;
+                case NeutralKey::Digit4: factionIndex = 3; break;
+                case NeutralKey::Digit5: factionIndex = 4; break;
+                case NeutralKey::Digit6: factionIndex = 5; break;
+                case NeutralKey::Digit7: factionIndex = 6; break;
+                case NeutralKey::Digit8: factionIndex = 7; break;
+                case NeutralKey::Digit9: factionIndex = 8; break;
+                default: break;
+            }
+            if (factionIndex < factionIds.size()) {
+                result.commands.emplace_back(
+                    JumpToFactionHomeworld{factionIds[factionIndex]});
+            }
         }
     }
 
@@ -92,13 +87,11 @@ InputResult processInput(Camera& camera, const BottomPanel& bottomPanel,
     }
 
     Vec2 pan;
-    if (inputState.keyA || inputState.keyLeft) pan.x -= 520.0 * deltaSeconds;
-    if (inputState.keyD || inputState.keyRight) pan.x += 520.0 * deltaSeconds;
-    if (inputState.keyW || inputState.keyUp) pan.y -= 520.0 * deltaSeconds;
-    if (inputState.keyS || inputState.keyDownHeld) pan.y += 520.0 * deltaSeconds;
+    if (inputState.keyA || inputState.keyLeft) pan.x -= 1.0;
+    if (inputState.keyD || inputState.keyRight) pan.x += 1.0;
+    if (inputState.keyW || inputState.keyUp) pan.y -= 1.0;
+    if (inputState.keyS || inputState.keyDownHeld) pan.y += 1.0;
     if (pan.x != 0.0 || pan.y != 0.0) {
-        pan.x /= camera.zoom;
-        pan.y /= camera.zoom;
         result.commands.emplace_back(PanCamera{pan});
     }
     return result;

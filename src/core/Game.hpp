@@ -10,8 +10,10 @@
 #include "core/WorldState.hpp"
 #include "core/Platform.hpp"
 #include "input/GameCommand.hpp"
+#include "ai/NeutralAI.hpp"
 #include "core/MatchSetup.hpp"
 #include "core/WorldRules.hpp"
+#include "render/PresentationState.hpp"
 
 #include <unordered_map>
 #include <vector>
@@ -31,10 +33,13 @@ private:
     BottomPanel bottomPanel_;
     InterfaceState interface_;
     WorldRules worldRules_;
+    std::vector<NeutralAI> neutralAIs_;
     bool running_{false};
+    PresentationState presentation_;
 
     void executeCommand(const QuitGame&);
     void executeCommand(const ResetCamera&);
+    void executeCommand(const JumpToFactionHomeworld&);
     void executeCommand(const ToggleColonization&);
     void executeCommand(const ToggleBuildingPlacement&);
     void executeCommand(const PanCamera&);

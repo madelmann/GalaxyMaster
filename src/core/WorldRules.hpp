@@ -27,6 +27,7 @@ public:
                                        std::uint32_t factionId,
                                        const Vec2& position);
     void updateEconomy(WorldState& world, double deltaSeconds);
+    void updateConstruction(WorldState& world, double deltaSeconds);
 
     std::optional<PlacementPreview> previewBuilding(
         WorldState& world, std::uint32_t factionId,
@@ -37,6 +38,8 @@ public:
 
 private:
     PlacementService placementService_;
+    void recalculatePlanetProduction(WorldState& world,
+                                     std::uint32_t planetId);
 };
 
 } // namespace gm

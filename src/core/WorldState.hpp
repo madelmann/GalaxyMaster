@@ -1,6 +1,5 @@
 #pragma once
 
-#include "render/Camera.hpp"
 #include "world/Galaxy.hpp"
 #include "world/PlanetMap.hpp"
 #include "world/Types.hpp"
@@ -17,9 +16,9 @@ struct WorldState {
     std::unordered_map<std::uint32_t, Ship> ships;
     std::unordered_set<std::uint32_t> selectedShipIds;
     std::uint32_t localFactionId{1};
-    Camera camera;
     std::unordered_map<std::uint32_t, PlanetMap> planetMaps;
     std::unordered_map<std::uint32_t, std::vector<BuildingInstance>> buildings;
+    std::unordered_map<std::uint32_t, ConstructionOrder> constructionQueues;
     std::uint32_t nextBuildingId{1};
     std::unordered_map<std::uint32_t, double> economyAccumulatorSeconds;
 

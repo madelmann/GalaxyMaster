@@ -15,6 +15,7 @@ struct MatchFactionSetup {
     Species species;
     std::uint32_t homeworldId{0};
     ResourceStock startingResources;
+    bool controlledByAI{false};
 };
 
 struct MatchSetup {

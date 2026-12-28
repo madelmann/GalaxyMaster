@@ -9,12 +9,15 @@ namespace gm {
 
 struct QuitGame {};
 struct ResetCamera {};
+struct JumpToFactionHomeworld {
+    std::uint32_t factionId{0};
+};
 struct ToggleColonization {};
 struct ToggleBuildingPlacement {
     BuildingType buildingType{BuildingType::CommandCenter};
 };
 struct PanCamera {
-    Vec2 delta;
+    Vec2 direction;
 };
 struct ZoomCameraContinuous {
     Vec2 anchor;
@@ -48,6 +51,7 @@ struct ColonizePlanet {
 using GameCommand = std::variant<
     QuitGame,
     ResetCamera,
+    JumpToFactionHomeworld,
     ToggleColonization,
     ToggleBuildingPlacement,
     PanCamera,

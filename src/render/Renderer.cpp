@@ -302,7 +302,7 @@ void Renderer::drawGalaxyAndPlanets(
     double& homeworldScreenDiameter,
     const Planet*& homeworldPlanet) {
     const Galaxy& galaxy = context.world.galaxy;
-    const Camera& camera = context.world.camera;
+    const Camera& camera = context.presentation.camera;
     const Faction& localFaction = context.world.localFaction();
     const std::unordered_set<std::uint32_t> discovered(
         localFaction.discoveredPlanetIds.begin(),
@@ -382,7 +382,7 @@ void Renderer::drawPlacementPreview(
     const double tileWorldSize =
         (previewPlanet->radius * 2.0) / previewMap.size;
     const float tileScreenSize =
-        static_cast<float>(tileWorldSize * context.world.camera.zoom);
+        static_cast<float>(tileWorldSize * context.presentation.camera.zoom);
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
     const SDL_Color placementColor = placementPreview.canPlace
                                          ? SDL_Color{45, 230, 90, 112}
@@ -392,7 +392,7 @@ void Renderer::drawPlacementPreview(
     for (const TileOffset& offset : placementPreview.building.footprint) {
         const int tileX = placementPreview.building.tileX + offset.x;
         const int tileY = placementPreview.building.tileY + offset.y;
-        const Vec2 screen = context.world.camera.worldToScreen(
+        const Vec2 screen = context.presentation.camera.worldToScreen(
             {previewPlanet->position.x - previewPlanet->radius +
                  tileX * tileWorldSize,
              previewPlanet->position.y - previewPlanet->radius +
@@ -419,13 +419,13 @@ void Renderer::drawBuildings(const GameContext& context) {
         const PlanetMap& planetMap = mapIt->second;
         if (planetMap.size < 1 || planetMap.size > kMaxPlanetMapSize) continue;
 
-        if (context.world.camera.zoom <= kBuildingFadeStartZoom) continue;
+        if (context.presentation.camera.zoom <= kBuildingFadeStartZoom) continue;
         const float buildingOpacity = static_cast<float>(std::clamp(
-            (context.world.camera.zoom - kBuildingFadeStartZoom) /
+            (context.presentation.camera.zoom - kBuildingFadeStartZoom) /
                 (kBuildingFullZoom - kBuildingFadeStartZoom),
             0.0, 1.0));
         const float buildingScreenSize = static_cast<float>(
-            (planet.radius * 2.0 / planetMap.size) * context.world.camera.zoom);
+            (planet.radius * 2.0 / planetMap.size) * context.presentation.camera.zoom);
         for (const BuildingInstance& building : buildingsIt->second) {
             if (building.visualWidthTiles <= 0.0F ||
                 building.visualHeightTiles <= 0.0F) continue;
@@ -439,7 +439,7 @@ void Renderer::drawBuildings(const GameContext& context) {
                                     building.tileX, building.tileY).y +
                 building.visualPivotOffsetYTiles *
                     (planet.radius * 2.0 / planetMap.size);
-            const Vec2 screen = context.world.camera.worldToScreen(
+            const Vec2 screen = context.presentation.camera.worldToScreen(
                 {buildingWorldX, buildingWorldY});
             const float buildingWidth =
                 buildingScreenSize * building.visualWidthTiles;
@@ -454,6 +454,68 @@ void Renderer::drawBuildings(const GameContext& context) {
             SDL_SetTextureAlphaModFloat(texture, buildingOpacity);
             SDL_RenderTexture(renderer_, texture,
                               nullptr, &destination);
+        }
+
+        const auto constructionIt =
+            context.world.constructionQueues.find(planet.id);
+        if (constructionIt != context.world.constructionQueues.end()) {
+            const ConstructionOrder& order = constructionIt->second;
+            const BuildingInstance& building = order.building;
+            if (order.factionId != context.world.localFactionId) {
+                SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+                SDL_SetRenderDrawColor(renderer_, 120, 120, 120, 90);
+                for (const TileOffset& offset : building.footprint) {
+                    const int tileX = building.tileX + offset.x;
+                    const int tileY = building.tileY + offset.y;
+                    const Vec2 tileScreen =
+                        context.presentation.camera.worldToScreen(
+                            planetMapTileCenter(
+                                planet, planetMap, tileX, tileY));
+                    const float tileScreenSize = static_cast<float>(
+                        (planet.radius * 2.0 / planetMap.size) *
+                        context.presentation.camera.zoom);
+                    const SDL_FRect tileRect{
+                        static_cast<float>(tileScreen.x -
+                                            tileScreenSize * 0.5F),
+                        static_cast<float>(tileScreen.y -
+                                            tileScreenSize * 0.5F),
+                        tileScreenSize, tileScreenSize};
+                    SDL_RenderFillRect(renderer_, &tileRect);
+                }
+                SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
+                continue;
+            }
+            const double buildingWorldX =
+                planetMapTileCenter(planet, planetMap,
+                                    building.tileX, building.tileY).x +
+                building.visualPivotOffsetXTiles *
+                    (planet.radius * 2.0 / planetMap.size);
+            const double buildingWorldY =
+                planetMapTileCenter(planet, planetMap,
+                                    building.tileX, building.tileY).y +
+                building.visualPivotOffsetYTiles *
+                    (planet.radius * 2.0 / planetMap.size);
+            const Vec2 screen =
+                context.presentation.camera.worldToScreen(
+                    {buildingWorldX, buildingWorldY});
+            const float buildingWidth =
+                buildingScreenSize * building.visualWidthTiles;
+            const float buildingHeight =
+                buildingScreenSize * building.visualHeightTiles;
+            const SDL_FRect destination{
+                static_cast<float>(screen.x) - buildingWidth * 0.5F,
+                static_cast<float>(screen.y) - buildingHeight * 0.5F,
+                buildingWidth, buildingHeight};
+            SDL_Texture* texture = buildingImage(building.type);
+            if (!texture) continue;
+            SDL_SetTextureColorModFloat(
+                texture, 0.55F, 0.55F, 0.55F);
+            SDL_SetTextureAlphaModFloat(
+                texture, buildingOpacity * 0.72F);
+            SDL_RenderTexture(
+                renderer_, texture, nullptr, &destination);
+            SDL_SetTextureColorModFloat(texture, 1.0F, 1.0F, 1.0F);
+            SDL_SetTextureAlphaModFloat(texture, 1.0F);
         }
         if (context.placementPreview &&
             context.placementPreview->canPlace &&
@@ -474,7 +536,7 @@ void Renderer::drawBuildings(const GameContext& context) {
                                     previewBuilding.tileY).y +
                 previewBuilding.visualPivotOffsetYTiles *
                     (planet.radius * 2.0 / planetMap.size);
-            const Vec2 screen = context.world.camera.worldToScreen(
+            const Vec2 screen = context.presentation.camera.worldToScreen(
                 {previewWorldX, previewWorldY});
             const float buildingWidth =
                 buildingScreenSize * previewBuilding.visualWidthTiles;
@@ -499,7 +561,7 @@ void Renderer::drawBuildings(const GameContext& context) {
 }
 
 void Renderer::drawShips(const GameContext& context) {
-    const Camera& camera = context.world.camera;
+    const Camera& camera = context.presentation.camera;
     for (const auto& [shipId, ship] : context.world.ships) {
         (void)shipId;
         const Vec2 screen = camera.worldToScreen(ship.position);
@@ -532,9 +594,9 @@ void Renderer::draw(const GameContext& context) {
     SDL_SetRenderDrawColor(renderer_, 5, 8, 20, 255);
     SDL_RenderClear(renderer_);
 
-    drawStars(context.world.camera);
+    drawStars(context.presentation.camera);
     double homeworldScreenDiameter = kHomeworldDiameterWorldUnits *
-                                     context.world.camera.zoom;
+                                     context.presentation.camera.zoom;
     const Planet* homeworldPlanet = nullptr;
     drawGalaxyAndPlanets(context, homeworldScreenDiameter, homeworldPlanet);
     drawPlacementPreview(context, homeworldPlanet);

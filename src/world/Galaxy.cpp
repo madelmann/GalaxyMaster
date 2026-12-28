@@ -33,6 +33,7 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
     homeworld.radius = 29.0;
     homeworld.isHomeworld = true;
     homeworld.production = {20, 15, 10};
+    homeworld.baseProduction = homeworld.production;
     planets_.push_back(homeworld);
 
     std::vector<PlanetType> additionalTypes;
@@ -56,6 +57,7 @@ bool Galaxy::generate(const GalaxyGenerationConfig& config, std::string& error) 
                 planetProductionDist(rng),
                 planetProductionDist(rng),
                 planetProductionDist(rng)};
+            planet.baseProduction = planet.production;
 
             if (std::hypot(planet.position.x, planet.position.y) < config.homeworldExclusionRadius) {
                 continue;
