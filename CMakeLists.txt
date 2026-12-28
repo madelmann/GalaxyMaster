@@ -16,11 +16,10 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(SDL3)
 
-add_executable(galaxy-master
-    src/main.cpp
-    src/core/Game.cpp
+# Everything that works without a window. It does not link SDL, so the rules cannot
+# come to depend on it, and the tests can use it directly.
+add_library(galaxy-logic STATIC
     src/core/WorldState.cpp
-    src/core/Platform.cpp
     src/core/MatchSetup.cpp
     src/core/WorldRules.cpp
     src/core/Economy.cpp
@@ -31,19 +30,49 @@ add_executable(galaxy-master
     src/world/PlanetMap.cpp
     src/world/Placement.cpp
     src/navigation/Movement.cpp
-    src/render/Renderer.cpp
-    src/render/RendererInterface.cpp
-    src/render/RendererStartScreen.cpp
     src/input/Input.cpp
     src/ui/BottomPanel.cpp
     src/ui/StartScreen.cpp
 )
+target_include_directories(galaxy-logic PUBLIC src)
 
-target_include_directories(galaxy-master PRIVATE src)
-target_link_libraries(galaxy-master PRIVATE SDL3::SDL3)
+add_executable(galaxy-master
+    src/main.cpp
+    src/core/Game.cpp
+    src/core/Platform.cpp
+    src/render/Renderer.cpp
+    src/render/RendererInterface.cpp
+    src/render/RendererStartScreen.cpp
+)
+target_link_libraries(galaxy-master PRIVATE galaxy-logic SDL3::SDL3)
 
-if(MSVC)
-    target_compile_options(galaxy-master PRIVATE /W4 /permissive-)
-else()
-    target_compile_options(galaxy-master PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+# Run them with: ctest --test-dir build --output-on-failure
+enable_testing()
+add_executable(galaxy-tests
+    tests/main.cpp
+    tests/TestMatch.cpp
+    tests/TestRunner.cpp
+    tests/AITests.cpp
+    tests/ColonizationTests.cpp
+    tests/ConstructionTests.cpp
+    tests/EconomyTests.cpp
+    tests/InputTests.cpp
+    tests/MatchSetupTests.cpp
+    tests/ResearchTests.cpp
+    tests/ShipTests.cpp
+    tests/TerrainTests.cpp
+)
+target_include_directories(galaxy-tests PRIVATE tests)
+target_link_libraries(galaxy-tests PRIVATE galaxy-logic)
+target_compile_definitions(galaxy-tests PRIVATE GALAXY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+foreach(area ai colonization construction economy input match research ships terrain)
+    add_test(NAME ${area} COMMAND galaxy-tests ${area})
+endforeach()
+
+foreach(target galaxy-logic galaxy-master galaxy-tests)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endforeach()

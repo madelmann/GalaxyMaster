@@ -18,7 +18,7 @@ Galaxy Master is a space-based real-time strategy game inspired by Anno 1602, wi
 12. A simple rule-based AI is sufficient for an initial opponent.
 
 ## Code style
-1. Format every changed C++ file in `src/` with the repository's `.clang-format`: `clang-format -i <files>`. Check with `clang-format --dry-run -Werror <files>`.
+1. Format every changed C++ file in `src/` and `tests/` with the repository's `.clang-format`: `clang-format -i <files>`. Check with `clang-format --dry-run -Werror <files>`.
 2. Group includes under these two headings, library includes first, with one blank line between the groups. Leave out a heading that has no includes.
    ```cpp
    // library includes
@@ -36,6 +36,12 @@ Galaxy Master is a space-based real-time strategy game inspired by Anno 1602, wi
 7. In `.cpp` files, define all methods of a class, and all free functions of a namespace, in plain alphabetical order, regardless of visibility or header groups. Unnamed-namespace helpers come first, after their constants and types; add a forward declaration where one is used before its definition.
 8. Keep the fields of plain data structs in their logical order, because they are filled in by position.
 9. Do not use asserts in game code.
+
+## Tests
+1. Build and run the tests after every change to the rules, AI, input, interface layout or terrain: `cmake --build build && ctest --test-dir build --output-on-failure`.
+2. Add checks for new rules to the matching file in `tests/`. Take expected values from the building and technology definitions instead of repeating numbers, so that balancing does not break tests.
+3. Make sure that a new check fails when the rule it protects is broken.
+4. Source files that work without a window belong to the `galaxy-logic` library in `CMakeLists.txt`, which must not use SDL.
 
 ## Collaboration and reporting
 Explain significant trade-offs. Before broad changes, summarize intended scope and affected areas. Avoid unrelated refactoring. When finishing, report what changed, assumptions, commands/tests actually run and their results, and remaining limitations. Never claim a successful build/test unless it was actually run successfully.

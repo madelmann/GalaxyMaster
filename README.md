@@ -66,6 +66,15 @@ The game finds its `data` folder next to the program or in a folder above it, so
 
 The first CMake configure downloads SDL3 from its official Git repository, so an internet connection is required once. The SDL3 source is built as part of this project. The supplied JPEG biome images are converted to color-key BMPs for SDL_LoadBMP with `python3 tools/convert_planet_jpegs.py` (requires Pillow).
 
+## Tests
+
+```bash
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+The tests check the game rules, economy, research, AI, input handling and terrain without opening a window. `./build/galaxy-tests economy` runs a single area.
+
 ## Controls
 
 - 1–9: jump to faction homeworld in faction ID order
@@ -96,6 +105,7 @@ src/
   render/      SDL3 rendering, interface drawing and camera
   input/       Mouse and keyboard handling, view commands
   ui/          Interface layout and hit-testing
+tests/         Checks of everything that works without a window
 ```
 
 ## Design notes
