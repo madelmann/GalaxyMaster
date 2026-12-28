@@ -1,5 +1,7 @@
 // library includes
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <variant>
 
 // project includes
@@ -60,6 +62,57 @@ namespace gm
             faction.researchPoints -= definition->researchRequired;
             faction.technologies.push_back( definition->technology );
             faction.currentResearch = std::nullopt;
+        }
+
+        // Gives factions without a homeworld the planet farthest from all others.
+        bool chooseHomeworlds( const Galaxy& galaxy, MatchSetup& setup )
+        {
+            for( MatchFactionSetup& faction : setup.factions )
+            {
+                if( faction.homeworldId != 0 )
+                    continue;
+                double bestDistance = 0.0;
+                for( const Planet& candidate : galaxy.planets() )
+                {
+                    double distance = std::numeric_limits<double>::max();
+                    for( const MatchFactionSetup& other : setup.factions )
+                    {
+                        const Planet* homeworld = galaxy.findPlanet( other.homeworldId );
+                        if( homeworld )
+                        {
+                            distance = std::min( distance, std::hypot( candidate.position.x - homeworld->position.x,
+                                                                       candidate.position.y - homeworld->position.y ) );
+                        }
+                    }
+                    if( distance > bestDistance )
+                    {
+                        bestDistance        = distance;
+                        faction.homeworldId = candidate.id;
+                    }
+                }
+                if( faction.homeworldId == 0 )
+                    return false;
+            }
+            return true;
+        }
+
+        // Share of the planet's surface that can be built on.
+        double landShare( const Planet& planet, const PlanetMap& map )
+        {
+            int land  = 0;
+            int total = 0;
+            for( int y = 0; y < map.size; ++y )
+            {
+                for( int x = 0; x < map.size; ++x )
+                {
+                    if( !planetMapTileIsWithinPlanet( planet, map, x, y ) )
+                        continue;
+                    ++total;
+                    if( map.at( x, y ).passable )
+                        ++land;
+                }
+            }
+            return total == 0 ? 0.0 : static_cast<double>( land ) / total;
         }
 
         // Gives every faction the same starting conditions and its species' biome. Types
@@ -189,23 +242,37 @@ namespace gm
         return it != world.constructionQueues.end() && it->second.size() >= kMaxBuildQueueLength;
     }
 
-    bool WorldRules::initializeMatch( WorldState& world, const MatchSetup& setup, std::string& error )
+    bool WorldRules::initializeMatch( WorldState& world, const MatchSetup& requestedSetup, std::string& error )
     {
-        world = WorldState{};
+        MatchSetup setup = requestedSetup;
+        world            = WorldState{};
 
         if( !world.galaxy.generate( setup.galaxy, error ) )
             return false;
+        if( !chooseHomeworlds( world.galaxy, setup ) )
+        {
+            error = "The galaxy has too few planets for all players.";
+            return false;
+        }
         prepareHomeworlds( world.galaxy, setup );
 
         for( const Planet& planet : world.galaxy.planets() )
         {
-            PlanetMap           map;
-            const std::uint32_t mapSeed = setup.galaxy.seed ^ ( planet.id * 0x9E3779B9U );
-            const int           mapSize = planetMapSizeForRadius( planet.radius );
+            PlanetMap     map;
+            std::uint32_t mapSeed = setup.galaxy.seed ^ ( planet.id * 0x9E3779B9U );
+            const int     mapSize = planetMapSizeForRadius( planet.radius );
             if( !generatePlanetMap( map, planet.type, mapSeed, mapSize ) )
             {
                 error = "Could not generate surface map.";
                 return false;
+            }
+            // A homeworld that is mostly water would leave no room to play.
+            constexpr double kMinimumHomeworldLand = 0.6;
+            constexpr int    kMaxMapAttempts       = 100;
+            for( int attempt = 1; planet.isHomeworld && attempt < kMaxMapAttempts && landShare( planet, map ) < kMinimumHomeworldLand;
+                 ++attempt )
+            {
+                generatePlanetMap( map, planet.type, ++mapSeed, mapSize );
             }
             world.planetMaps.emplace( planet.id, std::move( map ) );
         }

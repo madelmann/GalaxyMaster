@@ -6,7 +6,8 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 
 - Procedurally generated 2D galaxy with an editable per-biome planet count and deterministic seed.
 - Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources.
-- One player faction and one AI faction, each with a homeworld matching its species' biome.
+- Start screen with match settings; a running match is paused there and can be continued.
+- One player faction and up to three AI factions, each with a homeworld matching its species' biome.
 - Buildings alone decide what a planet produces: industry, research, credits or energy.
 - Empire-wide credits and research; industry and energy stay on their planet.
 - Buildings cost local industry to build and credits as upkeep. Each planet has a build queue of up to five orders; only more industry makes construction faster.
@@ -31,7 +32,7 @@ This is a technical prototype, not a complete game. Known gaps:
 - The AI does not expand, explore or fight.
 - There are no planetary units, combat, multiplayer, or save system.
 
-The initial galaxy setup is defined in `prototypeMatchSetup` (`src/core/MatchSetup.cpp`): 8 additional planets per biome plus the fixed Thea homeworld (33 total), with a deterministic seed and editable position bounds/spacing. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
+The initial galaxy setup is chosen on the start screen and turned into a match by `createMatchSetup` (`src/core/MatchSetup.cpp`): small (17 planets), medium (33) or large (57), the player's home biome, zero to three opponents, starting credits and the seed. The same settings always create the same galaxy. Opponents have other home biomes and start as far apart as possible, and every homeworld has at least 60% land. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 
 Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps scale with planet radius relative to the 32×32 homeworld; biome terrain patterns are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `data/config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (zoom 35.31), Level 2 at 24 px per homeworld map cell (zoom about 13.24), and Level 3 at the far view (zoom 3.10). Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
 
@@ -78,9 +79,10 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 - Left click: select a planet, or one of your buildings to see what it produces and uses (zoom Level 2 or closer); with a button active, place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
 - Right click: cancel building placement or colonization; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
-- WASD or arrow keys: move the camera
+- WASD, arrow keys, or the pointer at a window edge: move the camera, up to the outermost planets
+- The mouse cursor shows what a click would do: gold over anything clickable, plus building, colonizing, demolishing, blocked, ship orders, and scrolling. Its images are in `data/Images/Cursors` (32×32, magenta is transparent) and can be replaced; `python3 tools/generate_cursors.py` restores the originals (requires Pillow)
 - Home: return camera to the starting area
-- Escape: end the current action or close the research window; otherwise quit
+- Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match
 
 ## Project structure
 

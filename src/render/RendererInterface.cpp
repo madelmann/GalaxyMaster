@@ -197,14 +197,19 @@ namespace gm
                && loadTexture( "interface_bottomright.bmp", interface_.bottomRight )
                && loadTexture( "button_rahmen.bmp", interface_.buttonFrame ) && loadTexture( "commandcentre.bmp", interface_.colonizeIcon )
                && loadTexture( "PlanetSelection.bmp", interface_.planetSelection, SDL_Color{ 255, 0, 255, 255 } )
-               && loadTexture( "Selection.bmp", interface_.buildingSelection, SDL_Color{ 0, 0, 0, 255 } );
+               && loadTexture( "Selection.bmp", interface_.buildingSelection, SDL_Color{ 0, 0, 0, 255 } )
+               && loadTexture( "button_left_normal.bmp", interface_.arrowLeft, SDL_Color{ 0, 0, 0, 255 } )
+               && loadTexture( "button_left_hover.bmp", interface_.arrowLeftHover, SDL_Color{ 0, 0, 0, 255 } )
+               && loadTexture( "button_right_normal.bmp", interface_.arrowRight, SDL_Color{ 0, 0, 0, 255 } )
+               && loadTexture( "button_right_hover.bmp", interface_.arrowRightHover, SDL_Color{ 0, 0, 0, 255 } );
     }
 
     void Renderer::unloadInterface()
     {
-        for( SDL_Texture* texture : { interface_.top, interface_.topRight, interface_.bottomLeft, interface_.bottomMiddle,
-                                      interface_.bottomRight, interface_.buttonFrame, interface_.colonizeIcon, interface_.planetSelection,
-                                      interface_.buildingSelection, interface_.smallText } )
+        for( SDL_Texture* texture :
+             { interface_.top, interface_.topRight, interface_.bottomLeft, interface_.bottomMiddle, interface_.bottomRight,
+               interface_.buttonFrame, interface_.colonizeIcon, interface_.planetSelection, interface_.buildingSelection,
+               interface_.arrowLeft, interface_.arrowLeftHover, interface_.arrowRight, interface_.arrowRightHover, interface_.smallText } )
         {
             if( texture )
                 SDL_DestroyTexture( texture );

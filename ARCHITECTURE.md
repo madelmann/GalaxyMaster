@@ -69,7 +69,8 @@ The prototype uses the following boundaries:
 - `Input` translates SDL events and UI hit-testing into two separate lists. `GameCommand` values change the match and are the only ones multiplayer would send; `ViewCommand` values only affect the local camera, selection, and interface.
 - `WorldRules::execute` is the single entry point that validates and applies a `GameCommand`, for players and AIs alike. Commands name what they affect (such as ship IDs) and never depend on a local selection.
 - `WorldState` owns the galaxy, planet maps, factions, ship collections, construction orders, and typed building instances.
-- `MatchSetup` defines galaxy and faction setup for match initialization.
+- `StartScreen` owns the start screen's geometry and the choices made there (`MatchOptions`); the simulation is paused while it is shown.
+- `MatchSetup` turns those options into galaxy and faction setup for match initialization.
 - `WorldRules` owns match setup, colonization, command-centre placement, building placement and demolition, construction, research, and the timing of economy updates.
 - `Economy` derives colony and empire output from buildings on demand; no output is cached. `Buildings` holds the building definitions, `Technologies` the technology definitions and unlock checks.
 - `Game` submits commands and owns the `WorldState`, the interaction mode, the AI controllers, and the `PresentationState` (camera).
@@ -107,7 +108,7 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - The prototype places the Kommandozentrale automatically at the first valid location nearest the map centre of the player's homeworld at game start. Planet ownership is stored on the planet by faction ID. Colonization or conquest updates that owner and reuses the command-centre placement operation.
 - Planet images crossfade into surface tiles after the homeworld-equivalent diameter reaches 360 screen pixels, and tiles are fully visible at Level 2 (about zoom 13.24); zooming back out reveals the image in reverse. Ships are shown only while the homeworld is at least 480 pixels wide, within this crossfade. These pixel thresholds are approximate and should be tuned by visual inspection; monitor size and display scaling change their physical size.
 - Zoom mode is selected in `config.ini`. Continuous mode zooms freely around the cursor; stepped mode has levels 35.31 (64 px per cell at 32×32, full detail), about 13.24 (24 px per cell), and 3.10 (far view). Stepped transitions take one second, and further wheel input is ignored until the zoom has covered 75% of its distance to the target level. During the Level 3–Level 2 transition, complete planet tiles and the biome image crossfade with complementary opacity. One surface atlas contains the base tiles and 47 complete neighborhood shapes for each terrain transition; one pass draws all map cells with the same opacity.
-- The prototype setup currently generates 8 additional planets per biome plus the fixed Thea homeworld (33 total), using a fixed seed and ±600 by ±350 world bounds. All are initially revealed for this view milestone; normal sensor-based discovery can return later.
+- The start screen chooses the galaxy size (17, 33 or 57 planets), seed, home biome, opponents and starting credits. All are initially revealed for this view milestone; normal sensor-based discovery can return later.
 
 **Suggested next milestone:**
 1. Tune the zoom-based detail thresholds and surface framing.

@@ -20,6 +20,9 @@ namespace gm
         std::vector<GameCommand> gameCommands;
     };
 
+    // Components are -1, 0 or 1; both are 0 while the pointer is not at an edge.
+    Vec2 edgeScrollDirection( const Camera& camera, const BottomPanel& bottomPanel, const InputState& inputState );
+
     InputResult processInput( const Camera& camera, const BottomPanel& bottomPanel, const InterfaceState& interface,
                               std::uint32_t controllerId, const std::vector<std::uint32_t>& factionIds, const InputState& inputState );
 

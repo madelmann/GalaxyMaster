@@ -12,28 +12,49 @@ namespace gm
     {
 
         constexpr double kContinuousZoomFactorPerWheelUnit = 1.15;
+        // The camera scrolls while the pointer is this close to a window edge. The
+        // width follows the window's height, so it feels alike on every screen.
+        constexpr double kEdgeScrollShare         = 0.02;
+        constexpr double kMinimumEdgeScrollPixels = 12.0;
 
     } // namespace
+
+    Vec2 edgeScrollDirection( const Camera& camera, const BottomPanel& bottomPanel, const InputState& inputState )
+    {
+        Vec2        direction;
+        const Vec2& mouse = inputState.mousePosition;
+        // Buttons near an edge stay usable without moving the map.
+        if( !inputState.pointerInWindow || bottomPanel.hitTest( static_cast<float>( mouse.x ), static_cast<float>( mouse.y ) ) )
+            return direction;
+        const double margin = std::max( camera.screenHeight * kEdgeScrollShare, kMinimumEdgeScrollPixels );
+        if( mouse.x < margin )
+            direction.x = -1.0;
+        else if( mouse.x >= camera.screenWidth - margin )
+            direction.x = 1.0;
+        if( mouse.y < margin )
+            direction.y = -1.0;
+        else if( mouse.y >= camera.screenHeight - margin )
+            direction.y = 1.0;
+        return direction;
+    }
 
     InputResult processInput( const Camera& camera, const BottomPanel& bottomPanel, const InterfaceState& interface,
                               std::uint32_t controllerId, const std::vector<std::uint32_t>& factionIds, const InputState& inputState )
     {
         InputResult result;
         const bool  actionActive = interface.mode != InterfaceMode::None || interface.buildingPlacementType.has_value();
-        if( inputState.quitRequested )
-            result.viewCommands.emplace_back( QuitGame{} );
 
         for( const NeutralKeyEvent& keyEvent : inputState.keyEvents )
         {
             if( keyEvent.key == NeutralKey::Escape )
             {
-                // End the current action first; a held key must not go on to quit.
+                // End the current action first; a held key must not go on to leave.
                 if( !keyEvent.repeat )
                 {
                     if( actionActive )
                         result.viewCommands.emplace_back( CancelAction{} );
                     else
-                        result.viewCommands.emplace_back( QuitGame{} );
+                        result.viewCommands.emplace_back( OpenStartScreen{} );
                 }
             }
             else if( keyEvent.key == NeutralKey::Home )
@@ -155,7 +176,7 @@ namespace gm
             }
         }
 
-        Vec2 pan;
+        Vec2 pan = edgeScrollDirection( camera, bottomPanel, inputState );
         if( inputState.keyA || inputState.keyLeft )
             pan.x -= 1.0;
         if( inputState.keyD || inputState.keyRight )
@@ -164,6 +185,9 @@ namespace gm
             pan.y -= 1.0;
         if( inputState.keyS || inputState.keyDownHeld )
             pan.y += 1.0;
+        // Keyboard and edge scrolling together are not faster than one of them.
+        pan.x = std::clamp( pan.x, -1.0, 1.0 );
+        pan.y = std::clamp( pan.y, -1.0, 1.0 );
         if( pan.x != 0.0 || pan.y != 0.0 )
         {
             result.viewCommands.emplace_back( PanCamera{ pan } );

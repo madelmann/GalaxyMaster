@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <optional>
+#include <random>
 #include <utility>
 #include <variant>
 
@@ -18,7 +19,13 @@ namespace gm
     namespace
     {
         constexpr double kFixedSimulationStep = 1.0 / 60.0;
-    }
+
+        std::uint32_t randomSeed()
+        {
+            std::random_device device;
+            return device() % kMaxGalaxySeed + 1;
+        }
+    } // namespace
 
     bool Game::initialize( ZoomMode zoomMode )
     {
@@ -30,35 +37,119 @@ namespace gm
         if( !renderer_.initialize( platform_.window() ) )
             return false;
 
-        const MatchSetup matchSetup = prototypeMatchSetup();
-        std::string      galaxyError;
-        if( !worldRules_.initializeMatch( world_, matchSetup, galaxyError ) )
+        presentation_.camera.zoomMode  = zoomMode;
+        startState_.options.galaxySeed = randomSeed();
+        running_                       = true;
+        return true;
+    }
+
+    void Game::startMatch()
+    {
+        // A failed setup must not damage a match that is still running.
+        WorldState  world;
+        std::string error;
+        if( !worldRules_.initializeMatch( world, createMatchSetup( startState_.options ), error ) )
         {
-            SDL_Log( "%s", galaxyError.c_str() );
-            return false;
+            SDL_Log( "%s", error.c_str() );
+            startState_.error = error;
+            return;
         }
+        world_ = std::move( world );
+
         neutralAIs_.clear();
-        for( const MatchFactionSetup& factionSetup : matchSetup.factions )
+        for( const auto& [ factionId, faction ] : world_.factions )
         {
-            if( !factionSetup.controlledByAI )
+            if( factionId == world_.localFactionId )
                 continue;
             NeutralAI ai;
-            ai.configure( factionSetup.id, factionSetup.homeworldId );
+            ai.configure( factionId, faction.homeworldId );
             neutralAIs_.push_back( ai );
+        }
+
+        galaxyMinimum_ = {};
+        galaxyMaximum_ = {};
+        for( const Planet& planet : world_.galaxy.planets() )
+        {
+            galaxyMinimum_.x = std::min( galaxyMinimum_.x, planet.position.x - planet.radius );
+            galaxyMinimum_.y = std::min( galaxyMinimum_.y, planet.position.y - planet.radius );
+            galaxyMaximum_.x = std::max( galaxyMaximum_.x, planet.position.x + planet.radius );
+            galaxyMaximum_.y = std::max( galaxyMaximum_.y, planet.position.y + planet.radius );
         }
 
         interface_                    = {};
         interface_.selectedPlanetId   = world_.localFaction().homeworldId;
-        presentation_.camera.center   = { 0.0, 0.0 };
+        const ZoomMode zoomMode       = presentation_.camera.zoomMode;
+        presentation_                 = {};
         presentation_.camera.zoomMode = zoomMode;
-        running_                      = true;
-        return true;
+        simulationAccumulator_        = 0.0;
+        startState_.matchRunning      = true;
+        screen_                       = Screen::Match;
     }
 
-
-    void Game::executeCommand( const QuitGame& )
+    void Game::activate( const StartButton& button )
     {
-        running_ = false;
+        startState_.error.clear();
+        const bool endsMatch = button.action == StartAction::NewMatch || button.action == StartAction::Quit;
+        if( startState_.matchRunning && endsMatch && startState_.confirming != button.action )
+        {
+            startState_.confirming = button.action;
+            return;
+        }
+        startState_.confirming = std::nullopt;
+
+        switch( button.action )
+        {
+            case StartAction::ChangeOption: changeOption( startState_.options, button.option, button.direction ); break;
+            case StartAction::RandomSeed: startState_.options.galaxySeed = randomSeed(); break;
+            case StartAction::ContinueMatch: screen_ = Screen::Match; break;
+            case StartAction::NewMatch: startMatch(); break;
+            case StartAction::Quit: running_ = false; break;
+        }
+    }
+
+    void Game::updateStartScreen( const InputState& inputState )
+    {
+        const int width  = presentation_.camera.screenWidth;
+        const int height = presentation_.camera.screenHeight;
+        startScreen_.layout( width, height, startState_.matchRunning );
+
+        for( const NeutralKeyEvent& keyEvent : inputState.keyEvents )
+        {
+            if( keyEvent.key != NeutralKey::Escape || keyEvent.repeat )
+                continue;
+            // Escape goes back to the match, or quits if there is none.
+            if( startState_.matchRunning )
+                screen_ = Screen::Match;
+            else
+                running_ = false;
+            return;
+        }
+        for( const NeutralMouseButtonEvent& click : inputState.mouseButtonDown )
+        {
+            if( click.button != NeutralMouseButton::Left )
+                continue;
+            const std::optional<StartButton> button = startScreen_.hitTest( click.x, click.y );
+            if( button )
+                activate( *button );
+            else
+                startState_.confirming = std::nullopt;
+            if( screen_ != Screen::Start )
+                return;
+        }
+
+        const float mouseX        = static_cast<float>( inputState.mousePosition.x );
+        const float mouseY        = static_cast<float>( inputState.mousePosition.y );
+        startState_.hoveredButton = startScreen_.hitTest( mouseX, mouseY );
+        startState_.hoveredOption = startScreen_.optionAt( mouseX, mouseY );
+        platform_.setCursor( startState_.hoveredButton ? CursorShape::Active : CursorShape::Arrow );
+        renderer_.drawStartScreen( startScreen_, startState_, width, height );
+    }
+
+    void Game::executeCommand( const OpenStartScreen& )
+    {
+        startState_.confirming = std::nullopt;
+        startState_.error.clear();
+        screen_ = Screen::Start;
     }
 
     void Game::executeCommand( const ResetCamera& )
@@ -248,39 +339,94 @@ namespace gm
         }
     }
 
-    void Game::selectPlanetAt( const Vec2& worldPosition )
+    const Planet* Game::selectablePlanetAt( const Vec2& worldPosition ) const
     {
         const std::vector<std::uint32_t>& discovered = world_.localFaction().discoveredPlanetIds;
         for( const Planet& planet : world_.galaxy.planets() )
         {
             if( std::hypot( worldPosition.x - planet.position.x, worldPosition.y - planet.position.y ) > planet.radius )
-            {
                 continue;
-            }
-            if( std::find( discovered.begin(), discovered.end(), planet.id ) != discovered.end() )
+            const bool isDiscovered = std::find( discovered.begin(), discovered.end(), planet.id ) != discovered.end();
+            return isDiscovered ? &planet : nullptr;
+        }
+        return nullptr;
+    }
+
+    const Ship* Game::selectableShipAt( const Vec2& worldPosition ) const
+    {
+        for( const auto& [ shipId, ship ] : world_.ships )
+        {
+            const double hitRadius = std::max( ship.radius * 1.5, 28.0 / presentation_.camera.zoom );
+            if( ship.factionId == world_.localFactionId
+                && std::hypot( worldPosition.x - ship.position.x, worldPosition.y - ship.position.y ) < hitRadius )
             {
-                interface_.selectedPlanetId   = planet.id;
-                interface_.selectedBuildingId = 0;
+                return &ship;
             }
-            return;
+        }
+        return nullptr;
+    }
+
+    void Game::selectPlanetAt( const Vec2& worldPosition )
+    {
+        if( const Planet* planet = selectablePlanetAt( worldPosition ) )
+        {
+            interface_.selectedPlanetId   = planet->id;
+            interface_.selectedBuildingId = 0;
         }
     }
 
     bool Game::selectShipAt( const Vec2& worldPosition )
     {
         interface_.selectedShipIds.clear();
-        for( const auto& [ shipId, ship ] : world_.ships )
+        const Ship* ship = selectableShipAt( worldPosition );
+        if( ship )
+            interface_.selectedShipIds.push_back( ship->id );
+        return ship != nullptr;
+    }
+
+    CursorShape Game::cursorFor( const InputState& inputState, const PlacementPreview* placementPreview ) const
+    {
+        if( interface_.hoveredButton )
+            return CursorShape::Active;
+
+        const Vec2 scroll = edgeScrollDirection( presentation_.camera, bottomPanel_, inputState );
+        if( scroll.y < 0.0 )
         {
-            if( ship.factionId != world_.localFactionId )
-                continue;
-            const double hitRadius = std::max( ship.radius * 1.5, 28.0 / presentation_.camera.zoom );
-            if( std::hypot( worldPosition.x - ship.position.x, worldPosition.y - ship.position.y ) < hitRadius )
-            {
-                interface_.selectedShipIds.push_back( shipId );
-                return true;
-            }
+            return scroll.x < 0.0 ? CursorShape::ScrollNorthWest : scroll.x > 0.0 ? CursorShape::ScrollNorthEast : CursorShape::ScrollNorth;
         }
-        return false;
+        if( scroll.y > 0.0 )
+        {
+            return scroll.x < 0.0 ? CursorShape::ScrollSouthWest : scroll.x > 0.0 ? CursorShape::ScrollSouthEast : CursorShape::ScrollSouth;
+        }
+        if( scroll.x != 0.0 )
+            return scroll.x < 0.0 ? CursorShape::ScrollWest : CursorShape::ScrollEast;
+
+        const Vec2& mouse = inputState.mousePosition;
+        if( bottomPanel_.containsPoint( static_cast<float>( mouse.x ), static_cast<float>( mouse.y ) ) )
+            return CursorShape::Arrow;
+
+        const bool canPlace = placementPreview && placementPreview->canPlace;
+        if( interface_.buildingPlacementType )
+            return canPlace ? CursorShape::Build : CursorShape::Blocked;
+        if( interface_.mode == InterfaceMode::Colonize )
+            return canPlace ? CursorShape::Colonize : CursorShape::Blocked;
+        if( interface_.mode == InterfaceMode::Demolish )
+        {
+            const bool canDemolish = interface_.demolitionTarget && interface_.demolitionTarget->type != BuildingType::CommandCenter;
+            return canDemolish ? CursorShape::Demolish : CursorShape::Blocked;
+        }
+
+        const Vec2 world = presentation_.camera.screenToWorld( mouse );
+        if( selectableShipAt( world ) )
+            return CursorShape::Active;
+        if( !interface_.selectedShipIds.empty() )
+            return CursorShape::Move;
+        // On the surface only buildings stand out; the ground is everywhere.
+        const bool selectable = presentation_.camera.allowsBuildingPlacement()
+                                ? WorldRules::findBuildingAt( world_, world_.localFactionId, world )
+                                  || WorldRules::findOrderAt( world_, world_.localFactionId, world )
+                                : selectablePlanetAt( world ) != nullptr;
+        return selectable ? CursorShape::Active : CursorShape::Arrow;
     }
 
     void Game::executeCommand( const ContextClick& command )
@@ -333,125 +479,141 @@ namespace gm
         }
     }
 
+    void Game::panCamera( const Vec2& direction, double deltaSeconds )
+    {
+        constexpr double kPixelsPerSecond = 520.0;
+        const double     distance         = kPixelsPerSecond * deltaSeconds / presentation_.camera.zoom;
+        // Scrolling stops at the outermost planets. A camera that zooming has moved
+        // beyond them stays where it is, but cannot scroll farther out.
+        const auto moved = []( double value, double delta, double minimum, double maximum ) {
+            return std::clamp( value + delta, std::min( minimum, value ), std::max( maximum, value ) );
+        };
+        Vec2& center = presentation_.camera.center;
+        center.x     = moved( center.x, direction.x * distance, galaxyMinimum_.x, galaxyMaximum_.x );
+        center.y     = moved( center.y, direction.y * distance, galaxyMinimum_.y, galaxyMaximum_.y );
+    }
+
     int Game::run()
     {
-        using clock                  = std::chrono::steady_clock;
-        auto   previous              = clock::now();
-        double simulationAccumulator = 0.0;
+        using clock   = std::chrono::steady_clock;
+        auto previous = clock::now();
 
         while( running_ )
         {
             const auto   now          = clock::now();
             const double deltaSeconds = std::clamp( std::chrono::duration<double>( now - previous ).count(), 0.0, 0.05 );
             previous                  = now;
-            presentation_.pendingPan  = {};
 
-            int width = 0, height = 0;
-            platform_.getWindowSize( width, height );
-            presentation_.camera.screenWidth  = width;
-            presentation_.camera.screenHeight = height;
-            updateSelection();
-            // The queue belongs to the planet overview, not to a selected building,
-            // and only the player's own construction can be shown and cancelled.
-            const Planet* selected  = world_.findPlanet( interface_.selectedPlanetId );
-            const auto    queueIt   = world_.constructionQueues.find( interface_.selectedPlanetId );
-            const bool    showQueue = interface_.selectedBuildingId == 0 && selected && selected->ownerFactionId == world_.localFactionId
-                                   && queueIt != world_.constructionQueues.end();
-            bottomPanel_.layout( width, height, showQueue ? &queueIt->second : nullptr, interface_.mode == InterfaceMode::Research,
-                                 interface_.constructionMenu );
-
-            const InputState           inputState = platform_.pollInput();
-            std::vector<std::uint32_t> factionIds;
-            factionIds.reserve( world_.factions.size() );
-            for( const auto& [ factionId, faction ] : world_.factions )
-            {
-                (void)faction;
-                factionIds.push_back( factionId );
-            }
-            std::sort( factionIds.begin(), factionIds.end() );
-            const InputResult input = processInput( presentation_.camera, bottomPanel_, interface_, world_.localFactionId, factionIds,
-                                                    inputState );
-            for( const ViewCommand& command : input.viewCommands )
-            {
-                std::visit( [ & ]( const auto& value ) { executeCommand( value ); }, command );
-            }
-            for( const GameCommand& command : input.gameCommands )
-                submit( command );
-
-            simulationAccumulator += deltaSeconds;
-            while( simulationAccumulator >= kFixedSimulationStep )
-            {
-                updateCameraZoom( kFixedSimulationStep );
-                if( presentation_.pendingPan.x != 0.0 || presentation_.pendingPan.y != 0.0 )
-                {
-                    constexpr double kCameraPanWorldUnitsPerSecond = 520.0;
-                    presentation_.camera.center.x += presentation_.pendingPan.x * kCameraPanWorldUnitsPerSecond * kFixedSimulationStep
-                                                     / presentation_.camera.zoom;
-                    presentation_.camera.center.y += presentation_.pendingPan.y * kCameraPanWorldUnitsPerSecond * kFixedSimulationStep
-                                                     / presentation_.camera.zoom;
-                }
-                worldRules_.updateEconomy( world_, kFixedSimulationStep );
-                worldRules_.updateConstruction( world_, kFixedSimulationStep );
-                for( NeutralAI& ai : neutralAIs_ )
-                {
-                    const std::vector<GameCommand> aiCommands = ai.update( world_, worldRules_, kFixedSimulationStep );
-                    for( const GameCommand& command : aiCommands )
-                        submit( command );
-                }
-                for( auto& [ shipId, ship ] : world_.ships )
-                {
-                    navigation::updateShip( ship, kFixedSimulationStep );
-                    (void)shipId;
-                }
-                simulationAccumulator -= kFixedSimulationStep;
-            }
-
-            std::optional<PlacementPreview> placementPreview;
-            const Vec2                      mouse = platform_.getMouseScreenPosition();
-            const Vec2                      world = presentation_.camera.screenToWorld( mouse );
-            interface_.hoveredButton              = bottomPanel_.hitTest( static_cast<float>( mouse.x ), static_cast<float>( mouse.y ) );
-            interface_.cancellableBuilding        = std::nullopt;
-            interface_.demolitionTarget           = std::nullopt;
-            if( bottomPanel_.containsPoint( static_cast<float>( mouse.x ), static_cast<float>( mouse.y ) ) )
-            {
-                // The pointer is on the interface, not on the world behind it.
-            }
-            else if( interface_.buildingPlacementType )
-            {
-                placementPreview = worldRules_.previewBuilding( world_, world_.localFactionId, world, *interface_.buildingPlacementType );
-                if( placementPreview && placementPreview->planetId != interface_.selectedPlanetId )
-                {
-                    placementPreview->canPlace = false;
-                }
-            }
-            else if( interface_.mode == InterfaceMode::Colonize )
-            {
-                placementPreview = worldRules_.previewColonization( world_, world_.localFactionId, world );
-            }
-            else if( interface_.mode == InterfaceMode::Demolish )
-            {
-                if( presentation_.camera.allowsBuildingPlacement() )
-                {
-                    const BuildingInstance*  building = WorldRules::findBuildingAt( world_, world_.localFactionId, world );
-                    const ConstructionOrder* order    = WorldRules::findOrderAt( world_, world_.localFactionId, world );
-                    if( !building && order )
-                        building = &order->building;
-                    if( building )
-                    {
-                        interface_.demolitionTarget = DemolitionTarget{ building->id, building->type };
-                    }
-                }
-            }
-            else if( interface_.mode == InterfaceMode::None && presentation_.camera.allowsBuildingPlacement() )
-            {
-                const ConstructionOrder* order = WorldRules::findOrderAt( world_, world_.localFactionId, world );
-                if( order )
-                    interface_.cancellableBuilding = order->buildingType;
-            }
-            const GameContext context{ world_, presentation_, bottomPanel_, interface_, placementPreview ? &*placementPreview : nullptr };
-            renderer_.draw( context );
+            platform_.getWindowSize( presentation_.camera.screenWidth, presentation_.camera.screenHeight );
+            const InputState inputState = platform_.pollInput();
+            if( inputState.quitRequested )
+                break;
+            if( screen_ == Screen::Start )
+                updateStartScreen( inputState );
+            else
+                updateMatch( inputState, deltaSeconds );
         }
         return 0;
+    }
+
+    void Game::updateMatch( const InputState& inputState, double deltaSeconds )
+    {
+        presentation_.pendingPan = {};
+        updateSelection();
+        // The queue belongs to the planet overview, not to a selected building,
+        // and only the player's own construction can be shown and cancelled.
+        const Planet* selected  = world_.findPlanet( interface_.selectedPlanetId );
+        const auto    queueIt   = world_.constructionQueues.find( interface_.selectedPlanetId );
+        const bool    showQueue = interface_.selectedBuildingId == 0 && selected && selected->ownerFactionId == world_.localFactionId
+                               && queueIt != world_.constructionQueues.end();
+        bottomPanel_.layout( presentation_.camera.screenWidth, presentation_.camera.screenHeight, showQueue ? &queueIt->second : nullptr,
+                             interface_.mode == InterfaceMode::Research, interface_.constructionMenu );
+
+        std::vector<std::uint32_t> factionIds;
+        factionIds.reserve( world_.factions.size() );
+        for( const auto& [ factionId, faction ] : world_.factions )
+        {
+            (void)faction;
+            factionIds.push_back( factionId );
+        }
+        std::sort( factionIds.begin(), factionIds.end() );
+        const InputResult input = processInput( presentation_.camera, bottomPanel_, interface_, world_.localFactionId, factionIds,
+                                                inputState );
+        for( const ViewCommand& command : input.viewCommands )
+        {
+            std::visit( [ & ]( const auto& value ) { executeCommand( value ); }, command );
+        }
+        for( const GameCommand& command : input.gameCommands )
+            submit( command );
+        if( screen_ != Screen::Match )
+            return;
+
+        simulationAccumulator_ += deltaSeconds;
+        while( simulationAccumulator_ >= kFixedSimulationStep )
+        {
+            updateCameraZoom( kFixedSimulationStep );
+            panCamera( presentation_.pendingPan, kFixedSimulationStep );
+            worldRules_.updateEconomy( world_, kFixedSimulationStep );
+            worldRules_.updateConstruction( world_, kFixedSimulationStep );
+            for( NeutralAI& ai : neutralAIs_ )
+            {
+                const std::vector<GameCommand> aiCommands = ai.update( world_, worldRules_, kFixedSimulationStep );
+                for( const GameCommand& command : aiCommands )
+                    submit( command );
+            }
+            for( auto& [ shipId, ship ] : world_.ships )
+            {
+                navigation::updateShip( ship, kFixedSimulationStep );
+                (void)shipId;
+            }
+            simulationAccumulator_ -= kFixedSimulationStep;
+        }
+
+        std::optional<PlacementPreview> placementPreview;
+        const Vec2                      mouse = inputState.mousePosition;
+        const Vec2                      world = presentation_.camera.screenToWorld( mouse );
+        interface_.hoveredButton              = bottomPanel_.hitTest( static_cast<float>( mouse.x ), static_cast<float>( mouse.y ) );
+        interface_.cancellableBuilding        = std::nullopt;
+        interface_.demolitionTarget           = std::nullopt;
+        if( bottomPanel_.containsPoint( static_cast<float>( mouse.x ), static_cast<float>( mouse.y ) ) )
+        {
+            // The pointer is on the interface, not on the world behind it.
+        }
+        else if( interface_.buildingPlacementType )
+        {
+            placementPreview = worldRules_.previewBuilding( world_, world_.localFactionId, world, *interface_.buildingPlacementType );
+            if( placementPreview && placementPreview->planetId != interface_.selectedPlanetId )
+            {
+                placementPreview->canPlace = false;
+            }
+        }
+        else if( interface_.mode == InterfaceMode::Colonize )
+        {
+            placementPreview = worldRules_.previewColonization( world_, world_.localFactionId, world );
+        }
+        else if( interface_.mode == InterfaceMode::Demolish )
+        {
+            if( presentation_.camera.allowsBuildingPlacement() )
+            {
+                const BuildingInstance*  building = WorldRules::findBuildingAt( world_, world_.localFactionId, world );
+                const ConstructionOrder* order    = WorldRules::findOrderAt( world_, world_.localFactionId, world );
+                if( !building && order )
+                    building = &order->building;
+                if( building )
+                {
+                    interface_.demolitionTarget = DemolitionTarget{ building->id, building->type };
+                }
+            }
+        }
+        else if( interface_.mode == InterfaceMode::None && presentation_.camera.allowsBuildingPlacement() )
+        {
+            const ConstructionOrder* order = WorldRules::findOrderAt( world_, world_.localFactionId, world );
+            if( order )
+                interface_.cancellableBuilding = order->buildingType;
+        }
+        const GameContext context{ world_, presentation_, bottomPanel_, interface_, placementPreview ? &*placementPreview : nullptr };
+        platform_.setCursor( cursorFor( inputState, context.placementPreview ) );
+        renderer_.draw( context );
     }
 
     void Game::shutdown()

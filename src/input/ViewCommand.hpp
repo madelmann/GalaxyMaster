@@ -13,7 +13,7 @@ namespace gm
     // Commands that only affect this player's window: camera, selection and
     // interface. They never change the match; see core/GameCommand.hpp for those.
 
-    struct QuitGame
+    struct OpenStartScreen
     {
     };
     struct ResetCamera
@@ -65,7 +65,7 @@ namespace gm
     };
 
     using ViewCommand =
-    std::variant<QuitGame, ResetCamera, JumpToFactionHomeworld, CancelAction, ToggleColonization, ToggleDemolition, ToggleResearchWindow,
-                 ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, ContextClick>;
+    std::variant<OpenStartScreen, ResetCamera, JumpToFactionHomeworld, CancelAction, ToggleColonization, ToggleDemolition,
+                 ToggleResearchWindow, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, ContextClick>;
 
 } // namespace gm

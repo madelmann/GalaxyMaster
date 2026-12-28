@@ -33,8 +33,10 @@ add_executable(galaxy-master
     src/navigation/Movement.cpp
     src/render/Renderer.cpp
     src/render/RendererInterface.cpp
+    src/render/RendererStartScreen.cpp
     src/input/Input.cpp
     src/ui/BottomPanel.cpp
+    src/ui/StartScreen.cpp
 )
 
 target_include_directories(galaxy-master PRIVATE src)

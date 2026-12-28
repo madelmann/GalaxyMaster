@@ -9,6 +9,7 @@
 
 // project includes
 #include "core/GameContext.hpp"
+#include "ui/StartScreen.hpp"
 
 namespace gm
 {
@@ -18,6 +19,7 @@ namespace gm
      public:
         bool initialize( SDL_Window* window );
         void draw( const GameContext& context );
+        void drawStartScreen( const StartScreen& screen, const StartScreenState& state, int screenWidth, int screenHeight );
         void shutdown();
 
      private:
@@ -37,6 +39,10 @@ namespace gm
             SDL_Texture* colonizeIcon{ nullptr };
             SDL_Texture* planetSelection{ nullptr };
             SDL_Texture* buildingSelection{ nullptr };
+            SDL_Texture* arrowLeft{ nullptr };
+            SDL_Texture* arrowLeftHover{ nullptr };
+            SDL_Texture* arrowRight{ nullptr };
+            SDL_Texture* arrowRightHover{ nullptr };
             SDL_Texture* smallText{ nullptr }; // Render target for drawSmallText.
         };
         InterfaceTextures interface_;
@@ -80,6 +86,9 @@ namespace gm
         void drawBuildMenu( const GameContext& context );
         void drawDetails( const GameContext& context, const std::string& text );
         void drawTextButton( const InterfaceButton& button, const std::string& text, bool hovered, SDL_Color color );
+
+        // Implemented in RendererStartScreen.cpp.
+        void drawScaledText( float centerX, float y, int scale, const std::string& text, SDL_Color color );
     };
 
 } // namespace gm

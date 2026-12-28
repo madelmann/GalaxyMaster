@@ -72,6 +72,7 @@ namespace gm
         bool                                 keyUp{ false };
         bool                                 keyDownHeld{ false };
         Vec2                                 mousePosition{};
+        bool                                 pointerInWindow{ false }; // The focused window contains the pointer.
     };
 
 } // namespace gm

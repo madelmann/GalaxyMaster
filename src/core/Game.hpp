@@ -1,7 +1,6 @@
 #pragma once
 
 // library includes
-#include <unordered_map>
 #include <vector>
 
 // project includes
@@ -17,6 +16,7 @@
 #include "render/PresentationState.hpp"
 #include "render/Renderer.hpp"
 #include "ui/BottomPanel.hpp"
+#include "ui/StartScreen.hpp"
 #include "world/Galaxy.hpp"
 #include "world/Placement.hpp"
 #include "world/PlanetMap.hpp"
@@ -32,6 +32,12 @@ namespace gm
         void shutdown();
 
      private:
+        enum class Screen
+        {
+            Start,
+            Match, // The simulation only runs on this screen.
+        };
+
         Platform               platform_;
         Renderer               renderer_;
         WorldState             world_;
@@ -41,12 +47,25 @@ namespace gm
         std::vector<NeutralAI> neutralAIs_;
         bool                   running_{ false };
         PresentationState      presentation_;
+        Screen                 screen_{ Screen::Start };
+        StartScreen            startScreen_;
+        StartScreenState       startState_;
+        double                 simulationAccumulator_{ 0.0 };
+        // Corners of the area that contains all planets.
+        Vec2 galaxyMinimum_;
+        Vec2 galaxyMaximum_;
+
+        void updateStartScreen( const InputState& inputState );
+        void activate( const StartButton& button );
+        void startMatch();
+        void updateMatch( const InputState& inputState, double deltaSeconds );
+        void panCamera( const Vec2& direction, double deltaSeconds );
 
         // Drops a selected building that is gone and derives the construction menu.
         void updateSelection();
         void toggleMode( InterfaceMode mode );
 
-        void executeCommand( const QuitGame& );
+        void executeCommand( const OpenStartScreen& );
         void executeCommand( const ResetCamera& );
         void executeCommand( const JumpToFactionHomeworld& );
         void executeCommand( const CancelAction& );
@@ -66,6 +85,10 @@ namespace gm
         void updateCameraZoom( double deltaSeconds );
         void selectPlanetAt( const Vec2& worldPosition );
         bool selectShipAt( const Vec2& worldPosition );
+        // What a click at this position would select, or null.
+        const Planet* selectablePlanetAt( const Vec2& worldPosition ) const;
+        const Ship*   selectableShipAt( const Vec2& worldPosition ) const;
+        CursorShape   cursorFor( const InputState& inputState, const PlacementPreview* placementPreview ) const;
     };
 
 } // namespace gm

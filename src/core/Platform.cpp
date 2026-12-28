@@ -1,3 +1,6 @@
+// library includes
+#include <string>
+
 // project includes
 #include "core/Platform.hpp"
 
@@ -64,11 +67,71 @@ namespace gm
             return false;
         // The build menu needs the 800 pixel width of the original interface.
         SDL_SetWindowMinimumSize( window_, 800, 600 );
+        loadCursors();
         return true;
+    }
+
+    void Platform::loadCursors()
+    {
+        // The hot spot is the pixel that clicks.
+        struct CursorAsset
+        {
+            CursorShape shape;
+            const char* name;
+            int         hotX;
+            int         hotY;
+        };
+        constexpr std::array<CursorAsset, kCursorShapeCount> assets{ {
+        { CursorShape::Arrow, "arrow", 1, 1 },
+        { CursorShape::Active, "active", 1, 1 },
+        { CursorShape::Build, "build", 1, 1 },
+        { CursorShape::Colonize, "colonize", 1, 1 },
+        { CursorShape::Demolish, "demolish", 1, 1 },
+        { CursorShape::Blocked, "blocked", 1, 1 },
+        { CursorShape::Move, "move", 16, 16 },
+        { CursorShape::ScrollNorth, "scroll_n", 16, 4 },
+        { CursorShape::ScrollNorthEast, "scroll_ne", 24, 8 },
+        { CursorShape::ScrollEast, "scroll_e", 28, 16 },
+        { CursorShape::ScrollSouthEast, "scroll_se", 24, 24 },
+        { CursorShape::ScrollSouth, "scroll_s", 16, 28 },
+        { CursorShape::ScrollSouthWest, "scroll_sw", 8, 24 },
+        { CursorShape::ScrollWest, "scroll_w", 4, 16 },
+        { CursorShape::ScrollNorthWest, "scroll_nw", 8, 8 },
+        } };
+        for( const CursorAsset& asset : assets )
+        {
+            const std::string path    = std::string( "data/Images/Cursors/" ) + asset.name + ".bmp";
+            SDL_Surface*      surface = SDL_LoadBMP( path.c_str() );
+            if( surface )
+            {
+                SDL_SetSurfaceColorKey( surface, true, SDL_MapSurfaceRGB( surface, 255, 0, 255 ) );
+                cursors_[ static_cast<std::size_t>( asset.shape ) ] = SDL_CreateColorCursor( surface, asset.hotX, asset.hotY );
+                SDL_DestroySurface( surface );
+            }
+            if( !cursors_[ static_cast<std::size_t>( asset.shape ) ] )
+                SDL_Log( "Could not load cursor %s: %s", path.c_str(), SDL_GetError() );
+        }
+        if( SDL_Cursor* arrow = cursors_[ static_cast<std::size_t>( cursorShape_ ) ] )
+            SDL_SetCursor( arrow );
+    }
+
+    void Platform::setCursor( CursorShape shape )
+    {
+        if( shape == cursorShape_ )
+            return;
+        cursorShape_       = shape;
+        SDL_Cursor* cursor = cursors_[ static_cast<std::size_t>( shape ) ];
+        SDL_SetCursor( cursor ? cursor : SDL_GetDefaultCursor() );
     }
 
     void Platform::shutdown()
     {
+        for( SDL_Cursor*& cursor : cursors_ )
+        {
+            if( cursor )
+                SDL_DestroyCursor( cursor );
+            cursor = nullptr;
+        }
         if( window_ )
             SDL_DestroyWindow( window_ );
         window_ = nullptr;
@@ -94,7 +157,6 @@ namespace gm
     InputState Platform::pollInput() const
     {
         InputState state;
-        state.mousePosition = getMouseScreenPosition();
 
         SDL_Event event;
         while( SDL_PollEvent( &event ) )
@@ -117,6 +179,11 @@ namespace gm
                 state.mouseWheel.push_back( { event.wheel.y } );
             }
         }
+
+        // Outside the window SDL keeps reporting the last position inside it.
+        state.mousePosition         = getMouseScreenPosition();
+        const SDL_WindowFlags focus = SDL_WINDOW_MOUSE_FOCUS | SDL_WINDOW_INPUT_FOCUS;
+        state.pointerInWindow       = window_ && ( SDL_GetWindowFlags( window_ ) & focus ) == focus;
 
         const bool* keys  = SDL_GetKeyboardState( nullptr );
         state.keyA        = keys[ SDL_SCANCODE_A ] != 0;
