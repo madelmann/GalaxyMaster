@@ -177,6 +177,31 @@ namespace gm::test
             runner.check( encodeMatch( match ) == encodeMatch( *loaded ), "a loaded match goes on exactly like the saved one" );
         }
 
+        void testCompatibleVersions( TestRunner& runner )
+        {
+            SavedMatch match = startedMatch();
+            play( match, 300.0 );
+            match.mWorld.mBuildings.begin()->second.front().mIsRepaired = true;
+            for( NeutralAI& ai : match.mNeutralAIs )
+                ai.mDifficulty = Difficulty::Hard;
+            for( std::uint32_t version = kOldestSaveVersion; version <= kSaveVersion; ++version )
+            {
+                const std::string               name  = "version " + std::to_string( version );
+                const std::vector<std::uint8_t> bytes = encodeMatch( match, version );
+                std::string                     error;
+                std::optional<SavedMatch>       loaded = decodeMatch( bytes, error );
+                runner.check( loaded.has_value() && decodeSummary( bytes, error ).has_value(), "files of " + name + " can be loaded" );
+                if( !loaded )
+                    continue;
+                runner.check( encodeMatch( *loaded, version ) == bytes, "with everything that is in them, " + name );
+                runner.check( loaded->mNeutralAIs.front().mDifficulty == ( version >= 9 ? Difficulty::Hard : Difficulty::Normal ),
+                              "the difficulty is Normal if it is missing, " + name );
+                runner.check( loaded->mWorld.mBuildings.at( match.mWorld.mBuildings.begin()->first ).front().mIsRepaired
+                              == ( version >= 10 ),
+                              "no building is under repair if that is missing, " + name );
+            }
+        }
+
         void testDamagedFiles( TestRunner& runner )
         {
             const TestMatch                 match;
@@ -321,6 +346,7 @@ namespace gm::test
     {
         testContent( runner );
         testContinuation( runner );
+        testCompatibleVersions( runner );
         testDamagedFiles( runner );
         testFields( runner );
         testFolder( runner );

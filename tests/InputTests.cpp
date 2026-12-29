@@ -1,7 +1,10 @@
 // library includes
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <string>
 #include <variant>
+#include <vector>
 
 // project includes
 #include "TestMatch.hpp"
@@ -9,7 +12,9 @@
 #include "input/Input.hpp"
 #include "ui/BuildMenu.hpp"
 #include "ui/NoticeLog.hpp"
+#include "ui/Text.hpp"
 #include "ui/ViewLimits.hpp"
+#include "world/Buildings.hpp"
 #include "world/Ships.hpp"
 #include "world/Technologies.hpp"
 
@@ -467,6 +472,50 @@ namespace gm::test
             }
         }
 
+        void testDescriptions( TestRunner& runner )
+        {
+            const std::string text = "One: two three, four";
+            runner.check( wrapText( text, text.size(), 2 ) == std::vector{ text }, "a text that fits stays on one line" );
+            runner.check( wrapText( text, 17, 2 ) == std::vector<std::string>{ "One: two three,", "four" },
+                          "a longer one breaks between its parts" );
+            runner.check( wrapText( "One two three four", 13, 2 ) == std::vector<std::string>{ "One two three", "four" },
+                          "or between words" );
+            runner.check( wrapText( "Undivided", 4, 2 ) == std::vector<std::string>{ "Undivided" }, "a single word is never split" );
+
+            // In the smallest window.
+            constexpr float kGlyphWidth = 8.0F;
+            BottomPanel     panel;
+            panel.layout( 800, 600, {} );
+            const std::size_t columns = static_cast<std::size_t>( panel.detailsRect().mWidth / kGlyphWidth );
+            const auto        fits    = [ & ]( const std::string& description ) {
+                const std::vector<std::string> lines = wrapText( description, columns, kDetailLines );
+                return lines.size() <= kDetailLines
+                       && std::ranges::all_of( lines, [ & ]( const std::string& line ) { return line.size() <= columns; } );
+            };
+            for( const InterfaceButton& button : panel.buttons() )
+            {
+                if( button.mAction == InterfaceAction::Repair || button.mAction == InterfaceAction::Demolish )
+                    runner.check( panel.detailsRect().mX + panel.detailsRect().mWidth <= button.mRect.mX,
+                                  "descriptions end before the buttons" );
+            }
+            Faction faction;
+            for( const TechnologyDefinition& technology : technologyDefinitions() )
+                faction.mTechnologies.push_back( technology.mTechnology );
+            for( const BuildingType type : availableBuildings( faction ) )
+            {
+                const std::string description = describeBuilding( *buildingDefinition( type ) );
+                runner.check( fits( description ), "the description fits: " + description );
+            }
+            for( const BuildingType starport : { BuildingType::Starport, BuildingType::LargeStarport } )
+            {
+                for( const ShipType type : availableShips( faction, starport ) )
+                {
+                    const std::string description = describeShip( *shipDefinition( type ) );
+                    runner.check( fits( description ), "the description fits: " + description );
+                }
+            }
+        }
+
         void testBuildMenu( TestRunner& runner )
         {
             using enum BuildingType;
@@ -640,6 +689,7 @@ namespace gm::test
         testTradeWindow( runner );
         testDiplomacyWindow( runner );
         testBuildMenu( runner );
+        testDescriptions( runner );
         testStayingHome( runner );
         testViewArea( runner );
         testViewNotices( runner );

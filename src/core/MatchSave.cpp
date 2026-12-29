@@ -44,8 +44,11 @@ namespace gm
         class SaveStream
         {
          public:
-            SaveStream() = default;
-            explicit SaveStream( std::span<const std::uint8_t> source, std::uint32_t version = kSaveVersion )
+            explicit SaveStream( std::uint32_t version )
+            : mVersion( version )
+            {
+            }
+            explicit SaveStream( std::span<const std::uint8_t> source, std::uint32_t version )
             : mIsReading( true )
             , mSource( source )
             , mVersion( version )
@@ -208,7 +211,7 @@ namespace gm
                 error = "This is not a saved game.";
                 return std::nullopt;
             }
-            SaveStream    header( bytes.subspan( kMark.size() ) );
+            SaveStream    header( bytes.subspan( kMark.size() ), kSaveVersion );
             std::uint32_t version  = 0;
             std::uint64_t expected = 0;
             transfer( header, version );
@@ -383,8 +386,10 @@ namespace gm
 
         void transfer( SaveStream& stream, NeutralAI& ai )
         {
-            transferAll( stream, ai.mFactionId, ai.mHomeworldId, ai.mProfile, ai.mAggression, ai.mDevelopmentSeconds, ai.mDifficulty,
-                         ai.mSecondsSinceUpdate, ai.mSightings );
+            transferAll( stream, ai.mFactionId, ai.mHomeworldId, ai.mProfile, ai.mAggression, ai.mDevelopmentSeconds );
+            if( stream.version() >= 9 )
+                transfer( stream, ai.mDifficulty );
+            transferAll( stream, ai.mSecondsSinceUpdate, ai.mSightings );
         }
 
         void transfer( SaveStream& stream, PeaceOffer& offer )
@@ -511,7 +516,7 @@ namespace gm
         // Only for files that payloadOf has accepted.
         std::uint32_t versionOf( std::span<const std::uint8_t> bytes )
         {
-            SaveStream    header( bytes.subspan( kMark.size() ) );
+            SaveStream    header( bytes.subspan( kMark.size() ), kSaveVersion );
             std::uint32_t version = 0;
             transfer( header, version );
             return version;
@@ -551,14 +556,13 @@ namespace gm
         return summary;
     }
 
-    std::vector<std::uint8_t> encodeMatch( SavedMatch match )
+    std::vector<std::uint8_t> encodeMatch( SavedMatch match, std::uint32_t version )
     {
-        SaveStream payload;
+        SaveStream payload( version );
         transferAll( payload, match.mSummary, match.mWorld, match.mNeutralAIs, match.mCameraCenter, match.mZoomLevel );
 
-        SaveStream    header;
-        std::uint32_t version = kSaveVersion;
-        std::uint64_t sum     = checksum( payload.bytes() );
+        SaveStream    header( version );
+        std::uint64_t sum = checksum( payload.bytes() );
         transferAll( header, version, sum );
         std::vector<std::uint8_t> bytes( kMark.begin(), kMark.end() );
         bytes.insert( bytes.end(), header.bytes().begin(), header.bytes().end() );

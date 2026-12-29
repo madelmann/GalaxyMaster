@@ -206,6 +206,11 @@ namespace gm
         {
             return mButtons;
         }
+        // The free part of the panel's title bar, for hints and descriptions.
+        const UiRect& detailsRect() const
+        {
+            return mDetailsRect;
+        }
         void layout( int screenWidth, int screenHeight, const PanelContent& content );
         // Empty while the minimap is hidden.
         const UiRect& minimapRect() const
@@ -254,6 +259,7 @@ namespace gm
         void layoutTradeWindow( const PanelContent& content );
 
         std::vector<InterfaceButton> mButtons;
+        UiRect                       mDetailsRect{};
         UiRect                       mMinimapRect{};
         std::vector<UiRect>          mNoticeRects;
         UiRect                       mPanelRect{};

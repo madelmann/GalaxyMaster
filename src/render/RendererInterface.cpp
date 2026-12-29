@@ -15,6 +15,7 @@
 #include "core/WorldRules.hpp"
 #include "render/Renderer.hpp"
 #include "ui/DiplomacyWindow.hpp"
+#include "ui/Text.hpp"
 #include "ui/TradeWindow.hpp"
 #include "ui/ViewLimits.hpp"
 #include "world/Buildings.hpp"
@@ -105,88 +106,6 @@ namespace gm
             return std::to_string( static_cast<long>( std::floor( amount ) ) ) + " Cr";
         }
 
-        // At most one decimal, and none for whole numbers.
-        std::string decimal( double value )
-        {
-            const long  tenths = std::lround( std::abs( value ) * 10.0 );
-            std::string text   = value < 0.0 && tenths != 0 ? "-" : "";
-            text += std::to_string( tenths / 10 );
-            if( tenths % 10 != 0 )
-                text += "." + std::to_string( tenths % 10 );
-            return text;
-        }
-
-        // A whole number, and never 0 while anything is left.
-        std::string hitPointText( double hitPoints )
-        {
-            constexpr double kRoundingError = 1e-6;
-            return std::to_string( std::max( std::lround( std::ceil( hitPoints - kRoundingError ) ), 0L ) );
-        }
-
-        std::string percent( double value );
-
-        std::string describeBuilding( const BuildingDefinition& definition )
-        {
-            std::string text = definition.mName + ":";
-            const auto  add  = [ & ]( const std::string& part ) { text += "  " + part; };
-            if( definition.mEnergySupply > 0 )
-            {
-                add( "+" + std::to_string( definition.mEnergySupply ) + " energy" );
-            }
-            const BuildingOutput& output = definition.mOutput;
-            if( output.mIndustry > 0.0 )
-                add( "+" + decimal( output.mIndustry ) + " industry/s" );
-            if( output.mResearch > 0.0 )
-                add( "+" + decimal( output.mResearch ) + " research/s" );
-            if( output.mCredits > 0.0 )
-                add( "+" + decimal( output.mCredits ) + " Cr/s" );
-            if( definition.mWeaponRange > 0.0 )
-            {
-                add( decimal( definition.mShotDamage / definition.mReloadSeconds ) + " damage/s, range "
-                     + decimal( definition.mWeaponRange ) );
-            }
-            if( definition.mRepairRate > 0.0 )
-                add( "repairs " + decimal( definition.mRepairRate ) + " hull/s for " + decimal( WorldRules::kRepairCreditsPerHitPoint )
-                     + " Cr each" );
-            if( definition.mShield > 0.0 )
-                add( "keeps " + percent( definition.mShield ) + " of the damage from the planet's buildings" );
-            if( definition.mEnergyDemand > 0 )
-            {
-                add( "uses " + std::to_string( definition.mEnergyDemand ) + " energy" );
-            }
-            if( definition.mUpkeep > 0.0 )
-            {
-                char upkeep[ 32 ];
-                SDL_snprintf( upkeep, sizeof( upkeep ), "costs %.2f Cr/s", definition.mUpkeep );
-                add( upkeep );
-            }
-            return text;
-        }
-
-        std::string describeShip( const ShipDefinition& definition )
-        {
-            std::string text = definition.mName;
-            switch( definition.mType )
-            {
-                case ShipType::Scout: text += ":  explores space"; break;
-                case ShipType::ColonyShip: text += ":  founds a colony"; break;
-                case ShipType::Fighter:
-                case ShipType::Bomber:
-                case ShipType::Destroyer:
-                case ShipType::Battleship:
-                    text += ":  " + decimal( definition.mShotDamage / definition.mReloadSeconds ) + " damage/s";
-                    if( definition.mStrongAgainst )
-                        text += " (x" + decimal( kCounterFactor ) + " against a " + shipDefinition( *definition.mStrongAgainst )->mName
-                                + ")";
-                    if( definition.mBuildingFactor != 1.0 )
-                        text += " (x" + decimal( definition.mBuildingFactor ) + " against buildings)";
-                    text += ", range " + decimal( definition.mWeaponRange );
-                    break;
-            }
-            return text + ", hull " + hitPointText( definition.mHitPoints ) + ", sensors " + decimal( definition.mSensorRange ) + ", speed "
-                   + decimal( definition.mSpeed ) + ", costs " + decimal( definition.mUpkeep ) + " Cr/s";
-        }
-
         bool isHovered( const InterfaceState& interface, const InterfaceButton& button )
         {
             return interface.mHoveredButton == button;
@@ -201,11 +120,6 @@ namespace gm
                 case Attitude::Friendly: return "Friendly";
             }
             return "";
-        }
-
-        std::string percent( double value )
-        {
-            return std::to_string( std::lround( value * 100.0 ) ) + "%";
         }
 
         std::string researchProgress( const Faction& faction, const TechnologyDefinition& definition )
@@ -648,8 +562,15 @@ namespace gm
 
     void Renderer::drawDetails( const GameContext& context, const std::string& text )
     {
-        const UiRect& panel = context.mBottomPanel.panelRect();
-        drawOutlinedText( panel.mX + 160.0F, panel.mY + 10.0F, text, kTextColor );
+        constexpr float                kLineHeight = 10.0F;
+        const UiRect&                  area        = context.mBottomPanel.detailsRect();
+        const std::vector<std::string> lines       = wrapText( text, static_cast<std::size_t>( area.mWidth / kGlyphSize ), kDetailLines );
+        float                          y = area.mY + ( area.mHeight - kLineHeight * static_cast<float>( lines.size() ) ) / 2.0F + 1.0F;
+        for( const std::string& line : lines )
+        {
+            drawOutlinedText( area.mX, y, line, kTextColor );
+            y += kLineHeight;
+        }
     }
 
     void Renderer::drawDiplomacyButtons( const GameContext& context )

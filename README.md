@@ -134,7 +134,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - F11 or Alt+Enter, or the button at the top right of the start screen: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match
-- **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches. The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves from newer versions of the save format, or from before version 9, cannot be loaded
+- **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches. The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves from newer versions of the save format, or from before version 8, cannot be loaded
 
 ## Project structure
 

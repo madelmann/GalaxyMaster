@@ -16,9 +16,11 @@
 namespace gm
 {
 
-    // Has to grow with every change to the saved data, see MatchSave.cpp. Older files can be
-    // read from kOldestSaveVersion on; what they lack keeps its default. All others are refused.
-    inline constexpr std::uint32_t kOldestSaveVersion = 9;
+    // Has to grow with every change to the saved data, see MatchSave.cpp. All versions from
+    // kOldestSaveVersion on are compatible: what an older file lacks keeps its default.
+    //   9: difficulty of the computer players (before: Normal)
+    //  10: repairs of buildings on their owner's order (before: none)
+    inline constexpr std::uint32_t kOldestSaveVersion = 8;
     inline constexpr std::uint32_t kSaveVersion       = 10;
 
     // What the list of saved games shows.
@@ -43,7 +45,8 @@ namespace gm
     // Returns nothing and sets the error if the bytes are not a complete, valid match.
     std::optional<SavedMatch>  decodeMatch( std::span<const std::uint8_t> bytes, std::string& error );
     std::optional<SaveSummary> decodeSummary( std::span<const std::uint8_t> bytes, std::string& error );
-    std::vector<std::uint8_t>  encodeMatch( SavedMatch match );
-    SaveSummary                summarize( const WorldState& world, std::int64_t savedAt );
+    // Writing an older version leaves out what it does not know. The version has to be compatible.
+    std::vector<std::uint8_t> encodeMatch( SavedMatch match, std::uint32_t version = kSaveVersion );
+    SaveSummary               summarize( const WorldState& world, std::int64_t savedAt );
 
 } // namespace gm
