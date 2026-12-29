@@ -79,7 +79,12 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Match length:** 120 minutes at most, except when evenly matched players keep pushing each other back.
 - **Galaxy size:** chosen at match start. A galaxy that is too small for its players is allowed on purpose.
 - **Central planet:** a planet in or near the middle of the galaxy is the common goal. A strong civilization lives there and is out of reach at first.
-- **Central planet over time:** it must become beatable, so that a match cannot drag on forever.
+- **Awakening of the central civilization:** it has three phases, so that a match cannot drag on forever.
+  1. Passive, for about the first 30 minutes: it does nothing and hardly builds up its world.
+  2. Active: it builds scouts and sends them into space.
+  3. Aggressive, towards the end of the match: it expands by force.
+
+  Models: the Guardian of Orion and the Antarans in Master of Orion, the fallen empires in Stellaris.
 - **No formal alliances:** players cooperate through trade routes and research exchange (see "Trade" and "Research exchange"). In the end one player wins alone.
 - **Several ways to win:** conquest is not the only one; research and diplomacy are the others. There is no trade victory; trade is a strategy, not a goal of its own.
 - **Economy:** it stays with credits, research, industry and energy, as in `GAME_DESIGN.md`. There are no separate raw materials and no food. The main choice is the direction: more research, or more industry and so faster construction of buildings and ships.
@@ -151,8 +156,8 @@ These three ground troops and four types of warships are decided. Costs, strengt
 - Against waiting on the home planet: space is so tight that not everything fits; early buildings are replaced later. The user said yes in general, but not to each point.
 - After a click on a planet without a specific target, ships attack the defence first and the command centre last.
 - All victory types run through the central planet, for example with a research wonder built there.
+- Start of the phases: active from about 30 minutes, aggressive from about 80 minutes, as settings. All players get an urgent message at each change. The aggressive phase sends fleets to the strongest player first; while they are away, its planet is less well protected.
 - Each path weakens the central civilization in its own way: military by the strongest fleet alone; diplomacy by gifts of credits, so that part of its fleet stays neutral; research by a late technology that switches off its shield, only for the player who has it.
-- The central civilization sleeps at first and awakens late in the match. It then attacks the players and forces a decision. Models: the Guardian of Orion and the Antarans in Master of Orion, the fallen empires in Stellaris. This is an alternative to it simply growing weaker.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
 - Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer, paused trade route) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. An attack is reported once per place. Open decisions stay until the player reacts. A list keeps all messages.
@@ -161,12 +166,13 @@ These three ground troops and four types of warships are decided. Costs, strengt
 - Lines of industry routes have a different color from research exchanges and show the direction.
 - Besides a fixed amount, the seller can choose to sell only the industry that would otherwise be lost.
 - 10 to 15 planets per player as the default galaxy size.
-- The central civilization weakens over time, or a technology makes it vulnerable.
 - Colonies are set up by hand and then run themselves by simple rules.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
 ### Open
 - How destroyers fare against the three ground troops beyond being weak against ground targets.
+- What the central civilization needs to be out of reach at first although it hardly builds up (suggested: strong defences and a shield from the start).
+- Whether taking the central planet wins at once, even when the civilization has conquered other planets, and whether all players lose if it conquers everything.
 - Which technology unlocks the large spaceport.
 - How long the takeover of a command centre lasts, and whether several ships speed it up.
 - Which activities the player has on the ground, and how large the bonus of a site is.
