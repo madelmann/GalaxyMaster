@@ -92,6 +92,9 @@ namespace gm
         void moveBase( const WorldState& world );
         // The closest enemy planet it has discovered; 0 for none.
         std::uint32_t nearestRivalPlanet( const WorldState& world, const Faction& faction ) const;
+        // The credits for which it agrees to peace; if negative, what it would pay itself,
+        // without spending its last credits.
+        double peacePrice( const Faction& faction ) const;
 
         // The number of warships it wants to have, or larger ships worth as much, given those it has and whether there
         // is still room to expand.

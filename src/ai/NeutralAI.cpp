@@ -333,10 +333,8 @@ namespace gm
                 const std::optional<PeaceOffer>& offer = relation.mPeaceOffer;
                 if( offer && offer->mFactionId == otherId )
                 {
-                    const bool enough     = offer->mCredits >= ( mAggression - kPeaceAggression ) * kPeacePrice;
-                    const bool affordable = offer->mCredits >= 0.0 || faction.mResources.mCredits > -offer->mCredits;
-                    const bool paid       = other && other->mResources.mCredits >= offer->mCredits;
-                    commands.emplace_back( AnswerPeace{ mFactionId, otherId, enough && affordable && paid } );
+                    const double price = peacePrice( faction );
+                    commands.emplace_back( AnswerPeace{ mFactionId, otherId, offer->mCredits >= price, price } );
                 }
                 else if( !offer && !isHostile && relation.mSeconds >= kWearySeconds )
                 {
@@ -760,6 +758,15 @@ namespace gm
             }
         }
         return nearest;
+    }
+
+    double NeutralAI::peacePrice( const Faction& faction ) const
+    {
+        // Rounded up to what can be offered; the tolerance is for rounding errors.
+        constexpr double kStep   = diplomacy::kPeaceCreditStep;
+        const double     price   = std::ceil( ( mAggression - kPeaceAggression ) * kPeacePrice / kStep - 1e-6 ) * kStep;
+        const double     payable = std::max( std::ceil( faction.mResources.mCredits / kStep ) - 1.0, 0.0 ) * kStep;
+        return std::max( price, -payable );
     }
 
     std::vector<GameCommand> NeutralAI::update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds )

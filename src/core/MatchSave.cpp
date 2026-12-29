@@ -132,6 +132,7 @@ namespace gm
         void transfer( SaveStream& stream, Galaxy& galaxy );
         void transfer( SaveStream& stream, NeutralAI& ai );
         void transfer( SaveStream& stream, PeaceOffer& offer );
+        void transfer( SaveStream& stream, PeaceRefusal& refusal );
         void transfer( SaveStream& stream, Planet& planet );
         void transfer( SaveStream& stream, PlanetMap& map );
         void transfer( SaveStream& stream, PlanetMapTile& tile );
@@ -379,6 +380,11 @@ namespace gm
             transferAll( stream, offer.mFactionId, offer.mCredits );
         }
 
+        void transfer( SaveStream& stream, PeaceRefusal& refusal )
+        {
+            transferAll( stream, refusal.mFactionId, refusal.mPrice, refusal.mCount );
+        }
+
         void transfer( SaveStream& stream, Planet& planet )
         {
             transferAll( stream, planet.mId, planet.mPosition, planet.mType, planet.mRadius, planet.mIsHomeworld, planet.mOwnerFactionId,
@@ -411,7 +417,7 @@ namespace gm
         void transfer( SaveStream& stream, Relation& relation )
         {
             transferAll( stream, relation.mFactionIds, relation.mAttitudes, relation.mWarningSeconds, relation.mSeconds,
-                         relation.mPeaceOffer );
+                         relation.mPeaceOffer, relation.mPeaceRefusal );
         }
 
         void transfer( SaveStream& stream, ResearchRoute& route )

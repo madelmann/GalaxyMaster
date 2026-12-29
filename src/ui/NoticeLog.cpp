@@ -76,10 +76,18 @@ namespace gm
             const std::uint32_t otherId = row.mFactionId;
             const auto          known   = mStandings.find( otherId );
             const Standing      before  = known == mStandings.end() ? Standing::NoContact : known->second;
+            const NoticeSubject subject{ NoticeTopic::Diplomacy, otherId };
+            const std::uint32_t refusals = row.mRefusal ? row.mRefusal->mCount : 0;
+            const bool          declines = refusals > mRefusals[ otherId ];
+            mRefusals[ otherId ]         = refusals;
+            if( declines )
+            {
+                const std::optional<double>& price = row.mRefusal->mPrice;
+                add( NoticeType::Important, subject, "Declines peace" + ( price ? ": " + peacePriceText( *price ) : "" ) );
+            }
             if( before == row.mStanding )
                 continue;
             mStandings[ otherId ] = row.mStanding;
-            const NoticeSubject subject{ NoticeTopic::Diplomacy, otherId };
             switch( row.mStanding )
             {
                 case Standing::NoContact:

@@ -116,7 +116,8 @@ namespace gm::test
             player.mResearchPrice                           = 6.0;
             match.mWorld.findPlanet( home )->mIndustryPrice = 7.0;
             match.setRelation( kPlayer, kOpponent, Attitude::Friendly );
-            match.mWorld.mRelations.front().mPeaceOffer = PeaceOffer{ kOpponent, -250.0 };
+            match.mWorld.mRelations.front().mPeaceOffer   = PeaceOffer{ kOpponent, -250.0 };
+            match.mWorld.mRelations.front().mPeaceRefusal = PeaceRefusal{ kOpponent, 800.0, 3 };
 
             const SavedMatch                saved{ summarize( match.mWorld, 1234567890123 ), match.mWorld, {}, { 3.0, -4.0 }, 2 };
             const std::vector<std::uint8_t> bytes = encodeMatch( saved );
@@ -137,6 +138,7 @@ namespace gm::test
                           && world.localFaction().mResearchOffer == 3.5 && world.mTradeRoutes.front().mAcceptedPrice == 4.0
                           && world.mResearchRoutes.front().mAcceptedPrice == 5.0 && world.localFaction().mResearchPrice == 6.0
                           && world.findPlanet( home )->mIndustryPrice == 7.0 && world.mRelations.front().mPeaceOffer->mCredits == -250.0
+                          && world.mRelations.front().mPeaceRefusal && world.mRelations.front().mPeaceRefusal->mPrice == 800.0
                           && diplomacy::attitude( world, kPlayer, kOpponent ) == Attitude::Friendly
                           && world.mGalaxy.planets().size() == match.mWorld.mGalaxy.planets().size(),
                           "ships, orders, research, trade and relations are saved" );

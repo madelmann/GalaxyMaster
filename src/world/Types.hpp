@@ -262,7 +262,15 @@ namespace gm
     struct PeaceOffer
     {
         std::uint32_t mFactionId{ 0 }; // Who offers it.
-        double        mCredits{ 0.0 }; // A gift to the other side or, if negative, a demand.
+        double        mCredits{ 0.0 }; // A gift to the other side, already paid, or, if negative, a demand.
+    };
+
+    // The last peace offer that was declined.
+    struct PeaceRefusal
+    {
+        std::uint32_t         mFactionId{ 0 }; // Who declined it.
+        std::optional<double> mPrice{};        // What it wants instead or, if negative, would pay; none if not told.
+        std::uint32_t         mCount{ 0 };     // Of all refusals so far, so that each one is noticed.
     };
 
     // How two factions that have met stand to each other; see core/Diplomacy.hpp.
@@ -273,6 +281,7 @@ namespace gm
         double                                 mWarningSeconds{ 0.0 }; // Until a declared war begins.
         double                                 mSeconds{ 0.0 };        // Since the last change or declined offer.
         std::optional<PeaceOffer>              mPeaceOffer{};
+        std::optional<PeaceRefusal>            mPeaceRefusal{};
     };
 
     // One faction buys industry for one of its planets from a planet of another one.

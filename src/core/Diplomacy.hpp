@@ -14,7 +14,8 @@
 namespace gm::diplomacy
 {
 
-    inline constexpr double kWarWarningSeconds = 30.0; // Between a declaration of war and the first shot.
+    inline constexpr double kPeaceCreditStep   = 100.0; // Peace offers come in these steps.
+    inline constexpr double kWarWarningSeconds = 30.0;  // Between a declaration of war and the first shot.
 
     enum class Standing
     {
@@ -29,7 +30,9 @@ namespace gm::diplomacy
     // --- Queries ---
     std::optional<Attitude> attitude( const WorldState& world, std::uint32_t factionId, std::uint32_t towardsId );
     // Whether the faction may order an attack on the other one.
-    bool            canAttack( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
+    bool canAttack( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
+    // Whether there is a war to end and the faction has the credits for this gift.
+    bool            canOfferPeace( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId, double credits );
     const Relation* findRelation( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
     // Only then do ships and defences fire at each other by themselves.
     bool isAtWar( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
@@ -39,10 +42,13 @@ namespace gm::diplomacy
 
     // --- Changes ---
     // Accepts or declines the other side's offer. Accepting moves the credits and makes
-    // both neutral; it needs a side that can pay them.
-    bool answerPeace( WorldState& world, std::uint32_t factionId, std::uint32_t otherId, bool accepts );
+    // both neutral; a demand needs a side that can pay it. Declining returns a gift and can
+    // name the price that would be accepted.
+    bool answerPeace( WorldState& world, std::uint32_t factionId, std::uint32_t otherId, bool accepts,
+                      std::optional<double> price = std::nullopt );
     // Offers to end a war, replacing any earlier offer of either side. Positive credits
-    // are a gift to the other side, negative ones a demand.
+    // are a gift to the other side, negative ones a demand. A gift is taken from the
+    // faction at once and returned if the offer does not lead to peace.
     bool offerPeace( WorldState& world, std::uint32_t factionId, std::uint32_t otherId, double credits );
     // Chooses an attitude. Hostile starts a war at once while relations are unsettled,
     // and after the warning period otherwise. A war only ends with a peace offer.

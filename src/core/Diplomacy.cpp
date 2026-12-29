@@ -74,9 +74,18 @@ namespace gm::diplomacy
             }
         }
 
+        // Removes an offer that did not lead to peace and returns its credits.
+        void withdrawOffer( WorldState& world, Relation& relation )
+        {
+            Faction* faction = relation.mPeaceOffer ? world.findFaction( relation.mPeaceOffer->mFactionId ) : nullptr;
+            if( faction )
+                faction->mResources.mCredits += std::max( relation.mPeaceOffer->mCredits, 0.0 );
+            relation.mPeaceOffer = std::nullopt;
+        }
+
     } // namespace
 
-    bool answerPeace( WorldState& world, std::uint32_t factionId, std::uint32_t otherId, bool accepts )
+    bool answerPeace( WorldState& world, std::uint32_t factionId, std::uint32_t otherId, bool accepts, std::optional<double> price )
     {
         Relation* relation = mutableRelation( world, factionId, otherId );
         Faction*  faction  = world.findFaction( factionId );
@@ -85,19 +94,22 @@ namespace gm::diplomacy
             return false;
         if( !accepts )
         {
-            relation->mPeaceOffer = std::nullopt;
-            relation->mSeconds    = 0.0;
+            withdrawOffer( world, *relation );
+            const std::uint32_t refusals = relation->mPeaceRefusal ? relation->mPeaceRefusal->mCount : 0;
+            relation->mPeaceRefusal      = PeaceRefusal{ factionId, price, refusals + 1 };
+            relation->mSeconds           = 0.0;
             return true;
         }
+        // A gift was already taken from the other side; a demand is paid now.
         const double credits = relation->mPeaceOffer->mCredits;
-        const double paid    = credits >= 0.0 ? other->mResources.mCredits : faction->mResources.mCredits;
-        if( paid < std::abs( credits ) )
+        if( faction->mResources.mCredits < -credits )
             return false;
-        other->mResources.mCredits -= credits;
         faction->mResources.mCredits += credits;
-        relation->mAttitudes  = { Attitude::Neutral, Attitude::Neutral };
-        relation->mPeaceOffer = std::nullopt;
-        relation->mSeconds    = 0.0;
+        other->mResources.mCredits += std::max( -credits, 0.0 );
+        relation->mAttitudes    = { Attitude::Neutral, Attitude::Neutral };
+        relation->mPeaceOffer   = std::nullopt;
+        relation->mPeaceRefusal = std::nullopt;
+        relation->mSeconds      = 0.0;
         return true;
     }
 
@@ -113,6 +125,18 @@ namespace gm::diplomacy
             return false;
         const Standing value = standing( world, factionId, otherId );
         return value == Standing::NoContact || value == Standing::Unsettled || value == Standing::War;
+    }
+
+    bool canOfferPeace( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId, double credits )
+    {
+        const Relation* relation = findRelation( world, factionId, otherId );
+        const Faction*  faction  = world.findFaction( factionId );
+        if( !relation || !faction || !isAtWar( world, factionId, otherId ) || !std::isfinite( credits ) )
+            return false;
+        // The credits of an earlier offer come back when it is replaced.
+        const std::optional<PeaceOffer>& earlier  = relation->mPeaceOffer;
+        const double                     returned = earlier && earlier->mFactionId == factionId ? std::max( earlier->mCredits, 0.0 ) : 0.0;
+        return credits <= std::max( faction->mResources.mCredits + returned, 0.0 );
     }
 
     const Relation* findRelation( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId )
@@ -139,12 +163,12 @@ namespace gm::diplomacy
 
     bool offerPeace( WorldState& world, std::uint32_t factionId, std::uint32_t otherId, double credits )
     {
-        Relation*      relation = mutableRelation( world, factionId, otherId );
-        const Faction* faction  = world.findFaction( factionId );
-        if( !relation || !faction || !isAtWar( world, factionId, otherId ) || !std::isfinite( credits )
-            || credits > faction->mResources.mCredits )
+        if( !canOfferPeace( world, factionId, otherId, credits ) )
             return false;
-        relation->mPeaceOffer = PeaceOffer{ factionId, credits };
+        Relation& relation = *mutableRelation( world, factionId, otherId );
+        withdrawOffer( world, relation );
+        world.findFaction( factionId )->mResources.mCredits -= std::max( credits, 0.0 );
+        relation.mPeaceOffer = PeaceOffer{ factionId, credits };
         return true;
     }
 
@@ -182,19 +206,23 @@ namespace gm::diplomacy
         if( !relation )
             relation = &world.mRelations.emplace_back(
             Relation{ .mFactionIds = { std::min( factionId, otherId ), std::max( factionId, otherId ) } } );
+        withdrawOffer( world, *relation );
         relation->mAttitudes      = { Attitude::Hostile, Attitude::Hostile };
         relation->mWarningSeconds = 0.0;
         relation->mSeconds        = 0.0;
-        relation->mPeaceOffer     = std::nullopt;
+        relation->mPeaceRefusal   = std::nullopt;
     }
 
     void update( WorldState& world, double deltaSeconds )
     {
-        std::erase_if( world.mRelations, [ &world ]( const Relation& relation ) {
-            return std::any_of( relation.mFactionIds.begin(), relation.mFactionIds.end(), [ &world ]( std::uint32_t factionId ) {
+        std::erase_if( world.mRelations, [ &world ]( Relation& relation ) {
+            const bool isOver = std::any_of( relation.mFactionIds.begin(), relation.mFactionIds.end(), [ &world ]( std::uint32_t factionId ) {
                 const Faction* faction = world.findFaction( factionId );
                 return !faction || faction->mIsDefeated;
             } );
+            if( isOver )
+                withdrawOffer( world, relation );
+            return isOver;
         } );
         for( Relation& relation : world.mRelations )
         {

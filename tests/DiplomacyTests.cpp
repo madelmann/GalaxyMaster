@@ -1,5 +1,6 @@
 // library includes
 #include <algorithm>
+#include <cmath>
 
 // project includes
 #include "TestMatch.hpp"
@@ -128,7 +129,17 @@ namespace gm::test
             other         = 200.0;
             runner.check( !meeting.offer( kPlayer, 600.0 ), "a gift must be affordable" );
             runner.check( meeting.offer( kPlayer, 200.0 ), "peace can be offered with a gift" );
-            runner.check( own == 500.0, "which is only paid on acceptance" );
+            runner.check( own == 300.0 && other == 200.0, "which is set aside at once" );
+            runner.check( !meeting.offer( kPlayer, 600.0 ) && own == 300.0, "an offer that cannot be paid changes nothing" );
+            runner.check( meeting.offer( kPlayer, 500.0 ) && own == 0.0, "a new offer may use the credits of the one it replaces" );
+            runner.check( meeting.offer( kPlayer, -100.0 ) && own == 500.0, "a demand sets nothing aside" );
+            meeting.offer( kPlayer, 200.0 );
+            meeting.answer( kOpponent, false );
+            runner.check( own == 500.0 && other == 200.0, "a declined gift is returned" );
+            meeting.offer( kPlayer, 200.0 );
+            meeting.offer( kOpponent, 0.0 );
+            runner.check( own == 500.0, "so is one that is answered by another offer" );
+            meeting.offer( kPlayer, 200.0 );
             runner.check( !meeting.answer( kPlayer, true ), "one's own offer cannot be accepted" );
             runner.check( meeting.answer( kOpponent, true ), "the other side accepts" );
             runner.check( own == 300.0 && other == 400.0, "then the credits change hands" );
@@ -140,6 +151,43 @@ namespace gm::test
             runner.check( meeting.answer( kOpponent, false ) && meeting.standing() == Standing::War, "declining continues the war" );
             meeting.offer( kPlayer, -300.0 );
             runner.check( meeting.answer( kOpponent, true ) && own == 600.0 && other == 100.0, "a demand is paid by the other side" );
+        }
+
+        void testPrice( TestRunner& runner )
+        {
+            // The price that the AI names is the lowest that it accepts.
+            for( const double aggression : { 0.0, 0.2, 0.3, 0.31, 0.5, 0.77, 1.0 } )
+            {
+                Meeting meeting;
+                meeting.choose( kPlayer, Attitude::Hostile );
+                meeting.mMatch.faction( kPlayer ).mResources.mCredits   = 5000.0;
+                meeting.mMatch.faction( kOpponent ).mResources.mCredits = 350.0;
+                meeting.offer( kPlayer, -1000.0 );
+                meeting.think( aggression );
+                const std::optional<PeaceRefusal> refusal = meeting.mMatch.mWorld.mRelations[ 0 ].mPeaceRefusal;
+                runner.check( refusal && refusal->mFactionId == kOpponent && refusal->mPrice, "an AI that declines names its price" );
+                if( !refusal || !refusal->mPrice )
+                    continue;
+                const double price = *refusal->mPrice;
+                runner.check( std::remainder( price, diplomacy::kPeaceCreditStep ) == 0.0 && price > -350.0,
+                              "which can be offered, and which it can pay" );
+                meeting.offer( kPlayer, price - diplomacy::kPeaceCreditStep );
+                meeting.think( aggression );
+                runner.check( meeting.standing() == Standing::War, "it declines anything below" );
+                meeting.offer( kPlayer, price );
+                meeting.think( aggression );
+                runner.check( meeting.standing() == Standing::Neutral && !meeting.mMatch.mWorld.mRelations[ 0 ].mPeaceRefusal,
+                              "and accepts exactly that" );
+                runner.checkNear( meeting.mMatch.faction( kPlayer ).mResources.mCredits, 5000.0 - price, "for that price" );
+            }
+
+            Meeting beaten;
+            beaten.choose( kPlayer, Attitude::Hostile );
+            const double before = beaten.mMatch.faction( kPlayer ).mResources.mCredits;
+            beaten.offer( kPlayer, 100.0 );
+            beaten.mMatch.faction( kOpponent ).mIsDefeated = true;
+            diplomacy::update( beaten.mMatch.mWorld, 0.25 );
+            runner.checkNear( beaten.mMatch.faction( kPlayer ).mResources.mCredits, before, "an offer to a defeated faction is returned" );
         }
 
         void testRivals( TestRunner& runner )
@@ -194,6 +242,20 @@ namespace gm::test
             log.dismiss( noticeId );
             runner.check( log.notices().empty(), "until it is clicked" );
             meeting.mMatch.setRelation( kPlayer, kOpponent, Attitude::Hostile );
+            log.update( world, kPlayer, 1000.0 );
+            meeting.offer( kPlayer, 0.0 );
+            meeting.mMatch.mRules.execute( world, AnswerPeace{ kOpponent, kPlayer, false, 800.0 } );
+            log.update( world, kPlayer, 0.0 );
+            runner.check( log.notices().size() == 1 && log.notices()[ 0 ].mType == NoticeType::Important
+                          && log.notices()[ 0 ].mText.find( peacePriceText( 800.0 ) ) != std::string::npos,
+                          "a declined offer is reported with the price" );
+            log.dismiss( log.notices().empty() ? 0 : log.notices()[ 0 ].mId );
+            log.update( world, kPlayer, 0.0 );
+            runner.check( log.notices().empty(), "once" );
+            meeting.offer( kPlayer, 0.0 );
+            meeting.answer( kOpponent, false );
+            log.update( world, kPlayer, 0.0 );
+            runner.check( log.notices().size() == 1, "and again after the next offer" );
             meeting.offer( kOpponent, 0.0 );
             const std::vector<Notice> offers = openDecisions( world, kPlayer );
             runner.check( offers.size() == 1 && offers[ 0 ].mType == NoticeType::PeaceOffer, "a peace offer asks for an answer" );
@@ -213,6 +275,7 @@ namespace gm::test
         testContact( runner );
         testDeclaration( runner );
         testPeace( runner );
+        testPrice( runner );
         testRivals( runner );
         testWindow( runner );
     }

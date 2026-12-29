@@ -666,13 +666,17 @@ namespace gm
             case InterfaceAction::ChangePeaceCredits: text = button.mDirection < 0 ? "-" : "+"; break;
             case InterfaceAction::OfferPeace:
                 text = "Offer peace";
-                if( relation->mPeaceOffer )
                 {
-                    const auto planned = context.mInterface.mPeaceCredits.find( button.mFactionId );
-                    const bool same    = relation->mPeaceOffer->mCredits
-                                      == ( planned == context.mInterface.mPeaceCredits.end() ? 0.0 : planned->second );
-                    text  = same ? "Peace offered" : "Change offer";
-                    color = same ? kLabelColor : kTextColor;
+                    const auto   planned = context.mInterface.mPeaceCredits.find( button.mFactionId );
+                    const double credits = planned == context.mInterface.mPeaceCredits.end() ? 0.0 : planned->second;
+                    if( relation->mPeaceOffer )
+                    {
+                        const bool same = relation->mPeaceOffer->mCredits == credits;
+                        text            = same ? "Peace offered" : "Change offer";
+                        color           = same ? kLabelColor : kTextColor;
+                    }
+                    if( !diplomacy::canOfferPeace( world, factionId, button.mFactionId, credits ) )
+                        color = kDisabledColor;
                 }
                 break;
             case InterfaceAction::AcceptPeace:
@@ -722,8 +726,11 @@ namespace gm
             {
                 const std::optional<Attitude> theirs = diplomacy::attitude( world, row.mFactionId, factionId );
                 drawText( left, y + 9.0F, factionLabel( *other ), kTextColor );
-                drawText( left, y + 21.0F, std::string( "Attitude to you: " ) + ( theirs ? attitudeName( *theirs ) : "undecided" ),
-                          kLabelColor );
+                if( row.mRefusal && row.mRefusal->mPrice )
+                    drawText( left, y + 21.0F, "For peace it " + peacePriceText( *row.mRefusal->mPrice ), kNoticeColor );
+                else
+                    drawText( left, y + 21.0F, std::string( "Attitude to you: " ) + ( theirs ? attitudeName( *theirs ) : "undecided" ),
+                              kLabelColor );
                 drawText( window.mX + kDiplomacyStandingX, y + 14.0F, standingText( world, row.mFactionId ),
                           standingColor( world, row.mFactionId ) );
             }

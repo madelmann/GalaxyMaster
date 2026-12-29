@@ -84,6 +84,7 @@ namespace gm
         std::map<NoticeSubject, Condition>           mConditions;
         std::uint32_t                                mNextId{ 1 };
         std::vector<Notice>                          mNotices;
+        std::map<std::uint32_t, std::uint32_t>       mRefusals;  // Of peace by each faction, as of the last update.
         std::map<std::uint32_t, diplomacy::Standing> mStandings; // As of the last update.
     };
 

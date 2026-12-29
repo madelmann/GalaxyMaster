@@ -2,6 +2,7 @@
 
 // library includes
 #include <cstdint>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -151,6 +152,8 @@ namespace gm
         std::uint32_t mControllerId{ 0 };
         std::uint32_t mFactionId{ 0 };
         bool          mAccepts{ false };
+        // What a side that declines would accept; positive if it wants credits.
+        std::optional<double> mPrice{};
     };
 
     using GameCommand = std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet,

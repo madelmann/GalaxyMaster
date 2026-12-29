@@ -576,7 +576,7 @@ namespace gm
 
     bool WorldRules::apply( WorldState& world, const AnswerPeace& command )
     {
-        return diplomacy::answerPeace( world, command.mControllerId, command.mFactionId, command.mAccepts );
+        return diplomacy::answerPeace( world, command.mControllerId, command.mFactionId, command.mAccepts, command.mPrice );
     }
 
     bool WorldRules::apply( WorldState& world, const AttackBuilding& command )
