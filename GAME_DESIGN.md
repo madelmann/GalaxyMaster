@@ -140,11 +140,13 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Prototype behaviour:** A Repair Station repairs its owner's ships near the planet and the buildings on it, 4 hit points per second in total for 2 credits each. It needs no order, slows down without enough energy and stops when the credits run out. It comes with the Warships technology.
 
+**Decided:** The command centre repairs ships as well, but very slowly and independent of the planet's industry. **Prototype behaviour:** 0.5 hit points per second, shared by all damaged ships near the planet, at the same price. It does not repair buildings.
+
 **Decided:** Planets are conquered by warships and a colony ship, without ground troops. The warships destroy the command centre and all defences; the planet then belongs to nobody. Whoever lands a colony ship first founds a new command centre and takes over the remaining buildings.
 
 **Prototype behaviour:** Warships fire at Rocket Towers in range by themselves, but at a command centre only when ordered to attack that planet, and only after its last tower has fallen. A planet without a command centre cannot build; its towers hold it until they are destroyed as well, and its owner can send a colony ship to restore it. One Rocket Tower beats one fighter, two fighters beat one tower.
 
-**Decided:** Zoomed in, the player chooses what ships attack: every building and every ship can be attacked on its own. **Current behaviour:** Ships sent to one building destroy only that one and then wait. In the galaxy view an order still concerns the whole planet, defences first. Buildings that are destroyed are lost, together with the ships that a Starport was building.
+**Decided:** Zoomed in, the player chooses what ships attack: every building and every ship can be attacked on its own. **Current behaviour:** Ships that have destroyed their target go on by themselves to the next enemy ship or defensive building in weapon range. Harmless buildings and command centres are only attacked on order. In the galaxy view an order still concerns the whole planet, defences first. Buildings that are destroyed are lost, together with the ships that a Starport was building.
 
 **Decided:** The command centre defends itself with a weak gun, without any technology. **Prototype behaviour:** A lone command centre falls to a single fighter, which loses most of its hull.
 
@@ -167,6 +169,8 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 - **Decided:** Opponents have different profiles. A **settler** expands peacefully until it is attacked, a **defender** grows slowly but builds heavy defences, and a **conqueror** lets its fleet grow with its income. Profiles change decisions, never the rules or the output.
 - **Decided:** Neutral planets have a profile of their own: they do not expand, are not aggressive and only modestly defended. All factions can trade with them.
 - **Prototype behaviour:** Every neutral planet is a faction of its own with the species of its biome. It is friendly to everyone who does not attack it, does not count for victory, and can be conquered like any other planet. Computer opponents leave neutral planets alone.
+- **Decided:** Neutral planets keep developing during the whole match. How fast is rolled at match start, from slow to ridiculously slow.
+- **Current behaviour:** They follow a short first plan like everyone else. From minute 15 on, each adds one building per interval, which the seed rolls between 4 and 20 minutes: laboratories, trading posts, Drilling Towers and now and then a Rocket Tower. Destroyed buildings are replaced at once.
 - **Prototype behaviour:** A settler treats a faction as an enemy for the rest of the match once that faction has fired on one of its buildings or, on orders, at one of its ships. It then arms and raids like a conqueror, but only against its attackers. Guns that fire by themselves at a passing ship start no war.
 - Multiplayer is implemented after the core game loop works. Until then, all game actions go through commands that carry the acting player, for humans and AI alike.
 

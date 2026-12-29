@@ -18,13 +18,14 @@ namespace gm
     {
      public:
         void configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue, AIProfile profileValue = AIProfile::Conqueror,
-                        double aggressionValue = 1.0 );
+                        double aggressionValue = 1.0, double developmentSecondsValue = 0.0 );
         std::vector<GameCommand> update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds );
 
         std::uint32_t mFactionId{ 0 };
         std::uint32_t mHomeworldId{ 0 };
         AIProfile     mProfile{ AIProfile::Conqueror };
-        double        mAggression{ 1.0 }; // From 0 to 1.
+        double        mAggression{ 1.0 };         // From 0 to 1.
+        double        mDevelopmentSeconds{ 0.0 }; // Between the later buildings of a neutral planet; 0 for none.
         double        mSecondsSinceUpdate{ 0.0 };
 
      private:
@@ -46,6 +47,7 @@ namespace gm
         static constexpr double      kSpareCredits          = 500.0; // Left for ships after paying for a large building.
         static constexpr double      kBusyOfferShare        = 0.25;  // Of its industry while a planet builds something.
         static constexpr double      kNeutralOfferShare     = 0.5;
+        static constexpr double      kFoundingSeconds       = 900.0; // For the first plan of a neutral planet.
         static constexpr double      kUpdateIntervalSeconds = 2.0;
 
         // Whether these credits cover the price and then the upkeep for a while.
@@ -75,6 +77,8 @@ namespace gm
         // Damaged ships go there for repairs, badly damaged ones even from a fight.
         void commandWarship( const WorldState& world, const Ship& warship, std::uint32_t raidedPlanetId,
                              std::vector<GameCommand>& commands ) const;
+        // How many buildings beyond its first plan a neutral planet should have by now.
+        std::size_t developedBuildings( const WorldState& world ) const;
         // The best purchase for one of its planets, or none. The budget is in credits per
         // second.
         std::optional<SetTradeRoute> findPurchase( const WorldState& world, const Planet& receiver, double budget ) const;

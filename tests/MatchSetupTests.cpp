@@ -78,6 +78,36 @@ namespace gm::test
             runner.check( !overlap, "planets do not overlap" + context );
         }
 
+        void testNeutralPace( TestRunner& runner )
+        {
+            std::set<double> values;
+            bool             inRange = true;
+            bool             isSame  = true;
+            bool             isOnly  = true;
+            for( std::uint32_t seed = 1; seed <= 50; ++seed )
+            {
+                MatchOptions options;
+                options.mGalaxySeed    = seed;
+                const MatchSetup setup = createMatchSetup( options );
+                const MatchSetup again = createMatchSetup( options );
+                for( std::size_t i = 0; i < setup.mFactions.size(); ++i )
+                {
+                    const MatchFactionSetup& faction = setup.mFactions[ i ];
+                    const double             pace    = faction.mDevelopmentSeconds;
+                    isSame                           = isSame && pace == again.mFactions[ i ].mDevelopmentSeconds;
+                    isOnly                           = isOnly && ( faction.mIsNeutral || pace == 0.0 );
+                    if( !faction.mIsNeutral )
+                        continue;
+                    inRange = inRange && pace >= kFastestDevelopmentSeconds && pace <= kSlowestDevelopmentSeconds;
+                    values.insert( pace );
+                }
+            }
+            const double middle = ( kFastestDevelopmentSeconds + kSlowestDevelopmentSeconds ) * 0.5;
+            runner.check( inRange && isOnly, "only neutral planets have a pace, within its range" );
+            runner.check( isSame, "the seed decides it" );
+            runner.check( values.size() > 50 && *values.begin() < middle && *values.rbegin() > middle, "and it differs widely" );
+        }
+
         void testReproducibility( TestRunner& runner )
         {
             MatchOptions options;
@@ -154,6 +184,7 @@ namespace gm::test
     void testMatchSetup( TestRunner& runner )
     {
         testProfiles( runner );
+        testNeutralPace( runner );
         testReproducibility( runner );
         // Spread over all sizes, biomes, opponents and credits.
         for( std::uint32_t seed = 1; seed <= 48; ++seed )

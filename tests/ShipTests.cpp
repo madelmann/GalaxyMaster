@@ -301,8 +301,8 @@ namespace gm::test
             const auto           shots   = []( const ShipDefinition& target, const ShipDefinition& shooter ) {
                 return std::ceil( target.mHitPoints / shooter.mShotDamage );
             };
-            // Out of reach of the homeworld's own weapons.
-            const Vec2 space{ 0.0, 2.0 * kHomeworldRadius };
+            // Out of reach of the homeworld's own weapons and repairs.
+            const Vec2 space{ 0.0, kHomeworldRadius + WorldRules::kRepairRange + 10.0 };
             runner.check( scout.mWeaponRange == 0.0 && shipDefinition( ShipType::ColonyShip )->mWeaponRange == 0.0,
                           "scouts and colony ships are unarmed" );
             runner.check( warship.mWeaponRange < warship.mSensorRange, "a warship sees what it can hit" );

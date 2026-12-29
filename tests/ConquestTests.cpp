@@ -106,6 +106,12 @@ namespace gm::test
             match.mRules.updateCombat( match.mWorld, 0.25 );
             runner.checkNear( match.mWorld.mBuildings.at( siege.mPlanetId ).front().mDamage, 0.0,
                               "on their way to a building they spare the command centre" );
+            const BuildingInstance guard                           = match.addBuilding( siege.mPlanetId, BuildingType::RocketTower );
+            match.mWorld.findShip( ships.front() )->mPosition      = match.positionOf( siege.mPlanetId, guard );
+            match.mWorld.findShip( ships.front() )->mReloadSeconds = 0.0;
+            match.mRules.updateCombat( match.mWorld, 0.25 );
+            runner.check( match.mWorld.findBuilding( siege.mPlanetId, guard.mId )->mDamage > 0.0, "but fire back at defences" );
+            match.mRules.execute( match.mWorld, DemolishBuilding{ kOpponent, match.positionOf( siege.mPlanetId, guard ) } );
 
             // An order for the whole planet replaces one for a building.
             const BuildingInstance second = match.addBuilding( siege.mPlanetId, BuildingType::Laboratory );
@@ -116,6 +122,47 @@ namespace gm::test
                  { BuildingType::DrillingTower, BuildingType::IronMine, BuildingType::Repair, BuildingType::Windtrap,
                    BuildingType::TradingPost, BuildingType::CommandCenter, BuildingType::RocketTower } )
                 runner.check( buildingDefinition( type )->mHitPoints > 0.0, "every building can be destroyed" );
+        }
+
+        void testNextTarget( TestRunner& runner )
+        {
+            Siege                            siege;
+            TestMatch&                       match      = siege.mMatch;
+            const BuildingInstance           tower      = match.addBuilding( siege.mPlanetId, BuildingType::RocketTower );
+            const BuildingInstance           laboratory = match.addBuilding( siege.mPlanetId, BuildingType::Laboratory );
+            const std::vector<std::uint32_t> ships      = siege.addWarships( 8 );
+            const std::uint32_t              centreId   = match.mWorld.mBuildings.at( siege.mPlanetId ).front().mId;
+            const auto                       fightUntil = [ & ]( const auto& isDone ) {
+                for( double time = 0.0; time < 120.0 && !isDone(); time += 0.25 )
+                {
+                    match.mRules.updateShips( match.mWorld, 0.25 );
+                    match.mRules.updateCombat( match.mWorld, 0.25 );
+                    // Only their fire matters here, not whether they survive.
+                    for( const std::uint32_t shipId : ships )
+                        match.mWorld.findShip( shipId )->mHitPoints = shipDefinition( ShipType::Fighter )->mHitPoints;
+                }
+                return isDone();
+            };
+            const auto isGone = [ & ]( std::uint32_t buildingId ) {
+                return [ &, buildingId ]() { return !match.mWorld.findBuilding( siege.mPlanetId, buildingId ); };
+            };
+
+            match.mRules.execute( match.mWorld, AttackBuilding{ kPlayer, ships, siege.mPlanetId, centreId } );
+            runner.check( fightUntil( isGone( centreId ) ) && !isGone( tower.mId )(),
+                          "ships destroy the chosen command centre before the tower next to it" );
+            runner.check( fightUntil( isGone( tower.mId ) ), "then they attack the next defence in range without an order" );
+
+            const Vec2          position = match.mWorld.findShip( ships.front() )->mPosition;
+            const std::uint32_t first    = match.addShip( kOpponent, ShipType::Scout, position );
+            runner.check( fightUntil( [ & ]() { return !match.mWorld.findShip( first ); } ), "and the next rival ship in range" );
+
+            const std::uint32_t chosen = match.addShip( kOpponent, ShipType::Scout, position );
+            const std::uint32_t next   = match.addShip( kOpponent, ShipType::Scout, position );
+            match.mRules.execute( match.mWorld, AttackShip{ kPlayer, ships, chosen } );
+            runner.check( fightUntil( [ & ]() { return !match.mWorld.findShip( chosen ) && !match.mWorld.findShip( next ); } ),
+                          "after a chosen ship they go on to the next one too" );
+            runner.checkNear( match.mWorld.findBuilding( siege.mPlanetId, laboratory.mId )->mDamage, 0.0,
+                              "harmless buildings are only attacked on order" );
         }
 
         void testCommandCentreDefence( TestRunner& runner )
@@ -388,6 +435,7 @@ namespace gm::test
         testCommandCentreDefence( runner );
         testConqueredPlanet( runner );
         testHeavyWeapons( runner );
+        testNextTarget( runner );
         testShield( runner );
         testDefence( runner );
         testNeutralPlanet( runner );

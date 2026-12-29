@@ -368,7 +368,8 @@ namespace gm
 
         void transfer( SaveStream& stream, NeutralAI& ai )
         {
-            transferAll( stream, ai.mFactionId, ai.mHomeworldId, ai.mProfile, ai.mAggression, ai.mSecondsSinceUpdate );
+            transferAll( stream, ai.mFactionId, ai.mHomeworldId, ai.mProfile, ai.mAggression, ai.mDevelopmentSeconds,
+                         ai.mSecondsSinceUpdate );
         }
 
         void transfer( SaveStream& stream, PeaceOffer& offer )

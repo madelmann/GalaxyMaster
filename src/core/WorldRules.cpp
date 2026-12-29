@@ -436,6 +436,17 @@ namespace gm
             return research;
         }
 
+        // Whether any completed building on the planet can repair ships.
+        bool repairsShips( const WorldState& world, const Planet& planet )
+        {
+            const auto it = world.mBuildings.find( planet.mId );
+            return it != world.mBuildings.end()
+                   && std::any_of( it->second.begin(), it->second.end(), []( const BuildingInstance& building ) {
+                          const BuildingDefinition* definition = buildingDefinition( building.mType );
+                          return definition && ( definition->mRepairRate > 0.0 || definition->mShipRepairRate > 0.0 );
+                      } );
+        }
+
         // Ends the routes that are no longer possible and moves the credits of the others.
         // Returns the industry that each planet gains or gives away in this step.
         std::map<std::uint32_t, double> settleTrade( WorldState& world, double deltaSeconds )
@@ -1027,8 +1038,7 @@ namespace gm
             return false;
         const std::vector<Planet>& planets = world.mGalaxy.planets();
         return std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
-            return planet.mOwnerFactionId == ship.mFactionId && isInRepairRange( planet, ship.mPosition )
-                   && world.hasBuilding( planet.mId, BuildingType::Repair );
+            return planet.mOwnerFactionId == ship.mFactionId && isInRepairRange( planet, ship.mPosition ) && repairsShips( world, planet );
         } );
     }
 
@@ -1501,13 +1511,17 @@ namespace gm
             const auto buildingsIt = world.mBuildings.find( planet.mId );
             if( !owner || owner->mResources.mCredits <= 0.0 || buildingsIt == world.mBuildings.end() )
                 continue;
-            double rate = 0.0;
+            double rate     = 0.0;
+            double shipRate = 0.0;
             for( const BuildingInstance& building : buildingsIt->second )
             {
                 if( const BuildingDefinition* definition = buildingDefinition( building.mType ) )
+                {
                     rate += definition->mRepairRate;
+                    shipRate += definition->mShipRepairRate;
+                }
             }
-            if( rate <= 0.0 )
+            if( rate <= 0.0 && shipRate <= 0.0 )
                 continue;
 
             std::vector<Ship*>             ships;
@@ -1528,21 +1542,29 @@ namespace gm
             if( ships.empty() && buildings.empty() )
                 continue;
 
-            const double available = std::min( rate * economy::colonyOutput( world, planet ).mEfficiency * deltaSeconds,
-                                               owner->mResources.mCredits / kRepairCreditsPerHitPoint );
-            const double share     = available / static_cast<double>( ships.size() + buildings.size() );
-            double       repaired  = 0.0;
+            const double shipCount     = static_cast<double>( ships.size() );
+            const double buildingCount = static_cast<double>( buildings.size() );
+            double buildingShare = rate * economy::colonyOutput( world, planet ).mEfficiency * deltaSeconds / ( shipCount + buildingCount );
+            double shipShare     = buildingShare + ( ships.empty() ? 0.0 : shipRate * deltaSeconds / shipCount );
+            const double wanted  = shipShare * shipCount + buildingShare * buildingCount;
+            const double affordable = owner->mResources.mCredits / kRepairCreditsPerHitPoint;
+            if( wanted > affordable )
+            {
+                buildingShare *= affordable / wanted;
+                shipShare *= affordable / wanted;
+            }
+            double repaired = 0.0;
             // The map has no fixed order, but the sum should not depend on that.
             std::sort( ships.begin(), ships.end(), []( const Ship* a, const Ship* b ) { return a->mId < b->mId; } );
             for( Ship* ship : ships )
             {
-                const double amount = std::min( share, shipDefinition( ship->mType )->mHitPoints - ship->mHitPoints );
+                const double amount = std::min( shipShare, shipDefinition( ship->mType )->mHitPoints - ship->mHitPoints );
                 ship->mHitPoints += amount;
                 repaired += amount;
             }
             for( BuildingInstance* building : buildings )
             {
-                const double amount = std::min( share, building->mDamage );
+                const double amount = std::min( buildingShare, building->mDamage );
                 building->mDamage -= amount;
                 repaired += amount;
             }

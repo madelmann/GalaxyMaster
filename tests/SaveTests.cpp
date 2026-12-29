@@ -73,7 +73,8 @@ namespace gm::test
             for( const MatchFactionSetup& faction : setup.mFactions )
             {
                 NeutralAI& ai = match.mNeutralAIs.emplace_back();
-                ai.configure( faction.mId, match.mWorld.findFaction( faction.mId )->mHomeworldId, faction.mProfile, faction.mAggression );
+                ai.configure( faction.mId, match.mWorld.findFaction( faction.mId )->mHomeworldId, faction.mProfile, faction.mAggression,
+                              faction.mDevelopmentSeconds );
             }
             return match;
         }

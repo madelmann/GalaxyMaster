@@ -207,6 +207,46 @@ namespace gm::test
             runner.check( built( 500.0, true ).first == Counts{}, "without the credits the AI leaves large buildings out" );
         }
 
+        void testNeutralDevelopment( TestRunner& runner )
+        {
+            constexpr double kInterval = 300.0;
+            constexpr double kMinutes  = 60.0;
+            const auto       built     = [ & ]( double developmentSeconds, double minutes, bool isRaided = false ) {
+                TestMatch           match;
+                const std::uint32_t factionId = match.neutralFaction();
+                const std::uint32_t home      = match.homeworld( factionId ).mId;
+                NeutralAI           ai;
+                ai.configure( factionId, home, AIProfile::Neutral, 0.0, developmentSeconds );
+                const auto run = [ & ]( double seconds ) {
+                    for( double time = 0.0; time < seconds; time += 1.0 )
+                    {
+                        for( const GameCommand& command : ai.update( match.mWorld, match.mRules, 1.0 ) )
+                            match.mRules.execute( match.mWorld, command );
+                        match.advance( 1.0, 0.5 );
+                    }
+                };
+                run( minutes * kMinutes );
+                std::vector<BuildingInstance>& buildings = match.mWorld.mBuildings.at( home );
+                if( isRaided )
+                {
+                    std::erase_if( buildings,
+                                             []( const BuildingInstance& building ) { return building.mType == BuildingType::TradingPost; } );
+                    run( 5.0 * kMinutes );
+                }
+                runner.check( economy::empireOutput( match.mWorld, factionId ).mCredits >= 0.0, "a neutral planet can pay what it builds" );
+                // Windtraps only follow the others.
+                return std::count_if( buildings.begin(), buildings.end(),
+                                                []( const BuildingInstance& building ) { return building.mType != BuildingType::Windtrap; } );
+            };
+            const auto finished = built( 0.0, 60.0 );
+            const auto slow     = built( kInterval, 60.0 );
+            runner.check( slow >= finished + 8 && slow <= finished + 9, "a neutral planet adds one building per interval" );
+            runner.check( built( kInterval, 30.0 ) < slow, "over the whole match" );
+            const auto slower = built( kInterval * 4.0, 60.0 );
+            runner.check( slower > finished && slower < slow, "a slower one adds fewer" );
+            runner.check( built( kInterval * 4.0, 60.0, true ) >= slower, "destroyed buildings are replaced at once" );
+        }
+
         void testNeutral( TestRunner& runner )
         {
             TestMatch           match;
@@ -302,6 +342,7 @@ namespace gm::test
         testDefender( runner );
         testLargeBuildings( runner );
         testNeutral( runner );
+        testNeutralDevelopment( runner );
         testSettler( runner );
 
         TestMatch match;

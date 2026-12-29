@@ -101,7 +101,7 @@ namespace gm
         static bool isInRepairRange( const Planet& planet, const Vec2& position );
         // Whether one of the faction's ships or planets currently sees this position.
         static bool isInSight( const WorldState& world, std::uint32_t factionId, const Vec2& position );
-        // Whether a Repair Station is working on this ship now.
+        // Whether a Repair Station or a command centre is working on this ship now.
         static bool isUnderRepair( const WorldState& world, const Ship& ship );
         // Sends the faction's own ships among these to the destination. Each gets a free
         // place of its own there, the nearest one if the destination is taken.
@@ -113,7 +113,8 @@ namespace gm
         void updateCombat( WorldState& world, double deltaSeconds );
         // Repair Stations restore the owner's ships near their planet and the buildings
         // on it. They share their rate evenly among all that are damaged, suffer from
-        // energy shortages and stop when the owner has no credits left.
+        // energy shortages and stop when the owner has no credits left. Command centres
+        // repair ships only, slowly and at a fixed rate.
         void updateRepairs( WorldState& world, double deltaSeconds );
         // Moves all ships, uncovers what they see on the way and founds the colonies
         // of colony ships that have arrived.

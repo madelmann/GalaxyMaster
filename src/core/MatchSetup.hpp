@@ -31,6 +31,11 @@ namespace gm
     inline constexpr int           kMaxOpponents  = 3; // One species per biome.
     inline constexpr std::uint32_t kMaxGalaxySeed = 999999U;
 
+    // How long neutral planets wait between their later buildings: from slow to
+    // ridiculously slow.
+    inline constexpr double kFastestDevelopmentSeconds = 240.0;
+    inline constexpr double kSlowestDevelopmentSeconds = 1200.0;
+
     // What the player chooses on the start screen.
     struct MatchOptions
     {
@@ -53,6 +58,7 @@ namespace gm
         bool          mControlledByAI{ false };
         AIProfile     mProfile{ AIProfile::Conqueror }; // If controlled by an AI.
         double        mAggression{ 0.0 };               // From 0 to 1; decides how the AI treats others.
+        double        mDevelopmentSeconds{ 0.0 };       // Between the later buildings of a neutral planet.
         bool          mIsNeutral{ false };              // Keeps its planet as it is and takes its species from it.
     };
 

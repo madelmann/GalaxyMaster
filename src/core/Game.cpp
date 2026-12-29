@@ -788,7 +788,8 @@ namespace gm
             if( !faction || !factionSetup.mControlledByAI )
                 continue;
             NeutralAI ai;
-            ai.configure( faction->mId, faction->mHomeworldId, factionSetup.mProfile, factionSetup.mAggression );
+            ai.configure( faction->mId, faction->mHomeworldId, factionSetup.mProfile, factionSetup.mAggression,
+                          factionSetup.mDevelopmentSeconds );
             mNeutralAIs.push_back( ai );
         }
 

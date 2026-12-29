@@ -1,5 +1,6 @@
 // library includes
 #include <algorithm>
+#include <cmath>
 
 // project includes
 #include "core/MatchSetup.hpp"
@@ -36,14 +37,20 @@ namespace gm
             return static_cast<AIProfile>( ( first + step * index ) % kOpponentProfileCount );
         }
 
-        // A value from the range of the profile. It is mixed from the seed by hand, because
-        // the standard distributions differ between compilers.
-        double rolledAggression( std::uint32_t seed, int index, AIProfile profile )
+        // From 0 to 1. It is mixed from the seed by hand, because the standard distributions
+        // differ between compilers.
+        double rolledShare( std::uint32_t seed, int index )
         {
             std::uint32_t mixed = seed * 2654435761U + static_cast<std::uint32_t>( index ) * 40503U;
             mixed               = ( mixed ^ ( mixed >> 16U ) ) * 73244475U;
             mixed ^= mixed >> 16U;
-            const double share = static_cast<double>( mixed % 1001U ) / 1000.0;
+            return static_cast<double>( mixed % 1001U ) / 1000.0;
+        }
+
+        // A value from the range of the profile.
+        double rolledAggression( std::uint32_t seed, int index, AIProfile profile )
+        {
+            const double share = rolledShare( seed, index );
             switch( profile )
             {
                 case AIProfile::Settler: return 0.3 * share;
@@ -88,11 +95,13 @@ namespace gm
         for( int index = 0; index < neutralPlanetCount( options.mGalaxySize ); ++index )
         {
             MatchFactionSetup faction;
-            faction.mId                = static_cast<std::uint32_t>( factionCount + index + 1 );
-            faction.mStartingResources = { creditAmount( options.mStartingCredits ) };
-            faction.mControlledByAI    = true;
-            faction.mProfile           = AIProfile::Neutral;
-            faction.mIsNeutral         = true;
+            faction.mId                 = static_cast<std::uint32_t>( factionCount + index + 1 );
+            faction.mStartingResources  = { creditAmount( options.mStartingCredits ) };
+            faction.mControlledByAI     = true;
+            faction.mProfile            = AIProfile::Neutral;
+            faction.mIsNeutral          = true;
+            faction.mDevelopmentSeconds = std::lerp( kFastestDevelopmentSeconds, kSlowestDevelopmentSeconds,
+                                                     rolledShare( options.mGalaxySeed, factionCount + index ) );
             setup.mFactions.push_back( faction );
         }
         return setup;

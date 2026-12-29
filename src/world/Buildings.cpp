@@ -20,8 +20,8 @@ namespace gm
             // energy supplied, energy used, upkeep in credits per second, geometry,
             // size of the picture in the technical and the alien style, technology needed
             // (none if left out), hit points, and the weapon's range, damage per shot and seconds between shots, hit points
-            // repaired per second, the price in credits, and the share of the damage
-            // that a shield keeps off.
+            // repaired per second, the price in credits, the share of the damage
+            // that a shield keeps off, and the hit points per second for ships only.
             static const std::array<BuildingDefinition, 16> definitions{ {
             { BuildingType::CommandCenter,
               "Command Centre",
@@ -37,7 +37,11 @@ namespace gm
               600.0,
               8.0,
               3.0,
-              2.0 },
+              2.0,
+              0.0,
+              0.0,
+              0.0,
+              0.5 },
             { BuildingType::DrillingTower,
               "Drilling Tower",
               100,

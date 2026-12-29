@@ -72,6 +72,12 @@ namespace gm
             BuildingType::RocketTower, BuildingType::TradingPost,
         };
 
+        // What it adds later, over and over: mostly things to trade.
+        const BuildingPlan kNeutralDevelopment{
+            BuildingType::Laboratory,  BuildingType::TradingPost, BuildingType::DrillingTower,
+            BuildingType::TradingPost, BuildingType::Laboratory,  BuildingType::RocketTower,
+        };
+
         // How many warships this ship is worth, judged by its upkeep; 0 if unarmed.
         std::size_t fleetStrength( ShipType type )
         {
@@ -262,7 +268,10 @@ namespace gm
             // Energy comes first, because a shortage slows everything down.
             if( spareEnergy < 0 && order( BuildingType::Windtrap ) )
                 continue;
-            for( const BuildingType planned : buildingPlan( mProfile, faction, planet, planet.mId == mHomeworldId ) )
+            BuildingPlan plan = buildingPlan( mProfile, faction, planet, planet.mId == mHomeworldId );
+            for( std::size_t i = 0; i < developedBuildings( world ); ++i )
+                plan.push_back( kNeutralDevelopment[ i % kNeutralDevelopment.size() ] );
+            for( const BuildingType planned : plan )
             {
                 if( ++missing[ planned ] <= 0 )
                     continue;
@@ -652,13 +661,23 @@ namespace gm
         returnHome();
     }
 
-    void NeutralAI::configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue, AIProfile profileValue, double aggressionValue )
+    void NeutralAI::configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue, AIProfile profileValue, double aggressionValue,
+                               double developmentSecondsValue )
     {
         mFactionId          = factionIdValue;
         mHomeworldId        = homeworldIdValue;
         mProfile            = profileValue;
         mAggression         = aggressionValue;
+        mDevelopmentSeconds = developmentSecondsValue;
         mSecondsSinceUpdate = 0.0;
+    }
+
+    std::size_t NeutralAI::developedBuildings( const WorldState& world ) const
+    {
+        const double seconds = world.mElapsedSeconds - kFoundingSeconds;
+        if( mProfile != AIProfile::Neutral || mDevelopmentSeconds <= 0.0 || seconds <= 0.0 )
+            return 0;
+        return static_cast<std::size_t>( seconds / mDevelopmentSeconds );
     }
 
     std::optional<SetTradeRoute> NeutralAI::findPurchase( const WorldState& world, const Planet& receiver, double budget ) const

@@ -170,9 +170,10 @@ namespace gm
         double                    mWeaponRange{ 0.0 }; // Unarmed if 0.
         double                    mShotDamage{ 0.0 };
         double                    mReloadSeconds{ 0.0 };
-        double                    mRepairRate{ 0.0 }; // Hit points per second, shared by all it repairs.
-        double                    mPrice{ 0.0 };      // Credits, paid with the order.
-        double                    mShield{ 0.0 };     // Share of the damage it keeps from its planet's buildings.
+        double                    mRepairRate{ 0.0 };     // Hit points per second, shared by all it repairs.
+        double                    mPrice{ 0.0 };          // Credits, paid with the order.
+        double                    mShield{ 0.0 };         // Share of the damage it keeps from its planet's buildings.
+        double                    mShipRepairRate{ 0.0 }; // Hit points per second for ships only, whatever the planet's output.
     };
 
     enum class ShipType : std::uint8_t

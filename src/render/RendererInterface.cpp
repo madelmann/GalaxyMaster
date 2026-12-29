@@ -381,6 +381,10 @@ namespace gm
             info.valueLine( "Repairs",
                             decimal( definition->mRepairRate * economy::colonyOutput( context.mWorld, planet ).mEfficiency ) + "/s" );
         }
+        if( definition->mShipRepairRate > 0.0 )
+        {
+            info.valueLine( "Repairs", decimal( definition->mShipRepairRate ) + "/s" );
+        }
     }
 
     void Renderer::drawBuildingSelection( const GameContext& context )
@@ -400,7 +404,7 @@ namespace gm
         // Meanwhile only the range of the building that is being placed matters.
         if( !context.mInterface.mBuildingPlacementType )
             drawWeaponRange( context, *planet, *building, building->mType );
-        if( definition && definition->mRepairRate > 0.0 )
+        if( definition && ( definition->mRepairRate > 0.0 || definition->mShipRepairRate > 0.0 ) )
         {
             drawRange( camera.worldToScreen( planet->mPosition ), ( planet->mRadius + WorldRules::kRepairRange ) * camera.mZoom,
                        { 90, 220, 140, 255 } );
