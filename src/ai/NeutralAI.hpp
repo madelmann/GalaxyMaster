@@ -3,6 +3,7 @@
 // library includes
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <vector>
 
@@ -14,6 +15,13 @@
 namespace gm
 {
 
+    // A rival warship that an AI has seen.
+    struct Sighting
+    {
+        ShipType mType{ ShipType::Fighter };
+        double   mSeconds{ 0.0 }; // Since it was last in sight.
+    };
+
     class NeutralAI
     {
      public:
@@ -21,12 +29,13 @@ namespace gm
                         double aggressionValue = 1.0, double developmentSecondsValue = 0.0 );
         std::vector<GameCommand> update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds );
 
-        std::uint32_t mFactionId{ 0 };
-        std::uint32_t mHomeworldId{ 0 };
-        AIProfile     mProfile{ AIProfile::Conqueror };
-        double        mAggression{ 1.0 };         // From 0 to 1.
-        double        mDevelopmentSeconds{ 0.0 }; // Between the later buildings of a neutral planet; 0 for none.
-        double        mSecondsSinceUpdate{ 0.0 };
+        std::uint32_t                     mFactionId{ 0 };
+        std::uint32_t                     mHomeworldId{ 0 };
+        AIProfile                         mProfile{ AIProfile::Conqueror };
+        double                            mAggression{ 1.0 };         // From 0 to 1.
+        double                            mDevelopmentSeconds{ 0.0 }; // Between the later buildings of a neutral planet; 0 for none.
+        double                            mSecondsSinceUpdate{ 0.0 };
+        std::map<std::uint32_t, Sighting> mSightings; // By ship.
 
      private:
         static constexpr double      kFriendlyAggression    = 0.25;   // Below this it offers friendship.
@@ -38,6 +47,7 @@ namespace gm
         static constexpr double      kPeacePrice            = 2000.0; // Credits it wants per aggression above that.
         static constexpr double      kDefendedDistance      = 60.0;   // Around the planets of a defender.
         static constexpr double      kFleetIncomeShare      = 0.5;    // What a conqueror spends on warships.
+        static constexpr double      kMemorySeconds         = 180.0;  // How long it remembers a rival ship.
         static constexpr double      kGuardDistance         = 15.0;
         static constexpr std::size_t kMaxGuards             = 6; // Warships in peace.
         static constexpr std::size_t kMixedFleetSize        = 4; // From here on half of it are larger ships.
@@ -96,6 +106,11 @@ namespace gm
         // without spending its last credits.
         double peacePrice( const Faction& faction ) const;
 
+        // The share of each type in the fleet it wants: half fighters and an even mix of the
+        // larger ships, shifted in part towards what beats the rival warships it remembers.
+        std::map<ShipType, double> wantedFleet() const;
+        // Remembers the warships in its sight, except those of friends, and forgets old ones.
+        void watchRivals( const WorldState& world );
         // The number of warships it wants to have, or larger ships worth as much, given those it has and whether there
         // is still room to expand.
         std::size_t wantedWarships( const WorldState& world, std::size_t warships, bool expands ) const;

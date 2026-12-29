@@ -167,6 +167,7 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 - The first target remains single-player with a simple AI, both as opponent and for neutral planets, if a basic AI proves feasible.
 - A rule-based AI is sufficient initially; it need not be strategically sophisticated.
 - **Decided:** Opponents have different profiles. A **settler** expands peacefully until it is attacked, a **defender** grows slowly but builds heavy defences, and a **conqueror** lets its fleet grow with its income. Profiles change decisions, never the rules or the output.
+- **Decided:** Computer opponents react to the fleets of their rivals, but only to ships they have actually seen, only with part of their fleet, and they forget. **Current behaviour:** They remember a warship for three minutes after it was last in sight. A settler shifts 15% of its planned fleet towards the counters, a defender 30%, a conqueror 50%; the rest stays mixed.
 - **Decided:** Neutral planets have a profile of their own: they do not expand, are not aggressive and only modestly defended. All factions can trade with them.
 - **Prototype behaviour:** Every neutral planet is a faction of its own with the species of its biome. It is friendly to everyone who does not attack it, does not count for victory, and can be conquered like any other planet. Computer opponents leave neutral planets alone.
 - **Decided:** Neutral planets keep developing during the whole match. How fast is rolled at match start, from slow to ridiculously slow.

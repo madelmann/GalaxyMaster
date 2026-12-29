@@ -143,6 +143,7 @@ namespace gm
         void transfer( SaveStream& stream, SaveSummary& summary );
         void transfer( SaveStream& stream, Ship& ship );
         void transfer( SaveStream& stream, ShipOrder& order );
+        void transfer( SaveStream& stream, Sighting& sighting );
         void transfer( SaveStream& stream, Species& species );
         void transfer( SaveStream& stream, std::string& text );
         void transfer( SaveStream& stream, TileOffset& offset );
@@ -372,7 +373,7 @@ namespace gm
         void transfer( SaveStream& stream, NeutralAI& ai )
         {
             transferAll( stream, ai.mFactionId, ai.mHomeworldId, ai.mProfile, ai.mAggression, ai.mDevelopmentSeconds,
-                         ai.mSecondsSinceUpdate );
+                         ai.mSecondsSinceUpdate, ai.mSightings );
         }
 
         void transfer( SaveStream& stream, PeaceOffer& offer )
@@ -453,6 +454,11 @@ namespace gm
         {
             transferAll( stream, order.mId, order.mPlanetId, order.mFactionId, order.mType, order.mRequiredIndustry,
                          order.mAccumulatedIndustry, order.mPaidCredits );
+        }
+
+        void transfer( SaveStream& stream, Sighting& sighting )
+        {
+            transferAll( stream, sighting.mType, sighting.mSeconds );
         }
 
         void transfer( SaveStream& stream, Species& species )

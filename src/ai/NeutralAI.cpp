@@ -56,6 +56,7 @@ namespace gm
             BuildingType::TradingPost, BuildingType::Refinery,    BuildingType::CannonTower,
         };
 
+        constexpr double kFighterShare = 0.5; // Of a mixed fleet.
         constexpr double kHighestPrice = 3.0; // That it pays for a point of industry or research.
 
         // What is left of an offer for one buyer.
@@ -65,6 +66,20 @@ namespace gm
             double        mAmount{ 0.0 };
             double        mPrice{ 0.0 };
         };
+
+        // The share of its fleet with which it answers the ships of its rivals. The rest
+        // stays mixed, so that it can still be surprised.
+        double reaction( AIProfile profile )
+        {
+            switch( profile )
+            {
+                case AIProfile::Settler: return 0.15;
+                case AIProfile::Defender: return 0.3;
+                case AIProfile::Conqueror: return 0.5;
+                case AIProfile::Neutral: break;
+            }
+            return 0.0;
+        }
 
         // Something to trade, and enough defence to deter a single raider.
         const BuildingPlan kNeutralPlan{
@@ -493,10 +508,16 @@ namespace gm
             return true;
         };
         const std::size_t wanted = wantedWarships( world, warships, !freePlanets.empty() );
-        // Once it can have larger ships, half of a fleet that has room for them is theirs.
-        std::vector<ShipType> largeShips = shipsBuiltAt( BuildingType::LargeStarport );
-        const std::size_t wantedLight = hasTechnology( faction, Technology::HeavyWeapons ) && wanted >= kMixedFleetSize ? ( wanted + 1 ) / 2
-                                                                                                                        : wanted;
+        // Once it can have larger ships, a fleet that has room for them is mixed.
+        std::vector<ShipType>      largeShips = shipsBuiltAt( BuildingType::LargeStarport );
+        std::map<ShipType, double> shares     = wantedFleet();
+        // Fighters only make way for ships that it can build.
+        if( !world.hasBuilding( mHomeworldId, BuildingType::LargeStarport ) )
+            shares[ ShipType::Fighter ] = std::max( shares[ ShipType::Fighter ], kFighterShare );
+        const bool        isMixed         = hasTechnology( faction, Technology::HeavyWeapons ) && wanted >= kMixedFleetSize;
+        const std::size_t wantedLight     = isMixed ? static_cast<std::size_t>(
+                                                  std::ceil( static_cast<double>( wanted ) * shares[ ShipType::Fighter ] - 1e-6 ) )
+                                                    : wanted;
         std::uint32_t     largeStarportId = 0; // Without any orders.
         for( const BuildingInstance& building : buildingsIt->second )
         {
@@ -523,11 +544,16 @@ namespace gm
                 freePlanets.pop_back();
             }
         }
-        // The type of which it has least keeps the fleet mixed, the stronger one if equal.
+        // The type that lacks most of its share comes first, the stronger one if equal.
         // It saves for that ship before it buys more large buildings.
         std::erase_if( largeShips, [ & ]( ShipType type ) { return warships + fleetStrength( type ) > wanted; } );
-        const auto rarest = std::min_element( largeShips.begin(), largeShips.end(), [ &fleet ]( ShipType a, ShipType b ) {
-            return fleet[ a ] != fleet[ b ] ? fleet[ a ] < fleet[ b ] : fleetStrength( a ) > fleetStrength( b );
+        // Against many bombers most of the fleet is to be fighters.
+        if( shares[ ShipType::Fighter ] > kFighterShare && warships - fleet[ ShipType::Fighter ] + wantedLight >= wanted )
+            largeShips.clear();
+        const auto rarest = std::min_element( largeShips.begin(), largeShips.end(), [ & ]( ShipType a, ShipType b ) {
+            const double filledA = static_cast<double>( fleet[ a ] ) / shares[ a ];
+            const double filledB = static_cast<double>( fleet[ b ] ) / shares[ b ];
+            return filledA != filledB ? filledA < filledB : fleetStrength( a ) > fleetStrength( b );
         } );
         if( largeStarportId != 0 && rarest != largeShips.end() && !order( largeStarportId, *rarest ) )
             credits -= shipDefinition( *rarest )->mPrice;
@@ -668,6 +694,7 @@ namespace gm
         mAggression         = aggressionValue;
         mDevelopmentSeconds = developmentSecondsValue;
         mSecondsSinceUpdate = 0.0;
+        mSightings.clear();
     }
 
     std::size_t NeutralAI::developedBuildings( const WorldState& world ) const
@@ -795,12 +822,39 @@ namespace gm
         double credits = faction->mResources.mCredits;
         commandDiplomacy( world, *faction, commands );
         moveBase( world );
+        watchRivals( world );
         if( mProfile != AIProfile::Neutral )
             commandShips( world, worldRules, *faction, credits, commands );
         commandBuildings( world, worldRules, *faction, credits, commands );
         commandTrade( world, *faction, commands );
         commandResearchTrade( world, *faction, commands );
         return commands;
+    }
+
+    std::map<ShipType, double> NeutralAI::wantedFleet() const
+    {
+        std::map<ShipType, double>  shares{ { ShipType::Fighter, kFighterShare } };
+        const std::vector<ShipType> largeShips = shipsBuiltAt( BuildingType::LargeStarport );
+        for( const ShipType type : largeShips )
+            shares[ type ] = ( 1.0 - kFighterShare ) / static_cast<double>( largeShips.size() );
+
+        std::map<ShipType, double> rivals; // Counted by their strength.
+        double                     total = 0.0;
+        for( const auto& [ shipId, sighting ] : mSightings )
+        {
+            (void)shipId;
+            const auto strength = static_cast<double>( fleetStrength( sighting.mType ) );
+            rivals[ sighting.mType ] += strength;
+            total += strength;
+        }
+        if( total <= 0.0 )
+            return shares;
+        for( auto& [ type, share ] : shares )
+        {
+            const std::optional<ShipType> prey = shipDefinition( type )->mStrongAgainst;
+            share                              = std::lerp( share, prey ? rivals[ *prey ] / total : 0.0, reaction( mProfile ) );
+        }
+        return shares;
     }
 
     std::size_t NeutralAI::wantedWarships( const WorldState& world, std::size_t warships, bool expands ) const
@@ -818,6 +872,23 @@ namespace gm
         const double income     = economy::empireOutput( world, mFactionId ).mCredits + static_cast<double>( warships ) * upkeep;
         const auto   affordable = static_cast<std::size_t>( std::max( income, 0.0 ) * kFleetIncomeShare / upkeep );
         return std::max( guards, expands ? std::min( affordable, colonies ) : affordable );
+    }
+
+    void NeutralAI::watchRivals( const WorldState& world )
+    {
+        for( auto& [ shipId, sighting ] : mSightings )
+        {
+            (void)shipId;
+            sighting.mSeconds += kUpdateIntervalSeconds;
+        }
+        for( const auto& [ shipId, ship ] : world.mShips )
+        {
+            if( ship.mFactionId != mFactionId && isArmed( ship )
+                && diplomacy::standing( world, mFactionId, ship.mFactionId ) != diplomacy::Standing::Friendly
+                && WorldRules::isInSight( world, mFactionId, ship.mPosition ) )
+                mSightings[ shipId ] = { ship.mType, 0.0 };
+        }
+        std::erase_if( mSightings, []( const auto& entry ) { return entry.second.mSeconds > kMemorySeconds; } );
     }
 
 } // namespace gm

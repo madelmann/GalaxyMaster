@@ -119,7 +119,10 @@ namespace gm::test
             match.mWorld.mRelations.front().mPeaceOffer   = PeaceOffer{ kOpponent, -250.0 };
             match.mWorld.mRelations.front().mPeaceRefusal = PeaceRefusal{ kOpponent, 800.0, 3 };
 
-            const SavedMatch                saved{ summarize( match.mWorld, 1234567890123 ), match.mWorld, {}, { 3.0, -4.0 }, 2 };
+            NeutralAI ai;
+            ai.mFactionId = kOpponent;
+            ai.mSightings = { { 9, { ShipType::Bomber, 12.5 } } };
+            const SavedMatch                saved{ summarize( match.mWorld, 1234567890123 ), match.mWorld, { ai }, { 3.0, -4.0 }, 2 };
             const std::vector<std::uint8_t> bytes = encodeMatch( saved );
             std::string                     error;
             const std::optional<SavedMatch> loaded = decodeMatch( bytes, error );
@@ -146,6 +149,10 @@ namespace gm::test
                           && world.mRuins.at( home ).front().mType == BuildingType::Refinery
                           && world.mRuins.at( home ).front().mSpecies == PlanetType::Ice,
                           "ruins are saved" );
+            runner.check( loaded->mNeutralAIs.size() == 1 && loaded->mNeutralAIs.front().mSightings.contains( 9 )
+                          && loaded->mNeutralAIs.front().mSightings.at( 9 ).mType == ShipType::Bomber
+                          && loaded->mNeutralAIs.front().mSightings.at( 9 ).mSeconds == 12.5,
+                          "what an AI has seen is saved" );
             const std::optional<SaveSummary> summary = decodeSummary( bytes, error );
             runner.check( summary && summary->mSavedAt == 1234567890123 && summary->mPlanets == 1 && summary->mOpponents == 1
                           && summary->mHomeworldType == player.mSpecies.mHomeworldType,

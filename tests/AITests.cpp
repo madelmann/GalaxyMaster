@@ -11,6 +11,7 @@
 #include "core/Diplomacy.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
+#include "world/Ships.hpp"
 
 namespace gm::test
 {
@@ -99,36 +100,129 @@ namespace gm::test
             runner.check( guards > 0 && fleetOf( AIProfile::Conqueror ) > 2 * guards, "a conqueror's fleet grows with its income" );
         }
 
+        // A rich conqueror with both Starports, every technology and no room to expand, so
+        // that the whole income goes into the fleet.
+        struct Shipyard : Rival
+        {
+            bool mAccepted{ true };
+
+            Shipyard()
+            : Rival( AIProfile::Conqueror )
+            {
+                const std::uint32_t home                  = mMatch.homeworld( kOpponent ).mId;
+                mMatch.faction( kOpponent ).mTechnologies = { Technology::Mining,   Technology::Rocketry,      Technology::Spaceflight,
+                                                              Technology::Warships, Technology::HeavyIndustry, Technology::HeavyWeapons };
+                mMatch.faction( kOpponent ).mResources.mCredits = 100000.0;
+                mMatch.faction( kOpponent ).mShortcuts          = { true, true, true, true };
+                for( const BuildingType type : { BuildingType::Starport, BuildingType::LargeStarport } )
+                    mMatch.addBuilding( home, type );
+                for( int i = 0; i < 60; ++i )
+                    mMatch.addBuilding( home, i % 4 == 0 ? BuildingType::Windtrap : BuildingType::TradingPost );
+                for( const Planet& planet : mMatch.mWorld.mGalaxy.planets() )
+                {
+                    if( planet.mOwnerFactionId == 0 )
+                        mMatch.mWorld.findPlanet( planet.mId )->mOwnerFactionId = kPlayer;
+                }
+            }
+
+            // Ships of the player at this distance from the homeworld.
+            void addRivals( ShipType type, double distance )
+            {
+                for( int i = 0; i < 5; ++i )
+                    mMatch.addShip( kPlayer, type, mMatch.homeworld( kOpponent ).mPosition + Vec2{ 0.0, distance } );
+            }
+            // Orders and completes ships, without any fights.
+            void build()
+            {
+                for( int i = 0; i < 40; ++i )
+                {
+                    for( const GameCommand& command : mAI.update( mMatch.mWorld, mMatch.mRules, 2.0 ) )
+                        mAccepted = mMatch.mRules.execute( mMatch.mWorld, command ) && mAccepted;
+                    mMatch.mRules.updateConstruction( mMatch.mWorld, 0.25 );
+                }
+            }
+            std::array<std::size_t, 4> fleet() const
+            {
+                return { count( ShipType::Fighter ), count( ShipType::Bomber ), count( ShipType::Destroyer ),
+                         count( ShipType::Battleship ) };
+            }
+        };
+
         void testBattleships( TestRunner& runner )
         {
-            Rival               rival( AIProfile::Conqueror );
-            TestMatch&          match                      = rival.mMatch;
-            const std::uint32_t home                       = match.homeworld( kOpponent ).mId;
-            match.faction( kOpponent ).mTechnologies       = { Technology::Mining,   Technology::Rocketry,      Technology::Spaceflight,
-                                                               Technology::Warships, Technology::HeavyIndustry, Technology::HeavyWeapons };
-            match.faction( kOpponent ).mResources.mCredits = 100000.0;
-            match.faction( kOpponent ).mShortcuts          = { true, true, true, true };
-            for( const BuildingType type : { BuildingType::Starport, BuildingType::LargeStarport } )
-                match.addBuilding( home, type );
-            for( int i = 0; i < 60; ++i )
-                match.addBuilding( home, i % 4 == 0 ? BuildingType::Windtrap : BuildingType::TradingPost );
-            // Without room to expand, the whole income goes into the fleet.
-            for( const Planet& planet : match.mWorld.mGalaxy.planets() )
+            Shipyard rival;
+            rival.build();
+            const std::array<std::size_t, 4> fleet = rival.fleet();
+            runner.check( std::find( fleet.begin(), fleet.end(), 0U ) == fleet.end(), "an AI with a Large Starport builds a mixed fleet" );
+            runner.check( rival.mAccepted, "and only orders what its Starports can build" );
+        }
+
+        void testReaction( TestRunner& runner )
+        {
+            constexpr double kUnseen      = 400.0;
+            const auto       fleetAgainst = []( ShipType type, double distance ) {
+                Shipyard rival;
+                rival.addRivals( type, distance );
+                rival.build();
+                return rival.fleet();
+            };
+            Shipyard calm;
+            calm.build();
+            const std::array<std::size_t, 4> usual = calm.fleet();
+            // In the order of the fleet, with the type that beats it.
+            const std::array<std::pair<ShipType, std::size_t>, 4> counters{
+                { { ShipType::Fighter, 2 }, { ShipType::Bomber, 0 }, { ShipType::Destroyer, 3 }, { ShipType::Battleship, 1 } }
+            };
+            for( const auto& [ type, counter ] : counters )
             {
-                if( planet.mOwnerFactionId == 0 )
-                    match.mWorld.findPlanet( planet.mId )->mOwnerFactionId = kPlayer;
+                runner.check( shipDefinition( counters[ counter ].first )->mStrongAgainst == type, "the counter beats it" );
+                const std::array<std::size_t, 4> fleet = fleetAgainst( type, 20.0 );
+                runner.check( fleet[ counter ] > usual[ counter ], "the AI builds more of what beats the ships it sees" );
+                double total = 0.0;
+                for( std::size_t i = 0; i < fleet.size(); ++i )
+                    total += static_cast<double>( fleet[ i ] ) * shipDefinition( counters[ i ].first )->mUpkeep;
+                runner.check( static_cast<double>( fleet[ counter ] ) * shipDefinition( counters[ counter ].first )->mUpkeep <= 0.8 * total,
+                              "but its fleet stays mixed" );
+                runner.check( fleetAgainst( type, kUnseen ) == usual, "it does not react to ships it has not seen" );
             }
-            bool accepted = true;
-            for( int i = 0; i < 40; ++i )
-            {
-                for( const GameCommand& command : rival.mAI.update( match.mWorld, match.mRules, 2.0 ) )
-                    accepted = match.mRules.execute( match.mWorld, command ) && accepted;
-                match.mRules.updateConstruction( match.mWorld, 0.25 );
-            }
-            runner.check( rival.count( ShipType::Battleship ) > 0 && rival.count( ShipType::Bomber ) > 0
-                          && rival.count( ShipType::Destroyer ) > 0 && rival.count( ShipType::Fighter ) > 0,
-                          "an AI with a Large Starport builds a mixed fleet" );
-            runner.check( accepted, "and only orders what its Starports can build" );
+
+            const auto fightersWithoutLargeStarport = []( bool seesFighters ) {
+                Shipyard rival;
+                if( seesFighters )
+                    rival.addRivals( ShipType::Fighter, 20.0 );
+                for( int i = 0; i < 40; ++i )
+                {
+                    // It would build a new one.
+                    std::erase_if( rival.mMatch.mWorld.mBuildings.at( rival.mAI.mHomeworldId ),
+                                   []( const BuildingInstance& building ) { return building.mType == BuildingType::LargeStarport; } );
+                    for( const GameCommand& command : rival.mAI.update( rival.mMatch.mWorld, rival.mMatch.mRules, 2.0 ) )
+                        rival.mMatch.mRules.execute( rival.mMatch.mWorld, command );
+                    rival.mMatch.mRules.updateConstruction( rival.mMatch.mWorld, 0.25 );
+                }
+                return rival.count( ShipType::Fighter );
+            };
+            runner.check( fightersWithoutLargeStarport( true ) == fightersWithoutLargeStarport( false ),
+                          "fighters do not make way for ships that it cannot build" );
+
+            Shipyard rival;
+            rival.addRivals( ShipType::Bomber, 20.0 );
+            rival.think();
+            runner.check( rival.mAI.mSightings.size() == 5, "the AI remembers the warships it has seen" );
+            for( auto& [ shipId, ship ] : rival.mMatch.mWorld.mShips )
+                ship.mPosition.mY += ship.mFactionId == kPlayer ? kUnseen : 0.0;
+            for( double seconds = 0.0; seconds < 60.0; seconds += 2.0 )
+                rival.think();
+            runner.check( rival.mAI.mSightings.size() == 5, "for a while after they are gone" );
+            for( double seconds = 0.0; seconds < 300.0; seconds += 2.0 )
+                rival.think();
+            runner.check( rival.mAI.mSightings.empty(), "and then forgets them" );
+
+            Shipyard friendly;
+            friendly.mAI.mAggression = 0.0;
+            friendly.mMatch.setRelation( kPlayer, kOpponent, Attitude::Friendly );
+            friendly.addRivals( ShipType::Bomber, 20.0 );
+            friendly.think();
+            runner.check( friendly.mAI.mSightings.empty(), "it does not arm against friends" );
         }
 
         void testDefender( TestRunner& runner )
@@ -343,6 +437,7 @@ namespace gm::test
         testLargeBuildings( runner );
         testNeutral( runner );
         testNeutralDevelopment( runner );
+        testReaction( runner );
         testSettler( runner );
 
         TestMatch match;
