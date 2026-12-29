@@ -104,7 +104,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Factions:** one per biome, differing in traits as well as graphics; see the table below.
 - **Biomes:** the four existing ones stay. A fifth, alien one is added only for the central civilization.
 - **Typical sites:** each biome has its own typical special sites. Foreign biomes can be colonized, but with more effort than the home biome.
-- **Diplomatic path:** diplomacy alone does not win. It weakens the central civilization or wins over part of its fleet, but the planet must still be taken with the player's own ships. Rivals can see the influence grow and act against it.
+- **Diplomatic path:** diplomacy alone does not win. The central planet must be taken with the player's own ships, and its civilization always defends itself with full force. What diplomacy achieves there is postponed, see below.
 - **Neutral factions:** they stay on their home planet, found no colonies and are not hostile by default. They can take part in multiplayer matches too. Each starts on a random planet with a random biome, which may be the same as a player's, but never on the central planet or with its alien biome.
 - **Computer opponents:** they can also take part in multiplayer matches. A random factor decides whether each one is hostile to a player.
 - **First contact:** when a player first meets a faction, a message at the edge of the screen asks for an attitude: friendly, neutral or hostile. The match does not pause. Ships that meet act according to the attitude.
@@ -157,7 +157,6 @@ These three ground troops and four types of warships are decided. Costs, strengt
 - After a click on a planet without a specific target, ships attack the defence first and the command centre last.
 - All victory types run through the central planet, for example with a research wonder built there.
 - Start of the phases: active from about 30 minutes, aggressive from about 80 minutes, as settings. All players get an urgent message at each change. The aggressive phase sends fleets to the strongest player first; while they are away, its planet is less well protected.
-- Each path weakens the central civilization in its own way: military by the strongest fleet alone; diplomacy by gifts of credits, so that part of its fleet stays neutral; research by a late technology that switches off its shield, only for the player who has it.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
 - Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer, paused trade route) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. An attack is reported once per place. Open decisions stay until the player reacts. A list keeps all messages.
@@ -169,10 +168,17 @@ These three ground troops and four types of warships are decided. Costs, strengt
 - Colonies are set up by hand and then run themselves by simple rules.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
+### Postponed: the central civilization
+Noted on the user's request, but to be thought over again later. Do not build any of this before that talk.
+- Gifts of credits improve its attitude towards a player. When it turns aggressive, it attacks that player last and perhaps gives technology.
+- A strong shield and fixed towers protect it from early attacks from the start.
+- Whoever takes its home planet wins at once, even if it has conquered other planets.
+- If it conquers the whole galaxy, all players lose.
+- Still unclear: whether a late technology that switches off its shield is the path for research. The user was not convinced by the first version of the three paths (fleet, gifts, shield technology).
+- Still unclear: whether rivals can see and counter a player's influence on it.
+
 ### Open
 - How destroyers fare against the three ground troops beyond being weak against ground targets.
-- What the central civilization needs to be out of reach at first although it hardly builds up (suggested: strong defences and a shield from the start).
-- Whether taking the central planet wins at once, even when the civilization has conquered other planets, and whether all players lose if it conquers everything.
 - Which technology unlocks the large spaceport.
 - How long the takeover of a command centre lasts, and whether several ships speed it up.
 - Which activities the player has on the ground, and how large the bonus of a site is.
@@ -184,8 +190,6 @@ These three ground troops and four types of warships are decided. Costs, strengt
 - Whether a trade route can be disrupted at all, for example by a blockade of one of the planets.
 - The default price of industry and research points, and how trade relates to the trading post building.
 - Numbers and effects of the faction traits.
-- How a player gains influence on the central civilization, and how rivals counter it.
-- Whether the diplomatic path is a victory of its own, now that it ends in a military conquest.
 - When relations count as settled: only when both sides have chosen neutral or better (suggested), or as soon as one has.
 - What ships do on their own while relations are unsettled (suggested: they do not open fire, but defend themselves).
 - Whether the game shows a warning at an attack on first contact, and to whom. The user was undecided.
@@ -225,6 +229,7 @@ Newest first; keep about the last five entries.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: separate raw materials (ore, water, crystals) and food, to avoid managing goods. Factions trade industry and research points for credits instead.
 - Discarded: moving industry between own planets. A player could hide in a corner with one industrial world that supports the whole empire, and building up each planet would lose its point.
+- Discarded: parts of the central fleet staying neutral after gifts. A civilization under attack defends itself.
 - Discarded: a bonus for similar buildings next to each other. Special sites give the bonus instead.
 - Discarded: exploring a partly hidden home planet with a first unit. The planet is small, and building troops for it would take too long.
 - Discarded: attacking ground troops and troop transports, as too complex.
