@@ -84,8 +84,8 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Several ways to win:** conquest is not the only one; research and diplomacy are the others. An economic victory is left out for now.
 - **Economy:** it stays with credits, research, industry and energy, as in `GAME_DESIGN.md`. There are no separate raw materials and no food. The main choice is the direction: more research, or more industry and so faster construction of buildings and ships.
 - **Special sites:** places on a planet give a bonus to the matching building, for example a mine on a mountain more industry, a power plant at water more energy. This keeps decisions on the ground and makes planets differ and worth competing for.
-- **Trade:** automatic trade routes with individual factions divert part of the industry output and turn it into credits. The player gains credits and loses production capacity.
-- **Research exchange:** an exchange programme with another faction turns research points that are not needed into credits.
+- **Trade:** an automatic trade route is a purchase of industry points between two factions. The seller loses industry and gains credits; the buyer pays these credits and gains the industry. Nothing is created or lost: what one side gives, the other receives. The price per point may be adjustable (the user's idea, not settled).
+- **Research exchange:** an exchange programme with another faction turns research points that are not needed into credits. Suggested: it works like trade, so the partner pays the credits and receives the research points.
 - **Factions:** one per biome, differing in traits as well as graphics; see the table below.
 - **Biomes:** the four existing ones stay. A fifth, alien one is added only for the central civilization.
 - **Typical sites:** each biome has its own typical special sites. Foreign biomes can be colonized, but with more effort than the home biome.
@@ -126,10 +126,11 @@ The user agreed to this direction. Numbers and exact effects are not set.
 
 ### Open
 - Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
-- What the partner gains from a trade route or research exchange. If only the sender earns, the partner has no reason to agree.
+- Which planet sells and which one receives the industry, because industry belongs to a single planet (suggested: a route connects one planet of each side).
+- Who sets the price, and what happens when the buyer runs out of credits (suggested: the seller names a price, the buyer accepts it, and the route pauses without credits).
+- Whether an upper limit is needed for bought industry, so that a rich player cannot buy unlimited building speed.
 - Whether trade routes are flown by real ships that can be attacked, or are only an agreement.
-- Whether research can also be passed on to the partner, instead of only being turned into credits.
-- Conversion rates from industry and research to credits, and how trade relates to the trading post building.
+- The default price of industry and research points, and how trade relates to the trading post building.
 - Numbers and effects of the faction traits.
 - How a player gains influence on the central civilization, and how rivals counter it.
 - Whether the diplomatic path is a victory of its own, now that it ends in a military conquest.
@@ -144,7 +145,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Whether colony ships also need space weapons first, or only spaceflight.
 
 ### Differences from `GAME_DESIGN.md`
-- Section 3: planets differ only by richness and base energy there; special sites are new. So are trade routes and research exchange as sources of credits.
+- Section 3: planets differ only by richness and base energy there; special sites are new. So are trade routes and research exchange. The rule there that credits cannot speed up construction no longer holds fully: credits can now buy industry, but only from another faction.
 - Section 4: only four biomes there; the alien biome of the central planet is new.
 - Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted. The three tolerance levels there fit the rule that foreign biomes take more effort.
 - Section 8: the central planet and its civilization are missing there.
@@ -154,7 +155,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 
 1. Push the unpushed work on ships and combat, then correct "Current state".
 2. The user transfers the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md`.
-3. Settle with the user what the player does on the ground in the first ten minutes, and what a trade partner gains.
+3. Settle with the user what the player does on the ground in the first ten minutes, and the open points on trade.
 
 ## Session log
 
@@ -168,7 +169,8 @@ Newest first; keep about the last five entries.
 - Discarded: a diplomacy pop-up that interrupts the match, and surprise attacks without warning once relations are settled.
 - Discarded: a purely diplomatic victory. Investing only in diplomacy would be too easy.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
-- Discarded: separate raw materials (ore, water, crystals) and food, to avoid managing goods. Trade routes convert output into credits instead.
+- Discarded: separate raw materials (ore, water, crystals) and food, to avoid managing goods. Factions trade industry and research points for credits instead.
+- Discarded: trade that turns industry into credits without a buyer, because the partner would have no reason to agree.
 - Discarded: a full Anno-style economy, as too large for this project.
 
 ### 2026-12-28 (from the commits, last one 00:43 on 2026-12-29)
