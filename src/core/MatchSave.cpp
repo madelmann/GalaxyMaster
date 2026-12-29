@@ -45,9 +45,10 @@ namespace gm
         {
          public:
             SaveStream() = default;
-            explicit SaveStream( std::span<const std::uint8_t> source )
+            explicit SaveStream( std::span<const std::uint8_t> source, std::uint32_t version = kSaveVersion )
             : mIsReading( true )
             , mSource( source )
+            , mVersion( version )
             {
             }
 
@@ -89,6 +90,11 @@ namespace gm
                     bits |= static_cast<std::uint64_t>( mSource[ i ] ) << ( 8 * i );
                 mSource = mSource.subspan( byteCount );
             }
+            // The version of the format that is read or written.
+            std::uint32_t version() const
+            {
+                return mVersion;
+            }
             // The number of elements that follow. Each takes at least one byte, so a wrong
             // number cannot claim more memory than the file is large.
             std::size_t transferCount( std::size_t count )
@@ -108,6 +114,7 @@ namespace gm
             bool                          mHasFailed{ false };
             bool                          mIsReading{ false };
             std::span<const std::uint8_t> mSource; // What is left to read.
+            std::uint32_t                 mVersion{ kSaveVersion };
         };
 
         template <typename T>
@@ -206,7 +213,7 @@ namespace gm
             std::uint64_t expected = 0;
             transfer( header, version );
             transfer( header, expected );
-            if( version != kSaveVersion )
+            if( version < kOldestSaveVersion || version > kSaveVersion )
             {
                 error = "Saved by another version of the game.";
                 return std::nullopt;
@@ -341,6 +348,8 @@ namespace gm
             transferAll( stream, building.mTileX, building.mTileY, building.mVisualWidthTiles, building.mVisualHeightTiles,
                          building.mVisualPivotOffsetXTiles, building.mVisualPivotOffsetYTiles, building.mFootprint, building.mId,
                          building.mFactionId, building.mType, building.mDamage, building.mReloadSeconds, building.mShotPosition );
+            if( stream.version() >= 10 )
+                transfer( stream, building.mIsRepaired );
         }
 
         void transfer( SaveStream& stream, ConstructionOrder& order )
@@ -499,6 +508,15 @@ namespace gm
                          world.mEconomySeconds, world.mElapsedSeconds, world.mWinnerFactionId );
         }
 
+        // Only for files that payloadOf has accepted.
+        std::uint32_t versionOf( std::span<const std::uint8_t> bytes )
+        {
+            SaveStream    header( bytes.subspan( kMark.size() ) );
+            std::uint32_t version = 0;
+            transfer( header, version );
+            return version;
+        }
+
     } // namespace
 
     std::optional<SavedMatch> decodeMatch( std::span<const std::uint8_t> bytes, std::string& error )
@@ -506,7 +524,7 @@ namespace gm
         const std::optional<std::span<const std::uint8_t>> payload = payloadOf( bytes, error );
         if( !payload )
             return std::nullopt;
-        SaveStream stream( *payload );
+        SaveStream stream( *payload, versionOf( bytes ) );
         SavedMatch match;
         transferAll( stream, match.mSummary, match.mWorld, match.mNeutralAIs, match.mCameraCenter, match.mZoomLevel );
         if( stream.hasFailed() || !stream.isAtEnd() || !isConsistent( match ) )
@@ -522,7 +540,7 @@ namespace gm
         const std::optional<std::span<const std::uint8_t>> payload = payloadOf( bytes, error );
         if( !payload )
             return std::nullopt;
-        SaveStream  stream( *payload );
+        SaveStream  stream( *payload, versionOf( bytes ) );
         SaveSummary summary;
         transfer( stream, summary );
         if( stream.hasFailed() )

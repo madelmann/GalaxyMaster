@@ -137,6 +137,7 @@ namespace gm
         double        mDamage{ 0.0 };
         double        mReloadSeconds{ 0.0 }; // Time until the next shot.
         Vec2          mShotPosition{};       // Where the last shot hit.
+        bool          mIsRepaired{ false };  // On its owner's order, until it is intact.
     };
 
     // Output per second of one completed building.

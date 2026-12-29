@@ -113,6 +113,61 @@ namespace gm::test
             runner.checkNear( yard.credits(), 0.0, "and never cause debt" );
         }
 
+        void testOrders( TestRunner& runner )
+        {
+            Yard              yard( false );
+            TestMatch&        match    = yard.mMatch;
+            BuildingInstance& centre   = match.mWorld.mBuildings.at( yard.mPlanetId ).front();
+            const Planet&     home     = match.homeworld( kPlayer );
+            const Vec2        position = planetMapTileCenter( home, match.mWorld.mPlanetMaps.at( home.mId ), centre.mTileX, centre.mTileY );
+            const auto        order    = [ & ]( std::uint32_t factionId, bool starts ) {
+                return match.mRules.execute( match.mWorld, RepairBuilding{ factionId, position, starts } );
+            };
+            const double rate  = WorldRules::kOrderedRepairRate;
+            const double price = WorldRules::kRepairCreditsPerHitPoint;
+
+            runner.check( !order( kPlayer, true ), "an intact building cannot be repaired" );
+            centre.mDamage = 100.0;
+            runner.check( !order( kOpponent, true ), "nor can a rival's" );
+            runner.check( order( kPlayer, true ) && centre.mIsRepaired, "a damaged building of one's own can" );
+            const double before = yard.credits();
+            yard.repair( 5.0 );
+            runner.checkNear( centre.mDamage, 100.0 - 5.0 * rate, "it is repaired over time, without a station" );
+            runner.checkNear( before - yard.credits(), 5.0 * rate * price, "for credits" );
+
+            runner.check( order( kPlayer, false ), "the repair can be stopped" );
+            yard.repair( 5.0 );
+            runner.checkNear( centre.mDamage, 100.0 - 5.0 * rate, "and then does not go on" );
+
+            order( kPlayer, true );
+            yard.credits() = price * 0.1;
+            yard.repair( 5.0 );
+            runner.checkNear( centre.mDamage, 99.9 - 5.0 * rate, "it pauses when the credits run out" );
+            runner.checkNear( yard.credits(), 0.0, "without causing debt" );
+            yard.credits() = 1000.0;
+            centre.mDamage = rate * 0.5;
+            yard.repair( 5.0 );
+            runner.checkNear( centre.mDamage, 0.0, "it goes on with new credits until the building is intact" );
+            runner.checkNear( yard.credits(), 1000.0 - rate * 0.5 * price, "and costs nothing after that" );
+            runner.check( !centre.mIsRepaired, "which ends the order" );
+
+            match.revealGalaxy();
+            // Without a command centre the planet is lost, and orders of its owner with it.
+            match.addBuilding( home.mId, BuildingType::Laboratory );
+            std::vector<BuildingInstance>& buildings = match.mWorld.mBuildings.at( home.mId );
+            buildings.back().mIsRepaired             = true;
+            buildings.front().mDamage                = buildingDefinition( BuildingType::CommandCenter )->mHitPoints - 0.01;
+            match.addShip( kOpponent, ShipType::Fighter, home.mPosition + Vec2{ home.mRadius, 0.0 } );
+            match.mRules.attackPlanet( match.mWorld, kOpponent, { match.mWorld.mShips.begin()->first }, home.mId );
+            for( int i = 0; i < 40 && home.mOwnerFactionId == kPlayer; ++i )
+            {
+                match.mRules.updateShips( match.mWorld, 0.25 );
+                match.mRules.updateCombat( match.mWorld, 0.25 );
+            }
+            runner.check( home.mOwnerFactionId == 0 && !buildings.empty() && !buildings.back().mIsRepaired,
+                          "losing the planet ends the repairs on it" );
+        }
+
         void testRetreat( TestRunner& runner )
         {
             TestMatch match;
@@ -197,6 +252,7 @@ namespace gm::test
     {
         testCommandCentre( runner );
         testCosts( runner );
+        testOrders( runner );
         testRetreat( runner );
         testSharing( runner );
     }

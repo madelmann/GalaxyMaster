@@ -254,10 +254,12 @@ namespace gm
         const InterfaceState& interface = context.mInterface;
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {
-            if( button.mAction != InterfaceAction::Demolish )
-                continue;
-            drawTextButton( button, "Demolish", isHovered( interface, button ),
-                            interface.mMode == InterfaceMode::Demolish ? kNoticeColor : kTextColor );
+            if( button.mAction == InterfaceAction::Demolish )
+                drawTextButton( button, "Demolish", isHovered( interface, button ),
+                                interface.mMode == InterfaceMode::Demolish ? kNoticeColor : kTextColor );
+            else if( button.mAction == InterfaceAction::Repair )
+                drawTextButton( button, "Repair", isHovered( interface, button ),
+                                interface.mMode == InterfaceMode::Repair ? kNoticeColor : kTextColor );
         }
 
         const bool describedByButton = interface.mHoveredButton
@@ -279,7 +281,7 @@ namespace gm
             }
             else if( !interface.mDemolitionTarget )
             {
-                drawDetails( context, "Click one of your buildings to demolish it, or a ship to scrap it" );
+                drawDetails( context, "Click a building to demolish it, or a ship to scrap it" );
             }
             else if( interface.mDemolitionTarget->mType == BuildingType::CommandCenter )
             {
@@ -290,6 +292,23 @@ namespace gm
                 drawDetails( context, "Click to demolish " + definition->mName + " (no refund)" );
             }
         }
+        else if( interface.mMode == InterfaceMode::Repair )
+        {
+            const std::optional<RepairTarget>& target     = interface.mRepairTarget;
+            const BuildingDefinition*          definition = target ? buildingDefinition( target->mType ) : nullptr;
+            if( !context.mPresentation.mCamera.allowsBuildingPlacement() )
+                drawDetails( context, "Zoom in to repair a building" );
+            else if( !definition )
+                drawDetails( context, "Click a damaged building to repair it" );
+            else if( target->mDamage <= 0.0 )
+                drawDetails( context, "This " + definition->mName + " is not damaged" );
+            else if( target->mIsRepaired )
+                drawDetails( context, "Click to stop repairing this " + definition->mName );
+            else
+                drawDetails(
+                context, "Click to repair this " + definition->mName + " for "
+                         + std::to_string( std::lround( std::ceil( target->mDamage * WorldRules::kRepairCreditsPerHitPoint ) ) ) + " Cr" );
+        }
         else if( interface.mAttackTarget )
         {
             const BuildingDefinition* definition = buildingDefinition( interface.mAttackTarget->mType );
@@ -299,10 +318,10 @@ namespace gm
                 {
                     case AttackPermission::Granted: drawDetails( context, "Right-click to attack this " + definition->mName ); break;
                     case AttackPermission::NeedsControl:
-                        drawDetails( context, "Ctrl + right-click to attack this " + definition->mName + " and start a war" );
+                        drawDetails( context, "Ctrl + right-click: attack " + definition->mName + " and start a war" );
                         break;
                     case AttackPermission::AtPeace:
-                        drawDetails( context, "You are not at war with the owner. Declare it first with Diplomacy (F)" );
+                        drawDetails( context, "Not at war with the owner. Declare it with Diplomacy (F)" );
                         break;
                 }
             }
@@ -318,7 +337,7 @@ namespace gm
         else if( const std::uint32_t factionId = context.mWorld.mLocalFactionId;
                  context.mWorld.localFaction().mResources.isExhausted() && economy::empireOutput( context.mWorld, factionId ).mCredits < 0.0 )
         {
-            drawDetails( context, "Out of credits: industry and research are reduced, and nothing new can be ordered" );
+            drawDetails( context, "Out of credits: less output, nothing new can be ordered" );
         }
     }
 
@@ -376,6 +395,8 @@ namespace gm
             info.valueLine( "Hull",
                             hitPointText( definition->mHitPoints - building.mDamage ) + "/" + hitPointText( definition->mHitPoints ) );
         }
+        if( building.mIsRepaired )
+            info.line( "Under repair", kNoticeColor );
         if( definition->mWeaponRange > 0.0 )
         {
             info.valueLine( "Damage", decimal( definition->mShotDamage / definition->mReloadSeconds ) + "/s" );

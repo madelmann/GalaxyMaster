@@ -199,7 +199,10 @@ namespace gm::test
             runner.check( refusesAll, "damaged files are refused" );
             std::vector<std::uint8_t> newer = bytes;
             ++newer[ 4 ];
-            runner.check( isRefused( newer ) && error.find( "version" ) != std::string::npos, "files of other versions are refused" );
+            runner.check( isRefused( newer ) && error.find( "version" ) != std::string::npos, "files of newer versions are refused" );
+            std::vector<std::uint8_t> older = bytes;
+            older[ 4 ]                      = static_cast<std::uint8_t>( kOldestSaveVersion - 1 );
+            runner.check( isRefused( older ) && error.find( "version" ) != std::string::npos, "and those that are too old" );
 
             // Contents that do not fit together, in a file that is not damaged.
             SavedMatch broken{ {}, match.mWorld, {}, {}, 0 };

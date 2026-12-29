@@ -134,6 +134,7 @@ namespace gm
         void executeCommand( const ToggleBuildingPlacement& );
         void executeCommand( const ToggleDemolition& );
         void executeCommand( const ToggleDiplomacyWindow& );
+        void executeCommand( const ToggleRepair& );
         void executeCommand( const ToggleResearchWindow& );
         void executeCommand( const ToggleTradeWindow& );
         void executeCommand( const TurnTradePage& );

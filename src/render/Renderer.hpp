@@ -173,7 +173,7 @@ namespace gm
         void drawRange( const Vec2& centre, double radius, const SDL_Color& color );
 
         // --- Ships ---
-        void drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity );
+        void drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity, bool isRepaired = false );
         void drawSelectionBox( const GameContext& context );
         void drawShips( const GameContext& context );
         void drawShots( const GameContext& context );

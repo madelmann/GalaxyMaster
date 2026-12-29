@@ -32,6 +32,9 @@ namespace gm
     struct CancelAction
     {
     };
+    struct ToggleRepair
+    {
+    };
     struct ToggleDemolition
     {
     };
@@ -147,7 +150,7 @@ namespace gm
     };
 
     using ViewCommand = std::variant<
-    OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleResearchWindow,
+    OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleRepair, ToggleResearchWindow,
     ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade, AdjustOffer,
     AdjustPrice, AdjustResearchTrade, AdjustResearchOffer, AdjustResearchPrice, ShowTradePage, TurnTradePage, ToggleBuildingPlacement,
     PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;

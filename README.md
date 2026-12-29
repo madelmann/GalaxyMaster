@@ -22,7 +22,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Opponents play differently: settlers expand and prefer peace, defenders fortify every planet before founding the next colony and never raid, conquerors seek war with everyone except neutral planets, but start only one at a time, and attack with a fleet that grows with their income. Part of their new warships answers the ships of yours that they have seen in the last three minutes; settlers hardly react, conquerors most. With several enemies they ask less for peace, offer it to all but their main enemy and keep a third of the fleet at home. Warships near their own planets are always their first target. The difficulty on the start screen sets how early they start wars, how large their fleets are and how strongly they react; easy opponents also expand slowly. It never changes the rules or what their buildings produce. The start screen also sets their behaviour; by default they are mixed, depending on the seed.
 - Simple rule-based AI that researches, develops its homeworld and colonies with fixed build orders and replaces destroyed buildings. It buys large buildings with the credits it can spare.
 - Colonization of discovered, unowned planets with colony ships built at a Starport. The ship founds the colony when it arrives and is used up; founding itself costs no credits.
-- Repairs: a Repair Station (unlocked by Warships) restores your damaged ships near its planet and the buildings on it, for 2 credits per hit point. The Command Centre repairs ships near its planet too, but very slowly and no faster with more industry. Select either to see the range.
+- Repairs: a Repair Station (unlocked by Warships) restores your damaged ships near its planet and the buildings on it, for 2 credits per hit point. The Command Centre repairs ships near its planet too, but very slowly and no faster with more industry. Select either to see the range. Any damaged building of yours can also be repaired by hand with the Repair button, without a station and for the same price; this takes time and pauses while you have no credits.
 - When you meet a faction, you choose to be friendly, neutral or hostile. The worse attitude of both sides applies. Once relations are settled, a war has to be declared 30 seconds ahead; it ends when one side accepts the other's peace offer, which can include credits.
 - Destroyed ships and buildings explode. A destroyed building leaves a ruin, which does not block the ground and disappears when something new is placed on it.
 - The Command Centre fires at rival ships that come close, but far more weakly than a Rocket Tower.
@@ -107,6 +107,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - 1–9: jump to faction homeworld in faction ID order
 - Top bar: credits, income per second and research points
 - Research button (top right): open the research window and pick a technology; a click elsewhere, right click or Escape closes it
+- Repair button: then left click your damaged buildings (zoom Level 2 or closer); another click on a building stops its repair. Buildings under repair have a blue hit point bar
 - Demolish button: then left click one of your buildings (zoom Level 2 or closer); unfinished ones can be removed the same way
 - Fully zoomed out: each of your planets shows its credits, industry, research and energy (used/available)
 - Bottom left: details of the selected building, or the selected planet's production, its current construction and the next one in the queue, each with an x button to cancel it (no figures for rival planets)
@@ -133,7 +134,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - F11 or Alt+Enter, or the button at the top right of the start screen: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match
-- **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches. The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves of other versions of the save format cannot be loaded
+- **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches. The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves from newer versions of the save format, or from before version 9, cannot be loaded
 
 ## Project structure
 

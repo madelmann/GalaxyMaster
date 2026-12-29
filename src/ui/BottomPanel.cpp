@@ -83,6 +83,7 @@ namespace gm
 
         const float right = static_cast<float>( screenWidth );
         mButtons.push_back( { InterfaceAction::Demolish, { right - 100.0F, panelY + 7.0F, 80.0F, 14.0F } } );
+        mButtons.push_back( { InterfaceAction::Repair, { right - 172.0F, panelY + 7.0F, 64.0F, 14.0F } } );
         mButtons.push_back( { InterfaceAction::ToggleResearch, { right - 240.0F, 4.0F, 232.0F, 15.0F } } );
         mButtons.push_back( { InterfaceAction::ToggleTrade, { right - 328.0F, 4.0F, 80.0F, 15.0F } } );
         if( content.mOffersTrade )

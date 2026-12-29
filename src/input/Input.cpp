@@ -39,7 +39,8 @@ namespace gm
             switch( mode )
             {
                 case InterfaceMode::None:
-                case InterfaceMode::Demolish: break;
+                case InterfaceMode::Demolish:
+                case InterfaceMode::Repair: break;
                 case InterfaceMode::Research: return InterfaceAction::ToggleResearch;
                 case InterfaceMode::Trade: return InterfaceAction::ToggleTrade;
                 case InterfaceMode::Diplomacy: return InterfaceAction::ToggleDiplomacy;
@@ -161,6 +162,7 @@ namespace gm
                             }
                             break;
                         case InterfaceAction::Demolish: result.mViewCommands.emplace_back( ToggleDemolition{} ); break;
+                        case InterfaceAction::Repair: result.mViewCommands.emplace_back( ToggleRepair{} ); break;
                         case InterfaceAction::ToggleResearch: result.mViewCommands.emplace_back( ToggleResearchWindow{} ); break;
                         case InterfaceAction::ToggleTrade: result.mViewCommands.emplace_back( ToggleTradeWindow{} ); break;
                         case InterfaceAction::ToggleDiplomacy: result.mViewCommands.emplace_back( ToggleDiplomacyWindow{} ); break;
@@ -250,6 +252,11 @@ namespace gm
                     {
                         result.mGameCommands.emplace_back( DemolishBuilding{ controllerId, world } );
                     }
+                }
+                else if( interface.mMode == InterfaceMode::Repair )
+                {
+                    if( interface.mRepairTarget && interface.mRepairTarget->mDamage > 0.0 )
+                        result.mGameCommands.emplace_back( RepairBuilding{ controllerId, world, !interface.mRepairTarget->mIsRepaired } );
                 }
                 else if( interface.mBuildingPlacementType && camera.allowsBuildingPlacement() )
                 {

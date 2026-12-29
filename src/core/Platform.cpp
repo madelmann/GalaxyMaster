@@ -135,6 +135,7 @@ namespace gm
         { CursorShape::Demolish, "demolish", 1, 1 },
         { CursorShape::Blocked, "blocked", 1, 1 },
         { CursorShape::Move, "move", 16, 16 },
+        { CursorShape::Repair, "repair", 1, 1 },
         { CursorShape::ScrollNorth, "scroll_n", 16, 4 },
         { CursorShape::ScrollNorthEast, "scroll_ne", 24, 8 },
         { CursorShape::ScrollEast, "scroll_e", 28, 16 },

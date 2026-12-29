@@ -230,7 +230,10 @@ namespace gm
             planet->mLastOwnerFactionId = planet->mOwnerFactionId;
             planet->mOwnerFactionId     = 0;
             for( BuildingInstance& building : world.mBuildings[ planetId ] )
-                building.mFactionId = 0;
+            {
+                building.mFactionId  = 0;
+                building.mIsRepaired = false;
+            }
         }
 
         // The free position for a ship of this radius that is nearest the centre,
@@ -466,6 +469,31 @@ namespace gm
             return research;
         }
 
+        // The buildings that their owners have chosen for repair. Each has the same rate,
+        // whatever the output of its planet.
+        void repairOrdered( WorldState& world, double deltaSeconds )
+        {
+            for( const Planet& planet : world.mGalaxy.planets() )
+            {
+                const auto buildingsIt = world.mBuildings.find( planet.mId );
+                if( buildingsIt == world.mBuildings.end() )
+                    continue;
+                for( BuildingInstance& building : buildingsIt->second )
+                {
+                    Faction* owner = building.mIsRepaired ? world.findFaction( building.mFactionId ) : nullptr;
+                    if( !owner )
+                        continue;
+                    double&      credits    = owner->mResources.mCredits;
+                    const double affordable = std::max( credits, 0.0 ) / WorldRules::kRepairCreditsPerHitPoint;
+                    const double amount     = std::min( { WorldRules::kOrderedRepairRate * deltaSeconds, building.mDamage, affordable } );
+                    building.mDamage -= amount;
+                    building.mIsRepaired = building.mDamage > 0.0;
+                    // Rounding must not take more than the last credit.
+                    credits = std::max( credits - amount * WorldRules::kRepairCreditsPerHitPoint, std::min( credits, 0.0 ) );
+                }
+            }
+        }
+
         // Whether any completed building on the planet can repair ships.
         bool repairsShips( const WorldState& world, const Planet& planet )
         {
@@ -630,6 +658,11 @@ namespace gm
                                                                          command.mType );
         return preview && preview->mPlanetId == command.mPlanetId
                && placeBuildingAtWorldPosition( world, command.mControllerId, command.mWorldPosition, command.mType );
+    }
+
+    bool WorldRules::apply( WorldState& world, const RepairBuilding& command )
+    {
+        return repairAt( world, command.mControllerId, command.mWorldPosition, command.mStarts );
     }
 
     bool WorldRules::apply( WorldState& world, const ScrapShip& command )
@@ -846,7 +879,8 @@ namespace gm
 
         for( BuildingInstance& building : world.mBuildings[ planetId ] )
         {
-            building.mFactionId = factionId;
+            building.mFactionId  = factionId;
+            building.mIsRepaired = false;
         }
         planet->mOwnerFactionId = factionId;
         planet->mIndustryOffer  = 0.0;
@@ -1231,6 +1265,24 @@ namespace gm
         return std::nullopt;
     }
 
+    bool WorldRules::repairAt( WorldState& world, std::uint32_t factionId, const Vec2& position, bool starts )
+    {
+        const BuildingInstance* found = findBuildingAt( world, factionId, position );
+        if( !found || found->mIsRepaired == starts || ( starts && found->mDamage <= 0.0 ) )
+            return false;
+        const std::uint32_t buildingId = found->mId;
+        for( auto& [ planetId, buildings ] : world.mBuildings )
+        {
+            (void)planetId;
+            for( BuildingInstance& building : buildings )
+            {
+                if( building.mId == buildingId )
+                    building.mIsRepaired = starts;
+            }
+        }
+        return true;
+    }
+
     bool WorldRules::scrapShip( WorldState& world, std::uint32_t factionId, std::uint32_t shipId )
     {
         const Ship* ship = world.findShip( shipId );
@@ -1612,6 +1664,7 @@ namespace gm
             // Rounding must not take more than the last credit.
             owner->mResources.mCredits = std::max( owner->mResources.mCredits - repaired * kRepairCreditsPerHitPoint, 0.0 );
         }
+        repairOrdered( world, deltaSeconds );
     }
 
     void WorldRules::updateShips( WorldState& world, double deltaSeconds )

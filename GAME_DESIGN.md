@@ -142,7 +142,9 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Prototype behaviour:** A Repair Station repairs its owner's ships near the planet and the buildings on it, 4 hit points per second in total for 2 credits each. It needs no order, slows down without enough energy and stops when the credits run out. It comes with the Warships technology.
 
-**Decided:** The command centre repairs ships as well, but very slowly and independent of the planet's industry. **Prototype behaviour:** 0.5 hit points per second, shared by all damaged ships near the planet, at the same price. It does not repair buildings.
+**Decided:** The command centre repairs ships as well, but very slowly and independent of the planet's industry. **Prototype behaviour:** 0.5 hit points per second, shared by all damaged ships near the planet, at the same price. It does not repair buildings by itself.
+
+**Decided:** The player can have damaged buildings repaired for credits, with a button next to the demolish button. **Prototype behaviour:** It works on every own building, also without a Repair Station, and takes time: 2 hit points per second for each chosen building, at 2 credits each, whatever the planet's industry and energy. It pauses without credits, ends when the building is intact, and can be stopped. Computer players do not use it yet.
 
 **Decided:** Planets are conquered by warships and a colony ship, without ground troops. The warships destroy the command centre and all defences; the planet then belongs to nobody. Whoever lands a colony ship first founds a new command centre and takes over the remaining buildings.
 

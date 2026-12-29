@@ -218,9 +218,12 @@ namespace gm
             std::clamp( ( context.mPresentation.mCamera.mZoom - fadeStart ) / fadeLength, 0.0, 1.0 ) );
             const float buildingScreenSize = static_cast<float>( ( planet.mRadius * 2.0 / planetMap.mSize )
                                                                  * context.mPresentation.mCamera.mZoom );
-            // Marks the building that a click would demolish.
+            // Marks the building that a click would demolish or repair.
             const std::optional<DemolitionTarget>& target = context.mInterface.mDemolitionTarget;
-            const auto demolitionTint = [ & ]( const BuildingInstance& building ) -> std::optional<std::array<float, 3>> {
+            const std::optional<RepairTarget>&     repair = context.mInterface.mRepairTarget;
+            const auto targetTint = [ & ]( const BuildingInstance& building ) -> std::optional<std::array<float, 3>> {
+                if( repair && repair->mBuildingId == building.mId && repair->mDamage > 0.0 )
+                    return std::array<float, 3>{ 0.6F, 0.9F, 1.0F };
                 if( !target || target->mBuildingId != building.mId || building.mType == BuildingType::CommandCenter )
                     return std::nullopt;
                 return std::array<float, 3>{ 1.0F, 0.3F, 0.3F };
@@ -244,7 +247,7 @@ namespace gm
                 {
                     upperEdges.push_back( drawBuilding( sprites, building->mType,
                                                         buildingArea( planet, planetMap, *building, context.mPresentation.mCamera ),
-                                                        buildingScreenSize, buildingOpacity, demolitionTint( *building ) ) );
+                                                        buildingScreenSize, buildingOpacity, targetTint( *building ) ) );
                 }
 
                 // Nothing covers the bars.
@@ -260,7 +263,8 @@ namespace gm
                         if( definition->mWeaponRange > 0.0 || building.mDamage > 0.0 )
                         {
                             drawHitPoints( definition->mHitPoints - building.mDamage, definition->mHitPoints, area.x + area.w * 0.1F,
-                                           std::max( area.y + 2.0F, upperEdges[ i ] - 8.0F ), area.w * 0.8F, buildingOpacity );
+                                           std::max( area.y + 2.0F, upperEdges[ i ] - 8.0F ), area.w * 0.8F, buildingOpacity,
+                                           building.mIsRepaired );
                         }
                     }
                     // The progress of a ship shows on the Starport building it.
@@ -307,7 +311,7 @@ namespace gm
                         drawBuilding( spritesOf( context.mWorld, order.mFactionId ), building.mType,
                                       buildingArea( planet, planetMap, building, context.mPresentation.mCamera ), buildingScreenSize,
                                       buildingOpacity * opacity,
-                                      demolitionTint( building ).value_or( std::array<float, 3>{ 0.55F, 0.55F, 0.55F } ) );
+                                      targetTint( building ).value_or( std::array<float, 3>{ 0.55F, 0.55F, 0.55F } ) );
                         if( inProgress )
                         {
                             drawConstructionProgress( planet, planetMap, order.mAccumulatedIndustry / order.mRequiredIndustry, building,
@@ -476,7 +480,7 @@ namespace gm
     }
 
     // Shows how damaged a ship is; an undamaged one needs no bar.
-    void Renderer::drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity )
+    void Renderer::drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity, bool isRepaired )
     {
         // Nothing can destroy a building without hit points.
         if( maximum <= 0.0 )
@@ -488,7 +492,9 @@ namespace gm
         SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
         SDL_SetRenderDrawColor( mRenderer, 10, 12, 30, alpha );
         SDL_RenderFillRect( mRenderer, &back );
-        if( share > 0.5F )
+        if( isRepaired )
+            SDL_SetRenderDrawColor( mRenderer, 90, 190, 255, alpha );
+        else if( share > 0.5F )
             SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, alpha );
         else
             SDL_SetRenderDrawColor( mRenderer, 255, 95, 80, alpha );

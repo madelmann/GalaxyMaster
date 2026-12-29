@@ -179,6 +179,9 @@ namespace gm
             return canDemolish || mInterface.mScrappableShipId != 0 ? CursorShape::Demolish : CursorShape::Blocked;
         }
 
+        if( mInterface.mMode == InterfaceMode::Repair )
+            return mInterface.mRepairTarget && mInterface.mRepairTarget->mDamage > 0.0 ? CursorShape::Repair : CursorShape::Blocked;
+
         if( mInterface.mSelectionBox && mPresentation.mCamera.isDragged( mInterface.mSelectionBox->mStart, mInterface.mSelectionBox->mEnd ) )
             return CursorShape::Arrow;
         const Vec2 world = mPresentation.mCamera.screenToWorld( mouse );
@@ -432,6 +435,11 @@ namespace gm
     void Game::executeCommand( const ToggleDiplomacyWindow& )
     {
         toggleMode( InterfaceMode::Diplomacy );
+    }
+
+    void Game::executeCommand( const ToggleRepair& )
+    {
+        toggleMode( InterfaceMode::Repair );
     }
 
     void Game::executeCommand( const ToggleResearchWindow& )
@@ -828,7 +836,7 @@ namespace gm
             return;
 
         // Placing, demolishing, scrapping and picking research are one-off actions.
-        // Ordering a ship, cancelling an order, sending ships, trade and diplomacy
+        // Ordering a ship, cancelling an order, sending ships, repairs, trade and diplomacy
         // leave the current action alone.
         if( std::holds_alternative<ColonizePlanet>( command ) || std::holds_alternative<BuildShip>( command )
             || std::holds_alternative<CancelConstruction>( command ) || std::holds_alternative<MoveShips>( command )
@@ -836,7 +844,8 @@ namespace gm
             || std::holds_alternative<AttackBuilding>( command ) || std::holds_alternative<SetTradeRoute>( command )
             || std::holds_alternative<SetTradeOffer>( command ) || std::holds_alternative<SetResearchRoute>( command )
             || std::holds_alternative<SetResearchOffer>( command ) || std::holds_alternative<SetAttitude>( command )
-            || std::holds_alternative<OfferPeace>( command ) || std::holds_alternative<AnswerPeace>( command ) )
+            || std::holds_alternative<OfferPeace>( command ) || std::holds_alternative<AnswerPeace>( command )
+            || std::holds_alternative<RepairBuilding>( command ) )
             return;
         executeCommand( CancelAction{} );
         if( const auto* demolished = std::get_if<DemolishBuilding>( &command ) )
@@ -964,6 +973,7 @@ namespace gm
         mInterface.mAttackTarget              = std::nullopt;
         mInterface.mCancellableBuilding       = std::nullopt;
         mInterface.mDemolitionTarget          = std::nullopt;
+        mInterface.mRepairTarget              = std::nullopt;
         mInterface.mScrappableShipId          = 0;
         if( mBottomPanel.containsPoint( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) )
         {
@@ -994,6 +1004,14 @@ namespace gm
                     mInterface.mDemolitionTarget = DemolitionTarget{ building->mId, building->mType };
                 }
             }
+        }
+        else if( mInterface.mMode == InterfaceMode::Repair )
+        {
+            const BuildingInstance* building = mPresentation.mCamera.allowsBuildingPlacement()
+                                               ? WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, world )
+                                               : nullptr;
+            if( building )
+                mInterface.mRepairTarget = RepairTarget{ building->mId, building->mType, building->mDamage, building->mIsRepaired };
         }
         else if( mInterface.mMode == InterfaceMode::None && mInterface.mSelectedShipIds.empty()
                  && mPresentation.mCamera.allowsBuildingPlacement() )
@@ -1056,6 +1074,7 @@ namespace gm
         mInterface.mAttackTarget        = std::nullopt;
         mInterface.mCancellableBuilding = std::nullopt;
         mInterface.mDemolitionTarget    = std::nullopt;
+        mInterface.mRepairTarget        = std::nullopt;
         mPlatform.setCursor( view.mHoveredAction ? CursorShape::Active : CursorShape::Arrow );
         drawMatch( nullptr, &view );
     }

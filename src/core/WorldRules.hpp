@@ -21,6 +21,7 @@ namespace gm
     {
      public:
         static constexpr std::size_t kMaxBuildQueueLength      = 5;
+        static constexpr double      kOrderedRepairRate        = 2.0; // Hit points per second for each building.
         static constexpr double      kRepairCreditsPerHitPoint = 2.0;
         static constexpr double      kRepairRange              = 30.0; // From the planet's rim.
 
@@ -113,10 +114,14 @@ namespace gm
         // step hit at the same time. Destroyed buildings leave ruins. Returns what was
         // destroyed in this step.
         std::vector<Destruction> updateCombat( WorldState& world, double deltaSeconds );
+        // Starts or stops the repair of the faction's own building here. It goes on by
+        // itself until the building is intact, and pauses while there are no credits.
+        bool repairAt( WorldState& world, std::uint32_t factionId, const Vec2& position, bool starts );
         // Repair Stations restore the owner's ships near their planet and the buildings
         // on it. They share their rate evenly among all that are damaged, suffer from
         // energy shortages and stop when the owner has no credits left. Command centres
-        // repair ships only, slowly and at a fixed rate.
+        // repair ships only, slowly and at a fixed rate. Buildings that their owner has
+        // chosen are repaired as well, everywhere and for the same price.
         void updateRepairs( WorldState& world, double deltaSeconds );
         // Moves all ships, uncovers what they see on the way and founds the colonies
         // of colony ships that have arrived.
@@ -144,6 +149,7 @@ namespace gm
         bool apply( WorldState& world, const MoveShips& command );
         bool apply( WorldState& world, const OfferPeace& command );
         bool apply( WorldState& world, const PlaceBuilding& command );
+        bool apply( WorldState& world, const RepairBuilding& command );
         bool apply( WorldState& world, const ScrapShip& command );
         bool apply( WorldState& world, const SelectResearch& command );
         bool apply( WorldState& world, const SetAttitude& command );

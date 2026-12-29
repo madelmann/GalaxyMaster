@@ -90,6 +90,24 @@ namespace gm::test
             runner.check( closest < 2.0 * kPlanetTileGraphicSize, "ships do not dwarf buildings" );
         }
 
+        void testRepairClicks( TestRunner& runner )
+        {
+            Scene scene;
+            scene.mInterface.mMode = InterfaceMode::Repair;
+            scene.mInput.mMouseButtonDown.push_back( { NeutralMouseButton::Left, 640.0F, 300.0F } );
+            runner.check( scene.process().mGameCommands.empty(), "a click beside all buildings repairs nothing" );
+            scene.mInterface.mRepairTarget = RepairTarget{ 3, BuildingType::Windtrap, 0.0, false };
+            runner.check( scene.process().mGameCommands.empty(), "nor does one on an intact building" );
+            for( const bool isRepaired : { false, true } )
+            {
+                scene.mInterface.mRepairTarget = RepairTarget{ 3, BuildingType::Windtrap, 5.0, isRepaired };
+                const InputResult     result   = scene.process();
+                const RepairBuilding* repair = result.mGameCommands.size() == 1 ? std::get_if<RepairBuilding>( &result.mGameCommands[ 0 ] )
+                                                                                : nullptr;
+                runner.check( repair && repair->mStarts != isRepaired, "a click starts the repair of a damaged one, or stops it" );
+            }
+        }
+
         void testScrapping( TestRunner& runner )
         {
             Scene scene;
@@ -609,6 +627,7 @@ namespace gm::test
         testCameraLimits( runner );
         testShipSize( runner );
         testClicks( runner );
+        testRepairClicks( runner );
         testScrapping( runner );
         testEdgeScrolling( runner );
         testExtendingSelection( runner );

@@ -86,6 +86,13 @@ def main():
     outlined_lines(draw, [[(19, 19), (29, 29)], [(29, 19), (19, 29)]], RED)
     save("demolish", image)
 
+    # A spanner: the jaw is cut out of the round head.
+    image, draw = arrow(BLUE)
+    outlined_lines(draw, [[(18, 30), (26, 22)]], GREEN, 3)
+    outlined_circle(draw, 26, 22, 4, GREEN, 4)
+    draw.polygon(scaled([(26, 21), (29, 24), (34, 18), (30, 14)]), fill=(0, 0, 0, 0))
+    save("repair", image)
+
     image, draw = arrow(BLUE)
     outlined_circle(draw, 24, 24, 6, RED, 2)
     draw.line(scaled([(20, 20), (28, 28)]), fill=RED, width=2 * SCALE)

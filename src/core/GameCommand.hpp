@@ -42,6 +42,13 @@ namespace gm
         std::uint32_t mControllerId{ 0 };
         Vec2          mWorldPosition;
     };
+    // Starts or stops the repair of a building.
+    struct RepairBuilding
+    {
+        std::uint32_t mControllerId{ 0 };
+        Vec2          mWorldPosition;
+        bool          mStarts{ true };
+    };
     // Removes one of the faction's own ships, which ends its upkeep.
     struct ScrapShip
     {
@@ -158,6 +165,6 @@ namespace gm
 
     using GameCommand = std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet,
                                      MoveShips, AttackShip, AttackPlanet, ScrapShip, SetTradeRoute, AttackBuilding, SetAttitude, OfferPeace,
-                                     AnswerPeace, SetTradeOffer, SetResearchRoute, SetResearchOffer>;
+                                     AnswerPeace, SetTradeOffer, SetResearchRoute, SetResearchOffer, RepairBuilding>;
 
 } // namespace gm

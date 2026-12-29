@@ -13,6 +13,7 @@ namespace gm
         Demolish,
         Blocked, // The current action is not possible here.
         Move,    // Selected ships would move here.
+        Repair,
         ScrollNorth,
         ScrollNorthEast,
         ScrollEast,
@@ -23,6 +24,6 @@ namespace gm
         ScrollNorthWest,
     };
 
-    inline constexpr int kCursorShapeCount = 16;
+    inline constexpr int kCursorShapeCount = 17;
 
 } // namespace gm

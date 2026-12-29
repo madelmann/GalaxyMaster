@@ -21,6 +21,7 @@ namespace gm
         PlaceBuilding,
         CancelConstruction,
         Demolish,
+        Repair,
         ToggleResearch,
         SelectResearch,
         ToggleTrade,
@@ -47,6 +48,7 @@ namespace gm
     {
         None,
         Demolish,
+        Repair,    // Clicks on damaged buildings start or stop their repair.
         Research,  // The research window is open.
         Trade,     // The trade window is open.
         Diplomacy, // The diplomacy window is open.
@@ -117,6 +119,15 @@ namespace gm
         BuildingType  mType{ BuildingType::CommandCenter };
     };
 
+    // An own building under the pointer while choosing what to repair.
+    struct RepairTarget
+    {
+        std::uint32_t mBuildingId{ 0 };
+        BuildingType  mType{ BuildingType::CommandCenter };
+        double        mDamage{ 0.0 };
+        bool          mIsRepaired{ false };
+    };
+
     enum class AttackPermission
     {
         Granted,
@@ -150,6 +161,7 @@ namespace gm
         std::optional<AttackTarget> mAttackTarget;
         // Building under the pointer while demolishing.
         std::optional<DemolitionTarget> mDemolitionTarget;
+        std::optional<RepairTarget>     mRepairTarget;
         std::uint32_t                   mScrappableShipId{ 0 }; // Own ship under the pointer meanwhile; 0 for none.
         std::uint32_t                   mSelectedPlanetId{ 0 }; // 0 means no selection.
         // Own building on the selected planet; 0 means the planet itself.
