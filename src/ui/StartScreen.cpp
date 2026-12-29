@@ -12,10 +12,10 @@ namespace gm
     {
 
         constexpr float kWindowWidth   = 620.0F;
-        constexpr float kWindowHeight  = 486.0F;
+        constexpr float kWindowHeight  = 502.0F;
         constexpr float kTitleHeight   = 90.0F; // Space above the window.
         constexpr float kPadding       = 20.0F;
-        constexpr float kRowHeight     = 44.0F;
+        constexpr float kRowHeight     = 40.0F;
         constexpr float kArrowWidth    = 20.0F;
         constexpr float kArrowHeight   = 40.0F;
         constexpr float kValueLeft     = 230.0F; // Left arrow, relative to the window.
@@ -23,8 +23,8 @@ namespace gm
         constexpr float kActionHeight  = 40.0F;
         constexpr float kActionSpacing = 12.0F;
 
-        constexpr std::array<StartOption, 6> kOptions{
-            StartOption::Homeworld,  StartOption::Opponents, StartOption::Behaviour,
+        constexpr std::array<StartOption, 7> kOptions{
+            StartOption::Homeworld,  StartOption::Opponents, StartOption::Behaviour, StartOption::Difficulty,
             StartOption::GalaxySize, StartOption::Credits,   StartOption::Seed,
         };
 
@@ -57,6 +57,7 @@ namespace gm
                 options.mOpponentProfile = choice == 0 ? std::nullopt : std::optional( static_cast<AIProfile>( choice - 1 ) );
                 break;
             }
+            case StartOption::Difficulty: options.mDifficulty = cycled( options.mDifficulty, direction, kDifficultyCount ); break;
             case StartOption::GalaxySize: options.mGalaxySize = cycled( options.mGalaxySize, direction, 3 ); break;
             case StartOption::Credits: options.mStartingCredits = cycled( options.mStartingCredits, direction, 3 ); break;
             case StartOption::Seed:
@@ -76,6 +77,7 @@ namespace gm
             case StartOption::Homeworld: return "Your species' home biome. It decides which planets suit your colonies.";
             case StartOption::Opponents: return "Computer players, each with a different home biome.";
             case StartOption::Behaviour: return "Settlers only fight back, defenders fortify, conquerors attack.";
+            case StartOption::Difficulty: return "How early and how strongly opponents attack, and how they adapt.";
             case StartOption::GalaxySize:
                 return "Small has " + std::to_string( planetCount( GalaxySize::Small ) ) + " planets, medium "
                        + std::to_string( planetCount( GalaxySize::Medium ) ) + " and large "
@@ -93,6 +95,7 @@ namespace gm
             case StartOption::Homeworld: return "Homeworld";
             case StartOption::Opponents: return "Opponents";
             case StartOption::Behaviour: return "Behaviour";
+            case StartOption::Difficulty: return "Difficulty";
             case StartOption::GalaxySize: return "Galaxy";
             case StartOption::Credits: return "Credits";
             case StartOption::Seed: return "Seed";
@@ -115,6 +118,14 @@ namespace gm
                     case AIProfile::Defender: return "Defenders";
                     case AIProfile::Conqueror: return "Conquerors";
                     case AIProfile::Neutral: break;
+                }
+                break;
+            case StartOption::Difficulty:
+                switch( options.mDifficulty )
+                {
+                    case Difficulty::Easy: return "Easy";
+                    case Difficulty::Normal: return "Normal";
+                    case Difficulty::Hard: return "Hard";
                 }
                 break;
             case StartOption::GalaxySize:

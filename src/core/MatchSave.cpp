@@ -31,6 +31,8 @@ namespace gm
         template <>
         constexpr BuildingType kLastValue<BuildingType> = BuildingType::ShieldGenerator;
         template <>
+        constexpr Difficulty kLastValue<Difficulty> = Difficulty::Hard;
+        template <>
         constexpr PlanetType kLastValue<PlanetType> = PlanetType::Ice;
         template <>
         constexpr ShipType kLastValue<ShipType> = ShipType::Destroyer;
@@ -372,7 +374,7 @@ namespace gm
 
         void transfer( SaveStream& stream, NeutralAI& ai )
         {
-            transferAll( stream, ai.mFactionId, ai.mHomeworldId, ai.mProfile, ai.mAggression, ai.mDevelopmentSeconds,
+            transferAll( stream, ai.mFactionId, ai.mHomeworldId, ai.mProfile, ai.mAggression, ai.mDevelopmentSeconds, ai.mDifficulty,
                          ai.mSecondsSinceUpdate, ai.mSightings );
         }
 

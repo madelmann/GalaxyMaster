@@ -9,6 +9,7 @@
 
 // project includes
 #include "ai/AIProfile.hpp"
+#include "ai/Difficulty.hpp"
 #include "core/GameCommand.hpp"
 #include "core/WorldRules.hpp"
 
@@ -26,7 +27,8 @@ namespace gm
     {
      public:
         void configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue, AIProfile profileValue = AIProfile::Conqueror,
-                        double aggressionValue = 1.0, double developmentSecondsValue = 0.0 );
+                        double aggressionValue = 1.0, double developmentSecondsValue = 0.0,
+                        Difficulty difficultyValue = Difficulty::Normal );
         std::vector<GameCommand> update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds );
 
         std::uint32_t                     mFactionId{ 0 };
@@ -34,6 +36,7 @@ namespace gm
         AIProfile                         mProfile{ AIProfile::Conqueror };
         double                            mAggression{ 1.0 };         // From 0 to 1.
         double                            mDevelopmentSeconds{ 0.0 }; // Between the later buildings of a neutral planet; 0 for none.
+        Difficulty                        mDifficulty{ Difficulty::Normal };
         double                            mSecondsSinceUpdate{ 0.0 };
         std::map<std::uint32_t, Sighting> mSightings; // By ship.
 
@@ -45,10 +48,12 @@ namespace gm
         static constexpr double      kWearySeconds          = 180.0;  // Before a peaceful AI offers to end a war.
         static constexpr double      kPeaceAggression       = 0.3;    // Agrees to peace without any credits.
         static constexpr double      kPeacePrice            = 2000.0; // Credits it wants per aggression above that.
-        static constexpr double      kDefendedDistance      = 60.0;   // Around the planets of a defender.
+        static constexpr double      kPeaceDiscount         = 400.0;  // For every further enemy it has.
+        static constexpr double      kDefendedDistance      = 60.0;   // Around its planets.
         static constexpr double      kFleetIncomeShare      = 0.5;    // What a conqueror spends on warships.
         static constexpr double      kMemorySeconds         = 180.0;  // How long it remembers a rival ship.
         static constexpr double      kGuardDistance         = 15.0;
+        static constexpr std::size_t kGuardShare            = 3; // One part in this many does not raid.
         static constexpr std::size_t kMaxGuards             = 6; // Warships in peace.
         static constexpr std::size_t kMixedFleetSize        = 4; // From here on half of it are larger ships.
         static constexpr std::size_t kPlanetsPerWarship     = 4;
@@ -68,7 +73,9 @@ namespace gm
         void commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction, double& credits,
                                std::vector<GameCommand>& commands ) const;
         // Chooses an attitude towards everyone it meets, answers peace offers, and ends or
-        // starts wars, all depending on its aggression.
+        // starts wars, all depending on its aggression. It starts one war at a time,
+        // on the easy difficulty only later in the match. With
+        // several enemies it seeks peace with all but the main one, even for credits.
         void commandDiplomacy( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
         // Offers research it can spare and buys from its cheapest friends as long as its credits
         // last.
@@ -82,29 +89,37 @@ namespace gm
         // Offers what its planets can spare, and buys industry for busy planets from its
         // cheapest friends as long as its credits last. Leaves sellers that become too dear.
         void commandTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
-        // Attacks the nearest rival ship in sight, otherwise the raided planet, if there
+        // Attacks a rival ship in sight, first of all near its own planets, otherwise the raided planet, if there
         // is one. Without either it returns to the homeworld.
         // Damaged ships go there for repairs, badly damaged ones even from a fight.
         void commandWarship( const WorldState& world, const Ship& warship, std::uint32_t raidedPlanetId,
                              std::vector<GameCommand>& commands ) const;
         // How many buildings beyond its first plan a neutral planet should have by now.
         std::size_t developedBuildings( const WorldState& world ) const;
+        // The factions it is at war with or has a declared war with, except neutral planets.
+        std::size_t enemyCount( const WorldState& world ) const;
         // The best purchase for one of its planets, or none. The budget is in credits per
         // second.
         std::optional<SetTradeRoute> findPurchase( const WorldState& world, const Planet& receiver, double budget ) const;
         // The best purchase of research, or none. The budget is in credits per second.
         std::optional<SetResearchRoute> findResearchPurchase( const WorldState& world, double budget ) const;
+        // Whether it may found another colony now, given those on their way. Only easy
+        // opponents have to wait.
+        bool hasTimeForColony( const WorldState& world, std::size_t underway ) const;
         // Whether all its planets have the defences of their plans.
         bool isFortified( const WorldState& world, const Faction& faction ) const;
+        bool isNearOwnPlanet( const WorldState& world, const Vec2& position ) const;
         // Whether its warships should go for this ship. Defenders stay near their planets.
         bool isWorthAttacking( const WorldState& world, const Ship& ship ) const;
+        // The one it goes on fighting if it has several: the owner of the planet it raids.
+        std::uint32_t mainEnemy( const WorldState& world, const Faction& faction ) const;
         // Goes on from another planet if the homeworld was lost.
         void moveBase( const WorldState& world );
         // The closest enemy planet it has discovered; 0 for none.
         std::uint32_t nearestRivalPlanet( const WorldState& world, const Faction& faction ) const;
-        // The credits for which it agrees to peace; if negative, what it would pay itself,
+        // The credits for which it agrees to peace, less with several enemies; if negative, what it would pay itself,
         // without spending its last credits.
-        double peacePrice( const Faction& faction ) const;
+        double peacePrice( const Faction& faction, std::size_t enemies ) const;
 
         // The share of each type in the fleet it wants: half fighters and an even mix of the
         // larger ships, shifted in part towards what beats the rival warships it remembers.

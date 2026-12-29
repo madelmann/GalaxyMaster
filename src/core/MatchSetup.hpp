@@ -8,6 +8,7 @@
 
 // project includes
 #include "ai/AIProfile.hpp"
+#include "ai/Difficulty.hpp"
 #include "world/Galaxy.hpp"
 #include "world/Types.hpp"
 
@@ -46,6 +47,7 @@ namespace gm
         std::uint32_t   mGalaxySeed{ 1 };
         // How all opponents play. By default they differ, depending on the seed.
         std::optional<AIProfile> mOpponentProfile{};
+        Difficulty               mDifficulty{ Difficulty::Normal };
     };
 
     struct MatchFactionSetup
@@ -59,7 +61,8 @@ namespace gm
         AIProfile     mProfile{ AIProfile::Conqueror }; // If controlled by an AI.
         double        mAggression{ 0.0 };               // From 0 to 1; decides how the AI treats others.
         double        mDevelopmentSeconds{ 0.0 };       // Between the later buildings of a neutral planet.
-        bool          mIsNeutral{ false };              // Keeps its planet as it is and takes its species from it.
+        Difficulty    mDifficulty{ Difficulty::Normal };
+        bool          mIsNeutral{ false }; // Keeps its planet as it is and takes its species from it.
     };
 
     struct MatchSetup

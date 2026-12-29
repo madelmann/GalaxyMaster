@@ -1,7 +1,9 @@
 // library includes
+#include <algorithm>
 #include <cmath>
 #include <set>
 #include <string>
+#include <vector>
 
 // project includes
 #include "TestMatch.hpp"
@@ -179,10 +181,55 @@ namespace gm::test
             runner.check( options.mOpponentProfile == static_cast<AIProfile>( kOpponentProfileCount - 1 ), "in both directions" );
         }
 
+        void testDifficulty( TestRunner& runner )
+        {
+            MatchOptions options;
+            options.mOpponents = kMaxOpponents;
+            runner.check( options.mDifficulty == Difficulty::Normal, "opponents are of normal difficulty by default" );
+            const auto applies = []( const MatchOptions& chosen ) {
+                const std::vector<MatchFactionSetup> factions = createMatchSetup( chosen ).mFactions;
+                return std::all_of( factions.begin(), factions.end(), [ &chosen ]( const MatchFactionSetup& faction ) {
+                    return !faction.mControlledByAI || faction.mIsNeutral || faction.mDifficulty == chosen.mDifficulty;
+                } );
+            };
+            std::set<std::string> names;
+            for( int i = 0; i < kDifficultyCount; ++i )
+            {
+                changeOption( options, StartOption::Difficulty, 1 );
+                runner.check( applies( options ), "the difficulty applies to all opponents" );
+                names.insert( optionValue( options, StartOption::Difficulty ) );
+            }
+            runner.check( options.mDifficulty == Difficulty::Normal && names.size() == static_cast<std::size_t>( kDifficultyCount ),
+                          "the choice goes once around" );
+        }
+
+        void testLayout( TestRunner& runner )
+        {
+            constexpr int kSmallestWidth  = 800;
+            constexpr int kSmallestHeight = 600;
+            StartScreen   screen;
+            screen.layout( kSmallestWidth, kSmallestHeight, true );
+            const UiRect& window = screen.windowRect();
+            runner.check( window.mY >= 0.0F && window.mY + window.mHeight <= kSmallestHeight,
+                          "the start screen fits into the smallest window" );
+            constexpr float kGlyphWidth = 8.0F;
+            for( const StartOptionRow& row : screen.rows() )
+                runner.check( static_cast<float>( optionDescription( row.mOption ).size() ) * kGlyphWidth < window.mWidth,
+                              "descriptions fit into the window" );
+            const UiRect& last = screen.rows().back().mRect;
+            for( const StartButton& button : screen.buttons() )
+            {
+                if( button.mAction == StartAction::NewMatch )
+                    runner.check( last.mY + last.mHeight < button.mRect.mY, "the settings do not cover the buttons" );
+            }
+        }
+
     } // namespace
 
     void testMatchSetup( TestRunner& runner )
     {
+        testDifficulty( runner );
+        testLayout( runner );
         testProfiles( runner );
         testNeutralPace( runner );
         testReproducibility( runner );

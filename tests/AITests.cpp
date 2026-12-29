@@ -107,9 +107,10 @@ namespace gm::test
         {
             bool mAccepted{ true };
 
-            Shipyard()
+            explicit Shipyard( Difficulty difficulty = Difficulty::Normal )
             : Rival( AIProfile::Conqueror )
             {
+                mAI.mDifficulty                           = difficulty;
                 const std::uint32_t home                  = mMatch.homeworld( kOpponent ).mId;
                 mMatch.faction( kOpponent ).mTechnologies = { Technology::Mining,   Technology::Rocketry,      Technology::Spaceflight,
                                                               Technology::Warships, Technology::HeavyIndustry, Technology::HeavyWeapons };
@@ -224,6 +225,228 @@ namespace gm::test
             friendly.addRivals( ShipType::Bomber, 20.0 );
             friendly.think();
             runner.check( friendly.mAI.mSightings.empty(), "it does not arm against friends" );
+        }
+
+        // A conqueror (faction 2) among three others, without contact to any of them.
+        struct Crowd
+        {
+            static constexpr std::uint32_t kThird  = 3;
+            static constexpr std::uint32_t kFourth = 4;
+
+            TestMatch mMatch{ MatchOptions{ .mOpponents = 3 } };
+            NeutralAI mAI;
+
+            Crowd()
+            {
+                mAI.configure( kOpponent, mMatch.faction( kOpponent ).mHomeworldId, AIProfile::Conqueror, 1.0 );
+                mMatch.mWorld.mRelations.clear();
+                mMatch.revealGalaxy();
+            }
+
+            void meet( std::uint32_t otherId )
+            {
+                mMatch.mWorld.mRelations.push_back( { .mFactionIds = { std::min( kOpponent, otherId ), std::max( kOpponent, otherId ) } } );
+            }
+            // All relations stay as they are for a long time.
+            void wait()
+            {
+                for( Relation& relation : mMatch.mWorld.mRelations )
+                    relation.mSeconds = 10000.0;
+            }
+            diplomacy::Standing standing( std::uint32_t otherId ) const
+            {
+                return diplomacy::standing( mMatch.mWorld, kOpponent, otherId );
+            }
+            void think()
+            {
+                for( const GameCommand& command : mAI.update( mMatch.mWorld, mMatch.mRules, 2.0 ) )
+                    mMatch.mRules.execute( mMatch.mWorld, command );
+            }
+        };
+
+        void testSeveralWars( TestRunner& runner )
+        {
+            using diplomacy::Standing;
+
+            Crowd one;
+            one.meet( kPlayer );
+            one.meet( Crowd::kThird );
+            one.think();
+            runner.check( one.standing( kPlayer ) == Standing::War, "a conqueror starts a war" );
+            runner.check( diplomacy::attitude( one.mMatch.mWorld, kOpponent, Crowd::kThird ) == Attitude::Neutral,
+                          "but only one at a time" );
+            diplomacy::setAttitude( one.mMatch.mWorld, Crowd::kThird, kOpponent, Attitude::Neutral );
+            one.wait();
+            one.think();
+            runner.check( one.standing( Crowd::kThird ) == Standing::Neutral, "it keeps a peace as long as it has an enemy" );
+            runner.check( !diplomacy::findRelation( one.mMatch.mWorld, kOpponent, kPlayer )->mPeaceOffer,
+                          "it does not ask its only enemy for peace" );
+            one.mMatch.mWorld.mRelations.erase( one.mMatch.mWorld.mRelations.begin() );
+            one.think();
+            runner.check( one.standing( Crowd::kThird ) == Standing::WarDeclared, "and breaks it afterwards" );
+
+            // Attacked by everyone.
+            Crowd                         many;
+            WorldState&                   world = many.mMatch.mWorld;
+            const std::array<unsigned, 3> others{ kPlayer, Crowd::kThird, Crowd::kFourth };
+            const auto                    price = [ & ]() {
+                diplomacy::offerPeace( world, kPlayer, kOpponent, -100000.0 );
+                many.think();
+                const std::optional<PeaceRefusal>& refusal = diplomacy::findRelation( world, kOpponent, kPlayer )->mPeaceRefusal;
+                return refusal ? refusal->mPrice.value_or( 0.0 ) : 0.0;
+            };
+            many.mMatch.faction( kOpponent ).mResources.mCredits = 5000.0;
+            double before                                        = 0.0;
+            for( const std::uint32_t otherId : others )
+            {
+                diplomacy::startWar( world, kOpponent, otherId );
+                const double now = price();
+                runner.check( otherId == kPlayer || now < before, "with every enemy it wants less for peace" );
+                before = now;
+            }
+            const std::uint32_t neutralId = std::find_if( world.mFactions.begin(), world.mFactions.end(),
+                                                          []( const auto& entry ) { return entry.second.mIsNeutral; } )
+                                            ->first;
+            diplomacy::startWar( world, kOpponent, neutralId );
+            runner.check( price() == before, "neutral planets do not count" );
+
+            const auto offers = [ & ]() {
+                std::vector<double> credits;
+                for( const std::uint32_t otherId : others )
+                {
+                    const std::optional<PeaceOffer>& offer = diplomacy::findRelation( world, kOpponent, otherId )->mPeaceOffer;
+                    if( offer && offer->mFactionId == kOpponent )
+                        credits.push_back( offer->mCredits );
+                }
+                return credits;
+            };
+            many.wait();
+            many.think();
+            runner.check( offers() == std::vector<double>{ 0.0, 0.0 }, "it offers peace to all but its main enemy" );
+            for( const std::uint32_t otherId : others )
+                diplomacy::answerPeace( world, otherId, kOpponent, false, 300.0 );
+            many.wait();
+            many.mMatch.faction( kOpponent ).mResources.mCredits = 5000.0;
+            many.think();
+            runner.check( offers().size() == 2 && offers()[ 0 ] == 300.0, "and pays what they ask for" );
+            for( const std::uint32_t otherId : others )
+                diplomacy::answerPeace( world, otherId, kOpponent, false, 300.0 );
+            many.wait();
+            many.mMatch.faction( kOpponent ).mResources.mCredits = 350.0;
+            many.think();
+            runner.check( offers() == std::vector<double>{ 0.0, 0.0 }, "if it can spare the credits" );
+        }
+
+        void testThreats( TestRunner& runner )
+        {
+            const auto fleetOf = []( int enemies ) {
+                Crowd crowd;
+                for( const std::uint32_t otherId : { kPlayer, Crowd::kThird } )
+                {
+                    if( enemies-- > 0 )
+                        diplomacy::startWar( crowd.mMatch.mWorld, kOpponent, otherId );
+                }
+                const Planet& home = crowd.mMatch.homeworld( kOpponent );
+                for( int i = 0; i < 6; ++i )
+                    crowd.mMatch.addShip( kOpponent, ShipType::Fighter, home.mPosition + Vec2{ home.mRadius + 10.0, 10.0 * i } );
+                crowd.think();
+                return std::count_if( crowd.mMatch.mWorld.mShips.begin(), crowd.mMatch.mWorld.mShips.end(),
+                                      []( const auto& entry ) { return entry.second.mAttackedPlanetId != 0; } );
+            };
+            runner.check( fleetOf( 1 ) == 6, "against one enemy the whole fleet raids" );
+            runner.check( fleetOf( 2 ) == 4, "against several a third of it stays at home" );
+
+            Crowd crowd;
+            diplomacy::startWar( crowd.mMatch.mWorld, kOpponent, kPlayer );
+            const Planet&       home   = crowd.mMatch.homeworld( kOpponent );
+            const Vec2          far    = home.mPosition * 0.3;
+            const std::uint32_t hunter = crowd.mMatch.addShip( kOpponent, ShipType::Fighter, far );
+            const std::uint32_t prey   = crowd.mMatch.addShip( kPlayer, ShipType::Bomber, far + Vec2{ 15.0, 0.0 } );
+            const auto          target = [ & ]() { return crowd.mMatch.mWorld.findShip( hunter )->mTargetShipId; };
+            crowd.think();
+            runner.check( target() == prey, "a fighter goes for a ship in sight" );
+            const std::uint32_t scout = crowd.mMatch.addShip( kPlayer, ShipType::Scout, home.mPosition + Vec2{ home.mRadius + 20.0, 0.0 } );
+            crowd.think();
+            runner.check( target() == prey, "a scout near its planets is no reason to turn round" );
+            crowd.mMatch.mWorld.mShips.erase( scout );
+            const std::uint32_t threat = crowd.mMatch.addShip( kPlayer, ShipType::Destroyer,
+                                                               home.mPosition + Vec2{ home.mRadius + 20.0, 0.0 } );
+            crowd.think();
+            runner.check( target() == threat, "but a warship there comes first" );
+            crowd.think();
+            runner.check( target() == threat, "until it is gone" );
+        }
+
+        void testDifficulty( TestRunner& runner )
+        {
+            using diplomacy::Standing;
+
+            // When it starts wars.
+            const auto startsWar = []( Difficulty difficulty, double seconds, bool isAttacked ) {
+                Crowd crowd;
+                crowd.mAI.mDifficulty               = difficulty;
+                crowd.mMatch.mWorld.mElapsedSeconds = seconds;
+                crowd.meet( kPlayer );
+                if( isAttacked )
+                    diplomacy::startWar( crowd.mMatch.mWorld, kPlayer, kOpponent );
+                for( int i = 0; i < 4; ++i )
+                    crowd.mMatch.addShip( kOpponent, ShipType::Fighter, crowd.mMatch.homeworld( kOpponent ).mPosition );
+                crowd.think();
+                crowd.think();
+                return isAttacked ? crowd.mMatch.mWorld.mShips.begin()->second.mAttackedPlanetId != 0
+                                  : crowd.standing( kPlayer ) == Standing::War;
+            };
+            runner.check( startsWar( Difficulty::Normal, 0.0, false ) && startsWar( Difficulty::Hard, 0.0, false ),
+                          "a conqueror starts a war at once" );
+            runner.check( !startsWar( Difficulty::Easy, 600.0, false ), "an easy one waits" );
+            runner.check( startsWar( Difficulty::Easy, 7200.0, false ), "but not for ever" );
+            runner.check( startsWar( Difficulty::Easy, 600.0, true ), "and fights back when attacked" );
+
+            // How large its fleet is and how it reacts.
+            const auto fleetOf = []( Difficulty difficulty, bool seesBombers ) {
+                Shipyard rival( difficulty );
+                if( seesBombers )
+                    rival.addRivals( ShipType::Bomber, 20.0 );
+                rival.build();
+                return rival.fleet();
+            };
+            const auto upkeep = []( const std::array<std::size_t, 4>& fleet ) {
+                double total = 0.0;
+                for( std::size_t i = 0; i < fleet.size(); ++i )
+                    total += static_cast<double>( fleet[ i ] )
+                             * shipDefinition(
+                               std::array{ ShipType::Fighter, ShipType::Bomber, ShipType::Destroyer, ShipType::Battleship }[ i ] )
+                               ->mUpkeep;
+                return total;
+            };
+            const auto easy   = fleetOf( Difficulty::Easy, false );
+            const auto normal = fleetOf( Difficulty::Normal, false );
+            const auto hard   = fleetOf( Difficulty::Hard, false );
+            runner.check( upkeep( easy ) < upkeep( normal ) && upkeep( normal ) < upkeep( hard ), "fleets grow with the difficulty" );
+            const auto fighterShare = [ & ]( const std::array<std::size_t, 4>& fleet ) {
+                return static_cast<double>( fleet[ 0 ] ) / upkeep( fleet );
+            };
+            const double calm = fighterShare( fleetOf( Difficulty::Normal, true ) );
+            runner.check( fleetOf( Difficulty::Easy, true ) == easy, "an easy opponent does not react to its rivals" );
+            runner.check( fighterShare( fleetOf( Difficulty::Hard, true ) ) > calm && calm > fighterShare( normal ),
+                          "a hard one reacts most" );
+
+            // How fast it expands.
+            const auto expands = []( Difficulty difficulty, double seconds ) {
+                Rival rival( AIProfile::Settler );
+                rival.mAI.mDifficulty                           = difficulty;
+                rival.mMatch.mWorld.mElapsedSeconds             = seconds;
+                rival.mMatch.faction( kOpponent ).mTechnologies = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
+                rival.mMatch.faction( kOpponent ).mResources.mCredits = 10000.0;
+                rival.mMatch.addBuilding( rival.mAI.mHomeworldId, BuildingType::Starport );
+                rival.mMatch.addShip( kOpponent, ShipType::Scout, rival.mMatch.homeworld( kOpponent ).mPosition );
+                rival.think();
+                return std::any_of( rival.mMatch.mWorld.mShipQueues.begin(), rival.mMatch.mWorld.mShipQueues.end(),
+                                    []( const auto& entry ) { return entry.second.front().mType == ShipType::ColonyShip; } );
+            };
+            runner.check( expands( Difficulty::Normal, 60.0 ) && expands( Difficulty::Hard, 60.0 ),
+                          "opponents expand as soon as they can" );
+            runner.check( !expands( Difficulty::Easy, 60.0 ) && expands( Difficulty::Easy, 3600.0 ), "easy ones take their time" );
         }
 
         void testDefender( TestRunner& runner )
@@ -436,6 +659,9 @@ namespace gm::test
     {
         testConqueror( runner );
         testBattleships( runner );
+        testSeveralWars( runner );
+        testThreats( runner );
+        testDifficulty( runner );
         testDefender( runner );
         testLargeBuildings( runner );
         testNeutral( runner );

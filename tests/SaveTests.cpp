@@ -74,7 +74,7 @@ namespace gm::test
             {
                 NeutralAI& ai = match.mNeutralAIs.emplace_back();
                 ai.configure( faction.mId, match.mWorld.findFaction( faction.mId )->mHomeworldId, faction.mProfile, faction.mAggression,
-                              faction.mDevelopmentSeconds );
+                              faction.mDevelopmentSeconds, faction.mDifficulty );
             }
             return match;
         }
@@ -120,8 +120,9 @@ namespace gm::test
             match.mWorld.mRelations.front().mPeaceRefusal = PeaceRefusal{ kOpponent, 800.0, 3 };
 
             NeutralAI ai;
-            ai.mFactionId = kOpponent;
-            ai.mSightings = { { 9, { ShipType::Bomber, 12.5 } } };
+            ai.mFactionId  = kOpponent;
+            ai.mDifficulty = Difficulty::Hard;
+            ai.mSightings  = { { 9, { ShipType::Bomber, 12.5 } } };
             const SavedMatch                saved{ summarize( match.mWorld, 1234567890123 ), match.mWorld, { ai }, { 3.0, -4.0 }, 2 };
             const std::vector<std::uint8_t> bytes = encodeMatch( saved );
             std::string                     error;
@@ -153,6 +154,7 @@ namespace gm::test
                           && loaded->mNeutralAIs.front().mSightings.at( 9 ).mType == ShipType::Bomber
                           && loaded->mNeutralAIs.front().mSightings.at( 9 ).mSeconds == 12.5,
                           "what an AI has seen is saved" );
+            runner.check( loaded->mNeutralAIs.front().mDifficulty == Difficulty::Hard, "so is its difficulty" );
             const std::optional<SaveSummary> summary = decodeSummary( bytes, error );
             runner.check( summary && summary->mSavedAt == 1234567890123 && summary->mPlanets == 1 && summary->mOpponents == 1
                           && summary->mHomeworldType == player.mSpecies.mHomeworldType,

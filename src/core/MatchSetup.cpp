@@ -88,6 +88,7 @@ namespace gm
             faction.mStartingResources = { creditAmount( options.mStartingCredits ) };
             faction.mControlledByAI    = index != 0;
             faction.mProfile           = options.mOpponentProfile.value_or( mixedProfile( options.mGalaxySeed, index ) );
+            faction.mDifficulty        = options.mDifficulty;
             faction.mAggression        = rolledAggression( options.mGalaxySeed, index, faction.mProfile );
             setup.mFactions.push_back( faction );
         }

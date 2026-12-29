@@ -81,6 +81,26 @@ namespace gm
             return 0.0;
         }
 
+        // What the difficulty changes.
+        struct Tuning
+        {
+            double mReactionFactor;  // For the reaction of the profile.
+            double mFleetFactor;     // For the fleet of a conqueror, or of a settler at war.
+            double mFirstWarSeconds; // Into the match, before it starts a war.
+            double mColonySeconds;   // For each colony that it may have by now; 0 for no limit.
+        };
+
+        Tuning tuning( Difficulty difficulty )
+        {
+            switch( difficulty )
+            {
+                case Difficulty::Easy: return { 0.0, 0.5, 1800.0, 480.0 };
+                case Difficulty::Normal: break;
+                case Difficulty::Hard: return { 1.5, 1.5, 0.0, 0.0 };
+            }
+            return { 1.0, 1.0, 0.0, 0.0 };
+        }
+
         // Something to trade, and enough defence to deter a single raider.
         const BuildingPlan kNeutralPlan{
             BuildingType::TradingPost, BuildingType::DrillingTower, BuildingType::Laboratory,
@@ -332,6 +352,11 @@ namespace gm
 
     void NeutralAI::commandDiplomacy( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const
     {
+        std::size_t         wars        = enemyCount( world ); // Including those it starts now.
+        const bool          startsWars  = world.mElapsedSeconds >= tuning( mDifficulty ).mFirstWarSeconds;
+        const bool          isPressed   = wars > 1;
+        const double        price       = peacePrice( faction, wars );
+        const std::uint32_t mainEnemyId = mainEnemy( world, faction );
         for( const Relation& relation : world.mRelations )
         {
             const auto& [ first, second ] = relation.mFactionIds;
@@ -348,12 +373,15 @@ namespace gm
                 const std::optional<PeaceOffer>& offer = relation.mPeaceOffer;
                 if( offer && offer->mFactionId == otherId )
                 {
-                    const double price = peacePrice( faction );
                     commands.emplace_back( AnswerPeace{ mFactionId, otherId, offer->mCredits >= price, price } );
                 }
-                else if( !offer && !isHostile && relation.mSeconds >= kWearySeconds )
+                else if( !offer && ( !isHostile || ( isPressed && otherId != mainEnemyId ) ) && relation.mSeconds >= kWearySeconds )
                 {
-                    commands.emplace_back( OfferPeace{ mFactionId, otherId, 0.0 } );
+                    // One enemy less is worth what the other side has asked for.
+                    const std::optional<PeaceRefusal>& refusal = relation.mPeaceRefusal;
+                    const double asked = refusal && refusal->mFactionId == otherId ? std::max( refusal->mPrice.value_or( 0.0 ), 0.0 ) : 0.0;
+                    const bool   pays  = isPressed && faction.mResources.mCredits >= asked + kSpareCredits;
+                    commands.emplace_back( OfferPeace{ mFactionId, otherId, pays ? asked : 0.0 } );
                 }
             }
             else if( standing == diplomacy::Standing::WarDeclared )
@@ -362,14 +390,16 @@ namespace gm
             }
             else if( !own )
             {
-                const Attitude choice = isHostile                           ? Attitude::Hostile
-                                        : mAggression < kFriendlyAggression ? Attitude::Friendly
-                                                                            : Attitude::Neutral;
+                const Attitude choice = isHostile && startsWars && wars == 0 ? Attitude::Hostile
+                                        : mAggression < kFriendlyAggression  ? Attitude::Friendly
+                                                                             : Attitude::Neutral;
                 commands.emplace_back( SetAttitude{ mFactionId, otherId, choice } );
+                wars += choice == Attitude::Hostile ? 1 : 0;
             }
-            else if( isHostile && relation.mSeconds >= kPeacefulSeconds )
+            else if( isHostile && startsWars && wars == 0 && relation.mSeconds >= kPeacefulSeconds )
             {
                 commands.emplace_back( SetAttitude{ mFactionId, otherId, Attitude::Hostile } );
+                ++wars;
             }
             else if( own == Attitude::Neutral && mAggression < kFriendlyAggression && relation.mSeconds >= kForgivingSeconds )
             {
@@ -448,6 +478,9 @@ namespace gm
                                              ? nearestRivalPlanet( world, faction )
                                              : 0;
 
+        // Against several enemies a part of the fleet stays at home.
+        std::size_t guards = enemyCount( world ) > 1 ? fleetSize / kGuardShare : 0;
+
         bool                            hasScout = false;
         std::size_t                     warships = 0; // Counted by their strength.
         std::map<ShipType, std::size_t> fleet;        // The same by type.
@@ -458,7 +491,10 @@ namespace gm
             {
                 warships += fleetStrength( ship->mType );
                 fleet[ ship->mType ] += fleetStrength( ship->mType );
-                commandWarship( world, *ship, raidedPlanetId, commands );
+                const std::size_t strength = fleetStrength( ship->mType );
+                const bool        isGuard  = !isBadlyDamaged( *ship ) && guards >= strength;
+                guards -= isGuard ? strength : 0;
+                commandWarship( world, *ship, isGuard ? 0 : raidedPlanetId, commands );
                 continue;
             }
             if( ship->mHasDestination )
@@ -496,7 +532,7 @@ namespace gm
                                  && ( !isFortified( world, faction ) || std::any_of( ships.begin(), ships.end(), []( const Ship* ship ) {
                                         return ship->mType == ShipType::ColonyShip;
                                     } ) );
-        if( isPreparing )
+        if( isPreparing || !hasTimeForColony( world, targets.size() ) )
             freePlanets.clear();
         const auto order = [ & ]( std::uint32_t starportId, ShipType type ) {
             const ShipDefinition* definition = shipDefinition( type );
@@ -635,29 +671,34 @@ namespace gm
                 returnHome();
             return;
         }
-        if( const Ship* pursued = world.findShip( warship.mTargetShipId ) )
+        const auto  isThreat = [ & ]( const Ship& ship ) { return isArmed( ship ) && isNearOwnPlanet( world, ship.mPosition ); };
+        const Ship* pursued  = world.findShip( warship.mTargetShipId );
+        if( pursued && !isWorthAttacking( world, *pursued ) )
         {
-            if( !isWorthAttacking( world, *pursued ) && homeworld )
+            if( homeworld )
                 returnHome();
             return;
         }
-        // Rather what it is strong against, then the nearest.
+        if( pursued && isThreat( *pursued ) )
+            return;
+        // First what threatens its planets, then what it is strong against, then the nearest.
         const std::optional<ShipType> prey   = shipDefinition( warship.mType )->mStrongAgainst;
         const Ship*                   target = nullptr;
         for( const auto& [ shipId, ship ] : world.mShips )
         {
+            (void)shipId;
             if( !WorldRules::isInSight( world, mFactionId, ship.mPosition ) || !isWorthAttacking( world, ship ) )
                 continue;
-            const bool isPrey  = ship.mType == prey;
-            const bool hasPrey = target && target->mType == prey;
-            if( !target || ( isPrey && !hasPrey )
-                || ( isPrey == hasPrey
-                     && ( distance( ship.mPosition ) < distance( target->mPosition )
-                          || ( distance( ship.mPosition ) == distance( target->mPosition ) && shipId < target->mId ) ) ) )
-            {
+            // The smallest comes first.
+            const auto rank = [ & ]( const Ship& candidate ) {
+                return std::tuple{ !isThreat( candidate ), candidate.mType != prey, distance( candidate.mPosition ), candidate.mId };
+            };
+            if( !target || rank( ship ) < rank( *target ) )
                 target = &ship;
-            }
         }
+        // Only a threat is a reason to give up a pursuit.
+        if( pursued && ( !target || !isThreat( *target ) ) )
+            return;
         if( target )
         {
             commands.emplace_back( AttackShip{ mFactionId, { warship.mId }, target->mId } );
@@ -686,13 +727,14 @@ namespace gm
     }
 
     void NeutralAI::configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue, AIProfile profileValue, double aggressionValue,
-                               double developmentSecondsValue )
+                               double developmentSecondsValue, Difficulty difficultyValue )
     {
         mFactionId          = factionIdValue;
         mHomeworldId        = homeworldIdValue;
         mProfile            = profileValue;
         mAggression         = aggressionValue;
         mDevelopmentSeconds = developmentSecondsValue;
+        mDifficulty         = difficultyValue;
         mSecondsSinceUpdate = 0.0;
         mSightings.clear();
     }
@@ -703,6 +745,14 @@ namespace gm
         if( mProfile != AIProfile::Neutral || mDevelopmentSeconds <= 0.0 || seconds <= 0.0 )
             return 0;
         return static_cast<std::size_t>( seconds / mDevelopmentSeconds );
+    }
+
+    std::size_t NeutralAI::enemyCount( const WorldState& world ) const
+    {
+        return static_cast<std::size_t>( std::count_if( world.mFactions.begin(), world.mFactions.end(), [ & ]( const auto& entry ) {
+            const diplomacy::Standing standing = diplomacy::standing( world, mFactionId, entry.first );
+            return !entry.second.mIsNeutral && ( standing == diplomacy::Standing::War || standing == diplomacy::Standing::WarDeclared );
+        } ) );
     }
 
     std::optional<SetTradeRoute> NeutralAI::findPurchase( const WorldState& world, const Planet& receiver, double budget ) const
@@ -726,6 +776,16 @@ namespace gm
         return best ? std::optional( SetResearchRoute{ mFactionId, best->mSellerId, best->mAmount, best->mPrice } ) : std::nullopt;
     }
 
+    bool NeutralAI::hasTimeForColony( const WorldState& world, std::size_t underway ) const
+    {
+        const std::vector<Planet>& planets  = world.mGalaxy.planets();
+        const double               interval = tuning( mDifficulty ).mColonySeconds;
+        const auto                 owned    = std::count_if( planets.begin(), planets.end(),
+                                                             [ this ]( const Planet& planet ) { return planet.mOwnerFactionId == mFactionId; } );
+        // The homeworld is not a colony.
+        return interval <= 0.0 || ( static_cast<double>( owned ) + static_cast<double>( underway ) ) * interval <= world.mElapsedSeconds;
+    }
+
     bool NeutralAI::isFortified( const WorldState& world, const Faction& faction ) const
     {
         const std::vector<Planet>& planets = world.mGalaxy.planets();
@@ -741,16 +801,35 @@ namespace gm
         } );
     }
 
+    bool NeutralAI::isNearOwnPlanet( const WorldState& world, const Vec2& position ) const
+    {
+        const std::vector<Planet>& planets = world.mGalaxy.planets();
+        return std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
+            return planet.mOwnerFactionId == mFactionId
+                   && std::hypot( position.mX - planet.mPosition.mX, position.mY - planet.mPosition.mY )
+                      <= planet.mRadius + kDefendedDistance;
+        } );
+    }
+
     bool NeutralAI::isWorthAttacking( const WorldState& world, const Ship& ship ) const
     {
         if( !diplomacy::isAtWar( world, mFactionId, ship.mFactionId ) )
             return false;
-        const std::vector<Planet>& planets = world.mGalaxy.planets();
-        return mProfile != AIProfile::Defender || std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
-                   return planet.mOwnerFactionId == mFactionId
-                          && std::hypot( ship.mPosition.mX - planet.mPosition.mX, ship.mPosition.mY - planet.mPosition.mY )
-                             <= planet.mRadius + kDefendedDistance;
-               } );
+        return mProfile != AIProfile::Defender || isNearOwnPlanet( world, ship.mPosition );
+    }
+
+    std::uint32_t NeutralAI::mainEnemy( const WorldState& world, const Faction& faction ) const
+    {
+        const Planet* raided = world.findPlanet( nearestRivalPlanet( world, faction ) );
+        if( raided )
+            return raided->mOwnerFactionId;
+        for( const Relation& relation : world.mRelations )
+        {
+            const auto& [ first, second ] = relation.mFactionIds;
+            if( ( first == mFactionId || second == mFactionId ) && diplomacy::isAtWar( world, first, second ) )
+                return first == mFactionId ? second : first;
+        }
+        return 0;
     }
 
     void NeutralAI::moveBase( const WorldState& world )
@@ -787,11 +866,13 @@ namespace gm
         return nearest;
     }
 
-    double NeutralAI::peacePrice( const Faction& faction ) const
+    double NeutralAI::peacePrice( const Faction& faction, std::size_t enemies ) const
     {
         // Rounded up to what can be offered; the tolerance is for rounding errors.
         constexpr double kStep   = diplomacy::kPeaceCreditStep;
-        const double     price   = std::ceil( ( mAggression - kPeaceAggression ) * kPeacePrice / kStep - 1e-6 ) * kStep;
+        const double     others  = enemies > 1 ? static_cast<double>( enemies - 1 ) : 0.0;
+        const double     value   = ( mAggression - kPeaceAggression ) * kPeacePrice - others * kPeaceDiscount;
+        const double     price   = std::ceil( value / kStep - 1e-6 ) * kStep;
         const double     payable = std::max( std::ceil( faction.mResources.mCredits / kStep ) - 1.0, 0.0 ) * kStep;
         return std::max( price, -payable );
     }
@@ -852,7 +933,7 @@ namespace gm
         for( auto& [ type, share ] : shares )
         {
             const std::optional<ShipType> prey = shipDefinition( type )->mStrongAgainst;
-            share                              = std::lerp( share, prey ? rivals[ *prey ] / total : 0.0, reaction( mProfile ) );
+            share = std::lerp( share, prey ? rivals[ *prey ] / total : 0.0, reaction( mProfile ) * tuning( mDifficulty ).mReactionFactor );
         }
         return shares;
     }
@@ -871,7 +952,8 @@ namespace gm
         const double upkeep     = shipDefinition( ShipType::Fighter )->mUpkeep;
         const double income     = economy::empireOutput( world, mFactionId ).mCredits + static_cast<double>( warships ) * upkeep;
         const auto   affordable = static_cast<std::size_t>( std::max( income, 0.0 ) * kFleetIncomeShare / upkeep );
-        return std::max( guards, expands ? std::min( affordable, colonies ) : affordable );
+        const auto   planned    = static_cast<double>( expands ? std::min( affordable, colonies ) : affordable );
+        return std::max( guards, static_cast<std::size_t>( planned * tuning( mDifficulty ).mFleetFactor ) );
     }
 
     void NeutralAI::watchRivals( const WorldState& world )

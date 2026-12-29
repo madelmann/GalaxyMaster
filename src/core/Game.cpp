@@ -811,7 +811,7 @@ namespace gm
                 continue;
             NeutralAI ai;
             ai.configure( faction->mId, faction->mHomeworldId, factionSetup.mProfile, factionSetup.mAggression,
-                          factionSetup.mDevelopmentSeconds );
+                          factionSetup.mDevelopmentSeconds, factionSetup.mDifficulty );
             mNeutralAIs.push_back( ai );
         }
 
