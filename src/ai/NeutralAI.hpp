@@ -25,6 +25,7 @@ namespace gm
         std::uint32_t mHomeworldId{ 0 };
         AIProfile     mProfile{ AIProfile::Conqueror };
         double        mAggression{ 1.0 }; // From 0 to 1.
+        double        mSecondsSinceUpdate{ 0.0 };
 
      private:
         static constexpr double      kFriendlyAggression    = 0.25;   // Below this it offers friendship.
@@ -86,8 +87,6 @@ namespace gm
         // The number of warships it wants to have, or larger ships worth as much, given those it has and whether there
         // is still room to expand.
         std::size_t wantedWarships( const WorldState& world, std::size_t warships, bool expands ) const;
-
-        double mUpdateAccumulatorSeconds{ 0.0 };
     };
 
 } // namespace gm

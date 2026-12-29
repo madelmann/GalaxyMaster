@@ -39,6 +39,7 @@ namespace gm::test
     void testOutcome( TestRunner& runner );
     void testRepairs( TestRunner& runner );
     void testResearch( TestRunner& runner );
+    void testSaves( TestRunner& runner );
     void testShips( TestRunner& runner );
     void testTerrain( TestRunner& runner );
     void testTrade( TestRunner& runner );

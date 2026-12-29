@@ -12,7 +12,7 @@ namespace gm
     {
 
         constexpr float kWindowWidth   = 620.0F;
-        constexpr float kWindowHeight  = 434.0F;
+        constexpr float kWindowHeight  = 486.0F;
         constexpr float kTitleHeight   = 90.0F; // Space above the window.
         constexpr float kPadding       = 20.0F;
         constexpr float kRowHeight     = 44.0F;
@@ -168,17 +168,26 @@ namespace gm
 
         mButtons.push_back( { StartAction::ToggleFullscreen, { width - 116.0F, 12.0F, 104.0F, 24.0F } } );
 
-        std::vector<StartAction> actions;
+        std::vector<StartAction> actions{ StartAction::NewMatch, StartAction::Quit };
+        std::vector<StartAction> saveActions{ StartAction::LoadMatch };
         if( matchRunning )
-            actions.push_back( StartAction::ContinueMatch );
-        actions.push_back( StartAction::NewMatch );
-        actions.push_back( StartAction::Quit );
+        {
+            actions.insert( actions.begin(), StartAction::ContinueMatch );
+            saveActions.insert( saveActions.begin(), StartAction::SaveMatch );
+        }
+        const float bottom = mWindowRect.mY + kWindowHeight - kPadding - kActionHeight;
+        layoutActions( actions, bottom - kActionHeight - kActionSpacing );
+        layoutActions( saveActions, bottom );
+    }
+
+    void StartScreen::layoutActions( const std::vector<StartAction>& actions, float y )
+    {
         const float count       = static_cast<float>( actions.size() );
         const float actionWidth = ( kWindowWidth - 2.0F * kPadding - kActionSpacing * ( count - 1.0F ) ) / count;
         float       x           = mWindowRect.mX + kPadding;
         for( StartAction action : actions )
         {
-            mButtons.push_back( { action, { x, mWindowRect.mY + kWindowHeight - kPadding - kActionHeight, actionWidth, kActionHeight } } );
+            mButtons.push_back( { action, { x, y, actionWidth, kActionHeight } } );
             x += actionWidth + kActionSpacing;
         }
     }

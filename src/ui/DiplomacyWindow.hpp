@@ -44,6 +44,8 @@ namespace gm
     class NoticeLog
     {
      public:
+        // Takes the present relations as known, without messages about them.
+        void                       catchUp( const WorldState& world, std::uint32_t factionId );
         void                       dismiss( std::uint32_t noticeId );
         const std::vector<Notice>& notices() const
         {

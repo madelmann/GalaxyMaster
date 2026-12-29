@@ -23,7 +23,8 @@ namespace gm
 
     namespace
     {
-        constexpr double kFixedSimulationStep = 1.0 / 60.0;
+        constexpr double kFixedSimulationStep     = 1.0 / 60.0;
+        constexpr double kAutosaveIntervalSeconds = 300.0;
 
         std::uint32_t randomSeed()
         {
@@ -35,12 +36,17 @@ namespace gm
     void Game::activate( const StartButton& button )
     {
         mStartState.mError.clear();
+        const bool isConfirmed = mStartState.mConfirming == button.mAction;
         // A match that has already been won or lost can be left without asking.
-        const bool endsMatch = ( button.mAction == StartAction::NewMatch || button.mAction == StartAction::Quit )
-                               && mShownResult == MatchResult::Open;
-        if( mStartState.mMatchRunning && endsMatch && mStartState.mConfirming != button.mAction )
+        if( button.mAction == StartAction::NewMatch && mStartState.mMatchRunning && mShownResult == MatchResult::Open && !isConfirmed )
         {
             mStartState.mConfirming = button.mAction;
+            return;
+        }
+        if( button.mAction == StartAction::Quit && !isConfirmed && !autosave() )
+        {
+            mStartState.mConfirming = button.mAction;
+            mStartState.mError      = "The match could not be saved. Click again to quit anyway.";
             return;
         }
         mStartState.mConfirming = std::nullopt;
@@ -53,6 +59,8 @@ namespace gm
             case StartAction::ContinueMatch: mScreen = Screen::Match; break;
             case StartAction::NewMatch: startMatch(); break;
             case StartAction::Quit: mRunning = false; break;
+            case StartAction::SaveMatch: openSaveScreen( SaveScreenMode::Save ); break;
+            case StartAction::LoadMatch: openSaveScreen( SaveScreenMode::Load ); break;
         }
     }
 
@@ -79,6 +87,41 @@ namespace gm
                 return AttackBuilding{ mWorld.mLocalFactionId, selected, planet->mId, building->mId };
         }
         return std::nullopt;
+    }
+
+    bool Game::autosave()
+    {
+        mAutosaveSeconds = 0.0;
+        if( !mStartState.mMatchRunning || mWorld.resultFor( mWorld.mLocalFactionId ) != MatchResult::Open )
+            return true;
+        std::string error;
+        const bool  succeeded = saveMatch( kAutosaveSlot, error );
+        if( !succeeded )
+            SDL_Log( "%s", error.c_str() );
+        return succeeded;
+    }
+
+    void Game::chooseSlot( int slot )
+    {
+        const SaveSlot& chosen = mSaveState.mSlots[ static_cast<std::size_t>( slot ) ];
+        if( !canChoose( mSaveState.mMode, chosen ) )
+            return;
+        mSaveState.mMessage.clear();
+        const bool isSaving  = mSaveState.mMode == SaveScreenMode::Save;
+        const bool losesData = isSaving ? !chosen.isEmpty() : mStartState.mMatchRunning && mShownResult == MatchResult::Open;
+        if( losesData && mSaveState.mConfirmingSlot != slot )
+        {
+            mSaveState.mConfirmingSlot = slot;
+            return;
+        }
+        mSaveState.mConfirmingSlot = std::nullopt;
+
+        std::string error;
+        const bool  succeeded = isSaving ? saveMatch( slot, error ) : loadMatch( slot, error );
+        mSaveState.mIsError   = !succeeded;
+        mSaveState.mMessage   = succeeded ? "Saved." : error;
+        if( isSaving )
+            mSaveState.mSlots = mSaveFolder.slots();
     }
 
     std::optional<ColonizePlanet> Game::colonizationAt( const Vec2& worldPosition ) const
@@ -419,6 +462,7 @@ namespace gm
         if( !mRenderer.initialize( mPlatform.window() ) )
             return false;
 
+        mSaveFolder                      = SaveFolder( mPlatform.saveDirectory() );
         mStartState.mOptions.mGalaxySeed = randomSeed();
         mRunning                         = true;
         return true;
@@ -452,6 +496,31 @@ namespace gm
         content.mNotices       = mNotices;
         content.mMinimapAspect = mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY;
         mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, content );
+    }
+
+    bool Game::loadMatch( int slot, std::string& error )
+    {
+        // A file that cannot be read must not damage a match that is still running.
+        std::optional<SavedMatch> match = mSaveFolder.load( slot, error );
+        if( !match )
+            return false;
+        mWorld                                    = std::move( match->mWorld );
+        mWorld.localFaction().mCompletesInstantly = mDebugMode;
+        mNeutralAIs                               = std::move( match->mNeutralAIs );
+        showMatch();
+        Camera& camera          = mPresentation.mCamera;
+        camera.mCenter          = match->mCameraCenter;
+        camera.mTargetZoomLevel = std::clamp( match->mZoomLevel, 0, static_cast<int>( camera.mZoomLevels.size() ) - 1 );
+        camera.mZoom            = camera.mZoomLevels[ static_cast<std::size_t>( camera.mTargetZoomLevel ) ];
+        return true;
+    }
+
+    void Game::openSaveScreen( SaveScreenMode mode )
+    {
+        mSaveState        = {};
+        mSaveState.mMode  = mode;
+        mSaveState.mSlots = mSaveFolder.slots();
+        mScreen           = Screen::Saves;
     }
 
     void Game::panCamera( const Vec2& direction, double deltaSeconds )
@@ -490,17 +559,35 @@ namespace gm
             InputState inputState = mPlatform.pollInput();
             updateEdgeScroll( inputState );
             if( inputState.mQuitRequested )
+            {
+                autosave();
                 break;
+            }
             if( inputState.mFullscreenToggled )
                 mPlatform.toggleFullscreen();
             if( mScreen == Screen::Start )
                 updateStartScreen( inputState );
             else if( mScreen == Screen::Result )
                 updateResultScreen( inputState );
+            else if( mScreen == Screen::Saves )
+                updateSaveScreen( inputState );
             else
                 updateMatch( inputState, deltaSeconds );
         }
         return 0;
+    }
+
+    bool Game::saveMatch( int slot, std::string& error ) const
+    {
+        const auto   now    = std::chrono::system_clock::now().time_since_epoch();
+        const Camera camera = mPresentation.mCamera;
+        // The level nearest to the zoom, which may be between two of them.
+        const auto nearest = std::min_element( camera.mZoomLevels.begin(), camera.mZoomLevels.end(), [ &camera ]( double a, double b ) {
+            return std::abs( std::log( a / camera.mZoom ) ) < std::abs( std::log( b / camera.mZoom ) );
+        } );
+        const SavedMatch match{ summarize( mWorld, std::chrono::duration_cast<std::chrono::seconds>( now ).count() ), mWorld, mNeutralAIs,
+                                camera.mCenter, static_cast<int>( nearest - camera.mZoomLevels.begin() ) };
+        return mSaveFolder.save( slot, match, error );
     }
 
     const Planet* Game::selectablePlanetAt( const Vec2& worldPosition ) const
@@ -588,6 +675,25 @@ namespace gm
         return {};
     }
 
+    void Game::showMatch()
+    {
+        mInterface                   = {};
+        mInterface.mSelectedPlanetId = mWorld.localFaction().mHomeworldId;
+        mNoticeLog                   = {};
+        mNoticeLog.catchUp( mWorld, mWorld.mLocalFactionId );
+        Camera camera;
+        camera.mZoomMode          = mPresentation.mCamera.mZoomMode;
+        camera.mZoomLevels        = mPresentation.mCamera.mZoomLevels;
+        camera.mZoom              = camera.mZoomLevels.front();
+        mPresentation             = {};
+        mPresentation.mCamera     = camera;
+        mShownResult              = mWorld.resultFor( mWorld.mLocalFactionId );
+        mAutosaveSeconds          = 0.0;
+        mSimulationAccumulator    = 0.0;
+        mStartState.mMatchRunning = true;
+        mScreen                   = Screen::Match;
+    }
+
     std::vector<std::uint32_t> Game::shownOrderIds() const
     {
         std::vector<std::uint32_t> orderIds;
@@ -640,19 +746,7 @@ namespace gm
             mNeutralAIs.push_back( ai );
         }
 
-        mInterface                   = {};
-        mNoticeLog                   = {};
-        mInterface.mSelectedPlanetId = mWorld.localFaction().mHomeworldId;
-        Camera camera;
-        camera.mZoomMode          = mPresentation.mCamera.mZoomMode;
-        camera.mZoomLevels        = mPresentation.mCamera.mZoomLevels;
-        camera.mZoom              = camera.mZoomLevels.front();
-        mPresentation             = {};
-        mPresentation.mCamera     = camera;
-        mShownResult              = MatchResult::Open;
-        mSimulationAccumulator    = 0.0;
-        mStartState.mMatchRunning = true;
-        mScreen                   = Screen::Match;
+        showMatch();
     }
 
     void Game::submit( const GameCommand& command )
@@ -779,6 +873,10 @@ namespace gm
             mSimulationAccumulator -= kFixedSimulationStep;
         }
 
+        mAutosaveSeconds += deltaSeconds;
+        if( mAutosaveSeconds >= kAutosaveIntervalSeconds )
+            autosave();
+
         mNoticeLog.update( mWorld, mWorld.mLocalFactionId, deltaSeconds );
 
         // Every way of moving the camera ends here.
@@ -883,6 +981,45 @@ namespace gm
         mInterface.mDemolitionTarget    = std::nullopt;
         mPlatform.setCursor( view.mHoveredAction ? CursorShape::Active : CursorShape::Arrow );
         drawMatch( nullptr, &view );
+    }
+
+    void Game::updateSaveScreen( const InputState& inputState )
+    {
+        const int width  = mPresentation.mCamera.mScreenWidth;
+        const int height = mPresentation.mCamera.mScreenHeight;
+        mSaveScreen.layout( width, height );
+
+        for( const NeutralKeyEvent& keyEvent : inputState.mKeyEvents )
+        {
+            if( keyEvent.mKey != NeutralKey::Escape || keyEvent.mRepeat )
+                continue;
+            mScreen = Screen::Start;
+            return;
+        }
+        for( const NeutralMouseButtonEvent& click : inputState.mMouseButtonDown )
+        {
+            if( click.mButton != NeutralMouseButton::Left )
+                continue;
+            if( mSaveScreen.isOnBack( click.mX, click.mY ) )
+                mScreen = Screen::Start;
+            else if( const std::optional<int> slot = mSaveScreen.slotAt( click.mX, click.mY ) )
+                chooseSlot( *slot );
+            else
+                mSaveState.mConfirmingSlot = std::nullopt;
+            if( mScreen != Screen::Saves )
+                return;
+        }
+
+        const float mouseX      = static_cast<float>( inputState.mMousePosition.mX );
+        const float mouseY      = static_cast<float>( inputState.mMousePosition.mY );
+        mSaveState.mBackHovered = mSaveScreen.isOnBack( mouseX, mouseY );
+        mSaveState.mHoveredSlot = mSaveScreen.slotAt( mouseX, mouseY );
+        const bool isActive     = mSaveState.mBackHovered
+                              || ( mSaveState.mHoveredSlot
+                                   && canChoose( mSaveState.mMode,
+                                                 mSaveState.mSlots[ static_cast<std::size_t>( *mSaveState.mHoveredSlot ) ] ) );
+        mPlatform.setCursor( isActive ? CursorShape::Active : CursorShape::Arrow );
+        mRenderer.drawSaveScreen( mSaveScreen, mSaveState, mStartState.mOptions.mHomeworldType, width, height );
     }
 
     void Game::updateSelection()

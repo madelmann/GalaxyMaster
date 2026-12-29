@@ -27,6 +27,12 @@ namespace gm
         ++mNextId;
     }
 
+    void NoticeLog::catchUp( const WorldState& world, std::uint32_t factionId )
+    {
+        for( const DiplomacyRow& row : diplomacyRows( world, factionId ) )
+            mStandings[ row.mFactionId ] = row.mStanding;
+    }
+
     void NoticeLog::dismiss( std::uint32_t noticeId )
     {
         std::erase_if( mNotices, [ noticeId ]( const Notice& notice ) { return notice.mId == noticeId; } );

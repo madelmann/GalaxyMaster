@@ -42,7 +42,7 @@ This is a technical prototype, not a complete game. Known gaps:
 - Barracks are defined but not offered in the build menu.
 - Only seven technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
 - Ships steer around obstacles as they meet them, without planning a path ahead, and six types of ships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but builds ships only at its homeworld.
-- Conquest is the only way to win so far; there is no multiplayer and no save system.
+- Conquest is the only way to win so far; there is no multiplayer.
 
 The initial galaxy setup is chosen on the start screen and turned into a match by `createMatchSetup` (`src/core/MatchSetup.cpp`): small (17 planets), medium (33) or large (57), the player's home biome, zero to three opponents and their behaviour, starting credits and the seed. The same settings always create the same galaxy. Opponents have other home biomes and start as far apart as possible, and every homeworld has at least 60% land. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 
@@ -130,6 +130,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - F11 or Alt+Enter, or the button at the top right of the start screen: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match
+- **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches. The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves of other versions of the save format cannot be loaded
 
 ## Project structure
 

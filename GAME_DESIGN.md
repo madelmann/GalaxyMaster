@@ -157,6 +157,7 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 ## 9. AI and multiplayer
 **Decided:**
 - Multiplayer with friends is the intended heart of the finished game.
+- **Decided:** Only single player matches can be saved and loaded. Multiplayer matches are not meant to be saved or restored.
 - The first target remains single-player with a simple AI, both as opponent and for neutral planets, if a basic AI proves feasible.
 - A rule-based AI is sufficient initially; it need not be strategically sophisticated.
 - **Decided:** Opponents have different profiles. A **settler** expands peacefully until it is attacked, a **defender** grows slowly but builds heavy defences, and a **conqueror** lets its fleet grow with its income. Profiles change decisions, never the rules or the output.

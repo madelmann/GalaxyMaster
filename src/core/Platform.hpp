@@ -3,6 +3,7 @@
 // library includes
 #include <SDL3/SDL.h>
 #include <array>
+#include <filesystem>
 
 // project includes
 #include "input/InputState.hpp"
@@ -25,6 +26,10 @@ namespace gm
         // --- Lifecycle ---
         bool initialize( int width, int height, bool fullscreen );
         void shutdown();
+
+        // --- Storage ---
+        // The player's own folder for saved games; empty if there is none.
+        std::filesystem::path saveDirectory() const;
 
         // --- Window ---
         // The size everything is laid out in: the window's pixels divided by scale.

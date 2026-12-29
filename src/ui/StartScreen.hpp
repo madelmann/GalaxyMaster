@@ -30,6 +30,8 @@ namespace gm
         ContinueMatch,
         NewMatch,
         Quit,
+        SaveMatch,
+        LoadMatch,
     };
 
     struct StartButton
@@ -92,6 +94,9 @@ namespace gm
         std::optional<StartOption> optionAt( float screenX, float screenY ) const;
 
      private:
+        // One row of buttons that share the width of the window.
+        void layoutActions( const std::vector<StartAction>& actions, float y );
+
         std::vector<StartButton>    mButtons;
         std::vector<StartOptionRow> mRows;
         UiRect                      mWindowRect{};

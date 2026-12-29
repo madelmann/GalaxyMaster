@@ -10,6 +10,7 @@
 
 // project includes
 #include "core/GameContext.hpp"
+#include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
 
 namespace gm
@@ -19,6 +20,8 @@ namespace gm
     {
      public:
         void draw( const GameContext& context );
+        void drawSaveScreen( const SaveScreen& screen, const SaveScreenState& state, PlanetType planetType, int screenWidth,
+                             int screenHeight );
         void drawStartScreen( const StartScreen& screen, const StartScreenState& state, int screenWidth, int screenHeight );
         bool initialize( SDL_Window* window );
         // Enlarges the whole picture by this factor from the next frame on.
@@ -167,6 +170,9 @@ namespace gm
         const SpeciesSprites& spritesOf( const WorldState& world, std::uint32_t factionId ) const;
 
         // --- Start screen ---
+        void drawMenuButton( const UiRect& rect, const std::string& text, int scale, bool hovered, SDL_Color color );
+        // The stars, the title, a planet of this type and the empty window.
+        void drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight );
         void drawScaledText( float centerX, float y, int scale, const std::string& text, SDL_Color color );
 
         SDL_Texture*                  mFog{ nullptr }; // One pixel per explored cell.

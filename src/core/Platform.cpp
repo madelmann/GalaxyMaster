@@ -1,6 +1,7 @@
 // library includes
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <string>
 
 // project includes
@@ -231,6 +232,16 @@ namespace gm
         state.mKeyUp       = keys[ SDL_SCANCODE_UP ] != 0;
         state.mKeyDownHeld = keys[ SDL_SCANCODE_DOWN ] != 0;
         return state;
+    }
+
+    std::filesystem::path Platform::saveDirectory() const
+    {
+        char* folder = SDL_GetPrefPath( nullptr, "GalaxyMaster" );
+        if( !folder )
+            return {};
+        const std::u8string utf8Path( reinterpret_cast<const char8_t*>( folder ) );
+        SDL_free( folder );
+        return std::filesystem::path( utf8Path ) / "saves";
     }
 
     void Platform::setCursor( CursorShape shape )

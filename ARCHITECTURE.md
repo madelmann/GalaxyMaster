@@ -27,7 +27,7 @@ Conceptual responsibilities (not a mandate for one class/module each):
 - Navigation: reusable pathfinding and movement queries.
 - Rendering: one SDL scene for the continuous galaxy-to-surface world.
 - Input/UI: translate user input into game commands.
-- Persistence: save/load, to be designed later.
+- Persistence: `MatchSave` turns a match into bytes and back, `SaveFolder` keeps the files. Only for single player.
 
 ## 4. Unified galaxy and planet rendering
 **Decided:** Galaxy overview and planetary surface are part of one continuous 2D world, rendered by one scene and viewed through one camera. There is no separate planet screen or planet camera.
@@ -124,6 +124,8 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - `AttackBuilding` sends warships against one building (`Ship::mTargetBuildingId`), which then takes precedence over everything else in range. Which of the two orders a click gives depends on the zoom level and is decided in `Game::attackAt`, not in the rules.
 - Conquest: `AttackPlanet` sends warships against a planet's defences and then its command centre. `dropUnheldPlanet` ends all construction when the command centre is gone and makes the planet ownerless when no defence is left either. `colonizePlanet` places a new command centre and hands the remaining buildings to the new owner.
 - `WorldRules::updateOutcome` ends each simulation step: it advances the match clock, marks factions without planets and colony ships as defeated and sets `WorldState::mWinnerFactionId`. `Game` announces the local player's result once in `ResultScreen`, on top of the paused map.
+- Saved games: a file holds the whole `WorldState`, the computer players and the camera position, so nothing is generated again when it is loaded and the match goes on exactly as before. In `MatchSave.cpp` one `transfer` function per structure names its fields for writing and reading. A new field in a saved structure has to be added there, a new last value of an enumeration in `kLastValue`, and `kSaveVersion` raised; files of other versions are refused, not converted. The format is binary and little endian, with a checksum. The interface's state (selection, open windows, messages) is not saved.
+- `SaveFolder` writes a new file completely before it replaces the old one. `Platform::saveDirectory` names the folder, so the rest does not depend on SDL.
 - `Camera::keepInside` limits every camera movement, so the view between the top bar and the bottom panel never shows space beyond the galaxy.
 
 **Suggested next milestone:**
@@ -142,6 +144,5 @@ This sequence is a proposal, not an irrevocable plan.
 - Rendering layers and animation model.
 - Navigation representation for planet and space.
 - Collision geometry for differently shaped ships/buildings.
-- Save-game format.
 - Simulation timestep and scheduling.
 - Whether the first prototype uses one fixed sample planet or generated planets.

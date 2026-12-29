@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <utility>
 
 // project includes
 #include "world/Galaxy.hpp"
@@ -102,6 +103,11 @@ namespace gm
 
         error.clear();
         return true;
+    }
+
+    void Galaxy::restore( std::vector<Planet> planets )
+    {
+        mPlanets = std::move( planets );
     }
 
 } // namespace gm

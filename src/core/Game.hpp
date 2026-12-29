@@ -9,6 +9,7 @@
 #include "core/GameContext.hpp"
 #include "core/MatchSetup.hpp"
 #include "core/Platform.hpp"
+#include "core/SaveFolder.hpp"
 #include "core/WorldRules.hpp"
 #include "core/WorldState.hpp"
 #include "input/Input.hpp"
@@ -18,6 +19,7 @@
 #include "render/ShipGroups.hpp"
 #include "ui/BottomPanel.hpp"
 #include "ui/ResultScreen.hpp"
+#include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
 #include "world/Galaxy.hpp"
 #include "world/Placement.hpp"
@@ -41,6 +43,7 @@ namespace gm
             Start,
             Match,  // The simulation only runs on this screen.
             Result, // The end of the match, shown on top of the paused map.
+            Saves,  // The list of saved games.
         };
 
         // --- Camera ---
@@ -57,12 +60,24 @@ namespace gm
         // --- Match ---
         void drawMatch( const PlacementPreview* placementPreview, const ResultView* result );
         void layoutPanel();
+        // Shows the match in mWorld from its beginning or from where it was saved.
+        void showMatch();
         void startMatch();
         // Hands a command to the rules and updates the interface if it was the local
         // player's. Every change to the match goes through here.
         void submit( const GameCommand& command );
         void updateMatch( const InputState& inputState, double deltaSeconds );
         void updateResultScreen( const InputState& inputState );
+
+        // --- Saved games ---
+        // Overwrites the autosave with the running match, unless that has been decided.
+        // Returns whether nothing is lost now when the match ends.
+        bool autosave();
+        void chooseSlot( int slot );
+        bool loadMatch( int slot, std::string& error );
+        void openSaveScreen( SaveScreenMode mode );
+        bool saveMatch( int slot, std::string& error ) const;
+        void updateSaveScreen( const InputState& inputState );
 
         // --- Selection ---
         // The order that sends selected warships after the rival ship at this position, or
@@ -120,6 +135,7 @@ namespace gm
         void executeCommand( const ZoomCameraContinuous& );
         void executeCommand( const ZoomCameraStepped& );
 
+        double      mAutosaveSeconds{ 0.0 }; // Since the last autosave.
         BottomPanel mBottomPanel;
         bool        mDebugMode{ false };
         // Where the pointer was, and the screen size, when the window last changed.
@@ -135,6 +151,9 @@ namespace gm
         Renderer               mRenderer;
         ResultScreen           mResultScreen;
         bool                   mRunning{ false };
+        SaveFolder             mSaveFolder;
+        SaveScreen             mSaveScreen;
+        SaveScreenState        mSaveState;
         Screen                 mScreen{ Screen::Start };
         MatchResult            mShownResult{ MatchResult::Open }; // The result the player has already seen.
         double                 mSimulationAccumulator{ 0.0 };

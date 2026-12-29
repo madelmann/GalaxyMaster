@@ -37,6 +37,8 @@ namespace gm
         {
             return mPlanets;
         }
+        // Replaces all planets by those of a saved match.
+        void restore( std::vector<Planet> planets );
 
      private:
         std::vector<Planet> mPlanets;

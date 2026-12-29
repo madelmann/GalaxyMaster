@@ -502,11 +502,11 @@ namespace gm
 
     void NeutralAI::configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue, AIProfile profileValue, double aggressionValue )
     {
-        mFactionId                = factionIdValue;
-        mHomeworldId              = homeworldIdValue;
-        mProfile                  = profileValue;
-        mAggression               = aggressionValue;
-        mUpdateAccumulatorSeconds = 0.0;
+        mFactionId          = factionIdValue;
+        mHomeworldId        = homeworldIdValue;
+        mProfile            = profileValue;
+        mAggression         = aggressionValue;
+        mSecondsSinceUpdate = 0.0;
     }
 
     std::optional<SetTradeRoute> NeutralAI::findPurchase( const WorldState& world, const Planet& receiver, double budget ) const
@@ -606,10 +606,10 @@ namespace gm
     std::vector<GameCommand> NeutralAI::update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds )
     {
         std::vector<GameCommand> commands;
-        mUpdateAccumulatorSeconds += deltaSeconds;
-        if( mUpdateAccumulatorSeconds < kUpdateIntervalSeconds )
+        mSecondsSinceUpdate += deltaSeconds;
+        if( mSecondsSinceUpdate < kUpdateIntervalSeconds )
             return commands;
-        mUpdateAccumulatorSeconds -= kUpdateIntervalSeconds;
+        mSecondsSinceUpdate -= kUpdateIntervalSeconds;
 
         const Faction* faction = world.findFaction( mFactionId );
         if( !faction )

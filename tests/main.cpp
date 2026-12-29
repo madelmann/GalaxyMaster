@@ -15,7 +15,7 @@ namespace
         void ( *mFunction )( gm::test::TestRunner& );
     };
 
-    constexpr std::array<TestArea, 14> kAreas{ {
+    constexpr std::array<TestArea, 15> kAreas{ {
     { "ai", gm::test::testAI },
     { "colonization", gm::test::testColonization },
     { "conquest", gm::test::testConquest },
@@ -27,6 +27,7 @@ namespace
     { "outcome", gm::test::testOutcome },
     { "repairs", gm::test::testRepairs },
     { "research", gm::test::testResearch },
+    { "saves", gm::test::testSaves },
     { "ships", gm::test::testShips },
     { "terrain", gm::test::testTerrain },
     { "trade", gm::test::testTrade },
