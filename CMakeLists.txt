@@ -66,6 +66,7 @@ add_executable(galaxy-tests
     tests/InputTests.cpp
     tests/MatchSetupTests.cpp
     tests/OutcomeTests.cpp
+    tests/RepairTests.cpp
     tests/ResearchTests.cpp
     tests/ShipTests.cpp
     tests/TerrainTests.cpp
@@ -73,7 +74,7 @@ add_executable(galaxy-tests
 target_include_directories(galaxy-tests PRIVATE tests)
 target_link_libraries(galaxy-tests PRIVATE galaxy-logic)
 target_compile_definitions(galaxy-tests PRIVATE GALAXY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-foreach(area ai colonization conquest construction economy input match outcome research ships terrain)
+foreach(area ai colonization conquest construction economy input match outcome repairs research ships terrain)
     add_test(NAME ${area} COMMAND galaxy-tests ${area})
 endforeach()
 

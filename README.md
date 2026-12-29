@@ -16,6 +16,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Buildings can be demolished without a refund, except the Command Centre.
 - Simple rule-based AI that researches, develops its homeworld and colonies with fixed build orders and replaces destroyed buildings.
 - Colonization of discovered, unowned planets with colony ships built at a Starport. The ship founds the colony when it arrives and is used up; it costs industry but no credits.
+- Repairs: a Repair Station (unlocked by Warships) restores your damaged ships near its planet and the buildings on it, for 2 credits per hit point. Select it to see its range.
 - Victory and defeat: a faction without planets and colony ships is defeated, and the last one left wins. A window announces the result; afterwards you can keep playing or watching. A match without opponents does not end.
 - Exploration: a match starts with only the homeworld visible. Ships lift the fog and discover the planets that come within their sensor range. Every ship can do this; scouts are the fastest and see the farthest.
 - A minimap of the explored galaxy, shown at every zoom level.
@@ -28,10 +29,10 @@ Every generated planet receives a deterministic prototype surface from its biome
 
 This is a technical prototype, not a complete game. Known gaps:
 
-- Barracks and repair facility are defined but not offered in the build menu.
+- Barracks are defined but not offered in the build menu.
 - Only the first four technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
 - Ships steer around obstacles as they meet them, without planning a path ahead, and only scouts, colony ships and warships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but builds ships only at its homeworld.
-- Conquest is the only way to win so far; there are no repairs, no multiplayer and no save system.
+- Conquest is the only way to win so far; there is no multiplayer and no save system.
 
 The initial galaxy setup is chosen on the start screen and turned into a match by `createMatchSetup` (`src/core/MatchSetup.cpp`): small (17 planets), medium (33) or large (57), the player's home biome, zero to three opponents, starting credits and the seed. The same settings always create the same galaxy. Opponents have other home biomes and start as far apart as possible, and every homeworld has at least 60% land. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 

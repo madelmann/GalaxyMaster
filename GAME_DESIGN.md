@@ -126,7 +126,9 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Proposed:** Implement conquest first, then the research victory (completing one very expensive final project), and diplomacy last.
 
-**Prototype behaviour:** A warship fires by itself at the nearest rival ship in range, or at the ship it was ordered to attack, which it pursues until the target is destroyed or out of sight. Scouts and colony ships are unarmed. All factions are at war with each other. Damage is permanent until repairs exist.
+**Prototype behaviour:** A warship fires by itself at the nearest rival ship in range, or at the ship it was ordered to attack, which it pursues until the target is destroyed or out of sight. Scouts and colony ships are unarmed. All factions are at war with each other.
+
+**Prototype behaviour:** A Repair Station repairs its owner's ships near the planet and the buildings on it, 4 hit points per second in total for 2 credits each. It needs no order, slows down without enough energy and stops when the credits run out. It comes with the Warships technology.
 
 **Decided:** Planets are conquered by warships and a colony ship, without ground troops. The warships destroy the command centre and all defences; the planet then belongs to nobody. Whoever lands a colony ship first founds a new command centre and takes over the remaining buildings.
 
@@ -165,8 +167,7 @@ The table describes what a technology is for. The concrete buildings and ships a
 | Rocketry | 900 | Mining | First planetary defence: Rocket Tower |
 | Spaceflight | 1,800 | Rocketry | **Spaceport** and scout |
 | Colonization | open | Spaceflight | Colony ship |
-| Warships | 3,000 | Spaceflight | First combat ship |
-| Repair | open | Warships | Repairing ships |
+| Warships | 3,000 | Spaceflight | First combat ship and Repair Station |
 | Heavy weapons | open | Warships | Stronger ships and defences |
 | Advanced science | open | – | Better laboratory |
 | Adaptation | open | Colonization | Better output on suitable and harsh planets |

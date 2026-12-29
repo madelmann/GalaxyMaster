@@ -1,0 +1,170 @@
+// library includes
+#include <algorithm>
+#include <cmath>
+
+// project includes
+#include "TestMatch.hpp"
+#include "TestRunner.hpp"
+#include "ai/NeutralAI.hpp"
+#include "world/Buildings.hpp"
+#include "world/Ships.hpp"
+
+namespace gm::test
+{
+    namespace
+    {
+
+        const double kRate = buildingDefinition( BuildingType::Repair )->mRepairRate;
+        const double kHull = shipDefinition( ShipType::Warship )->mHitPoints;
+
+        // The player's homeworld with a Repair Station.
+        struct Yard
+        {
+            TestMatch     mMatch;
+            std::uint32_t mPlanetId{ 0 };
+
+            Yard()
+            {
+                mPlanetId = mMatch.homeworld( kPlayer ).mId;
+                mMatch.addBuilding( mPlanetId, BuildingType::Repair );
+            }
+
+            std::uint32_t addDamagedShip( std::uint32_t factionId, double distanceFromRim )
+            {
+                const Planet&       planet                   = mMatch.homeworld( kPlayer );
+                const std::uint32_t shipId                   = mMatch.addShip( factionId, ShipType::Warship,
+                                                                               planet.mPosition + Vec2{ planet.mRadius + distanceFromRim, 0.0 } );
+                mMatch.mWorld.findShip( shipId )->mHitPoints = 1.0;
+                return shipId;
+            }
+            double& credits()
+            {
+                return mMatch.faction( kPlayer ).mResources.mCredits;
+            }
+            double hitPoints( std::uint32_t shipId ) const
+            {
+                const Ship* ship = mMatch.mWorld.findShip( shipId );
+                return ship ? ship->mHitPoints : 0.0;
+            }
+            void repair( double seconds )
+            {
+                for( double time = 0.0; time < seconds; time += 0.25 )
+                    mMatch.mRules.updateRepairs( mMatch.mWorld, 0.25 );
+            }
+        };
+
+        void testCosts( TestRunner& runner )
+        {
+            Yard                yard;
+            const double        before = yard.credits();
+            const std::uint32_t shipId = yard.addDamagedShip( kPlayer, 10.0 );
+            yard.repair( 5.0 );
+            runner.checkNear( yard.hitPoints( shipId ), 1.0 + 5.0 * kRate, "a station repairs a ship at its rate" );
+            runner.checkNear( before - yard.credits(), 5.0 * kRate * WorldRules::kRepairCreditsPerHitPoint,
+                              "every hit point costs credits" );
+            runner.check( WorldRules::isUnderRepair( yard.mMatch.mWorld, *yard.mMatch.mWorld.findShip( shipId ) ),
+                          "the ship is under repair" );
+
+            yard.mMatch.mWorld.findShip( shipId )->mHitPoints = kHull - 0.1;
+            yard.repair( 5.0 );
+            const double paid = yard.credits();
+            runner.checkNear( yard.hitPoints( shipId ), kHull, "a ship is never more than intact" );
+            yard.repair( 5.0 );
+            runner.checkNear( yard.credits(), paid, "nothing is paid once everything is repaired" );
+            runner.check( !WorldRules::isUnderRepair( yard.mMatch.mWorld, *yard.mMatch.mWorld.findShip( shipId ) ),
+                          "an intact ship is not under repair" );
+
+            yard.mMatch.mWorld.findShip( shipId )->mHitPoints = 1.0;
+            yard.credits()                                    = WorldRules::kRepairCreditsPerHitPoint * 0.1;
+            yard.repair( 5.0 );
+            runner.checkNear( yard.hitPoints( shipId ), 1.1, "repairs stop when the credits run out" );
+            runner.checkNear( yard.credits(), 0.0, "and never cause debt" );
+        }
+
+        void testRetreat( TestRunner& runner )
+        {
+            TestMatch match;
+            NeutralAI ai;
+            ai.configure( kOpponent, match.faction( kOpponent ).mHomeworldId );
+            match.revealGalaxy();
+            const Planet&       home   = match.homeworld( kOpponent );
+            const Planet&       prey   = match.homeworld( kPlayer );
+            const std::uint32_t shipId = match.addShip( kOpponent, ShipType::Warship, prey.mPosition );
+            const Ship&         ship   = *match.mWorld.findShip( shipId );
+            const auto          think  = [ & ]() {
+                for( const GameCommand& command : ai.update( match.mWorld, match.mRules, 2.0 ) )
+                    match.mRules.execute( match.mWorld, command );
+            };
+            const auto isRetreating = [ & ]() {
+                return ship.mHasDestination && ship.mAttackedPlanetId == 0 && WorldRules::isInRepairRange( home, ship.mDestination );
+            };
+            const auto attack = [ & ]( double hitPoints ) {
+                match.mWorld.findShip( shipId )->mHitPoints = hitPoints;
+                match.mRules.execute( match.mWorld, AttackPlanet{ kOpponent, { shipId }, prey.mId } );
+                think();
+            };
+
+            attack( 1.0 );
+            runner.check( ship.mAttackedPlanetId == prey.mId, "without a Repair Station the AI fights to the end" );
+            match.addBuilding( home.mId, BuildingType::Repair );
+            attack( kHull * 0.9 );
+            runner.check( ship.mAttackedPlanetId == prey.mId, "slightly damaged warships of the AI fight on" );
+            attack( 1.0 );
+            runner.check( isRetreating(), "badly damaged ones return for repairs" );
+
+            for( double seconds = 0.0; seconds < 300.0 && ship.mHitPoints < kHull; seconds += 2.0 )
+            {
+                think();
+                match.advance( 2.0 );
+            }
+            runner.checkNear( ship.mHitPoints, kHull, "and stay until they are repaired" );
+
+            // Out of sight of any rival, and without an order.
+            const Vec2 away = home.mPosition
+                              - home.mPosition * ( ( home.mRadius + 50.0 ) / std::hypot( home.mPosition.mX, home.mPosition.mY ) );
+            match.mWorld.findShip( shipId )->mPosition       = away;
+            match.mWorld.findShip( shipId )->mHasDestination = false;
+            think();
+            runner.check( !ship.mHasDestination, "an intact warship on guard stays where it is" );
+            match.mWorld.findShip( shipId )->mHitPoints = kHull * 0.9;
+            think();
+            runner.check( isRetreating(), "even slight damage is repaired between fights" );
+        }
+
+        void testSharing( TestRunner& runner )
+        {
+            Yard                yard;
+            const std::uint32_t first = yard.addDamagedShip( kPlayer, 10.0 );
+            BuildingInstance&   tower = [ & ]() -> BuildingInstance& {
+                yard.mMatch.addBuilding( yard.mPlanetId, BuildingType::RocketTower );
+                return yard.mMatch.mWorld.mBuildings.at( yard.mPlanetId ).back();
+            }();
+            tower.mDamage             = 100.0;
+            const std::uint32_t far   = yard.addDamagedShip( kPlayer, WorldRules::kRepairRange + 1.0 );
+            const std::uint32_t rival = yard.addDamagedShip( kOpponent, 0.0 );
+            yard.repair( 5.0 );
+            runner.checkNear( yard.hitPoints( first ), 1.0 + 2.5 * kRate, "a station shares its rate" );
+            runner.checkNear( tower.mDamage, 100.0 - 2.5 * kRate, "it repairs the buildings of its planet too" );
+            runner.checkNear( yard.hitPoints( far ), 1.0, "ships out of range are not repaired" );
+            runner.checkNear( yard.hitPoints( rival ), 1.0, "nor are rival ships" );
+
+            Yard                weak;
+            const std::uint32_t slow                     = weak.addDamagedShip( kPlayer, 10.0 );
+            weak.mMatch.homeworld( kPlayer ).mBaseEnergy = buildingDefinition( BuildingType::Repair )->mEnergyDemand / 2;
+            weak.repair( 5.0 );
+            runner.checkNear( weak.hitPoints( slow ), 1.0 + 2.5 * kRate, "a lack of energy slows repairs down" );
+
+            runner.check( buildingDefinition( BuildingType::Repair )->mRequiredTechnology == Technology::Warships,
+                          "repairs come with the Warships technology" );
+        }
+
+    } // namespace
+
+    void testRepairs( TestRunner& runner )
+    {
+        testCosts( runner );
+        testRetreat( runner );
+        testSharing( runner );
+    }
+
+} // namespace gm::test
