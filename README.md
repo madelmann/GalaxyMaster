@@ -105,7 +105,8 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 
 ## Controls
 
-- 1–9: jump to faction homeworld in faction ID order
+- `Ctrl` + `0`–`9`: store the selected ships as a group. `0`–`9`: select that group and move the view to it. Groups are not part of a saved game
+- `.` and `,`: select your next or previous planet and move the view to it
 - Top bar: credits, income per second and research points
 - Research button (top right): open the research window and pick a technology; a click elsewhere, right click or Escape closes it
 - Repair button: then left click your damaged buildings (zoom Level 2 or closer); another click on a building stops its repair. Buildings under repair have a blue hit point bar

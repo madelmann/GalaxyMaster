@@ -18,6 +18,7 @@
 #include "render/Renderer.hpp"
 #include "render/ShipGroups.hpp"
 #include "ui/BottomPanel.hpp"
+#include "ui/QuickSelection.hpp"
 #include "ui/ResultScreen.hpp"
 #include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
@@ -121,16 +122,18 @@ namespace gm
         void executeCommand( const CenterCamera& );
         void executeCommand( const ChooseAttitude& );
         void executeCommand( const ContextClick& );
+        void executeCommand( const CyclePlanets& );
         void executeCommand( const DismissNotice& );
         void executeCommand( const DragSelectionBox& );
         void executeCommand( const FinishSelectionBox& );
-        void executeCommand( const JumpToFactionHomeworld& );
         void executeCommand( const OpenStartScreen& );
         void executeCommand( const PanCamera& );
         void executeCommand( const ProposePeace& );
+        void executeCommand( const RecallGroup& );
         void executeCommand( const ResetCamera& );
         void executeCommand( const SelectAt& );
         void executeCommand( const ShowTradePage& );
+        void executeCommand( const StoreGroup& );
         void executeCommand( const ToggleBuildingPlacement& );
         void executeCommand( const ToggleDemolition& );
         void executeCommand( const ToggleDiplomacyWindow& );
@@ -165,6 +168,7 @@ namespace gm
         double                 mSimulationAccumulator{ 0.0 };
         StartScreen            mStartScreen;
         StartScreenState       mStartState;
+        StoredGroups           mStoredGroups;
         WorldState             mWorld;
         WorldRules             mWorldRules;
     };

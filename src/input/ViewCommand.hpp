@@ -25,9 +25,20 @@ namespace gm
     {
         Vec2 mMapShare;
     };
-    struct JumpToFactionHomeworld
+    // Selects one of the player's planets and moves the camera there.
+    struct CyclePlanets
     {
-        std::uint32_t mFactionId{ 0 };
+        int mDirection{ 1 }; // 1 for the next one, -1 for the previous one.
+    };
+    // Selects the ships stored for this digit and moves the camera there.
+    struct RecallGroup
+    {
+        std::size_t mDigit{ 0 };
+    };
+    // Stores the selected ships for this digit.
+    struct StoreGroup
+    {
+        std::size_t mDigit{ 0 };
     };
     struct CancelAction
     {
@@ -149,10 +160,11 @@ namespace gm
         bool mForcesAttack{ false }; // Also attacks factions that are not at war with the player.
     };
 
-    using ViewCommand = std::variant<
-    OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleRepair, ToggleResearchWindow,
-    ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade, AdjustOffer,
-    AdjustPrice, AdjustResearchTrade, AdjustResearchOffer, AdjustResearchPrice, ShowTradePage, TurnTradePage, ToggleBuildingPlacement,
-    PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
+    using ViewCommand =
+    std::variant<OpenStartScreen, ResetCamera, CenterCamera, CyclePlanets, RecallGroup, StoreGroup, CancelAction, ToggleDemolition,
+                 ToggleRepair, ToggleResearchWindow, ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits,
+                 ProposePeace, DismissNotice, AdjustTrade, AdjustOffer, AdjustPrice, AdjustResearchTrade, AdjustResearchOffer,
+                 AdjustResearchPrice, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous,
+                 ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
 
 } // namespace gm

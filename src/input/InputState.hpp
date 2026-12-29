@@ -14,6 +14,7 @@ namespace gm
         None,
         Escape,
         Home,
+        Digit0, // The digits have to stay in order.
         Digit1,
         Digit2,
         Digit3,
@@ -34,6 +35,8 @@ namespace gm
         R,
         F,
         T,
+        Comma,
+        Period,
     };
 
     enum class NeutralMouseButton
@@ -46,6 +49,7 @@ namespace gm
     {
         NeutralKey mKey{ NeutralKey::None };
         bool       mRepeat{ false };
+        bool       mControl{ false }; // Held when the key went down.
     };
 
     struct NeutralMouseButtonEvent

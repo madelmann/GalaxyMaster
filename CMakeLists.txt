@@ -50,6 +50,7 @@ add_library(galaxy-logic STATIC
     src/ui/StartScreen.cpp
     src/ui/DiplomacyWindow.cpp
     src/ui/NoticeLog.cpp
+    src/ui/QuickSelection.cpp
     src/ui/Text.cpp
     src/ui/TradeWindow.cpp
     src/ui/ViewLimits.cpp

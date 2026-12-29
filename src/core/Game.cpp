@@ -305,6 +305,18 @@ namespace gm
         }
     }
 
+    void Game::executeCommand( const CyclePlanets& command )
+    {
+        const std::uint32_t planetId = nextOwnPlanet( mWorld, mWorld.mLocalFactionId, mInterface.mSelectedPlanetId, command.mDirection );
+        const Planet*       planet   = mWorld.findPlanet( planetId );
+        if( !planet )
+            return;
+        mPresentation.mCamera.mCenter  = planet->mPosition;
+        mInterface.mSelectedPlanetId   = planetId;
+        mInterface.mSelectedBuildingId = 0;
+        mInterface.mSelectedShipIds.clear();
+    }
+
     void Game::executeCommand( const DismissNotice& command )
     {
         const std::vector<Notice>& notices = mNoticeLog.notices();
@@ -343,19 +355,6 @@ namespace gm
         mInterface.mSelectionBox = std::nullopt;
     }
 
-    void Game::executeCommand( const JumpToFactionHomeworld& command )
-    {
-        const Faction* faction = mWorld.findFaction( command.mFactionId );
-        if( !faction )
-            return;
-        const Planet* homeworld = mWorld.mGalaxy.findPlanet( faction->mHomeworldId );
-        if( !homeworld || !hasDiscovered( mWorld.localFaction(), homeworld->mId ) )
-            return;
-        mPresentation.mCamera.mCenter = homeworld->mPosition;
-        mInterface.mSelectedShipIds.clear();
-        selectPlanetAt( homeworld->mPosition );
-    }
-
     void Game::executeCommand( const OpenStartScreen& )
     {
         mStartState.mConfirming = std::nullopt;
@@ -373,6 +372,18 @@ namespace gm
     void Game::executeCommand( const ProposePeace& command )
     {
         submit( OfferPeace{ mWorld.mLocalFactionId, command.mFactionId, mInterface.mPeaceCredits[ command.mFactionId ] } );
+    }
+
+    void Game::executeCommand( const RecallGroup& command )
+    {
+        const std::vector<std::uint32_t>& shipIds  = mStoredGroups.ships( command.mDigit );
+        const std::optional<Vec2>         position = centralShipPosition( mWorld, shipIds );
+        if( !position )
+            return;
+        executeCommand( CancelAction{} );
+        mInterface.mSelectedShipIds    = shipIds;
+        mInterface.mSelectedBuildingId = 0;
+        mPresentation.mCamera.mCenter  = *position;
     }
 
     void Game::executeCommand( const ResetCamera& )
@@ -408,6 +419,11 @@ namespace gm
         mInterface.mFirstTradeRow = std::nullopt;
         mInterface.mSellsIndustry = command.mSells;
         mInterface.mTradePage     = 0;
+    }
+
+    void Game::executeCommand( const StoreGroup& command )
+    {
+        mStoredGroups.store( command.mDigit, mInterface.mSelectedShipIds );
     }
 
     void Game::executeCommand( const ToggleBuildingPlacement& command )
@@ -757,6 +773,7 @@ namespace gm
     void Game::showMatch()
     {
         mInterface                   = {};
+        mStoredGroups                = {};
         mInterface.mSelectedPlanetId = mWorld.localFaction().mHomeworldId;
         mNoticeLog                   = {};
         mNoticeLog.catchUp( mWorld, mWorld.mLocalFactionId );
@@ -912,16 +929,7 @@ namespace gm
         updateSelection();
         layoutPanel();
 
-        std::vector<std::uint32_t> factionIds;
-        factionIds.reserve( mWorld.mFactions.size() );
-        for( const auto& [ factionId, faction ] : mWorld.mFactions )
-        {
-            (void)faction;
-            factionIds.push_back( factionId );
-        }
-        std::sort( factionIds.begin(), factionIds.end() );
-        const InputResult input = processInput( mPresentation.mCamera, mBottomPanel, mInterface, mWorld.mLocalFactionId, factionIds,
-                                                inputState );
+        const InputResult input = processInput( mPresentation.mCamera, mBottomPanel, mInterface, mWorld.mLocalFactionId, inputState );
         // Any other click takes back the first click on a declaration of war.
         const bool choosesAttitude = std::any_of( input.mViewCommands.begin(), input.mViewCommands.end(), []( const ViewCommand& command ) {
             return std::holds_alternative<ChooseAttitude>( command );
@@ -1142,6 +1150,8 @@ namespace gm
             const Ship* ship = mWorld.findShip( shipId );
             return !ship || ship->mFactionId != mWorld.mLocalFactionId;
         } );
+
+        mStoredGroups.removeLost( mWorld, mWorld.mLocalFactionId );
 
         mInterface.mConstructionMenu = ConstructionMenu::None;
         if( building && building->mType == BuildingType::CommandCenter )

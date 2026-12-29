@@ -63,7 +63,7 @@ namespace gm
     }
 
     InputResult processInput( const Camera& camera, const BottomPanel& bottomPanel, const InterfaceState& interface,
-                              std::uint32_t controllerId, const std::vector<std::uint32_t>& factionIds, const InputState& inputState )
+                              std::uint32_t controllerId, const InputState& inputState )
     {
         InputResult result;
         const bool  actionActive = interface.mMode != InterfaceMode::None || interface.mBuildingPlacementType.has_value();
@@ -102,23 +102,18 @@ namespace gm
             }
             else if( !keyEvent.mRepeat )
             {
-                std::size_t factionIndex = factionIds.size();
-                switch( keyEvent.mKey )
+                const NeutralKey key = keyEvent.mKey;
+                if( key == NeutralKey::Comma || key == NeutralKey::Period )
                 {
-                    case NeutralKey::Digit1: factionIndex = 0; break;
-                    case NeutralKey::Digit2: factionIndex = 1; break;
-                    case NeutralKey::Digit3: factionIndex = 2; break;
-                    case NeutralKey::Digit4: factionIndex = 3; break;
-                    case NeutralKey::Digit5: factionIndex = 4; break;
-                    case NeutralKey::Digit6: factionIndex = 5; break;
-                    case NeutralKey::Digit7: factionIndex = 6; break;
-                    case NeutralKey::Digit8: factionIndex = 7; break;
-                    case NeutralKey::Digit9: factionIndex = 8; break;
-                    default: break;
+                    result.mViewCommands.emplace_back( CyclePlanets{ key == NeutralKey::Comma ? -1 : 1 } );
                 }
-                if( factionIndex < factionIds.size() )
+                else if( key >= NeutralKey::Digit0 && key <= NeutralKey::Digit9 )
                 {
-                    result.mViewCommands.emplace_back( JumpToFactionHomeworld{ factionIds[ factionIndex ] } );
+                    const std::size_t digit = static_cast<std::size_t>( key ) - static_cast<std::size_t>( NeutralKey::Digit0 );
+                    if( keyEvent.mControl )
+                        result.mViewCommands.emplace_back( StoreGroup{ digit } );
+                    else
+                        result.mViewCommands.emplace_back( RecallGroup{ digit } );
                 }
             }
         }

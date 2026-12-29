@@ -26,6 +26,8 @@ namespace gm
                 return NeutralKey::Escape;
             if( key == SDLK_HOME )
                 return NeutralKey::Home;
+            if( key == SDLK_0 )
+                return NeutralKey::Digit0;
             if( key == SDLK_1 )
                 return NeutralKey::Digit1;
             if( key == SDLK_2 )
@@ -44,6 +46,10 @@ namespace gm
                 return NeutralKey::Digit8;
             if( key == SDLK_9 )
                 return NeutralKey::Digit9;
+            if( key == SDLK_COMMA )
+                return NeutralKey::Comma;
+            if( key == SDLK_PERIOD )
+                return NeutralKey::Period;
             if( key == SDLK_R )
                 return NeutralKey::R;
             if( key == SDLK_F )
@@ -181,7 +187,7 @@ namespace gm
                 state.mQuitRequested = true;
             if( event.type == SDL_EVENT_KEY_DOWN )
             {
-                state.mKeyEvents.push_back( { mapKey( event.key.key ), event.key.repeat != 0 } );
+                state.mKeyEvents.push_back( { mapKey( event.key.key ), event.key.repeat != 0, ( event.key.mod & SDL_KMOD_CTRL ) != 0 } );
                 const bool altEnter = event.key.key == SDLK_RETURN && ( event.key.mod & SDL_KMOD_ALT ) != 0;
                 if( ( event.key.key == SDLK_F11 || altEnter ) && !event.key.repeat )
                     state.mFullscreenToggled = true;

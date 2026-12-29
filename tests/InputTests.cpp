@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "input/Input.hpp"
 #include "ui/BuildMenu.hpp"
 #include "ui/NoticeLog.hpp"
+#include "ui/QuickSelection.hpp"
 #include "ui/Text.hpp"
 #include "ui/ViewLimits.hpp"
 #include "world/Buildings.hpp"
@@ -45,7 +47,7 @@ namespace gm::test
 
             InputResult process() const
             {
-                return processInput( mCamera, mPanel, mInterface, 1, { 1, 2 }, mInput );
+                return processInput( mCamera, mPanel, mInterface, 1, mInput );
             }
         };
 
@@ -94,6 +96,78 @@ namespace gm::test
             const double closest = sizeAt( camera.mZoomLevels[ 2 ] );
             runner.check( closest > sizeAt( near ), "ships grow with the surface up close" );
             runner.check( closest < 2.0 * kPlanetTileGraphicSize, "ships do not dwarf buildings" );
+        }
+
+        void testQuickSelection( TestRunner& runner )
+        {
+            const auto press = []( const NeutralKeyEvent& key ) {
+                Scene scene;
+                scene.mInput.mKeyEvents.push_back( key );
+                return scene.process().mViewCommands;
+            };
+            for( const auto& [ key, digit ] :
+                 { std::pair{ NeutralKey::Digit0, 0U }, { NeutralKey::Digit4, 4U }, { NeutralKey::Digit9, 9U } } )
+            {
+                const std::vector<ViewCommand> stored   = press( { key, false, true } );
+                const std::vector<ViewCommand> recalled = press( { key } );
+                runner.check( stored.size() == 1 && std::holds_alternative<StoreGroup>( stored[ 0 ] )
+                              && std::get<StoreGroup>( stored[ 0 ] ).mDigit == digit,
+                              "Ctrl and a digit store a group" );
+                runner.check( recalled.size() == 1 && std::holds_alternative<RecallGroup>( recalled[ 0 ] )
+                              && std::get<RecallGroup>( recalled[ 0 ] ).mDigit == digit,
+                              "the digit alone recalls it" );
+            }
+            runner.check( press( { NeutralKey::Digit4, true } ).empty(), "a held key does not repeat that" );
+            const std::vector<ViewCommand> next     = press( { NeutralKey::Period } );
+            const std::vector<ViewCommand> previous = press( { NeutralKey::Comma } );
+            runner.check( next.size() == 1 && previous.size() == 1 && std::get<CyclePlanets>( next[ 0 ] ).mDirection == 1
+                          && std::get<CyclePlanets>( previous[ 0 ] ).mDirection == -1,
+                          "period and comma go through the planets" );
+
+            TestMatch           match;
+            const std::uint32_t first  = match.addShip( kPlayer, ShipType::Fighter, { 0.0, 0.0 } );
+            const std::uint32_t second = match.addShip( kPlayer, ShipType::Fighter, { 10.0, 0.0 } );
+            const std::uint32_t third  = match.addShip( kPlayer, ShipType::Scout, { 40.0, 0.0 } );
+            StoredGroups        groups;
+            groups.store( 1, { first, second, third } );
+            groups.store( 2, { third } );
+            groups.store( 2, {} );
+            runner.check( groups.ships( 1 ).size() == 3 && groups.ships( 2 ) == std::vector{ third } && groups.ships( 3 ).empty(),
+                          "groups are separate, and storing nothing keeps the old one" );
+            const std::optional<Vec2> middle = centralShipPosition( match.mWorld, groups.ships( 1 ) );
+            runner.check( middle && middle->mX == 10.0, "the view goes to the ship in the middle" );
+            match.mWorld.mShips.erase( second );
+            match.mWorld.findShip( third )->mFactionId = kOpponent;
+            groups.removeLost( match.mWorld, kPlayer );
+            runner.check( groups.ships( 1 ) == std::vector{ first } && groups.ships( 2 ).empty(), "lost ships leave their groups" );
+            runner.check( !centralShipPosition( match.mWorld, groups.ships( 2 ) ), "an empty group leads nowhere" );
+
+            const std::uint32_t home = match.homeworld( kPlayer ).mId;
+            const auto step = [ & ]( std::uint32_t from, int direction ) { return nextOwnPlanet( match.mWorld, kPlayer, from, direction ); };
+            runner.check( step( 0, 1 ) == home && step( home, 1 ) == home && step( match.homeworld( kOpponent ).mId, -1 ) == home,
+                          "with a single planet the keys always lead home" );
+            std::vector<std::uint32_t> own{ home };
+            for( const Planet& planet : match.mWorld.mGalaxy.planets() )
+            {
+                if( planet.mOwnerFactionId == 0 && own.size() < 3 )
+                    own.push_back( planet.mId );
+            }
+            for( const std::uint32_t planetId : own )
+                match.mWorld.findPlanet( planetId )->mOwnerFactionId = kPlayer;
+            std::ranges::sort( own );
+            runner.check( own.size() == 3 && step( own[ 0 ], 1 ) == own[ 1 ] && step( own[ 1 ], 1 ) == own[ 2 ]
+                          && step( own[ 2 ], 1 ) == own[ 0 ],
+                          "the next key goes through all own planets and starts again" );
+            runner.check( step( own[ 0 ], -1 ) == own[ 2 ] && step( own[ 2 ], -1 ) == own[ 1 ], "the other one goes back" );
+            match.faction( kPlayer ).mHomeworldId = own[ 1 ];
+            runner.check( step( 0, 1 ) == own[ 1 ], "the keys begin with the homeworld, whatever its ID" );
+            match.faction( kPlayer ).mHomeworldId      = home;
+            match.homeworld( kPlayer ).mOwnerFactionId = kOpponent;
+            std::erase( own, home );
+            runner.check( step( 0, 1 ) == own.front(), "without the homeworld it begins with the first planet" );
+            for( const std::uint32_t planetId : own )
+                match.mWorld.findPlanet( planetId )->mOwnerFactionId = 0;
+            runner.check( step( 0, 1 ) == 0, "without planets there is nowhere to go" );
         }
 
         void testRepairClicks( TestRunner& runner )
@@ -807,6 +881,7 @@ namespace gm::test
         testCameraLimits( runner );
         testShipSize( runner );
         testClicks( runner );
+        testQuickSelection( runner );
         testRepairClicks( runner );
         testScrapping( runner );
         testEdgeScrolling( runner );
