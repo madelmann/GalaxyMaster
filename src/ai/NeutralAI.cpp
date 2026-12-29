@@ -687,13 +687,15 @@ namespace gm
         const auto distance = [ &warship ]( const Vec2& position ) {
             return std::hypot( position.mX - warship.mPosition.mX, position.mY - warship.mPosition.mY );
         };
-        const Planet* homeworld  = world.findPlanet( mHomeworldId );
-        const auto    returnHome = [ & ]() {
+        const Planet* homeworld = world.findPlanet( mHomeworldId );
+        const auto    returnTo  = [ & ]( double distanceFromCentre ) {
             const double gap      = distance( homeworld->mPosition );
             const Vec2   outwards = gap > 0.0 ? ( warship.mPosition - homeworld->mPosition ) * ( 1.0 / gap ) : Vec2{ 1.0, 0.0 };
-            commands.emplace_back(
-            MoveShips{ mFactionId, { warship.mId }, homeworld->mPosition + outwards * ( homeworld->mRadius + kGuardDistance ) } );
+            commands.emplace_back( MoveShips{ mFactionId, { warship.mId }, homeworld->mPosition + outwards * distanceFromCentre } );
         };
+        const auto returnHome = [ & ]() { returnTo( homeworld->mRadius + kGuardDistance ); };
+        // Ships are only repaired over the planet.
+        const auto returnForRepairs = [ & ]() { returnTo( homeworld->mRadius * 0.5 ); };
 
         const Faction* faction = world.findFaction( mFactionId );
         if( !faction )
@@ -706,7 +708,7 @@ namespace gm
         {
             // At home it keeps firing at whatever comes close.
             if( isFighting || ( !isHome && !warship.mHasDestination ) )
-                returnHome();
+                returnForRepairs();
             return;
         }
         const auto  isThreat = [ & ]( const Ship& ship ) { return isArmed( ship ) && isNearOwnPlanet( world, ship.mPosition ); };
@@ -749,7 +751,7 @@ namespace gm
         if( canRepair && warship.mHitPoints < shipDefinition( warship.mType )->mHitPoints )
         {
             if( !isHome && !warship.mHasDestination )
-                returnHome();
+                returnForRepairs();
             return;
         }
         if( raidedPlanetId != 0 )

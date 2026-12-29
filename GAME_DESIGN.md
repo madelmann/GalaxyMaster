@@ -140,9 +140,9 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Prototype behaviour:** A warship fires by itself at rival ships in range, first at the type it is strong against, then at the nearest. A ship it was ordered to attack comes before all others and is pursued until it is destroyed or out of sight. Scouts and colony ships are unarmed. All factions are at war with each other.
 
-**Prototype behaviour:** A Repair Station repairs its owner's ships near the planet and the buildings on it, 4 hit points per second in total for 2 credits each. It needs no order, slows down without enough energy and stops when the credits run out. It comes with the Warships technology.
+**Prototype behaviour:** A Repair Station repairs its owner's ships while they are over the planet, and the buildings on it, 4 hit points per second in total for 2 credits each. It needs no order, slows down without enough energy and stops when the credits run out. It comes with the Warships technology.
 
-**Decided:** The command centre repairs ships as well, but very slowly and independent of the planet's industry. **Prototype behaviour:** 0.5 hit points per second, shared by all damaged ships near the planet, at the same price. It does not repair buildings by itself.
+**Decided:** The command centre repairs ships as well, but very slowly and independent of the planet's industry. **Prototype behaviour:** 0.5 hit points per second, shared by all damaged ships over the planet, at the same price. It does not repair buildings by itself.
 
 **Decided:** The player can have damaged buildings repaired for credits, with a button next to the demolish button. **Prototype behaviour:** It works on every own building, also without a Repair Station, and takes time: 2 hit points per second for each chosen building, at 2 credits each, whatever the planet's industry and energy. It pauses without credits, ends when the building is intact, and can be stopped. Computer players use it too: defences first, and only with enough credits for the next minute of the repair.
 

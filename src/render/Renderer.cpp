@@ -743,12 +743,6 @@ namespace gm
             }
             if( isSelected )
             {
-                const ShipDefinition* definition = shipDefinition( ship.mType );
-                if( definition && definition->mWeaponRange > 0.0 )
-                {
-                    SDL_SetRenderDrawColor( mRenderer, 150, 70, 60, 255 );
-                    drawCircle( x, y, static_cast<float>( definition->mWeaponRange * camera.mZoom ) );
-                }
                 SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, 255 );
                 drawCircle( x, y, size * 0.6F );
             }

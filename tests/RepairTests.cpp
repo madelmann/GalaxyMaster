@@ -102,7 +102,7 @@ namespace gm::test
         {
             Yard                yard( false );
             const double        before = yard.credits();
-            const std::uint32_t shipId = yard.addDamagedShip( kPlayer, 10.0 );
+            const std::uint32_t shipId = yard.addDamagedShip( kPlayer, -10.0 );
             runner.check( WorldRules::isUnderRepair( yard.mMatch.mWorld, *yard.mMatch.mWorld.findShip( shipId ) ),
                           "a command centre repairs ships without a station" );
             yard.repair( 5.0 );
@@ -116,7 +116,7 @@ namespace gm::test
             yard.mMatch.homeworld( kPlayer ).mBaseEnergy = 0;
             BuildingInstance& centre                     = yard.mMatch.mWorld.mBuildings.at( yard.mPlanetId ).front();
             centre.mDamage                               = 100.0;
-            const std::uint32_t second                   = yard.addDamagedShip( kPlayer, 10.0 );
+            const std::uint32_t second                   = yard.addDamagedShip( kPlayer, -10.0 );
             yard.repair( 5.0 );
             runner.checkNear( yard.hitPoints( second ), 1.0 + 2.5 * kCentreRate,
                               "ships share its rate, which does not depend on industry or energy" );
@@ -131,7 +131,7 @@ namespace gm::test
         {
             Yard                yard;
             const double        before = yard.credits();
-            const std::uint32_t shipId = yard.addDamagedShip( kPlayer, 10.0 );
+            const std::uint32_t shipId = yard.addDamagedShip( kPlayer, -10.0 );
             yard.repair( 5.0 );
             runner.checkNear( yard.hitPoints( shipId ), 1.0 + 5.0 * ( kRate + kCentreRate ),
                               "a station and the command centre repair a ship at their rates" );
@@ -265,22 +265,22 @@ namespace gm::test
         void testSharing( TestRunner& runner )
         {
             Yard                yard;
-            const std::uint32_t first = yard.addDamagedShip( kPlayer, 10.0 );
+            const std::uint32_t first = yard.addDamagedShip( kPlayer, -10.0 );
             BuildingInstance&   tower = [ & ]() -> BuildingInstance& {
                 yard.mMatch.addBuilding( yard.mPlanetId, BuildingType::RocketTower );
                 return yard.mMatch.mWorld.mBuildings.at( yard.mPlanetId ).back();
             }();
             tower.mDamage             = 100.0;
-            const std::uint32_t far   = yard.addDamagedShip( kPlayer, WorldRules::kRepairRange + 1.0 );
-            const std::uint32_t rival = yard.addDamagedShip( kOpponent, 0.0 );
+            const std::uint32_t far   = yard.addDamagedShip( kPlayer, 1.0 );
+            const std::uint32_t rival = yard.addDamagedShip( kOpponent, -5.0 );
             yard.repair( 5.0 );
             runner.checkNear( yard.hitPoints( first ), 1.0 + 2.5 * kRate + 5.0 * kCentreRate, "a station shares its rate" );
             runner.checkNear( tower.mDamage, 100.0 - 2.5 * kRate, "it repairs the buildings of its planet too" );
-            runner.checkNear( yard.hitPoints( far ), 1.0, "ships out of range are not repaired" );
+            runner.checkNear( yard.hitPoints( far ), 1.0, "ships beside the planet are not repaired" );
             runner.checkNear( yard.hitPoints( rival ), 1.0, "nor are rival ships" );
 
             Yard                weak;
-            const std::uint32_t slow                     = weak.addDamagedShip( kPlayer, 10.0 );
+            const std::uint32_t slow                     = weak.addDamagedShip( kPlayer, -10.0 );
             weak.mMatch.homeworld( kPlayer ).mBaseEnergy = buildingDefinition( BuildingType::Repair )->mEnergyDemand / 2;
             weak.repair( 5.0 );
             runner.checkNear( weak.hitPoints( slow ), 1.0 + 2.5 * kRate + 5.0 * kCentreRate, "a lack of energy slows a station down" );

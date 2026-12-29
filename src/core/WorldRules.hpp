@@ -23,7 +23,6 @@ namespace gm
         static constexpr std::size_t kMaxBuildQueueLength      = 5;
         static constexpr double      kOrderedRepairRate        = 2.0; // Hit points per second for each building.
         static constexpr double      kRepairCreditsPerHitPoint = 2.0;
-        static constexpr double      kRepairRange              = 30.0; // From the planet's rim.
 
         // --- Colonies ---
         // Whether the faction has discovered the planet and could place a command centre
@@ -100,6 +99,7 @@ namespace gm
         bool attackPlanet( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, std::uint32_t planetId );
         // Sends the faction's armed ships among these after a rival ship in sight.
         bool attackShip( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, std::uint32_t targetShipId );
+        // Ships are only repaired while they are over a planet.
         static bool isInRepairRange( const Planet& planet, const Vec2& position );
         // Whether one of the faction's ships or planets currently sees this position.
         static bool isInSight( const WorldState& world, std::uint32_t factionId, const Vec2& position );
@@ -117,7 +117,7 @@ namespace gm
         // Starts or stops the repair of the faction's own building here. It goes on by
         // itself until the building is intact, and pauses while there are no credits.
         bool repairAt( WorldState& world, std::uint32_t factionId, const Vec2& position, bool starts );
-        // Repair Stations restore the owner's ships near their planet and the buildings
+        // Repair Stations restore the owner's ships over their planet and the buildings
         // on it. They share their rate evenly among all that are damaged, suffer from
         // energy shortages and stop when the owner has no credits left. Command centres
         // repair ships only, slowly and at a fixed rate. Buildings that their owner has

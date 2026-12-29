@@ -350,8 +350,7 @@ namespace gm
             drawWeaponRange( context, *planet, *building, building->mType );
         if( definition && ( definition->mRepairRate > 0.0 || definition->mShipRepairRate > 0.0 ) )
         {
-            drawRange( camera.worldToScreen( planet->mPosition ), ( planet->mRadius + WorldRules::kRepairRange ) * camera.mZoom,
-                       { 90, 220, 140, 255 } );
+            drawRange( camera.worldToScreen( planet->mPosition ), planet->mRadius * camera.mZoom, { 90, 220, 140, 255 } );
         }
         // Around the picture, which can be larger or smaller than the footprint.
         constexpr float kMargin  = 3.0F;

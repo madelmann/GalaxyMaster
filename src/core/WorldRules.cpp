@@ -1078,7 +1078,7 @@ namespace gm
 
     bool WorldRules::isInRepairRange( const Planet& planet, const Vec2& position )
     {
-        return distanceBetween( planet.mPosition, position ) <= planet.mRadius + kRepairRange;
+        return distanceBetween( planet.mPosition, position ) <= planet.mRadius;
     }
 
     bool WorldRules::isInSight( const WorldState& world, std::uint32_t factionId, const Vec2& position )
