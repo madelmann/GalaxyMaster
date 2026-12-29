@@ -90,6 +90,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Trade amount:** the seller sets how much industry to give, the buyer how much to receive. Only the smaller of the two amounts is traded and paid. Example: 10 offered and 6 wanted means 6 are traded, and the other 4 stay with the seller.
 - **No resale:** bought industry only counts for construction on the receiving planet and cannot be sold on. This closes the way around the rule on own planets with the help of another player.
 - **Research exchange:** it works like trade. The seller gives up research points that are not needed, and the buyer pays credits for them. Both sides set their amounts as for industry, and only the smaller one is traded. It is not tied to planets, because research belongs to the whole empire.
+- **Resale of research:** allowed, unlike industry, because bought research ends up in the common pool of the empire. Making a profit from the difference between buying and selling price, without using the research, is a wanted strategy.
 - **Showing connections:** a research exchange appears as a line between the two homeworlds, only on the galaxy map and not at the closer zoom levels. An industry route is a line directly between the two trading planets, not between the factions.
 - **Trade ships are only a picture:** a stylized ship moves back and forth along the line. It is not a real unit, neither now nor in the finished game, and cannot be attacked. The exchange itself is continuous and does not depend on the ship arriving.
 - **Industry inside an empire:** it stays on its planet and cannot be moved between a player's own planets. Only trade with other factions moves industry.
@@ -106,7 +107,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Different attitudes:** the worse one of the two applies. If one side is hostile, they are at war. Trade and research exchange need both sides to be friendly.
 - **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is a declaration of war with a warning period. The other side is told at once ("This player has declared war on you"), and until the period ends neither side can attack the other. It applies equally to players and computer opponents. The length is a setting, about 30 seconds by default. It gives time to prepare ships and defences.
 - **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits to the other side, or demand them from it.
-- **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself.
+- **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself. Similar messages are grouped ("3 buildings finished"). Info disappears after a few seconds; urgent messages stay until the player clicks them.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
 | Faction | Strengths (first draft) | Typical sites on its biome |
@@ -122,7 +123,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
-- Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. Similar messages are grouped, and an attack is reported once per place. Info disappears after a few seconds; urgent messages and open decisions stay until the player reacts. A list keeps all messages.
+- Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer, paused trade route) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. An attack is reported once per place. Open decisions stay until the player reacts. A list keeps all messages.
 - What a peace offer gives or demands changes hands only when the other side accepts. Computer opponents weigh the offer against their aggression value.
 - Crystal sites give a bonus to research. Thea has some of each kind of site but plenty of none.
 - "Frugal" for the desert faction means that its buildings use less energy (it was first described as using little water).
@@ -137,7 +138,6 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
 - Whether energy can be traded too. So far only industry and research can.
 - Between which planets the research line runs when a faction has lost its homeworld.
-- Whether bought research may be sold on. Unlike industry, it ends up in the common pool of the empire.
 - How high the limit for bought industry is, for example as a share of the planet's own industry.
 - Whether a running route can be ended or its price changed at any time, and what happens to it when the attitude changes.
 - Whether a trade route can be disrupted at all, for example by a blockade of one of the planets.
