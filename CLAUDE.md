@@ -94,7 +94,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Computer opponents at first contact:** the aggression value rolled for each one decides whether it attacks or stays neutral. The same rule applies to them as to players.
 - **Different attitudes:** the worse one of the two applies. If one side is hostile, they are at war. Trade and research exchange need both sides to be friendly.
 - **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is a declaration of war with a warning period. The other side is told at once ("This player has declared war on you"), and until the period ends neither side can attack the other. It applies equally to players and computer opponents. The length is a setting, about 30 seconds by default. It gives time to prepare ships and defences.
-- **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits or resources to the other side.
+- **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits or resources to the other side, or demand them from it.
 - **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
@@ -112,7 +112,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
 - Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. Similar messages are grouped, and an attack is reported once per place. Info disappears after a few seconds; urgent messages and open decisions stay until the player reacts. A list keeps all messages.
-- The gift in a peace offer changes hands only when the other side accepts. A side can also demand something for peace. Computer opponents weigh the gift against their aggression value.
+- What a peace offer gives or demands changes hands only when the other side accepts. Computer opponents weigh the offer against their aggression value.
 - Only three resources: ore for building, water for energy, crystals for research and weapons. Thea has some of each but plenty of none.
 - 10 to 15 planets per player as the default galaxy size.
 - The central civilization weakens over time, or a technology makes it vulnerable.
