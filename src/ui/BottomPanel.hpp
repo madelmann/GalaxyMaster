@@ -60,6 +60,13 @@ namespace gm
         BuildingType  mType{ BuildingType::CommandCenter };
     };
 
+    // Corners of the box that is dragged to select ships, in world coordinates.
+    struct SelectionBox
+    {
+        Vec2 mStart;
+        Vec2 mEnd;
+    };
+
     struct InterfaceState
     {
         InterfaceMode                  mMode{ InterfaceMode::None };
@@ -74,6 +81,8 @@ namespace gm
         std::uint32_t              mSelectedBuildingId{ 0 };
         ConstructionMenu           mConstructionMenu{ ConstructionMenu::None };
         std::vector<std::uint32_t> mSelectedShipIds;
+        // Set while the left button is held after a click on the world.
+        std::optional<SelectionBox> mSelectionBox;
     };
 
     // Geometry and hit-testing of the top bar, bottom panel and research window.

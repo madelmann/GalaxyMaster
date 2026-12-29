@@ -57,14 +57,19 @@ namespace gm
         void updateMatch( const InputState& inputState, double deltaSeconds );
 
         // --- Selection ---
+        // The order that sends selected warships after the rival ship or planet at this
+        // position.
+        std::optional<GameCommand> attackAt( const Vec2& worldPosition ) const;
         // The order that sends a selected colony ship to the planet at this position,
         // if it can be colonized.
         std::optional<ColonizePlanet> colonizationAt( const Vec2& worldPosition ) const;
+        bool                          isShipAt( const Ship& ship, const Vec2& worldPosition ) const;
         // What a click at this position would select, or null.
         const Planet* selectablePlanetAt( const Vec2& worldPosition ) const;
         const Ship*   selectableShipAt( const Vec2& worldPosition ) const;
         void          selectPlanetAt( const Vec2& worldPosition );
         bool          selectShipAt( const Vec2& worldPosition );
+        void          selectShipsIn( const SelectionBox& box );
         // The orders in the info box: a planet's buildings, or a Starport's ships.
         std::vector<std::uint32_t> shownOrderIds() const;
         // Drops a selected building that is gone and derives the construction menu.
@@ -78,6 +83,8 @@ namespace gm
         void executeCommand( const CancelAction& );
         void executeCommand( const CenterCamera& );
         void executeCommand( const ContextClick& );
+        void executeCommand( const DragSelectionBox& );
+        void executeCommand( const FinishSelectionBox& );
         void executeCommand( const JumpToFactionHomeworld& );
         void executeCommand( const OpenStartScreen& );
         void executeCommand( const PanCamera& );

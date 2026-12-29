@@ -2,6 +2,7 @@
 
 // library includes
 #include <algorithm>
+#include <cmath>
 #include <array>
 
 // project includes
@@ -60,10 +61,21 @@ namespace gm
             return mZoom <= mZoomLevels[ 0 ] * ( 1.0 + 1e-9 );
         }
 
-        // Ships keep a readable size when zoomed out and never dwarf buildings.
+        // Whether the pointer moved far enough between two points of the world for a
+        // drag. Anything less is a click.
+        bool isDragged( const Vec2& from, const Vec2& to ) const
+        {
+            constexpr double kMinimumPixels = 6.0;
+            return std::hypot( to.mX - from.mX, to.mY - from.mY ) * mZoom >= kMinimumPixels;
+        }
+        // Ships keep a readable size when zoomed out and never dwarf buildings. Between
+        // the two farthest levels they grow evenly with the planets.
         double shipScreenSize( const Ship& ship ) const
         {
-            return std::clamp( 2.0 * ship.mRadius * mZoom, 32.0, 64.0 );
+            const auto   sizeAt = [ &ship ]( double zoom ) { return std::clamp( 2.0 * ship.mRadius * zoom, 32.0, 64.0 ); };
+            const double range  = mZoomLevels[ 1 ] - mZoomLevels[ 0 ];
+            const double share  = range > 0.0 ? std::clamp( ( mZoom - mZoomLevels[ 0 ] ) / range, 0.0, 1.0 ) : 1.0;
+            return std::lerp( sizeAt( mZoomLevels[ 0 ] ), sizeAt( mZoomLevels[ 1 ] ), share );
         }
 
         // Moves the camera so that the view does not reach beyond the galaxy. The

@@ -7,6 +7,7 @@ namespace gm
     {
         Arrow,
         Active, // Over something that can be clicked or selected.
+        Attack, // Selected warships would attack this ship.
         Build,
         Colonize,
         Demolish,
@@ -22,6 +23,6 @@ namespace gm
         ScrollNorthWest,
     };
 
-    inline constexpr int kCursorShapeCount = 15;
+    inline constexpr int kCursorShapeCount = 16;
 
 } // namespace gm

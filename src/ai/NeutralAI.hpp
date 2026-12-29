@@ -24,13 +24,26 @@ namespace gm
         std::uint32_t mHomeworldId{ 0 };
 
      private:
+        static const std::array<BuildingType, 10> kBuildingPlan;
+        static constexpr double                   kGuardDistance         = 15.0;
+        static constexpr std::size_t              kMaxWarships           = 6;
+        static constexpr std::size_t              kPlanetsPerWarship     = 4;
+        static constexpr std::ptrdiff_t           kRaidFleetSize         = 3;
+        static constexpr double                   kUpdateIntervalSeconds = 2.0;
+
         // Sends idle ships off and orders new ones: one scout until the galaxy is
-        // explored, and a colony ship whenever there is a free planet left for it.
+        // explored, warships in proportion to its planets, and a colony ship whenever
+        // there is a free planet left for it.
         void commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
                            std::vector<GameCommand>& commands ) const;
-
-        static const std::array<BuildingType, 8> kBuildingPlan;
-        static constexpr double                  kUpdateIntervalSeconds = 2.0;
+        // Attacks the nearest rival ship in sight, otherwise the raided planet, if there
+        // is one. Without either it returns to the homeworld.
+        void commandWarship( const WorldState& world, const Ship& warship, std::uint32_t raidedPlanetId,
+                             std::vector<GameCommand>& commands ) const;
+        // Goes on from another planet if the homeworld was lost.
+        void moveBase( const WorldState& world );
+        // The closest rival planet it has discovered; 0 for none.
+        std::uint32_t nearestRivalPlanet( const WorldState& world, const Faction& faction ) const;
 
         std::size_t mNextBuildingIndex{ 0 };
         double      mUpdateAccumulatorSeconds{ 0.0 };

@@ -53,7 +53,7 @@ namespace gm
 
         // Missing graphics leave a null entry, which shows the system's cursor.
         std::array<SDL_Cursor*, kCursorShapeCount> mCursors{};
-        int                                        mCursorScale{ 1 };
+        int                                        mCursorScale{ 0 }; // 0 until they are loaded.
         bool                                       mLeftButtonHeld{ false };
         Vec2                                       mLeftButtonPressedAt{};
         CursorShape                                mCursorShape{ CursorShape::Arrow };

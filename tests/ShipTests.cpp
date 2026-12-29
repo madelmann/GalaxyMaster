@@ -65,10 +65,13 @@ namespace gm::test
             const Ship&   second = *match.mWorld.findShip( 2 );
             runner.check( first.mFactionId == kPlayer && first.mSpeed == scout.mSpeed && first.mSensorRange == scout.mSensorRange,
                           "a new ship has the values of its type" );
-            runner.check( distance( first.mPosition, planet.mPosition ) > planet.mRadius
-                          && distance( first.mPosition, planet.mPosition ) < planet.mRadius + scout.mSensorRange,
-                          "a new ship starts beside its planet" );
-            runner.check( distance( first.mPosition, second.mPosition ) > scout.mRadius, "waiting ships do not cover each other" );
+            runner.check( distance( first.mPosition, match.positionOf( home, starport ) ) < 2.0 * scout.mRadius
+                          && distance( first.mPosition, planet.mPosition ) < planet.mRadius,
+                          "a new ship starts beside its Starport" );
+            for( const BuildingInstance& building : match.mWorld.mBuildings.at( home ) )
+                runner.check( distance( first.mPosition, match.positionOf( home, building ) ) > 5.0,
+                              "a new ship does not cover a building" );
+            runner.check( distance( first.mPosition, second.mPosition ) >= 2.0 * scout.mRadius, "new ships do not overlap" );
 
             // A second Starport has a queue of its own and shares the industry.
             const std::uint32_t otherPort = match.addBuilding( home, BuildingType::Starport ).mId;
@@ -88,6 +91,241 @@ namespace gm::test
 
             match.mRules.execute( match.mWorld, DemolishBuilding{ kPlayer, match.positionOf( home, starport ) } );
             runner.check( shipQueue( port ) == 0 && shipQueue( otherPort ) == 1, "demolishing a Starport ends only its own orders" );
+        }
+
+        // How far the closest two ships are apart; negative if they overlap.
+        double smallestGap( const WorldState& world )
+        {
+            double gap = 1.0e9;
+            for( const auto& [ firstId, first ] : world.mShips )
+            {
+                for( const auto& [ secondId, second ] : world.mShips )
+                {
+                    if( firstId < secondId )
+                        gap = std::min( gap, distance( first.mPosition, second.mPosition ) - first.mRadius - second.mRadius );
+                }
+            }
+            return gap;
+        }
+
+        void testCollisions( TestRunner& runner )
+        {
+            constexpr double kTolerance = 1.0e-6;
+            const auto       isMoving   = []( const auto& entry ) { return entry.second.mHasDestination; };
+            // Runs the match until all ships have stopped and returns the smallest gap.
+            const auto sail = [ & ]( TestMatch& match, double seconds, double step = 1.0 / 60.0 ) {
+                double gap = smallestGap( match.mWorld );
+                for( double time = 0.0; time < seconds && std::any_of( match.mWorld.mShips.begin(), match.mWorld.mShips.end(), isMoving );
+                     time += step )
+                {
+                    match.mRules.updateShips( match.mWorld, step );
+                    gap = std::min( gap, smallestGap( match.mWorld ) );
+                }
+                return gap;
+            };
+            const auto allStopped = [ & ]( const TestMatch& match ) {
+                return std::none_of( match.mWorld.mShips.begin(), match.mWorld.mShips.end(), isMoving );
+            };
+            const double reach = 2.0 * shipDefinition( ShipType::Warship )->mRadius;
+
+            {
+                TestMatch                  match;
+                std::vector<std::uint32_t> fleet;
+                for( int i = 0; i < 19; ++i )
+                    fleet.push_back( match.addShip( kPlayer, ShipType::Warship, { -190.0 + 20.0 * i, 0.0 } ) );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, fleet, { 0.0, 120.0 } } );
+                double goalGap = 1.0e9;
+                for( const std::uint32_t a : fleet )
+                {
+                    for( const std::uint32_t b : fleet )
+                    {
+                        if( a < b )
+                            goalGap = std::min(
+                            goalGap, distance( match.mWorld.findShip( a )->mDestination, match.mWorld.findShip( b )->mDestination ) );
+                    }
+                }
+                runner.check( goalGap >= reach, "every ship of a group gets a place of its own" );
+                runner.check( sail( match, 120.0 ) >= -kTolerance, "a fleet moves without overlapping" );
+                runner.check( allStopped( match ), "a fleet arrives" );
+
+                // The ship in the middle is surrounded by the others.
+                const auto middle = std::min_element( fleet.begin(), fleet.end(), [ & ]( std::uint32_t a, std::uint32_t b ) {
+                    const Vec2 centre{ 0.0, 120.0 };
+                    return distance( match.mWorld.findShip( a )->mPosition, centre )
+                           < distance( match.mWorld.findShip( b )->mPosition, centre );
+                } );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { *middle }, { 0.0, -120.0 } } );
+                runner.check( sail( match, 60.0 ) >= -kTolerance && allStopped( match ), "ships make way for one from their midst" );
+                runner.checkNear( match.mWorld.findShip( *middle )->mPosition.mY, -120.0, "it gets out" );
+            }
+            {
+                TestMatch           match;
+                const std::uint32_t first  = match.addShip( kPlayer, ShipType::Warship, {} );
+                const std::uint32_t second = match.addShip( kPlayer, ShipType::Warship, { 100.0, 0.0 } );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { second }, {} } );
+                runner.check( distance( match.mWorld.findShip( second )->mDestination, {} ) >= reach, "a taken place is not used twice" );
+                sail( match, 60.0 );
+                runner.checkNear( distance( match.mWorld.findShip( first )->mPosition, {} ), 0.0,
+                                  "an arriving ship leaves waiting ones alone" );
+            }
+            {
+                // A wall of rivals has to be passed around either end.
+                TestMatch match;
+                for( int i = -3; i <= 3; ++i )
+                    match.addShip( kOpponent, ShipType::Scout, { 0.0, 17.0 * i } );
+                const std::uint32_t ship = match.addShip( kPlayer, ShipType::ColonyShip, { -60.0, 1.0 } );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { ship }, { 60.0, 1.0 } } );
+                runner.check( sail( match, 60.0 ) >= -kTolerance, "a ship does not cross rivals" );
+                runner.checkNear( match.mWorld.findShip( ship )->mPosition.mX, 60.0, "it finds the way around them" );
+                runner.checkNear( match.mWorld.findShip( 1 )->mPosition.mX, 0.0, "it cannot push rivals aside" );
+            }
+            {
+                // A pocket that is open only on the side the ship comes from.
+                TestMatch match;
+                for( int i = -2; i <= 2; ++i )
+                    match.addShip( kOpponent, ShipType::Warship, { 30.0, 19.0 * i } );
+                for( const double x : { 11.0, -8.0, -27.0 } )
+                {
+                    match.addShip( kOpponent, ShipType::Warship, { x, 38.0 } );
+                    match.addShip( kOpponent, ShipType::Warship, { x, -38.0 } );
+                }
+                const std::uint32_t ship = match.addShip( kPlayer, ShipType::Warship, { -60.0, 0.0 } );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { ship }, { 90.0, 0.0 } } );
+                sail( match, 60.0 );
+                runner.checkNear( match.mWorld.findShip( ship )->mPosition.mX, 90.0, "a ship finds its way out of a pocket" );
+            }
+            {
+                // A rival stops at the destination while the ship is still on its way.
+                TestMatch           match;
+                const std::uint32_t ship  = match.addShip( kPlayer, ShipType::Warship, { -100.0, 0.0 } );
+                const std::uint32_t rival = match.addShip( kOpponent, ShipType::Warship, { 30.0, 0.0 } );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { ship }, {} } );
+                match.mRules.execute( match.mWorld, MoveShips{ kOpponent, { rival }, {} } );
+                sail( match, 15.0 );
+                runner.check( allStopped( match ) && distance( match.mWorld.findShip( ship )->mPosition, {} ) < 1.5 * reach,
+                              "a ship stops beside its destination if that was taken meanwhile" );
+            }
+            {
+                // Two ships of different factions that fly at each other.
+                TestMatch           match;
+                const std::uint32_t left  = match.addShip( kPlayer, ShipType::Scout, { -60.0, 0.0 } );
+                const std::uint32_t right = match.addShip( kOpponent, ShipType::Scout, { 60.0, 0.0 } );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { left }, { 60.0, 0.0 } } );
+                match.mRules.execute( match.mWorld, MoveShips{ kOpponent, { right }, { -60.0, 0.0 } } );
+                runner.check( sail( match, 30.0 ) >= -kTolerance && allStopped( match ), "ships that meet head-on pass each other" );
+            }
+            {
+                // Many ships that cross the same area, at the game's own step length.
+                TestMatch                  match;
+                std::vector<std::uint32_t> ids;
+                for( int i = 0; i < 24; ++i )
+                    ids.push_back( match.addShip( i % 2 == 0 ? kPlayer : kOpponent, ShipType::Warship,
+                                                  { -100.0 + 40.0 * ( i % 6 ), -60.0 + 40.0 * ( i / 6 ) } ) );
+                double gap = 1.0e9;
+                for( int round = 0; round < 3; ++round )
+                {
+                    for( std::size_t i = 0; i < ids.size(); ++i )
+                    {
+                        const Vec2 goal{ static_cast<double>( ( ids[ i ] * 67 + round * 41 ) % 200 ) - 100.0,
+                                         static_cast<double>( ( ids[ i ] * 29 + round * 83 ) % 160 ) - 80.0 };
+                        match.mRules.execute( match.mWorld, MoveShips{ i % 2 == 0 ? kPlayer : kOpponent, { ids[ i ] }, goal } );
+                    }
+                    gap = std::min( gap, sail( match, 120.0 ) );
+                    runner.check( allStopped( match ), "all ships find a place in a crowd" );
+                }
+                runner.check( gap >= -kTolerance, "ships never overlap in a crowd" );
+            }
+            {
+                TestMatch match;
+                match.revealGalaxy();
+                const std::uint32_t planetId = match.freePlanet();
+                const Planet&       planet   = *match.mWorld.findPlanet( planetId );
+                match.addShip( kOpponent, ShipType::ColonyShip, planet.mPosition );
+                const std::uint32_t settler = match.addShip( kPlayer, ShipType::ColonyShip, planet.mPosition + Vec2{ 80.0, 0.0 } );
+                match.mRules.execute( match.mWorld, ColonizePlanet{ kPlayer, settler, planetId } );
+                match.advance( 30.0 );
+                runner.check( planet.mOwnerFactionId == kPlayer, "a waiting ship does not keep a planet from being colonized" );
+            }
+        }
+
+        // Zero for a destroyed ship.
+        double hitPoints( const TestMatch& match, std::uint32_t shipId )
+        {
+            const Ship* ship = match.mWorld.findShip( shipId );
+            return ship ? ship->mHitPoints : 0.0;
+        }
+
+        void testCombat( TestRunner& runner )
+        {
+            const ShipDefinition warship = *shipDefinition( ShipType::Warship );
+            const ShipDefinition scout   = *shipDefinition( ShipType::Scout );
+            const auto           shots   = []( const ShipDefinition& target, const ShipDefinition& shooter ) {
+                return std::ceil( target.mHitPoints / shooter.mShotDamage );
+            };
+            runner.check( scout.mWeaponRange == 0.0 && shipDefinition( ShipType::ColonyShip )->mWeaponRange == 0.0,
+                          "scouts and colony ships are unarmed" );
+            runner.check( warship.mWeaponRange < warship.mSensorRange, "a warship sees what it can hit" );
+
+            {
+                TestMatch           match;
+                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Warship, {} );
+                const std::uint32_t friendId = match.addShip( kPlayer, ShipType::Scout, { 5.0, 0.0 } );
+                const std::uint32_t near     = match.addShip( kOpponent, ShipType::Scout, { 0.0, 10.0 } );
+                const std::uint32_t outside  = match.addShip( kOpponent, ShipType::Scout, { 0.0, warship.mWeaponRange + 1.0 } );
+                match.mRules.updateCombat( match.mWorld, 0.25 );
+                runner.checkNear( hitPoints( match, near ), scout.mHitPoints - warship.mShotDamage,
+                                  "a warship fires at a rival ship in range by itself" );
+                match.mRules.updateCombat( match.mWorld, warship.mReloadSeconds * 0.5 );
+                runner.checkNear( hitPoints( match, near ), scout.mHitPoints - warship.mShotDamage,
+                                  "a warship has to reload between shots" );
+                match.advance( shots( scout, warship ) * warship.mReloadSeconds );
+                runner.check( !match.mWorld.findShip( near ), "a ship without hit points is destroyed" );
+                runner.checkNear( hitPoints( match, outside ), scout.mHitPoints, "ships out of range are safe" );
+                runner.checkNear( hitPoints( match, friendId ), scout.mHitPoints, "a warship spares its own side" );
+                runner.checkNear( hitPoints( match, own ), warship.mHitPoints, "unarmed ships do not fire back" );
+            }
+            {
+                // Neither side may win only because it comes first in memory.
+                TestMatch match;
+                match.addShip( kPlayer, ShipType::Warship, {} );
+                match.addShip( kOpponent, ShipType::Warship, { 10.0, 0.0 } );
+                match.advance( ( shots( warship, warship ) + 1.0 ) * warship.mReloadSeconds );
+                runner.check( match.mWorld.mShips.empty(), "equal warships destroy each other" );
+            }
+            {
+                TestMatch           match;
+                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Warship, {} );
+                const std::uint32_t ownScout = match.addShip( kPlayer, ShipType::Scout, {} );
+                const std::uint32_t near     = match.addShip( kOpponent, ShipType::Scout, { 5.0, 0.0 } );
+                const std::uint32_t target   = match.addShip( kOpponent, ShipType::ColonyShip, { warship.mSensorRange - 5.0, 0.0 } );
+                const std::uint32_t hidden   = match.addShip( kOpponent, ShipType::Scout, { 0.0, warship.mSensorRange * 1.5 } );
+                const auto          attack   = [ & ]( std::uint32_t factionId, std::uint32_t shipId, std::uint32_t targetId ) {
+                    return match.mRules.execute( match.mWorld, AttackShip{ factionId, { shipId }, targetId } );
+                };
+                runner.check( !attack( kPlayer, ownScout, target ), "an unarmed ship cannot attack" );
+                runner.check( !attack( kPlayer, own, ownScout ), "own ships cannot be attacked" );
+                runner.check( !attack( kPlayer, own, hidden ), "a ship out of sight cannot be attacked" );
+                runner.check( !attack( kOpponent, own, ownScout ), "an opponent cannot command the player's warship" );
+                runner.check( attack( kPlayer, own, target ), "a warship can attack a ship in sight" );
+
+                match.mRules.updateShips( match.mWorld, 0.25 );
+                runner.check( match.mWorld.findShip( own )->mPosition.mX > 0.0, "an attacking warship pursues its target" );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { own }, {} } );
+                runner.check( match.mWorld.findShip( own )->mTargetShipId == 0, "a new destination ends the attack" );
+
+                // With both in range, only the chosen one is hit.
+                match.mWorld.findShip( own )->mReloadSeconds = 0.0;
+                match.mWorld.findShip( target )->mPosition   = { warship.mWeaponRange * 0.5, 0.0 };
+                attack( kPlayer, own, target );
+                match.mRules.updateCombat( match.mWorld, 0.25 );
+                runner.checkNear( hitPoints( match, near ), scout.mHitPoints, "the chosen target comes before a nearer ship" );
+                runner.check( hitPoints( match, target ) < shipDefinition( ShipType::ColonyShip )->mHitPoints, "the chosen target is hit" );
+
+                match.mWorld.findShip( target )->mPosition = { warship.mSensorRange * 3.0, 0.0 };
+                match.mRules.updateShips( match.mWorld, 0.25 );
+                const Ship& hunter = *match.mWorld.findShip( own );
+                runner.check( hunter.mTargetShipId == 0 && !hunter.mHasDestination, "the attack ends when the target escapes" );
+            }
         }
 
         void testDiscovery( TestRunner& runner )
@@ -125,14 +363,31 @@ namespace gm::test
 
             match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { 1 }, target->mPosition } );
             bool tooEarly = false;
+            bool hidden   = false;
             while( match.mWorld.mShips[ 1 ].mHasDestination )
             {
+                const bool known = hasDiscovered( player, target->mId );
                 match.advance( 0.25 );
+                if( !known && hasDiscovered( player, target->mId ) )
+                {
+                    const ExploredMap& map = player.mExplored;
+                    hidden                 = true;
+                    for( int y = 0; y < map.mHeight; ++y )
+                    {
+                        for( int x = 0; x < map.mWidth; ++x )
+                        {
+                            const Vec2 cell = map.mOrigin + Vec2{ x + 0.5, y + 0.5 } * map.mCellSize;
+                            if( isExplored( map, x, y ) && distance( cell, target->mPosition ) < target->mRadius + map.mCellSize * 0.5 )
+                                hidden = false;
+                        }
+                    }
+                }
                 const double gap = distance( match.mWorld.mShips[ 1 ].mPosition, target->mPosition ) - target->mRadius;
                 tooEarly         = tooEarly || ( hasDiscovered( player, target->mId ) && gap > scout.mSensorRange + scout.mSpeed );
             }
             runner.check( hasDiscovered( player, target->mId ), "a ship discovers the planet it flies to" );
             runner.check( !tooEarly, "a planet stays hidden until a ship comes near" );
+            runner.check( !hidden, "a newly discovered planet shows from under the fog" );
             runner.check( exploredCells() > before, "a ship uncovers the fog" );
             runner.check( match.faction( kOpponent ).mDiscoveredPlanetIds.size() == 1, "discoveries are not shared" );
 
@@ -186,6 +441,8 @@ namespace gm::test
         testShipConstruction( runner );
         testDiscovery( runner );
         testMovement( runner );
+        testCombat( runner );
+        testCollisions( runner );
     }
 
 } // namespace gm::test

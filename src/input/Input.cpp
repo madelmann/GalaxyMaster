@@ -198,6 +198,14 @@ namespace gm
             }
         }
 
+        if( interface.mSelectionBox )
+        {
+            if( inputState.mLeftButtonHeld )
+                result.mViewCommands.emplace_back( DragSelectionBox{ camera.screenToWorld( inputState.mMousePosition ) } );
+            else
+                result.mViewCommands.emplace_back( FinishSelectionBox{} );
+        }
+
         if( dragsMinimap( bottomPanel, inputState ) )
             result.mViewCommands.emplace_back( centerCameraFromMinimap( bottomPanel, inputState.mMousePosition ) );
 

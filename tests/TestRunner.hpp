@@ -30,6 +30,7 @@ namespace gm::test
 
     void testAI( TestRunner& runner );
     void testColonization( TestRunner& runner );
+    void testConquest( TestRunner& runner );
     void testConstruction( TestRunner& runner );
     void testEconomy( TestRunner& runner );
     void testInput( TestRunner& runner );

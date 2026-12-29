@@ -104,6 +104,7 @@ namespace gm
         Windtrap,
         Laboratory,
         TradingPost,
+        RocketTower,
     };
 
     enum class Technology : std::uint8_t
@@ -111,6 +112,7 @@ namespace gm
         Mining,
         Rocketry,
         Spaceflight,
+        Warships,
     };
 
     struct BuildingInstance : SurfaceBuilding
@@ -118,6 +120,9 @@ namespace gm
         std::uint32_t mId{ 0 };
         std::uint32_t mFactionId{ 0 };
         BuildingType  mType{ BuildingType::CommandCenter };
+        double        mDamage{ 0.0 };
+        double        mReloadSeconds{ 0.0 }; // Time until the next shot.
+        Vec2          mShotPosition{};       // Where the last shot hit.
     };
 
     // Output per second of one completed building.
@@ -139,12 +144,17 @@ namespace gm
         double                    mUpkeep{ 0.0 };     // Credits per second once completed.
         SurfaceBuilding           mSurface;
         std::optional<Technology> mRequiredTechnology{};
+        double                    mHitPoints{ 0.0 };   // Warships spare the building if 0.
+        double                    mWeaponRange{ 0.0 }; // Unarmed if 0.
+        double                    mShotDamage{ 0.0 };
+        double                    mReloadSeconds{ 0.0 };
     };
 
     enum class ShipType : std::uint8_t
     {
         Scout,
         ColonyShip, // Founds a colony and is used up.
+        Warship,
     };
 
     struct ShipDefinition
@@ -156,6 +166,10 @@ namespace gm
         double                    mSensorRange{ 0.0 };
         double                    mRadius{ 0.0 };
         std::optional<Technology> mRequiredTechnology{};
+        double                    mHitPoints{ 1.0 };
+        double                    mWeaponRange{ 0.0 }; // Unarmed if 0.
+        double                    mShotDamage{ 0.0 };
+        double                    mReloadSeconds{ 0.0 };
     };
 
     struct ConstructionOrder
@@ -200,6 +214,14 @@ namespace gm
         std::uint32_t mTargetPlanetId{ 0 };  // Planet to colonize on arrival; 0 for none.
         Vec2          mHeading{ 0.0, -1.0 }; // Unit vector; ships start facing up.
         ShipType      mType{ ShipType::Scout };
+        double        mHitPoints{ 1.0 };
+        std::uint32_t mTargetShipId{ 0 };     // Ship to pursue and attack; 0 for none.
+        std::uint32_t mAttackedPlanetId{ 0 }; // Planet to attack; 0 for none.
+        double        mReloadSeconds{ 0.0 };  // Time until the next shot.
+        Vec2          mShotPosition{};        // Where the last shot hit.
+        double        mDetourSide{ 0.0 };     // Side on which it passes an obstacle; 0 for none.
+        double        mDetourStart{ 0.0 };    // Distance left when that began.
+        double        mDetourSeconds{ 0.0 };  // Time spent on it.
     };
 
     // The part of the galaxy a faction has seen, as a grid of square cells.

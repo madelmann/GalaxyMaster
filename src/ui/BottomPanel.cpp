@@ -28,9 +28,9 @@ namespace gm
         constexpr float kMinimapMargin      = 10.0F;
 
         // Barracks and repair facility return once ground units and ships exist.
-        constexpr std::array<BuildingType, 6> kBuildMenu{
-            BuildingType::Windtrap,   BuildingType::DrillingTower, BuildingType::IronMine,
-            BuildingType::Laboratory, BuildingType::TradingPost,   BuildingType::Starport,
+        constexpr std::array<BuildingType, 7> kBuildMenu{
+            BuildingType::Windtrap,    BuildingType::DrillingTower, BuildingType::IronMine,    BuildingType::Laboratory,
+            BuildingType::TradingPost, BuildingType::Starport,      BuildingType::RocketTower,
         };
 
         bool contains( const UiRect& rect, float x, float y )
@@ -119,7 +119,7 @@ namespace gm
                 }
                 break;
             case ConstructionMenu::Ships:
-                for( ShipType type : { ShipType::Scout, ShipType::ColonyShip } )
+                for( ShipType type : { ShipType::Scout, ShipType::ColonyShip, ShipType::Warship } )
                 {
                     mButtons.push_back( { InterfaceAction::BuildShip,
                                           { x, panelY + kButtonOffsetY, kButtonSize, kButtonSize },

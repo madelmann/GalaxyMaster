@@ -11,6 +11,7 @@
 #include "core/Game.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
+#include "world/Ships.hpp"
 #include "world/Technologies.hpp"
 
 namespace gm
@@ -47,6 +48,30 @@ namespace gm
             case StartAction::NewMatch: startMatch(); break;
             case StartAction::Quit: mRunning = false; break;
         }
+    }
+
+    std::optional<GameCommand> Game::attackAt( const Vec2& worldPosition ) const
+    {
+        const std::vector<std::uint32_t>& selected = mInterface.mSelectedShipIds;
+        const bool                        armed    = std::any_of( selected.begin(), selected.end(), [ & ]( std::uint32_t shipId ) {
+            const Ship*           ship       = mWorld.findShip( shipId );
+            const ShipDefinition* definition = ship ? shipDefinition( ship->mType ) : nullptr;
+            return definition && definition->mWeaponRange > 0.0;
+        } );
+        if( !armed )
+            return std::nullopt;
+        for( const auto& [ shipId, ship ] : mWorld.mShips )
+        {
+            if( ship.mFactionId != mWorld.mLocalFactionId && isShipAt( ship, worldPosition )
+                && WorldRules::isInSight( mWorld, mWorld.mLocalFactionId, ship.mPosition ) )
+            {
+                return AttackShip{ mWorld.mLocalFactionId, selected, shipId };
+            }
+        }
+        const Planet* planet = selectablePlanetAt( worldPosition );
+        if( planet && planet->mOwnerFactionId != 0 && planet->mOwnerFactionId != mWorld.mLocalFactionId )
+            return AttackPlanet{ mWorld.mLocalFactionId, selected, planet->mId };
+        return std::nullopt;
     }
 
     std::optional<ColonizePlanet> Game::colonizationAt( const Vec2& worldPosition ) const
@@ -100,9 +125,13 @@ namespace gm
             return canDemolish ? CursorShape::Demolish : CursorShape::Blocked;
         }
 
+        if( mInterface.mSelectionBox && mPresentation.mCamera.isDragged( mInterface.mSelectionBox->mStart, mInterface.mSelectionBox->mEnd ) )
+            return CursorShape::Arrow;
         const Vec2 world = mPresentation.mCamera.screenToWorld( mouse );
         if( selectableShipAt( world ) )
             return CursorShape::Active;
+        if( attackAt( world ) )
+            return CursorShape::Attack;
         if( !mInterface.mSelectedShipIds.empty() )
             return colonizationAt( world ) ? CursorShape::Colonize : CursorShape::Move;
         // On the surface only buildings stand out; the ground is everywhere.
@@ -127,6 +156,11 @@ namespace gm
 
     void Game::executeCommand( const ContextClick& command )
     {
+        if( const std::optional<GameCommand> attack = attackAt( command.mWorldPosition ) )
+        {
+            submit( *attack );
+            return;
+        }
         if( !mInterface.mSelectedShipIds.empty() )
         {
             submit( MoveShips{ mWorld.mLocalFactionId, mInterface.mSelectedShipIds, command.mWorldPosition } );
@@ -149,6 +183,19 @@ namespace gm
         }
     }
 
+    void Game::executeCommand( const DragSelectionBox& command )
+    {
+        if( mInterface.mSelectionBox )
+            mInterface.mSelectionBox->mEnd = command.mWorldPosition;
+    }
+
+    void Game::executeCommand( const FinishSelectionBox& )
+    {
+        if( mInterface.mSelectionBox && mPresentation.mCamera.isDragged( mInterface.mSelectionBox->mStart, mInterface.mSelectionBox->mEnd ) )
+            selectShipsIn( *mInterface.mSelectionBox );
+        mInterface.mSelectionBox = std::nullopt;
+    }
+
     void Game::executeCommand( const JumpToFactionHomeworld& command )
     {
         const Faction* faction = mWorld.findFaction( command.mFactionId );
@@ -166,7 +213,8 @@ namespace gm
     {
         mStartState.mConfirming = std::nullopt;
         mStartState.mError.clear();
-        mScreen = Screen::Start;
+        mInterface.mSelectionBox = std::nullopt;
+        mScreen                  = Screen::Start;
     }
 
     void Game::executeCommand( const PanCamera& command )
@@ -182,6 +230,7 @@ namespace gm
 
     void Game::executeCommand( const SelectAt& command )
     {
+        mInterface.mSelectionBox = SelectionBox{ command.mWorldPosition, command.mWorldPosition };
         if( selectShipAt( command.mWorldPosition ) )
             return;
         selectPlanetAt( command.mWorldPosition );
@@ -281,6 +330,12 @@ namespace gm
         return true;
     }
 
+    bool Game::isShipAt( const Ship& ship, const Vec2& worldPosition ) const
+    {
+        const double hitRadius = mPresentation.mCamera.shipScreenSize( ship ) * 0.5 / mPresentation.mCamera.mZoom;
+        return std::hypot( worldPosition.mX - ship.mPosition.mX, worldPosition.mY - ship.mPosition.mY ) < hitRadius;
+    }
+
     void Game::panCamera( const Vec2& direction, double deltaSeconds )
     {
         constexpr double kPixelsPerSecond = 520.0;
@@ -330,9 +385,8 @@ namespace gm
     {
         for( const auto& [ shipId, ship ] : mWorld.mShips )
         {
-            const double hitRadius = mPresentation.mCamera.shipScreenSize( ship ) * 0.5 / mPresentation.mCamera.mZoom;
-            if( ship.mFactionId == mWorld.mLocalFactionId
-                && std::hypot( worldPosition.mX - ship.mPosition.mX, worldPosition.mY - ship.mPosition.mY ) < hitRadius )
+            (void)shipId;
+            if( ship.mFactionId == mWorld.mLocalFactionId && isShipAt( ship, worldPosition ) )
             {
                 return &ship;
             }
@@ -359,6 +413,26 @@ namespace gm
             mInterface.mSelectedBuildingId = 0;
         }
         return ship != nullptr;
+    }
+
+    void Game::selectShipsIn( const SelectionBox& box )
+    {
+        const auto isBetween = []( double value, double a, double b ) { return value >= std::min( a, b ) && value <= std::max( a, b ); };
+        std::vector<std::uint32_t> shipIds;
+        for( const auto& [ shipId, ship ] : mWorld.mShips )
+        {
+            if( ship.mFactionId == mWorld.mLocalFactionId && isBetween( ship.mPosition.mX, box.mStart.mX, box.mEnd.mX )
+                && isBetween( ship.mPosition.mY, box.mStart.mY, box.mEnd.mY ) )
+            {
+                shipIds.push_back( shipId );
+            }
+        }
+        // An empty box keeps what the click at its start selected.
+        if( shipIds.empty() )
+            return;
+        std::sort( shipIds.begin(), shipIds.end() );
+        mInterface.mSelectedShipIds    = std::move( shipIds );
+        mInterface.mSelectedBuildingId = 0;
     }
 
     std::vector<std::uint32_t> Game::shownOrderIds() const
@@ -444,7 +518,8 @@ namespace gm
         // Ordering a ship, cancelling an order or sending ships leaves the current
         // action alone.
         if( std::holds_alternative<ColonizePlanet>( command ) || std::holds_alternative<BuildShip>( command )
-            || std::holds_alternative<CancelConstruction>( command ) || std::holds_alternative<MoveShips>( command ) )
+            || std::holds_alternative<CancelConstruction>( command ) || std::holds_alternative<MoveShips>( command )
+            || std::holds_alternative<AttackShip>( command ) || std::holds_alternative<AttackPlanet>( command ) )
             return;
         executeCommand( CancelAction{} );
         if( const auto* demolished = std::get_if<DemolishBuilding>( &command ) )
@@ -505,7 +580,7 @@ namespace gm
         updateSelection();
         mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, shownOrderIds(),
                              mInterface.mMode == InterfaceMode::Research, mInterface.mConstructionMenu,
-                             mPresentation.mCamera.showsGalaxy() ? 0.0 : mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY );
+                             mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY );
 
         std::vector<std::uint32_t> factionIds;
         factionIds.reserve( mWorld.mFactions.size() );
@@ -540,6 +615,7 @@ namespace gm
                     submit( command );
             }
             mWorldRules.updateShips( mWorld, kFixedSimulationStep );
+            mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
             mSimulationAccumulator -= kFixedSimulationStep;
         }
 

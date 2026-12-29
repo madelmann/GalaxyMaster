@@ -22,8 +22,8 @@ namespace gm
         static constexpr std::size_t kMaxBuildQueueLength = 5;
 
         // --- Colonies ---
-        // Whether the faction has discovered the planet, nobody owns it, and it has
-        // room for a command centre.
+        // Whether the faction has discovered the planet and could place a command centre
+        // there: nobody owns it, or it is the faction's own and has lost its centre.
         bool canColonize( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId ) const;
         bool colonizePlanet( WorldState& world, std::uint32_t planetId, std::uint32_t factionId );
         bool placeCommandCenter( WorldState& world, std::uint32_t planetId );
@@ -68,16 +68,30 @@ namespace gm
         bool selectResearch( WorldState& world, std::uint32_t factionId, Technology technology );
 
         // --- Ships ---
+        // Sends the faction's armed ships among these to a rival planet. Once its command
+        // centre and all defences are destroyed, nobody owns it any more; whoever founds
+        // a colony there also gets the buildings that are left.
+        bool attackPlanet( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, std::uint32_t planetId );
+        // Sends the faction's armed ships among these after a rival ship in sight.
+        bool attackShip( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, std::uint32_t targetShipId );
         // Whether one of the faction's ships or planets currently sees this position.
         static bool isInSight( const WorldState& world, std::uint32_t factionId, const Vec2& position );
-        // Sends the faction's own ships among these to the destination.
+        // Sends the faction's own ships among these to the destination. Each gets a free
+        // place of its own there, the nearest one if the destination is taken.
         bool moveShips( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, const Vec2& destination );
+        // Armed ships fire at what is in range: at their target ship, otherwise at the
+        // nearest rival ship or defence, and last at the command centre of a planet they
+        // were sent to attack. Defences fire at the nearest rival ship. All shots of a
+        // step hit at the same time.
+        void updateCombat( WorldState& world, double deltaSeconds );
         // Moves all ships, uncovers what they see on the way and founds the colonies
         // of colony ships that have arrived.
         void updateShips( WorldState& world, double deltaSeconds );
 
      private:
         // --- Commands ---
+        bool apply( WorldState& world, const AttackPlanet& command );
+        bool apply( WorldState& world, const AttackShip& command );
         bool apply( WorldState& world, const BuildShip& command );
         bool apply( WorldState& world, const CancelConstruction& command );
         bool apply( WorldState& world, const ColonizePlanet& command );

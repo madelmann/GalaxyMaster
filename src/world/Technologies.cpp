@@ -38,8 +38,9 @@ namespace gm
     {
         static const std::vector<TechnologyDefinition> definitions{
             { Technology::Mining, "Mining", 300, std::nullopt, "Unlocks the Iron Mine" },
-            { Technology::Rocketry, "Rocketry", 900, Technology::Mining, "Leads to Spaceflight" },
+            { Technology::Rocketry, "Rocketry", 900, Technology::Mining, "Unlocks the Rocket Tower" },
             { Technology::Spaceflight, "Spaceflight", 1800, Technology::Rocketry, "Unlocks the Starport" },
+            { Technology::Warships, "Warships", 3000, Technology::Spaceflight, "Unlocks the Warship" },
         };
         return definitions;
     }

@@ -45,6 +45,7 @@ namespace gm::test
         ship.mSensorRange         = definition->mSensorRange;
         ship.mRadius              = definition->mRadius;
         ship.mType                = type;
+        ship.mHitPoints           = definition->mHitPoints;
         mWorld.mShips[ ship.mId ] = ship;
         return ship.mId;
     }
@@ -57,6 +58,7 @@ namespace gm::test
             mRules.updateEconomy( mWorld, stepSeconds );
             mRules.updateConstruction( mWorld, stepSeconds );
             mRules.updateShips( mWorld, stepSeconds );
+            mRules.updateCombat( mWorld, stepSeconds );
         }
     }
 

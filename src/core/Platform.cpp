@@ -124,6 +124,7 @@ namespace gm
         constexpr std::array<CursorAsset, kCursorShapeCount> assets{ {
         { CursorShape::Arrow, "arrow", 1, 1 },
         { CursorShape::Active, "active", 1, 1 },
+        { CursorShape::Attack, "attack", 16, 16 },
         { CursorShape::Build, "build", 1, 1 },
         { CursorShape::Colonize, "colonize", 1, 1 },
         { CursorShape::Demolish, "demolish", 1, 1 },

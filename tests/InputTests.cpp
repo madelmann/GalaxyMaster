@@ -59,6 +59,21 @@ namespace gm::test
             runner.checkNear( camera.mCenter.mX, 0.0, "a galaxy smaller than the view is centred" );
         }
 
+        void testShipSize( TestRunner& runner )
+        {
+            Camera     camera;
+            const Ship ship;
+            const auto sizeAt = [ & ]( double zoom ) {
+                camera.mZoom = zoom;
+                return camera.shipScreenSize( ship );
+            };
+            const double far  = camera.mZoomLevels[ 0 ];
+            const double near = camera.mZoomLevels[ 1 ];
+            runner.check( sizeAt( far ) < sizeAt( near ), "ships are smaller in the galaxy view" );
+            runner.checkNear( sizeAt( ( far + near ) * 0.5 ), ( sizeAt( far ) + sizeAt( near ) ) * 0.5, "ships grow evenly while zooming" );
+            runner.checkNear( sizeAt( camera.mZoomLevels[ 2 ] ), sizeAt( near ), "ships do not dwarf buildings" );
+        }
+
         void testClicks( TestRunner& runner )
         {
             Scene scene;
@@ -219,15 +234,40 @@ namespace gm::test
             runner.check( !camera.showsGalaxy() && camera.allowsBuildingPlacement(), "building starts at the second level" );
         }
 
+        void testSelectionBox( TestRunner& runner )
+        {
+            Scene scene;
+            scene.mInput.mLeftButtonHeld = true;
+            runner.check( scene.process().mViewCommands.empty(), "holding the button without a click on the map starts no box" );
+
+            scene.mInterface.mSelectionBox = SelectionBox{};
+            InputResult             result = scene.process();
+            const DragSelectionBox* drag   = result.mViewCommands.size() == 1 ? std::get_if<DragSelectionBox>( &result.mViewCommands[ 0 ] )
+                                                                              : nullptr;
+            const Vec2              world  = scene.mCamera.screenToWorld( scene.mInput.mMousePosition );
+            runner.check( drag && drag->mWorldPosition.mX == world.mX && drag->mWorldPosition.mY == world.mY,
+                          "the box follows the pointer" );
+            scene.mInput.mLeftButtonHeld = false;
+            result                       = scene.process();
+            runner.check( result.mViewCommands.size() == 1 && std::holds_alternative<FinishSelectionBox>( result.mViewCommands[ 0 ] ),
+                          "releasing the button finishes the box" );
+
+            const double pixel = 1.0 / scene.mCamera.mZoom;
+            runner.check( !scene.mCamera.isDragged( {}, { 3.0 * pixel, 0.0 } ) && scene.mCamera.isDragged( {}, { 20.0 * pixel, 0.0 } ),
+                          "a small movement is still a click" );
+        }
+
     } // namespace
 
     void testInput( TestRunner& runner )
     {
         testCameraLimits( runner );
+        testShipSize( runner );
         testClicks( runner );
         testEdgeScrolling( runner );
         testEscape( runner );
         testMinimap( runner );
+        testSelectionBox( runner );
         testResearchKey( runner );
         testShipButtons( runner );
         testZoomLevels( runner );

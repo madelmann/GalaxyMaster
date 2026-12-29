@@ -17,7 +17,7 @@ namespace gm
 
     // Empty map covering -halfExtent to +halfExtent in both directions.
     ExploredMap createExploredMap( const Vec2& halfExtent );
-    // Uncovers the area and discovers every planet that reaches into it.
+    // Uncovers the area and discovers every planet that reaches well into it.
     void explore( Faction& faction, const std::vector<Planet>& planets, const Vec2& position, double range );
     bool hasDiscovered( const Faction& faction, std::uint32_t planetId );
     bool isExplored( const ExploredMap& map, int cellX, int cellY );

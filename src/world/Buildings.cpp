@@ -14,12 +14,13 @@ namespace gm
         SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY,
                                        std::vector<TileOffset> footprint );
 
-        const std::array<BuildingDefinition, 9>& buildingDefinitions()
+        const std::array<BuildingDefinition, 10>& buildingDefinitions()
         {
             // Type, name, industry to build, {industry, research, credits} per second,
             // energy supplied, energy used, upkeep in credits per second, geometry,
-            // technology needed (none if left out).
-            static const std::array<BuildingDefinition, 9> definitions{ {
+            // technology needed (none if left out), hit points if it can be attacked, and
+            // the weapon's range, damage per shot and seconds between shots.
+            static const std::array<BuildingDefinition, 10> definitions{ {
             { BuildingType::CommandCenter,
               "Command Centre",
               400,
@@ -28,7 +29,9 @@ namespace gm
               0,
               0.0,
               smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
-                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ) },
+                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              std::nullopt,
+              600.0 },
             { BuildingType::DrillingTower,
               "Drilling Tower",
               100,
@@ -96,6 +99,19 @@ namespace gm
               1,
               0.0,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ) },
+            { BuildingType::RocketTower,
+              "Rocket Tower",
+              300,
+              {},
+              0,
+              1,
+              0.5,
+              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              Technology::Rocketry,
+              200.0,
+              35.0,
+              10.0,
+              1.0 },
             } };
             return definitions;
         }

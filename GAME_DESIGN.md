@@ -67,7 +67,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Any ship discovers planets and uncovers fog. The scout is simply the fastest and sees the farthest, which makes it the natural choice for exploring.
 - A colony is founded by a colony ship, which is used up when it lands. If another faction gets there first, the ship survives and waits for new orders.
 
-**Prototype behaviour:** Discovered planets stay known with their type, yields and current owner, and explored space stays clear. Foreign ships are only visible within the sight of an own ship or planet.
+**Prototype behaviour:** Discovered planets stay known with their type, yields and current owner, and explored space stays clear. Fog covers the parts of a discovered planet that no ship has seen yet. Foreign ships are only visible within the sight of an own ship or planet.
 
 **Proposed:** Planet details might be revealed progressively.
 
@@ -126,7 +126,13 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Proposed:** Implement conquest first, then the research victory (completing one very expensive final project), and diplomacy last.
 
-**Open:** Weapons, defenses, targeting, damage, ship roles; whether combat occurs in space, on planets, or both; precise victory/defeat conditions, including what counts as a diplomatic victory.
+**Prototype behaviour:** A warship fires by itself at the nearest rival ship in range, or at the ship it was ordered to attack, which it pursues until the target is destroyed or out of sight. Scouts and colony ships are unarmed. All factions are at war with each other. Damage is permanent until repairs exist.
+
+**Decided:** Planets are conquered by warships and a colony ship, without ground troops. The warships destroy the command centre and all defences; the planet then belongs to nobody. Whoever lands a colony ship first founds a new command centre and takes over the remaining buildings.
+
+**Prototype behaviour:** Warships fire at Rocket Towers in range by themselves, but at a command centre only when ordered to attack that planet, and only after its last tower has fallen. Other buildings are never damaged. A planet without a command centre cannot build; its towers hold it until they are destroyed as well, and its owner can send a colony ship to restore it. One Rocket Tower beats one warship, two warships beat one tower.
+
+**Open:** Further weapons, defenses and ship roles; precise victory/defeat conditions, including what counts as a diplomatic victory.
 
 ## 9. AI and multiplayer
 **Decided:**
@@ -152,11 +158,10 @@ The table describes what a technology is for. The concrete buildings and ships a
 | Technology | Research | Requires | Purpose |
 |---|---|---|---|
 | Mining | 300 | – | Better industry building |
-| Rocketry | 900 | Mining | First planetary defence |
+| Rocketry | 900 | Mining | First planetary defence: Rocket Tower |
 | Spaceflight | 1,800 | Rocketry | **Spaceport** and scout |
 | Colonization | open | Spaceflight | Colony ship |
-| Infantry | open | Mining | Ground troops for conquest |
-| Warships | open | Spaceflight | First combat ship |
+| Warships | 3,000 | Spaceflight | First combat ship |
 | Repair | open | Warships | Repairing ships |
 | Heavy weapons | open | Warships | Stronger ships and defences |
 | Advanced science | open | – | Better laboratory |

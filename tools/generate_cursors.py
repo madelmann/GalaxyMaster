@@ -96,6 +96,11 @@ def main():
     outlined_lines(draw, [[(16, 2), (16, 10)], [(16, 22), (16, 30)], [(2, 16), (10, 16)], [(22, 16), (30, 16)]], GREEN, 2)
     save("move", image)
 
+    image, draw = canvas()
+    outlined_circle(draw, 16, 16, 9, RED, 2)
+    outlined_lines(draw, [[(16, 2), (16, 13)], [(16, 19), (16, 30)], [(2, 16), (13, 16)], [(19, 16), (30, 16)]], RED, 2)
+    save("attack", image)
+
     for name, angle in (("n", 0), ("nw", 45), ("w", 90), ("sw", 135), ("s", 180), ("se", 225), ("e", 270), ("ne", 315)):
         image, draw = canvas()
         outlined_polygon(draw, [(16, 4), (27, 17), (20, 17), (20, 27), (12, 27), (12, 17), (5, 17)], BLUE)

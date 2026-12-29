@@ -12,7 +12,9 @@
 // project includes
 #include "core/WorldRules.hpp"
 #include "render/Renderer.hpp"
+#include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
+#include "world/Ships.hpp"
 
 namespace gm
 {
@@ -28,6 +30,7 @@ namespace gm
 
         // Dark haze over everything the player has not explored.
         constexpr SDL_Color kFogColor{ 34, 38, 52, 255 };
+        constexpr double    kShotSeconds                = 0.2;
         constexpr int       kShipHeadings               = 8; // Sprite columns, clockwise from up.
         constexpr int       kPlanetSurfaceAtlasGridSize = 12;
 
@@ -102,14 +105,17 @@ namespace gm
 
         updateFog( context.mWorld.localFaction().mExplored );
         drawStars( context.mPresentation.mCamera );
-        drawFog( context );
         drawGalaxyAndPlanets( context );
-        drawPlanetSelection( context );
         drawPlacementPreview( context );
         drawBuildings( context );
         drawBuildingSelection( context );
+        // Planets that are only partly explored disappear into the fog.
+        drawFog( context );
+        drawPlanetSelection( context );
         drawShips( context );
+        drawShots( context );
         drawPlanetOverviews( context );
+        drawSelectionBox( context );
         drawInterface( context );
         SDL_RenderPresent( mRenderer );
     }
@@ -183,6 +189,17 @@ namespace gm
                 {
                     drawBuildingInstance( planet, planetMap, building, context.mPresentation.mCamera, buildingScreenSize, buildingOpacity,
                                           buildingImage( building.mType ), demolitionTint( building ) );
+                    if( const BuildingDefinition* definition = buildingDefinition( building.mType ); definition && building.mDamage > 0.0 )
+                    {
+                        const Vec2 centre = context.mPresentation.mCamera.worldToScreen(
+                        planetMapTileCenter( planet, planetMap, building.mTileX, building.mTileY ) );
+                        const float width = building.mVisualWidthTiles * buildingScreenSize;
+                        const float left  = static_cast<float>( centre.mX ) + building.mVisualPivotOffsetXTiles * buildingScreenSize
+                                           - width * 0.5F;
+                        const float top = static_cast<float>( centre.mY )
+                                          + ( building.mVisualPivotOffsetYTiles - building.mVisualHeightTiles * 0.5F ) * buildingScreenSize;
+                        drawHitPoints( definition->mHitPoints - building.mDamage, definition->mHitPoints, { left, top, width, 0.0F } );
+                    }
                     // The progress of a ship shows on the Starport building it.
                     const auto shipsIt = context.mWorld.mShipQueues.find( building.mId );
                     if( building.mFactionId == context.mWorld.mLocalFactionId && shipsIt != context.mWorld.mShipQueues.end() )
@@ -393,6 +410,23 @@ namespace gm
         }
     }
 
+    // Shows how damaged a ship is; an undamaged one needs no bar.
+    void Renderer::drawHitPoints( double hitPoints, double maximum, const SDL_FRect& area )
+    {
+        if( maximum <= 0.0 || hitPoints >= maximum )
+            return;
+        const float     share = static_cast<float>( std::clamp( hitPoints / maximum, 0.0, 1.0 ) );
+        const SDL_FRect back{ area.x, area.y - 6.0F, area.w, 4.0F };
+        const SDL_FRect bar{ back.x + 1.0F, back.y + 1.0F, ( back.w - 2.0F ) * share, 2.0F };
+        SDL_SetRenderDrawColor( mRenderer, 10, 12, 30, 255 );
+        SDL_RenderFillRect( mRenderer, &back );
+        if( share > 0.5F )
+            SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, 255 );
+        else
+            SDL_SetRenderDrawColor( mRenderer, 255, 95, 80, 255 );
+        SDL_RenderFillRect( mRenderer, &bar );
+    }
+
     void Renderer::drawLine( const Vec2& a, const Vec2& b )
     {
         SDL_RenderLine( mRenderer, static_cast<float>( a.mX ), static_cast<float>( a.mY ), static_cast<float>( b.mX ),
@@ -525,6 +559,24 @@ namespace gm
         SDL_SetTextureColorModFloat( mPlanetSurfaceAtlas, 1.0F, 1.0F, 1.0F );
     }
 
+    void Renderer::drawSelectionBox( const GameContext& context )
+    {
+        const std::optional<SelectionBox>& box    = context.mInterface.mSelectionBox;
+        const Camera&                      camera = context.mPresentation.mCamera;
+        if( !box || !camera.isDragged( box->mStart, box->mEnd ) )
+            return;
+        const Vec2      a = camera.worldToScreen( box->mStart );
+        const Vec2      b = camera.worldToScreen( box->mEnd );
+        const SDL_FRect area{ static_cast<float>( std::min( a.mX, b.mX ) ), static_cast<float>( std::min( a.mY, b.mY ) ),
+                              static_cast<float>( std::abs( a.mX - b.mX ) ), static_cast<float>( std::abs( a.mY - b.mY ) ) };
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
+        SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, 30 );
+        SDL_RenderFillRect( mRenderer, &area );
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+        SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, 255 );
+        SDL_RenderRect( mRenderer, &area );
+    }
+
     void Renderer::drawShips( const GameContext& context )
     {
         const Camera&                     camera   = context.mPresentation.mCamera;
@@ -558,6 +610,12 @@ namespace gm
                 }
                 SDL_SetRenderDrawColor( mRenderer, 60, 90, 130, 255 );
                 drawCircle( x, y, static_cast<float>( ship.mSensorRange * camera.mZoom ) );
+                const ShipDefinition* definition = shipDefinition( ship.mType );
+                if( definition && definition->mWeaponRange > 0.0 )
+                {
+                    SDL_SetRenderDrawColor( mRenderer, 150, 70, 60, 255 );
+                    drawCircle( x, y, static_cast<float>( definition->mWeaponRange * camera.mZoom ) );
+                }
                 SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, 255 );
                 drawCircle( x, y, size * 0.6F );
             }
@@ -568,6 +626,47 @@ namespace gm
             const SDL_FRect  source{ static_cast<float>( ( turns + kShipHeadings ) % kShipHeadings ) * frame, 0.0F, frame, frame };
             const SDL_FRect  target{ x - size * 0.5F, y - size * 0.5F, size, size };
             SDL_RenderTexture( mRenderer, image->second.mTexture, &source, &target );
+            if( const ShipDefinition* definition = shipDefinition( ship.mType ) )
+                drawHitPoints( ship.mHitPoints, definition->mHitPoints, target );
+        }
+    }
+
+    void Renderer::drawShots( const GameContext& context )
+    {
+        const WorldState& world    = context.mWorld;
+        const Camera&     camera   = context.mPresentation.mCamera;
+        const auto        drawShot = [ & ]( const Vec2& shooter, const Vec2& hit ) {
+            if( !WorldRules::isInSight( world, world.mLocalFactionId, shooter )
+                && !WorldRules::isInSight( world, world.mLocalFactionId, hit ) )
+                return;
+            const Vec2 from = camera.worldToScreen( shooter );
+            const Vec2 to   = camera.worldToScreen( hit );
+            SDL_SetRenderDrawColor( mRenderer, 255, 90, 90, 255 );
+            for( const double offset : { -1.0, 1.0 } )
+                drawLine( from + Vec2{ offset, offset }, to + Vec2{ offset, offset } );
+            SDL_SetRenderDrawColor( mRenderer, 255, 225, 210, 255 );
+            drawLine( from, to );
+        };
+        // A shot shows for a moment after it was fired.
+        for( const auto& [ shipId, ship ] : world.mShips )
+        {
+            (void)shipId;
+            const ShipDefinition* definition = shipDefinition( ship.mType );
+            if( definition && definition->mWeaponRange > 0.0 && ship.mReloadSeconds > definition->mReloadSeconds - kShotSeconds )
+                drawShot( ship.mPosition, ship.mShotPosition );
+        }
+        for( const auto& [ planetId, buildings ] : world.mBuildings )
+        {
+            const Planet* planet = world.findPlanet( planetId );
+            const auto    mapIt  = world.mPlanetMaps.find( planetId );
+            if( !planet || planet->mOwnerFactionId == 0 || mapIt == world.mPlanetMaps.end() )
+                continue;
+            for( const BuildingInstance& building : buildings )
+            {
+                const BuildingDefinition* definition = buildingDefinition( building.mType );
+                if( definition && definition->mWeaponRange > 0.0 && building.mReloadSeconds > definition->mReloadSeconds - kShotSeconds )
+                    drawShot( planetMapTileCenter( *planet, mapIt->second, building.mTileX, building.mTileY ), building.mShotPosition );
+            }
         }
     }
 
@@ -605,8 +704,9 @@ namespace gm
             Uint32           mKeyRed;
             Uint32           mKeyGreen;
             Uint32           mKeyBlue;
+            int              mFrameSize{ 0 }; // Only the first picture of a strip; 0 for all.
         };
-        const std::array<BuildingAsset, 9> buildingAssets{ {
+        const std::array<BuildingAsset, 10> buildingAssets{ {
         { BuildingType::CommandCenter, "data/Buildings/commandcentre.bmp", 111, 67, 44 },
         { BuildingType::DrillingTower, "data/Buildings/drillingtower.bmp", 204, 204, 204 },
         { BuildingType::IronMine, "data/Buildings/ironmine.bmp", 204, 204, 204 },
@@ -616,6 +716,7 @@ namespace gm
         { BuildingType::Windtrap, "data/Buildings/windtrap.bmp", 255, 255, 255 },
         { BuildingType::Laboratory, "data/Buildings/hitech.bmp", 255, 0, 255 },
         { BuildingType::TradingPost, "data/Buildings/outpost.bmp", 255, 255, 255 },
+        { BuildingType::RocketTower, "data/Ships/rockettower.bmp", 0, 255, 0, 92 },
         } };
 
         for( const BuildingAsset& asset : buildingAssets )
@@ -625,6 +726,19 @@ namespace gm
             {
                 SDL_Log( "Could not load building image %s: %s", asset.mPath.data(), SDL_GetError() );
                 return false;
+            }
+            if( asset.mFrameSize > 0 )
+            {
+                SDL_Surface* frame = SDL_CreateSurface( asset.mFrameSize, asset.mFrameSize, surface->format );
+                if( frame )
+                    SDL_BlitSurface( surface, nullptr, frame, nullptr );
+                SDL_DestroySurface( surface );
+                surface = frame;
+                if( !surface )
+                {
+                    SDL_Log( "Could not cut out building image %s: %s", asset.mPath.data(), SDL_GetError() );
+                    return false;
+                }
             }
             const Uint32 transparent = SDL_MapSurfaceRGB( surface, asset.mKeyRed, asset.mKeyGreen, asset.mKeyBlue );
             SDL_SetSurfaceColorKey( surface, true, transparent );
@@ -708,13 +822,28 @@ namespace gm
             SDL_Color   mKey;
         };
         for( const ShipAsset& asset : { ShipAsset{ ShipType::Scout, "data/Ships/scout.bmp", 64.0F, { 255, 0, 255, 255 } },
-                                        ShipAsset{ ShipType::ColonyShip, "data/Ships/transporter.bmp", 72.0F, { 255, 255, 255, 255 } } } )
+                                        ShipAsset{ ShipType::ColonyShip, "data/Ships/transporter.bmp", 72.0F, { 255, 255, 255, 255 } },
+                                        ShipAsset{ ShipType::Warship, "data/Ships/jaeger.bmp", 48.0F, { 0, 255, 0, 255 } } } )
         {
             SDL_Surface* surface = SDL_LoadBMP( asset.mPath );
             if( !surface )
             {
                 SDL_Log( "Could not load ship image %s: %s", asset.mPath, SDL_GetError() );
                 return false;
+            }
+            // The fighter's edges are blended with its green background; it has no green
+            // of its own.
+            const bool cleansEdges = asset.mType == ShipType::Warship;
+            for( int y = 0; cleansEdges && y < surface->h; ++y )
+            {
+                for( int x = 0; x < surface->w; ++x )
+                {
+                    Uint8 red   = 0;
+                    Uint8 green = 0;
+                    Uint8 blue  = 0;
+                    if( SDL_ReadSurfacePixel( surface, x, y, &red, &green, &blue, nullptr ) && green > std::max( red, blue ) + 30 )
+                        SDL_WriteSurfacePixel( surface, x, y, asset.mKey.r, asset.mKey.g, asset.mKey.b, 255 );
+                }
             }
             SDL_SetSurfaceColorKey( surface, true, SDL_MapSurfaceRGB( surface, asset.mKey.r, asset.mKey.g, asset.mKey.b ) );
             SDL_Texture* texture = SDL_CreateTextureFromSurface( mRenderer, surface );

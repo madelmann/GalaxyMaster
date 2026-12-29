@@ -60,6 +60,25 @@ namespace gm
         Vec2                       mDestination;
     };
 
-    using GameCommand = std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet, MoveShips>;
+    // Pursues a rival ship until it is destroyed or out of sight. Unarmed ships
+    // among these ignore the order.
+    struct AttackShip
+    {
+        std::uint32_t              mControllerId{ 0 };
+        std::vector<std::uint32_t> mShipIds;
+        std::uint32_t              mTargetShipId{ 0 };
+    };
+
+    // Attacks the defences and then the Command Centre of a rival planet. Unarmed
+    // ships among these ignore the order.
+    struct AttackPlanet
+    {
+        std::uint32_t              mControllerId{ 0 };
+        std::vector<std::uint32_t> mShipIds;
+        std::uint32_t              mPlanetId{ 0 };
+    };
+
+    using GameCommand = std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet,
+                                     MoveShips, AttackShip, AttackPlanet>;
 
 } // namespace gm

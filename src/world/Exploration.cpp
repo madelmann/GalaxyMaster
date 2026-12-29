@@ -39,7 +39,8 @@ namespace gm
         for( const Planet& planet : planets )
         {
             const double distance = std::hypot( planet.mPosition.mX - position.mX, planet.mPosition.mY - position.mY );
-            if( distance <= range + planet.mRadius && !hasDiscovered( faction, planet.mId ) )
+            // By then the fog has lifted from the first part of it.
+            if( distance <= range + planet.mRadius - map.mCellSize && !hasDiscovered( faction, planet.mId ) )
                 faction.mDiscoveredPlanetIds.push_back( planet.mId );
         }
     }

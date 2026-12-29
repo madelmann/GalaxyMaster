@@ -90,6 +90,7 @@ namespace gm
         void drawInfoBox( const GameContext& context );
         void drawPlanetInfo( const GameContext& context, const Planet& planet );
         void drawShipInfo( const GameContext& context, const Ship& ship );
+        void drawShipsInfo( const GameContext& context );
 
         // --- Interface: map overlays ---
         void drawBuildingSelection( const GameContext& context );
@@ -111,7 +112,10 @@ namespace gm
         void drawLine( const Vec2& a, const Vec2& b );
 
         // --- Ships ---
+        void drawHitPoints( double hitPoints, double maximum, const SDL_FRect& area );
+        void drawSelectionBox( const GameContext& context );
         void drawShips( const GameContext& context );
+        void drawShots( const GameContext& context );
         bool loadShipImages();
 
         // --- Start screen ---

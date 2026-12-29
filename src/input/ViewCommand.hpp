@@ -61,14 +61,23 @@ namespace gm
     {
         Vec2 mWorldPosition;
     };
+    // The box that starts with a left click on the world follows the pointer and
+    // selects the ships inside when the button is released.
+    struct DragSelectionBox
+    {
+        Vec2 mWorldPosition;
+    };
+    struct FinishSelectionBox
+    {
+    };
     // Right click on the world: issues the game command that fits what is there.
     struct ContextClick
     {
         Vec2 mWorldPosition;
     };
 
-    using ViewCommand =
-    std::variant<OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleResearchWindow,
-                 ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, ContextClick>;
+    using ViewCommand = std::variant<OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition,
+                                     ToggleResearchWindow, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped,
+                                     SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
 
 } // namespace gm

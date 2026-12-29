@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -115,6 +116,11 @@ namespace gm
                 add( "+" + decimal( output.mResearch ) + " research/s" );
             if( output.mCredits > 0.0 )
                 add( "+" + decimal( output.mCredits ) + " Cr/s" );
+            if( definition.mWeaponRange > 0.0 )
+            {
+                add( decimal( definition.mShotDamage / definition.mReloadSeconds ) + " damage/s, range "
+                     + decimal( definition.mWeaponRange ) );
+            }
             if( definition.mEnergyDemand > 0 )
             {
                 add( "uses " + std::to_string( definition.mEnergyDemand ) + " energy" );
@@ -126,6 +132,22 @@ namespace gm
                 add( upkeep );
             }
             return text;
+        }
+
+        std::string describeShip( const ShipDefinition& definition )
+        {
+            std::string text = definition.mName;
+            switch( definition.mType )
+            {
+                case ShipType::Scout: text += ":  explores space"; break;
+                case ShipType::ColonyShip: text += ":  founds a colony"; break;
+                case ShipType::Warship:
+                    text += ":  " + decimal( definition.mShotDamage / definition.mReloadSeconds ) + " damage/s, range "
+                            + decimal( definition.mWeaponRange );
+                    break;
+            }
+            return text + ", hull " + decimal( definition.mHitPoints ) + ", sensors " + decimal( definition.mSensorRange ) + ", speed "
+                   + decimal( definition.mSpeed );
         }
 
         bool isHovered( const InterfaceState& interface, const InterfaceButton& button )
@@ -259,6 +281,15 @@ namespace gm
             SDL_snprintf( upkeep, sizeof( upkeep ), "-%.2f/s", definition->mUpkeep );
             info.valueLine( "Credits", upkeep );
         }
+        if( definition->mHitPoints > 0.0 )
+        {
+            info.valueLine( "Hull", decimal( definition->mHitPoints - building.mDamage ) + "/" + decimal( definition->mHitPoints ) );
+        }
+        if( definition->mWeaponRange > 0.0 )
+        {
+            info.valueLine( "Damage", decimal( definition->mShotDamage / definition->mReloadSeconds ) + "/s" );
+            info.valueLine( "Range", decimal( definition->mWeaponRange ) );
+        }
     }
 
     void Renderer::drawBuildingSelection( const GameContext& context )
@@ -274,7 +305,15 @@ namespace gm
         const BuildingInstance*  building   = order ? &order->mBuilding : context.mWorld.findBuilding( planetId, buildingId );
         if( !planet || !building || mapIt == context.mWorld.mPlanetMaps.end() )
             return;
-        const float tileSize = static_cast<float>( planet->mRadius * 2.0 / mapIt->second.mSize * camera.mZoom );
+        const float               tileSize   = static_cast<float>( planet->mRadius * 2.0 / mapIt->second.mSize * camera.mZoom );
+        const BuildingDefinition* definition = buildingDefinition( building->mType );
+        if( definition && definition->mWeaponRange > 0.0 )
+        {
+            const Vec2 centre = camera.worldToScreen( planetMapTileCenter( *planet, mapIt->second, building->mTileX, building->mTileY ) );
+            SDL_SetRenderDrawColor( mRenderer, 150, 70, 60, 255 );
+            drawCircle( static_cast<float>( centre.mX ), static_cast<float>( centre.mY ),
+                        static_cast<float>( definition->mWeaponRange * camera.mZoom ) );
+        }
         drawBuildingInstance( *planet, mapIt->second, *building, camera, tileSize, 1.0F, mInterface.mBuildingSelection, std::nullopt );
     }
 
@@ -284,11 +323,22 @@ namespace gm
         const UiRect&         panel     = context.mBottomPanel.panelRect();
         if( !interface.mSelectedShipIds.empty() )
         {
-            const Ship* ship      = context.mWorld.findShip( interface.mSelectedShipIds.front() );
-            const bool  colonizes = ship && ship->mType == ShipType::ColonyShip;
-            drawText( panel.mX + 172.0F, panel.mY + 64.0F, "Right-click to send the ship. It discovers planets on its way.", kLabelColor );
+            const auto includes = [ & ]( ShipType type ) {
+                return std::any_of( interface.mSelectedShipIds.begin(), interface.mSelectedShipIds.end(), [ & ]( std::uint32_t shipId ) {
+                    const Ship* ship = context.mWorld.findShip( shipId );
+                    return ship && ship->mType == type;
+                } );
+            };
+            const bool  colonizes = includes( ShipType::ColonyShip );
+            const bool  fights    = includes( ShipType::Warship );
+            const char* order = interface.mSelectedShipIds.size() > 1 ? "Right-click to send the ships. They discover planets on their way."
+                                                                      : "Right-click to send the ship. It discovers planets on its way.";
+            drawText( panel.mX + 172.0F, panel.mY + 64.0F, order, kLabelColor );
+            if( fights )
+                drawText( panel.mX + 172.0F, panel.mY + 80.0F, "Right-click a rival ship or planet to attack it.", kLabelColor );
             if( colonizes )
-                drawText( panel.mX + 172.0F, panel.mY + 80.0F, "Right-click a free planet to found a colony there.", kLabelColor );
+                drawText( panel.mX + 172.0F, panel.mY + ( fights ? 96.0F : 80.0F ), "Right-click a free planet to found a colony there.",
+                          kLabelColor );
         }
         else if( interface.mConstructionMenu == ConstructionMenu::None )
         {
@@ -297,8 +347,8 @@ namespace gm
         }
         else if( interface.mConstructionMenu == ConstructionMenu::Ships )
         {
-            drawText( panel.mX + 348.0F, panel.mY + 64.0F, "Scouts discover planets,", kLabelColor );
-            drawText( panel.mX + 348.0F, panel.mY + 80.0F, "colony ships settle them.", kLabelColor );
+            drawText( panel.mX + 436.0F, panel.mY + 64.0F, "Scouts discover planets, colony ships", kLabelColor );
+            drawText( panel.mX + 436.0F, panel.mY + 80.0F, "settle them, warships fight rival ships.", kLabelColor );
         }
         const ResourceStock& resources = context.mWorld.localFaction().mResources;
         const bool           queueFull = interface.mConstructionMenu == ConstructionMenu::Ships
@@ -312,13 +362,16 @@ namespace gm
             const bool buildsShip = button.mAction == InterfaceAction::BuildShip;
             if( !buildsShip && button.mAction != InterfaceAction::PlaceBuilding )
                 continue;
-            const bool                active  = button.mBuildingType && interface.mBuildingPlacementType == button.mBuildingType;
-            const bool                hovered = isHovered( interface, button );
-            const SDL_FRect           frame{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
-            const BuildingDefinition* definition = button.mBuildingType ? buildingDefinition( *button.mBuildingType ) : nullptr;
-            const ShipDefinition*     ship       = button.mShipType ? shipDefinition( *button.mShipType ) : nullptr;
-            const bool                locked     = definition && !isUnlocked( context.mWorld.localFaction(), *definition );
-            const bool                disabled   = locked || queueFull || resources.inDebt() || ( tooFarAway && !buildsShip );
+            const bool                      active  = button.mBuildingType && interface.mBuildingPlacementType == button.mBuildingType;
+            const bool                      hovered = isHovered( interface, button );
+            const SDL_FRect                 frame{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
+            const BuildingDefinition*       definition = button.mBuildingType ? buildingDefinition( *button.mBuildingType ) : nullptr;
+            const ShipDefinition*           ship       = button.mShipType ? shipDefinition( *button.mShipType ) : nullptr;
+            const std::optional<Technology> required   = definition ? definition->mRequiredTechnology
+                                                         : ship     ? ship->mRequiredTechnology
+                                                                    : std::nullopt;
+            const bool                      locked     = required && !hasTechnology( context.mWorld.localFaction(), *required );
+            const bool                      disabled   = locked || queueFull || resources.inDebt() || ( tooFarAway && !buildsShip );
             SDL_RenderTexture( mRenderer, mInterface.mButtonFrame, nullptr, &frame );
 
             SDL_Texture* icon      = button.mBuildingType ? buildingImage( *button.mBuildingType ) : nullptr;
@@ -377,8 +430,9 @@ namespace gm
                 continue;
             if( locked )
             {
-                const TechnologyDefinition* needed = technologyDefinition( *definition->mRequiredTechnology );
-                drawDetails( context, definition->mName + ": requires the technology " + ( needed ? needed->mName : "unknown" ) );
+                const TechnologyDefinition* needed = technologyDefinition( *required );
+                drawDetails( context, ( ship ? ship->mName : definition->mName ) + ": requires the technology "
+                                      + ( needed ? needed->mName : "unknown" ) );
             }
             else if( queueFull )
             {
@@ -391,10 +445,7 @@ namespace gm
             }
             else if( ship )
             {
-                drawDetails( context, ship->mName
-                                      + ( ship->mType == ShipType::ColonyShip ? ":  founds a colony, sensor range "
-                                                                              : ":  explores space, sensor range " )
-                                      + decimal( ship->mSensorRange ) + ", speed " + decimal( ship->mSpeed ) );
+                drawDetails( context, describeShip( *ship ) );
             }
             else if( tooFarAway )
             {
@@ -453,7 +504,9 @@ namespace gm
         const WorldState& world = context.mWorld;
         if( !context.mInterface.mSelectedShipIds.empty() )
         {
-            if( const Ship* ship = world.findShip( context.mInterface.mSelectedShipIds.front() ) )
+            if( context.mInterface.mSelectedShipIds.size() > 1 )
+                drawShipsInfo( context );
+            else if( const Ship* ship = world.findShip( context.mInterface.mSelectedShipIds.front() ) )
                 drawShipInfo( context, *ship );
             return;
         }
@@ -545,7 +598,6 @@ namespace gm
         const SDL_FRect area{ rect.mX, rect.mY, rect.mWidth, rect.mHeight };
         SDL_SetRenderDrawColor( mRenderer, 5, 8, 20, 255 );
         SDL_RenderFillRect( mRenderer, &area );
-        SDL_RenderTexture( mRenderer, mFog, nullptr, &area );
         for( const Planet& planet : world.mGalaxy.planets() )
         {
             if( !hasDiscovered( world.localFaction(), planet.mId ) )
@@ -555,6 +607,7 @@ namespace gm
                                                                                       : kWarningColor;
             drawDot( planet.mPosition, std::max( std::round( static_cast<float>( planet.mRadius * 2.0 * scale ) ), 4.0F ), color );
         }
+        SDL_RenderTexture( mRenderer, mFog, nullptr, &area );
         for( const auto& [ shipId, ship ] : world.mShips )
         {
             (void)shipId;
@@ -604,7 +657,10 @@ namespace gm
         const bool        own     = planet.mOwnerFactionId == world.mLocalFactionId;
         const Species&    species = world.localFaction().mSpecies;
         info.line( "Planet " + std::to_string( planet.mId ), own ? kOwnColor : kTextColor );
-        info.line( planetTypeName( planet.mType ), kLabelColor );
+        if( own && !world.hasBuilding( planet.mId, BuildingType::CommandCenter ) )
+            info.line( "Centre lost", kWarningColor );
+        else
+            info.line( planetTypeName( planet.mType ), kLabelColor );
         if( planet.mOwnerFactionId == 0 )
         {
             info.line( "Unclaimed", kTextColor );
@@ -616,6 +672,10 @@ namespace gm
             info.valueLine( "Research", percent( yield.mResearch ) );
             info.valueLine( "Credits", percent( yield.mCredits ) );
             info.valueLine( "Energy", std::to_string( planet.mBaseEnergy ) );
+            // Left behind by the last owner; they go to whoever settles here.
+            const auto buildingsIt = world.mBuildings.find( planet.mId );
+            if( buildingsIt != world.mBuildings.end() && !buildingsIt->second.empty() )
+                info.valueLine( "Buildings", std::to_string( buildingsIt->second.size() ), kOwnColor );
             return;
         }
         if( !own )
@@ -785,13 +845,52 @@ namespace gm
     {
         InfoLines info( mRenderer, context.mBottomPanel.panelRect() );
         info.line( ship.mName, kOwnColor );
-        info.line( ship.mTargetPlanetId != 0 ? "To planet " + std::to_string( ship.mTargetPlanetId )
-                   : ship.mHasDestination    ? "Under way"
-                                             : "Waiting",
-                   ship.mHasDestination ? kNoticeColor : kLabelColor );
+        info.line( ship.mTargetShipId != 0 || ship.mAttackedPlanetId != 0 ? "Attacking"
+                   : ship.mTargetPlanetId != 0                            ? "To planet " + std::to_string( ship.mTargetPlanetId )
+                     : ship.mHasDestination                               ? "Under way"
+                                                                          : "Waiting",
+                   ship.mHasDestination || ship.mTargetShipId != 0 || ship.mAttackedPlanetId != 0 ? kNoticeColor : kLabelColor );
         info.gap();
+        if( const ShipDefinition* definition = shipDefinition( ship.mType ) )
+        {
+            info.valueLine( "Hull", decimal( ship.mHitPoints ) + "/" + decimal( definition->mHitPoints ) );
+            if( definition->mWeaponRange > 0.0 )
+            {
+                info.valueLine( "Damage", decimal( definition->mShotDamage / definition->mReloadSeconds ) + "/s" );
+                info.valueLine( "Range", decimal( definition->mWeaponRange ) );
+            }
+        }
         info.valueLine( "Speed", decimal( ship.mSpeed ) );
         info.valueLine( "Sensors", decimal( ship.mSensorRange ) );
+    }
+
+    void Renderer::drawShipsInfo( const GameContext& context )
+    {
+        std::map<ShipType, int> counts;
+        double                  hitPoints = 0.0;
+        double                  maximum   = 0.0;
+        double                  speed     = 0.0;
+        int                     total     = 0;
+        for( const std::uint32_t shipId : context.mInterface.mSelectedShipIds )
+        {
+            const Ship*           ship       = context.mWorld.findShip( shipId );
+            const ShipDefinition* definition = ship ? shipDefinition( ship->mType ) : nullptr;
+            if( !definition )
+                continue;
+            ++counts[ ship->mType ];
+            hitPoints += ship->mHitPoints;
+            maximum += definition->mHitPoints;
+            speed = total == 0 ? ship->mSpeed : std::min( speed, ship->mSpeed );
+            ++total;
+        }
+        InfoLines info( mRenderer, context.mBottomPanel.panelRect() );
+        info.line( std::to_string( total ) + " ships", kOwnColor );
+        info.gap();
+        for( const auto& [ type, count ] : counts )
+            info.valueLine( shipDefinition( type )->mName, std::to_string( count ) );
+        info.gap();
+        info.valueLine( "Hull", decimal( hitPoints ) + "/" + decimal( maximum ) );
+        info.valueLine( "Slowest", decimal( speed ) );
     }
 
     void Renderer::drawSmallText( float x, float y, const std::string& text, SDL_Color color )
