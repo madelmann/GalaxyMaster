@@ -15,6 +15,7 @@
 #include "render/ShipGroups.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
+#include "world/Technologies.hpp"
 
 namespace gm::test
 {
@@ -396,6 +397,26 @@ namespace gm::test
             }
         }
 
+        void testRadar( TestRunner& runner )
+        {
+            TestMatch     match;
+            Faction&      player   = match.faction( kPlayer );
+            const Planet& home     = match.homeworld( kPlayer );
+            const auto    beyond   = [ & ]( double margin ) { return home.mPosition + Vec2{ home.mRadius + margin, 0.0 }; };
+            const auto    sees     = [ & ]( double margin ) { return WorldRules::isInSight( match.mWorld, kPlayer, beyond( margin ) ); };
+            const auto    explored = [ & ]() { return std::ranges::count( player.mExplored.mCells, 1 ); };
+            const double  limit    = kPlanetSightMargin * kRadarFactor;
+            runner.check( sees( kPlanetSightMargin - 1.0 ) && !sees( kPlanetSightMargin + 1.0 ), "a planet sees as far as its margin" );
+
+            const auto before                  = explored();
+            player.mTechnologies               = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
+            player.mShortcuts.mInstantResearch = true;
+            runner.check( match.mRules.execute( match.mWorld, SelectResearch{ kPlayer, Technology::EnhancedRadar } ),
+                          "Enhanced Radar follows Spaceflight" );
+            runner.check( sees( limit - 1.0 ) && !sees( limit + 1.0 ), "with it planets see farther" );
+            runner.check( explored() > before, "and uncover the space around them at once" );
+        }
+
         void testDiscovery( TestRunner& runner )
         {
             for( const GalaxySize size : { GalaxySize::Small, GalaxySize::Medium, GalaxySize::Large } )
@@ -611,6 +632,7 @@ namespace gm::test
         testCounters( runner );
         testShipConstruction( runner );
         testDiscovery( runner );
+        testRadar( runner );
         testMovement( runner );
         testCombat( runner );
         testExplosions( runner );

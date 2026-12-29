@@ -127,6 +127,7 @@ namespace gm
         HeavyIndustry,
         HeavyWeapons,
         DeepSpaceReconnaissance,
+        EnhancedRadar,
     };
 
     struct BuildingInstance : SurfaceBuilding

@@ -59,7 +59,7 @@ namespace gm
 
         // Completes the chosen technology once the pooled research covers its cost.
         // Any surplus is lost, so that nothing can be saved up.
-        void advanceResearch( Faction& faction )
+        void advanceResearch( const WorldState& world, Faction& faction )
         {
             if( !faction.mCurrentResearch )
                 return;
@@ -69,6 +69,13 @@ namespace gm
             faction.mResearchPoints = 0.0;
             faction.mTechnologies.push_back( definition->mTechnology );
             faction.mCurrentResearch = std::nullopt;
+            if( definition->mTechnology != Technology::EnhancedRadar )
+                return;
+            for( const Planet& planet : world.mGalaxy.planets() )
+            {
+                if( planet.mOwnerFactionId == faction.mId )
+                    explore( faction, world.mGalaxy.planets(), planet.mPosition, planetSight( faction, planet ) );
+            }
         }
 
         // Steers a ship that attacks a planet into range of its next target there.
@@ -888,7 +895,7 @@ namespace gm
         world.mConstructionQueues.erase( planetId );
         std::erase_if( world.mShipQueues, [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
         if( Faction* faction = world.findFaction( factionId ) )
-            explore( *faction, world.mGalaxy.planets(), planet->mPosition, planet->mRadius + kPlanetSightMargin );
+            explore( *faction, world.mGalaxy.planets(), planet->mPosition, planetSight( *faction, *planet ) );
         return placeCommandCenter( world, planetId );
     }
 
@@ -1044,7 +1051,7 @@ namespace gm
             if( homeworld )
             {
                 homeworld->mOwnerFactionId = faction.mId;
-                explore( faction, world.mGalaxy.planets(), homeworld->mPosition, homeworld->mRadius + kPlanetSightMargin );
+                explore( faction, world.mGalaxy.planets(), homeworld->mPosition, planetSight( faction, *homeworld ) );
             }
             world.mFactions.emplace( faction.mId, std::move( faction ) );
         }
@@ -1078,13 +1085,14 @@ namespace gm
         const auto isNear = [ & ]( const Vec2& from, double range ) {
             return std::hypot( position.mX - from.mX, position.mY - from.mY ) <= range;
         };
+        const Faction*             faction = world.findFaction( factionId );
         const std::vector<Planet>& planets = world.mGalaxy.planets();
         return std::any_of( world.mShips.begin(), world.mShips.end(),
                             [ & ]( const auto& entry ) {
                                 return entry.second.mFactionId == factionId && isNear( entry.second.mPosition, entry.second.mSensorRange );
                             } )
                || std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
-                      return planet.mOwnerFactionId == factionId && isNear( planet.mPosition, planet.mRadius + kPlanetSightMargin );
+                      return faction && planet.mOwnerFactionId == factionId && isNear( planet.mPosition, planetSight( *faction, planet ) );
                   } );
     }
 
@@ -1301,7 +1309,7 @@ namespace gm
         if( faction->mShortcuts.mInstantResearch )
         {
             faction->mResearchPoints = technologyDefinition( technology )->mResearchRequired;
-            advanceResearch( *faction );
+            advanceResearch( world, *faction );
         }
         return true;
     }
@@ -1556,7 +1564,7 @@ namespace gm
                 const auto gain = traded.find( factionId );
                 faction.mResearchPoints += output.mResearch * wholeSeconds + ( gain != traded.end() ? gain->second : 0.0 );
             }
-            advanceResearch( faction );
+            advanceResearch( world, faction );
         }
     }
 

@@ -209,6 +209,7 @@ The table describes what a technology is for. The concrete buildings and ships a
 | Rocketry | 900 | Mining | First planetary defence: Rocket Tower |
 | Spaceflight | 1,800 | Rocketry | **Spaceport** and scout |
 | Deep space reconnaissance | 1,200 | Spaceflight | Galaxy view, the farthest zoom level |
+| Enhanced radar | 1,500 | Spaceflight | Planets see a third farther, so that approaching ships are noticed earlier |
 | Colonization | open | Spaceflight | Colony ship |
 | Warships | 3,000 | Spaceflight | Fighter and Repair Station |
 | Heavy weapons | 5,000 | Warships | Large Starport with bomber, destroyer and battleship, Cannon Tower, Shield Generator |

@@ -21,6 +21,7 @@ namespace gm
         constexpr float kButtonSize      = 80.0F;
         constexpr float kResearchWidth   = 420.0F;
         constexpr float kWindowTop       = 60.0F;
+        constexpr float kWindowGap       = 3.0F; // To the panel.
         constexpr float kWindowHeader    = 30.0F;
         constexpr float kWindowRowHeight = 36.0F;
         constexpr float kWindowPadding   = 10.0F;
@@ -224,9 +225,11 @@ namespace gm
     void BottomPanel::layoutResearchWindow()
     {
         const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
-        mWindowRect = { std::round( ( mTopBarRect.mWidth - kResearchWidth ) * 0.5F ), kWindowTop, kResearchWidth,
-                        kWindowHeader + kWindowPadding + kWindowRowSpacing * static_cast<float>( technologies.size() ) };
-        float y     = mWindowRect.mY + kWindowHeader;
+        const float height = kWindowHeader + kWindowPadding + kWindowRowSpacing * static_cast<float>( technologies.size() );
+        // On a small screen it moves up, so that it does not cover the panel.
+        const float top = std::max( std::min( kWindowTop, mPanelRect.mY - kWindowGap - height ), mTopBarRect.mHeight );
+        mWindowRect     = { std::round( ( mTopBarRect.mWidth - kResearchWidth ) * 0.5F ), top, kResearchWidth, height };
+        float y         = mWindowRect.mY + kWindowHeader;
         for( const TechnologyDefinition& definition : technologies )
         {
             mButtons.push_back( { InterfaceAction::SelectResearch,

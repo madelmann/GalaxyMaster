@@ -20,8 +20,9 @@ namespace gm
     // kOldestSaveVersion on are compatible: what an older file lacks keeps its default.
     //   9: difficulty of the computer players (before: Normal)
     //  10: repairs of buildings on their owner's order (before: none)
+    //  11: Enhanced Radar among the technologies
     inline constexpr std::uint32_t kOldestSaveVersion = 8;
-    inline constexpr std::uint32_t kSaveVersion       = 10;
+    inline constexpr std::uint32_t kSaveVersion       = 11;
 
     // What the list of saved games shows.
     struct SaveSummary

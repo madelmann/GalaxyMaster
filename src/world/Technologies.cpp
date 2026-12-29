@@ -49,6 +49,7 @@ namespace gm
             { Technology::Warships, "Warships", 3000, Technology::Spaceflight, "Unlocks the Fighter and the Repair Station" },
             { Technology::HeavyIndustry, "Heavy Industry", 1500, Technology::Mining, "Unlocks the Refinery and the Fusion Reactor" },
             { Technology::HeavyWeapons, "Heavy Weapons", 5000, Technology::Warships, "Large Starport and ships, Cannon Tower, Shield" },
+            { Technology::EnhancedRadar, "Enhanced Radar", 1500, Technology::Spaceflight, "Your planets see ships 33% farther away" },
             // Only concerns the player's view, so computer players take it last.
             { Technology::DeepSpaceReconnaissance, "Deep Space Reconnaissance", 1200, Technology::Spaceflight,
               "Opens the galaxy view, once you have a Starport" },

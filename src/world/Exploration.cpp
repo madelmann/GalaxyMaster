@@ -4,6 +4,7 @@
 
 // project includes
 #include "world/Exploration.hpp"
+#include "world/Technologies.hpp"
 
 namespace gm
 {
@@ -78,6 +79,12 @@ namespace gm
             }
         }
         return nearest;
+    }
+
+    double planetSight( const Faction& faction, const Planet& planet )
+    {
+        const double factor = hasTechnology( faction, Technology::EnhancedRadar ) ? kRadarFactor : 1.0;
+        return planet.mRadius + kPlanetSightMargin * factor;
     }
 
 } // namespace gm

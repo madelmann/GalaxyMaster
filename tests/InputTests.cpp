@@ -283,6 +283,14 @@ namespace gm::test
 
         void testResearchKey( TestRunner& runner )
         {
+            // In the smallest window.
+            BottomPanel  panel;
+            PanelContent content;
+            content.mMode = InterfaceMode::Research;
+            panel.layout( 800, 600, content );
+            runner.check( panel.windowRect().mY + panel.windowRect().mHeight <= panel.panelRect().mY,
+                          "the research window has room for all technologies" );
+
             Scene scene;
             scene.mInput.mKeyEvents.push_back( { NeutralKey::R, false } );
             const InputResult result = scene.process();

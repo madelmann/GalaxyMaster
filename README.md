@@ -32,6 +32,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - In the galaxy view, ships close to each other are shown as one ship with their number and shared hull. A click selects the whole group; zoomed in, every ship is visible.
 - A minimap of the explored galaxy, shown at every zoom level once your first Starport of either size is finished.
 - The view opens step by step: a match starts at the closest zoom, and scrolling ends at the edge of your homeworld. The first Starport opens the second zoom level and the minimap; both cover 40% of the galaxy's width and height around your homeworld. Deep Space Reconnaissance, which follows Spaceflight, opens the galaxy view and the whole galaxy. A message reports each step.
+- Your planets see 40 units beyond their rim. Enhanced Radar, which also follows Spaceflight, extends that by a third, so that you notice approaching ships earlier.
 - Camera panning and zooming.
 - The Command Centre is placed automatically near the centre of the homeworld at game start.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
@@ -42,7 +43,7 @@ Every generated planet receives a deterministic prototype surface from its biome
 This is a technical prototype, not a complete game. Known gaps:
 
 - Barracks are defined but not offered in the build menu.
-- Only seven technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
+- The technology tree is still small; the rest of the tree is a draft in `GAME_DESIGN.md`.
 - Ships steer around obstacles as they meet them, without planning a path ahead, and six types of ships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but builds ships only at its homeworld.
 - Conquest is the only way to win so far; there is no multiplayer.
 
