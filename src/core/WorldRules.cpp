@@ -21,7 +21,7 @@ namespace gm
     {
 
         // Free space between ships that wait next to each other.
-        constexpr double kShipClearance = 2.0;
+        constexpr double kShipClearance = 1.0;
 
         // Distance that new ships keep from buildings, and between the places tried.
         constexpr double kBuildingGap   = 4.0;

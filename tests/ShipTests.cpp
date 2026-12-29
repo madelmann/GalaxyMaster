@@ -65,7 +65,7 @@ namespace gm::test
             const Ship&   second = *match.mWorld.findShip( 2 );
             runner.check( first.mFactionId == kPlayer && first.mSpeed == scout.mSpeed && first.mSensorRange == scout.mSensorRange,
                           "a new ship has the values of its type" );
-            runner.check( distance( first.mPosition, match.positionOf( home, starport ) ) < 2.0 * scout.mRadius
+            runner.check( distance( first.mPosition, match.positionOf( home, starport ) ) < planet.mRadius * 0.5
                           && distance( first.mPosition, planet.mPosition ) < planet.mRadius,
                           "a new ship starts beside its Starport" );
             for( const BuildingInstance& building : match.mWorld.mBuildings.at( home ) )

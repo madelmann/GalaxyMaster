@@ -413,11 +413,10 @@ namespace gm
 
     void Game::selectPlanetAt( const Vec2& worldPosition )
     {
-        if( const Planet* planet = selectablePlanetAt( worldPosition ) )
-        {
-            mInterface.mSelectedPlanetId   = planet->mId;
-            mInterface.mSelectedBuildingId = 0;
-        }
+        // A click on empty space ends the selection.
+        const Planet* planet           = selectablePlanetAt( worldPosition );
+        mInterface.mSelectedPlanetId   = planet ? planet->mId : 0;
+        mInterface.mSelectedBuildingId = 0;
     }
 
     bool Game::selectShipAt( const Vec2& worldPosition )

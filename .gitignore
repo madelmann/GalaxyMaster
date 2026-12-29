@@ -1,2 +1,7 @@
 build
 
+# Original artwork packs. The game only uses the sprites made from them by
+# tools/generate_sprites.py.
+data/Pixel_Worlds_SciFi_Space_Props/
+data/Ships/FireBird/
+data/Ships/Interstellar Spaceship/

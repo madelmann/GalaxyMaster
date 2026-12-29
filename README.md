@@ -17,6 +17,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Simple rule-based AI that researches, develops its homeworld and colonies with fixed build orders and replaces destroyed buildings.
 - Colonization of discovered, unowned planets with colony ships built at a Starport. The ship founds the colony when it arrives and is used up; it costs industry but no credits.
 - Repairs: a Repair Station (unlocked by Warships) restores your damaged ships near its planet and the buildings on it, for 2 credits per hit point. Select it to see its range.
+- Every ship and every building that can be destroyed (Command Centre and Rocket Tower) shows its hit points as a bar, green above half and red below.
 - Victory and defeat: a faction without planets and colony ships is defeated, and the last one left wins. A window announces the result; afterwards you can keep playing or watching. A match without opponents does not end.
 - Exploration: a match starts with only the homeworld visible. Ships lift the fog and discover the planets that come within their sensor range. Every ship can do this; scouts are the fastest and see the farthest.
 - A minimap of the explored galaxy, shown at every zoom level.
@@ -100,7 +101,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - Bottom left: details of the selected building, or the selected planet's production, its current construction and the next one in the queue, each with an x button to cancel it (no figures for rival planets)
 - A progress bar on the building under construction shows how far it is
 - Select the Command Centre to construct buildings on its planet, or a Starport to build ships. Hover over a button for details
-- Left click: select a planet, or one of your buildings to see what it produces and uses (zoom Level 2 or closer); with a button active, place the selected building (zoom Level 2 or closer)
+- Left click: select a planet, or one of your buildings to see what it produces and uses (zoom Level 2 or closer); a click on empty space clears the selection; with a button active, place the selected building (zoom Level 2 or closer)
 - Right click: cancel building placement; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)
 - Select a Starport and click a button to build a scout, a colony ship or, once researched, a warship. Each Starport has its own queue of up to five ships, shown in the info box with **x** buttons to cancel; all queues of a planet share its industry evenly. New ships appear beside their Starport. Left click a ship to select it, or drag a box with the left button to select several, and right click to send them; this works at every zoom level. Each ship of a group gets its own place around the destination
 - With a colony ship selected, right click a discovered free planet to found a colony there. Buildings left on a conquered planet then become yours
@@ -128,6 +129,14 @@ src/
   ui/          Interface layout and hit-testing
 tests/         Checks of everything that works without a window
 ```
+
+## Building and ship graphics
+
+The game loads the sprites in `data/Sprites`. `python3 tools/generate_sprites.py` (requires Pillow) makes them from the original artwork packs, which are not part of the repository; the script lists where to put them. To give a building or ship another picture, change its source there and run the script again.
+
+- Buildings come from the Pixel Worlds pack. Its licence is in `data/Sprites/Buildings/LICENSE.txt`: use in games is allowed, passing on the image files on their own is not.
+- The warship (Firebird) and colony ship (Interstellar) came without a licence file. Clarify their licences before publishing the game.
+- The scout is the original Galaxy Master sprite.
 
 ## Design notes
 

@@ -116,7 +116,7 @@ namespace gm
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
               Technology::Rocketry,
               200.0,
-              35.0,
+              21.0,
               10.0,
               1.0 },
             } };

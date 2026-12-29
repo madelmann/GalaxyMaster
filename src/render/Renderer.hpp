@@ -43,22 +43,27 @@ namespace gm
             SDL_Texture* mSmallText{ nullptr }; // Render target for drawSmallText.
         };
 
-        struct ShipImage
+        // Pictures side by side, with smaller copies in rows below; made by
+        // tools/generate_sprites.py.
+        struct Sprite
         {
             SDL_Texture* mTexture{ nullptr };
-            float        mFrameSize{ 0.0F }; // Square frames, one column per heading.
+            float        mWidth{ 0.0F }; // Of one picture in full size.
+            float        mHeight{ 0.0F };
         };
 
         // --- Buildings ---
-        SDL_Texture* buildingImage( BuildingType type ) const;
-        void drawBuildingInstance( const Planet& planet, const PlanetMap& planetMap, const SurfaceBuilding& building, const Camera& camera,
-                                   float buildingScreenSize, float opacity, SDL_Texture* texture,
-                                   std::optional<std::array<float, 3>> colorMod ) const;
-        void drawBuildings( const GameContext& context );
-        void drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
-                                       const Camera& camera, float tileScreenSize, float opacity );
-        void drawPlacementPreview( const GameContext& context );
-        bool loadBuildingImage();
+        // The part of the screen that the building's footprint covers.
+        static SDL_FRect buildingArea( const Planet& planet, const PlanetMap& planetMap, const SurfaceBuilding& building,
+                                       const Camera& camera );
+        // Buildings stand on the lower edge of their area and may be taller. Returns the
+        // upper edge of the picture on the screen.
+        float drawBuilding( BuildingType type, const SDL_FRect& area, float tileScreenSize, float opacity,
+                            std::optional<std::array<float, 3>> colorMod );
+        void  drawBuildings( const GameContext& context );
+        void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
+                                        const Camera& camera, float tileScreenSize, float opacity );
+        void  drawPlacementPreview( const GameContext& context );
 
         // --- Galaxy and planets ---
         void drawFog( const GameContext& context );
@@ -115,24 +120,30 @@ namespace gm
         void drawLine( const Vec2& a, const Vec2& b );
 
         // --- Ships ---
-        void drawHitPoints( double hitPoints, double maximum, const SDL_FRect& area );
+        void drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity );
         void drawSelectionBox( const GameContext& context );
         void drawShips( const GameContext& context );
         void drawShots( const GameContext& context );
-        bool loadShipImages();
+
+        // --- Sprites ---
+        void drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target );
+        // Draws the picture as large as possible in the middle of a button.
+        void drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness );
+        bool loadSprite( const std::string& path, int pictures, Sprite& sprite );
+        bool loadSprites();
 
         // --- Start screen ---
         void drawScaledText( float centerX, float y, int scale, const std::string& text, SDL_Color color );
 
-        std::unordered_map<BuildingType, SDL_Texture*> mBuildingImages;
-        SDL_Texture*                                   mFog{ nullptr }; // One pixel per explored cell.
-        InterfaceTextures                              mInterface;
-        std::array<float, 4>                           mPlanetImageAspect{};
-        std::array<SDL_Texture*, 4>                    mPlanetImages{};
-        SDL_Texture*                                   mPlanetSurfaceAtlas{ nullptr };
-        SDL_Renderer*                                  mRenderer{ nullptr };
-        float                                          mScale{ 1.0F };
-        std::unordered_map<ShipType, ShipImage>        mShipImages;
+        std::unordered_map<BuildingType, Sprite> mBuildingSprites;
+        SDL_Texture*                             mFog{ nullptr }; // One pixel per explored cell.
+        InterfaceTextures                        mInterface;
+        std::array<float, 4>                     mPlanetImageAspect{};
+        std::array<SDL_Texture*, 4>              mPlanetImages{};
+        SDL_Texture*                             mPlanetSurfaceAtlas{ nullptr };
+        SDL_Renderer*                            mRenderer{ nullptr };
+        float                                    mScale{ 1.0F };
+        std::unordered_map<ShipType, Sprite>     mShipSprites;
     };
 
 } // namespace gm

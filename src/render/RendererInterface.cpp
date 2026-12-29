@@ -313,7 +313,6 @@ namespace gm
         const BuildingInstance*  building   = order ? &order->mBuilding : context.mWorld.findBuilding( planetId, buildingId );
         if( !planet || !building || mapIt == context.mWorld.mPlanetMaps.end() )
             return;
-        const float               tileSize   = static_cast<float>( planet->mRadius * 2.0 / mapIt->second.mSize * camera.mZoom );
         const BuildingDefinition* definition = buildingDefinition( building->mType );
         if( definition && definition->mWeaponRange > 0.0 )
         {
@@ -329,7 +328,8 @@ namespace gm
             drawCircle( static_cast<float>( centre.mX ), static_cast<float>( centre.mY ),
                         static_cast<float>( ( planet->mRadius + WorldRules::kRepairRange ) * camera.mZoom ) );
         }
-        drawBuildingInstance( *planet, mapIt->second, *building, camera, tileSize, 1.0F, mInterface.mBuildingSelection, std::nullopt );
+        const SDL_FRect area = buildingArea( *planet, mapIt->second, *building, camera );
+        SDL_RenderTexture( mRenderer, mInterface.mBuildingSelection, nullptr, &area );
     }
 
     void Renderer::drawBuildMenu( const GameContext& context )
@@ -389,31 +389,17 @@ namespace gm
             const bool                      disabled   = locked || queueFull || resources.inDebt() || ( tooFarAway && !buildsShip );
             SDL_RenderTexture( mRenderer, mInterface.mButtonFrame, nullptr, &frame );
 
-            SDL_Texture* icon      = button.mBuildingType ? buildingImage( *button.mBuildingType ) : nullptr;
-            const auto   shipImage = button.mShipType ? mShipImages.find( *button.mShipType ) : mShipImages.end();
-            if( shipImage != mShipImages.end() )
+            const float brightness = disabled ? 0.35F : 1.0F;
+            if( button.mBuildingType )
             {
-                SDL_Texture*    texture = shipImage->second.mTexture;
-                const float     size    = shipImage->second.mFrameSize;
-                const SDL_FRect source{ 0.0F, 0.0F, size, size };
-                const SDL_FRect iconRect{ frame.x + ( frame.w - size ) * 0.5F, frame.y + ( frame.h - size ) * 0.5F, size, size };
-                const float     brightness = disabled ? 0.35F : 1.0F;
-                SDL_SetTextureColorModFloat( texture, brightness, brightness, brightness );
-                SDL_RenderTexture( mRenderer, texture, &source, &iconRect );
-                SDL_SetTextureColorModFloat( texture, 1.0F, 1.0F, 1.0F );
+                if( const auto sprite = mBuildingSprites.find( *button.mBuildingType ); sprite != mBuildingSprites.end() )
+                    drawSpriteIcon( sprite->second, 0, frame, brightness );
             }
-            if( icon )
+            if( button.mShipType )
             {
-                float iconWidth  = 1.0F;
-                float iconHeight = 1.0F;
-                SDL_GetTextureSize( icon, &iconWidth, &iconHeight );
-                const float     scale = ( frame.w - 14.0F ) / std::max( iconWidth, iconHeight );
-                const SDL_FRect iconRect{ frame.x + ( frame.w - iconWidth * scale ) * 0.5F,
-                                          frame.y + ( frame.h - iconHeight * scale ) * 0.5F, iconWidth * scale, iconHeight * scale };
-                const float     brightness = disabled ? 0.35F : 1.0F;
-                SDL_SetTextureColorModFloat( icon, brightness, brightness, brightness );
-                SDL_RenderTexture( mRenderer, icon, nullptr, &iconRect );
-                SDL_SetTextureColorModFloat( icon, 1.0F, 1.0F, 1.0F );
+                constexpr int kShipIconHeading = 3; // Towards the lower right, seen from the front.
+                if( const auto sprite = mShipSprites.find( *button.mShipType ); sprite != mShipSprites.end() )
+                    drawSpriteIcon( sprite->second, kShipIconHeading, frame, brightness );
             }
             if( active || hovered )
             {
