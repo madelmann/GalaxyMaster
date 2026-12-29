@@ -94,6 +94,7 @@ namespace gm
         void updateStartScreen( const InputState& inputState );
 
         // --- View commands ---
+        void executeCommand( const AdjustOffer& );
         void executeCommand( const AdjustPeaceCredits& );
         void executeCommand( const AdjustTrade& );
         void executeCommand( const CancelAction& );
@@ -109,11 +110,13 @@ namespace gm
         void executeCommand( const ProposePeace& );
         void executeCommand( const ResetCamera& );
         void executeCommand( const SelectAt& );
+        void executeCommand( const ShowTradePage& );
         void executeCommand( const ToggleBuildingPlacement& );
         void executeCommand( const ToggleDemolition& );
         void executeCommand( const ToggleDiplomacyWindow& );
         void executeCommand( const ToggleResearchWindow& );
         void executeCommand( const ToggleTradeWindow& );
+        void executeCommand( const TurnTradePage& );
         void executeCommand( const ZoomCameraContinuous& );
         void executeCommand( const ZoomCameraStepped& );
 

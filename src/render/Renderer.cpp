@@ -796,7 +796,9 @@ namespace gm
             const TradeRoute& route    = world.mTradeRoutes[ i ];
             const Planet*     seller   = world.findPlanet( route.mSellerPlanetId );
             const Planet*     receiver = world.findPlanet( route.mReceiverPlanetId );
-            if( route.mBuyerFactionId != world.mLocalFactionId || !seller || !receiver )
+            const bool        involved = route.mBuyerFactionId == world.mLocalFactionId || route.mSellerFactionId == world.mLocalFactionId;
+            // A buyer's planet may still be unknown.
+            if( !involved || !seller || !receiver || !hasDiscovered( world.localFaction(), receiver->mId ) )
                 continue;
             // From rim to rim.
             const Vec2   between  = receiver->mPosition - seller->mPosition;

@@ -245,7 +245,7 @@ namespace gm::test
 
             scene.mInterface.mMode = InterfaceMode::Trade;
             scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight,
-                                 { .mMode = InterfaceMode::Trade, .mTradePartnerIds = { 3, 5 } } );
+                                 { .mMode = InterfaceMode::Trade, .mTradePlanetIds = { 3, 5 } } );
             const auto click = [ & ]( float x, float y ) {
                 scene.mInput.mMouseButtonDown = { { NeutralMouseButton::Left, x, y } };
                 return scene.process();
@@ -270,6 +270,27 @@ namespace gm::test
             }
             runner.check( changes == 8 && fits, "every partner has its four buttons inside the window" );
             runner.check( correct, "each button changes its own route by one step" );
+
+            // The page for selling, with more planets than fit at once.
+            PanelContent offers{ .mMode = InterfaceMode::Trade, .mSellsIndustry = true, .mTradePage = 1000 };
+            for( std::uint32_t planetId = 1; planetId <= 50; ++planetId )
+                offers.mTradePlanetIds.push_back( planetId );
+            BottomPanel panel;
+            panel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, offers );
+            const std::size_t pages = panel.tradePageCount();
+            runner.check( pages > 1 && panel.tradePage() == pages - 1, "long lists have pages, and there is none after the last" );
+            runner.check( panel.windowRect().mY + panel.windowRect().mHeight <= panel.panelRect().mY, "each page fits on the screen" );
+            std::vector<std::uint32_t> shown;
+            for( offers.mTradePage = 0; offers.mTradePage < pages; ++offers.mTradePage )
+            {
+                panel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, offers );
+                for( const InterfaceButton& button : panel.buttons() )
+                {
+                    if( button.mAction == InterfaceAction::ChangeTradeOffer && button.mDirection > 0 )
+                        shown.push_back( button.mPlanetId );
+                }
+            }
+            runner.check( shown == offers.mTradePlanetIds, "the pages show every planet once" );
 
             result = click( 640.0F, 500.0F );
             runner.check( !result.mViewCommands.empty() && std::holds_alternative<CancelAction>( result.mViewCommands[ 0 ] ),

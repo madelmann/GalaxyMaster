@@ -72,6 +72,8 @@ namespace gm
         double mIndustryRichness{ 1.0 };
         double mResearchRichness{ 1.0 };
         int    mBaseEnergy{ 10 };
+
+        double mIndustryOffer{ 0.0 }; // Industry per second that the owner would sell.
     };
 
     struct TileOffset

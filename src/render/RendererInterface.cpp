@@ -1247,6 +1247,69 @@ namespace gm
         }
     }
 
+    void Renderer::drawTradeOffer( const GameContext& context, const Planet& planet, float y )
+    {
+        const WorldState& world  = context.mWorld;
+        const float       window = context.mBottomPanel.windowRect().mX;
+        const double      offer  = planet.mIndustryOffer;
+        const auto        centre = [ & ]( float x, float width, const std::string& text ) {
+            drawText( std::round( window + x + ( width - textWidth( text ) ) * 0.5F ), y + 5.0F, text,
+                      offer > 0.0 ? kTextColor : kLabelColor );
+        };
+        drawText( window + 10.0F, y, "Planet " + std::to_string( planet.mId ),
+                  planet.mId == context.mInterface.mSelectedPlanetId ? kNoticeColor : kTextColor );
+        drawText( window + 10.0F, y + 12.0F, "produces " + decimal( economy::colonyOutput( world, planet ).mIndustry ) + "/s", kLabelColor );
+        centre( kTradeAmountX, kTradeAmountWidth, decimal( offer ) + "/s" );
+
+        const std::vector<trade::RouteState> states = trade::routeStates( world );
+        std::size_t                          buyers = 0;
+        double                               sold   = 0.0;
+        std::string                          buyer  = "-";
+        for( std::size_t i = 0; i < states.size(); ++i )
+        {
+            const TradeRoute& route   = world.mTradeRoutes[ i ];
+            const Faction*    faction = world.findFaction( route.mBuyerFactionId );
+            if( route.mSellerPlanetId != planet.mId || !faction )
+                continue;
+            ++buyers;
+            sold += states[ i ].mAmount;
+            buyer = buyers == 1 ? faction->mName : std::to_string( buyers ) + " factions";
+        }
+        centre( kTradeReceiverX, kTradeReceiverWidth, buyer );
+        if( offer <= 0.0 )
+        {
+            drawText( window + kTradeStateX, y + 5.0F, "Not for sale", kLabelColor );
+            return;
+        }
+        drawText( window + kTradeStateX, y, decimal( sold ) + "/s for " + decimal( sold * trade::kPricePerPoint ), kTextColor );
+        drawText( window + kTradeStateX, y + 12.0F,
+                  sold > 0.0   ? "Running"
+                  : buyers > 0 ? "Paused"
+                               : "No buyer yet",
+                  sold > 0.0 ? kOwnColor : kNoticeColor );
+    }
+
+    void Renderer::drawTradePages( const GameContext& context )
+    {
+        const BottomPanel& panel = context.mBottomPanel;
+        const bool         sells = context.mInterface.mSellsIndustry;
+        for( const InterfaceButton& button : panel.buttons() )
+        {
+            const bool hovered = isHovered( context.mInterface, button );
+            if( button.mAction == InterfaceAction::ShowPurchases )
+                drawTextButton( button, "Buy", hovered, sells ? kTextColor : kNoticeColor );
+            else if( button.mAction == InterfaceAction::ShowOffers )
+                drawTextButton( button, "Sell", hovered, sells ? kNoticeColor : kTextColor );
+            else if( button.mAction == InterfaceAction::TurnTradePage )
+                drawTextButton( button, button.mDirection < 0 ? "<" : ">", hovered, kTextColor );
+        }
+        if( panel.tradePageCount() < 2 )
+            return;
+        const std::string page = std::to_string( panel.tradePage() + 1 ) + " of " + std::to_string( panel.tradePageCount() );
+        drawText( std::round( panel.windowRect().mX + kTradePageX + ( kTradePageWidth - textWidth( page ) ) * 0.5F ),
+                  panel.windowRect().mY + 11.0F, page, kTextColor );
+    }
+
     void Renderer::drawTradeWindow( const GameContext& context )
     {
         if( context.mInterface.mMode != InterfaceMode::Trade )
@@ -1258,16 +1321,35 @@ namespace gm
 
         const float left = window.mX + 10.0F;
         drawText( left, window.mY + 11.0F, "Trade", kTextColor );
+        drawTradePages( context );
+        const bool        sells = context.mInterface.mSellsIndustry;
         const std::string total = signedDecimal( trade::creditBalance( world, factionId ) ) + " Cr/s";
         drawText( window.mX + window.mWidth - 10.0F - textWidth( total ), window.mY + 11.0F, total, kTextColor );
         const float bottom = window.mY + window.mHeight;
-        drawText( left, bottom - 30.0F, "Bought industry speeds up construction on the planet it goes to, up to", kLabelColor );
-        drawText( left, bottom - 17.0F, "twice its own speed. You only pay while that planet builds something.", kLabelColor );
+        drawText( left, bottom - 30.0F,
+                  sells ? "Friendly factions can buy what you offer, for " + decimal( trade::kPricePerPoint ) + " Cr each. It is missing for"
+                        : "Bought industry speeds up construction on the planet it goes to, up to",
+                  kLabelColor );
+        drawText( left, bottom - 17.0F,
+                  sells ? "construction on that planet, but costs nothing while it builds nothing."
+                        : "twice its own speed. You only pay while that planet builds something.",
+                  kLabelColor );
 
         const std::vector<trade::RouteState> states = trade::routeStates( world );
         bool                                 empty  = true;
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {
+            if( button.mAction == InterfaceAction::ChangeTradeOffer )
+            {
+                empty             = false;
+                const bool usable = adjustedOffer( world, factionId, button.mPlanetId, button.mDirection ).has_value();
+                drawTextButton( button, button.mDirection < 0 ? "-" : "+", usable && isHovered( context.mInterface, button ),
+                                usable ? kTextColor : kDisabledColor );
+                const Planet* planet = world.findPlanet( button.mPlanetId );
+                if( planet && button.mDirection < 0 )
+                    drawTradeOffer( context, *planet, button.mRect.mY );
+                continue;
+            }
             const bool changesAmount = button.mAction == InterfaceAction::ChangeTradeAmount;
             if( !changesAmount && button.mAction != InterfaceAction::ChangeTradeReceiver )
                 continue;
@@ -1327,15 +1409,15 @@ namespace gm
         const float titleY = window.mY + 32.0F;
         if( empty )
         {
-            drawText( left, window.mY + kTradeHeader + 7.0F, "No trading partners yet.", kTextColor );
+            drawText( left, window.mY + kTradeHeader + 7.0F, sells ? "You have no planet." : "Nobody sells to you yet.", kTextColor );
             drawText( left, window.mY + kTradeHeader + 21.0F,
-                      "Neutral planets sell once you are friends. Send ships to find them, then press F.", kLabelColor );
+                      sells ? "" : "Factions sell once you are friends. Send ships to find them, then press F.", kLabelColor );
             return;
         }
-        drawText( left, titleY, "Seller", kLabelColor );
-        drawText( window.mX + kTradeReceiverX, titleY, "Goes to", kLabelColor );
-        drawText( window.mX + kTradeAmountX, titleY, "Wanted", kLabelColor );
-        drawText( window.mX + kTradeStateX, titleY, "Traded, Cr/s", kLabelColor );
+        drawText( left, titleY, sells ? "Your planet" : "Seller", kLabelColor );
+        drawText( window.mX + kTradeReceiverX, titleY, sells ? "Buyer" : "Goes to", kLabelColor );
+        drawText( window.mX + kTradeAmountX, titleY, sells ? "Offered" : "Wanted", kLabelColor );
+        drawText( window.mX + kTradeStateX, titleY, sells ? "Sold, Cr/s" : "Traded, Cr/s", kLabelColor );
     }
 
     void Renderer::drawWindowFrame( const UiRect& window )

@@ -94,6 +94,14 @@ namespace gm
         double        mAmount{ 0.0 }; // Industry per second.
     };
 
+    // Offers industry of an own planet to all friendly factions.
+    struct SetTradeOffer
+    {
+        std::uint32_t mControllerId{ 0 };
+        std::uint32_t mPlanetId{ 0 };
+        double        mAmount{ 0.0 }; // Industry per second.
+    };
+
     // Attacks a single building of a rival planet and nothing else there. Unarmed ships
     // among these ignore the order.
     struct AttackBuilding
@@ -126,6 +134,6 @@ namespace gm
 
     using GameCommand =
     std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet, MoveShips, AttackShip,
-                 AttackPlanet, ScrapShip, SetTradeRoute, AttackBuilding, SetAttitude, OfferPeace, AnswerPeace>;
+                 AttackPlanet, ScrapShip, SetTradeRoute, AttackBuilding, SetAttitude, OfferPeace, AnswerPeace, SetTradeOffer>;
 
 } // namespace gm

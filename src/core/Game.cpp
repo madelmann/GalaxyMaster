@@ -154,6 +154,13 @@ namespace gm
         mRenderer.draw( { mWorld, mPresentation, mBottomPanel, mInterface, mNotices, placementPreview, result } );
     }
 
+    void Game::executeCommand( const AdjustOffer& command )
+    {
+        const std::optional<SetTradeOffer> offer = adjustedOffer( mWorld, mWorld.mLocalFactionId, command.mPlanetId, command.mSteps );
+        if( offer )
+            submit( *offer );
+    }
+
     void Game::executeCommand( const AdjustPeaceCredits& command )
     {
         double& credits = mInterface.mPeaceCredits[ command.mFactionId ];
@@ -296,6 +303,12 @@ namespace gm
         }
     }
 
+    void Game::executeCommand( const ShowTradePage& command )
+    {
+        mInterface.mSellsIndustry = command.mSells;
+        mInterface.mTradePage     = 0;
+    }
+
     void Game::executeCommand( const ToggleBuildingPlacement& command )
     {
         const BuildingDefinition* definition = buildingDefinition( command.mBuildingType );
@@ -334,7 +347,17 @@ namespace gm
 
     void Game::executeCommand( const ToggleTradeWindow& )
     {
+        mInterface.mSellsIndustry = false;
+        mInterface.mTradePage     = 0;
         toggleMode( InterfaceMode::Trade );
+    }
+
+    void Game::executeCommand( const TurnTradePage& command )
+    {
+        // The panel knows how many pages there are.
+        const int last        = static_cast<int>( mBottomPanel.tradePageCount() ) - 1;
+        const int page        = static_cast<int>( mBottomPanel.tradePage() ) + command.mDirection;
+        mInterface.mTradePage = static_cast<std::size_t>( std::clamp( page, 0, last ) );
     }
 
     void Game::executeCommand( const ZoomCameraContinuous& command )
@@ -405,8 +428,14 @@ namespace gm
         content.mMode             = mInterface.mMode;
         content.mConstructionMenu = mInterface.mConstructionMenu;
         content.mOrderIds         = shownOrderIds();
-        content.mTradePartnerIds  = tradePartners( mWorld, mWorld.mLocalFactionId );
-        content.mOffersTrade      = mInterface.mSelectedShipIds.empty()
+        content.mSellsIndustry    = mInterface.mSellsIndustry;
+        content.mTradePage        = mInterface.mTradePage;
+        content.mTradePlanetIds   = mInterface.mSellsIndustry ? tradeOffers( mWorld, mWorld.mLocalFactionId )
+                                                              : tradePartners( mWorld, mWorld.mLocalFactionId );
+        // The selected planet comes first, so that it is on the first page.
+        std::stable_partition( content.mTradePlanetIds.begin(), content.mTradePlanetIds.end(),
+                               [ this ]( std::uint32_t planetId ) { return planetId == mInterface.mSelectedPlanetId; } );
+        content.mOffersTrade = mInterface.mSelectedShipIds.empty()
                                && trade::canBuyFrom( mWorld, mWorld.mLocalFactionId, mInterface.mSelectedPlanetId );
         content.mDiplomacyRows   = diplomacyRows( mWorld, mWorld.mLocalFactionId );
         const Planet* selected   = mWorld.findPlanet( mInterface.mSelectedPlanetId );
@@ -637,8 +666,8 @@ namespace gm
             || std::holds_alternative<CancelConstruction>( command ) || std::holds_alternative<MoveShips>( command )
             || std::holds_alternative<AttackShip>( command ) || std::holds_alternative<AttackPlanet>( command )
             || std::holds_alternative<AttackBuilding>( command ) || std::holds_alternative<SetTradeRoute>( command )
-            || std::holds_alternative<SetAttitude>( command ) || std::holds_alternative<OfferPeace>( command )
-            || std::holds_alternative<AnswerPeace>( command ) )
+            || std::holds_alternative<SetTradeOffer>( command ) || std::holds_alternative<SetAttitude>( command )
+            || std::holds_alternative<OfferPeace>( command ) || std::holds_alternative<AnswerPeace>( command ) )
             return;
         executeCommand( CancelAction{} );
         if( const auto* demolished = std::get_if<DemolishBuilding>( &command ) )

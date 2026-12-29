@@ -8,6 +8,7 @@
 #include "ai/NeutralAI.hpp"
 #include "core/Diplomacy.hpp"
 #include "core/Economy.hpp"
+#include "core/Trade.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -295,6 +296,52 @@ namespace gm
         }
     }
 
+    void NeutralAI::commandTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const
+    {
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            if( planet.mOwnerFactionId != mFactionId )
+                continue;
+            // Unused industry would be lost.
+            const double share = mProfile == AIProfile::Neutral               ? kNeutralOfferShare
+                                 : trade::isConstructing( world, planet.mId ) ? kBusyOfferShare
+                                                                              : 1.0;
+            const double offer = std::floor( economy::colonyOutput( world, planet ).mIndustry * share );
+            if( offer != planet.mIndustryOffer )
+                commands.emplace_back( SetTradeOffer{ mFactionId, planet.mId, offer } );
+        }
+        if( mProfile == AIProfile::Neutral )
+            return;
+
+        const double budget = faction.mResources.mCredits / kReserveSeconds;
+        double       costs  = 0.0;
+        bool         ends   = false;
+        for( const TradeRoute& route : world.mTradeRoutes )
+        {
+            if( route.mBuyerFactionId != mFactionId || !trade::isValid( world, route ) )
+                continue;
+            costs += route.mAmount * trade::kPricePerPoint;
+            // Twice the budget, so that routes do not end as soon as they have begun.
+            if( trade::isConstructing( world, route.mReceiverPlanetId ) && costs <= 2.0 * budget )
+                continue;
+            commands.emplace_back( SetTradeRoute{ mFactionId, route.mSellerPlanetId, route.mReceiverPlanetId, 0.0 } );
+            ends = true;
+        }
+        if( ends )
+            return;
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            if( planet.mOwnerFactionId != mFactionId || !trade::isConstructing( world, planet.mId ) )
+                continue;
+            if( const std::optional<SetTradeRoute> purchase = findPurchase( world, planet, budget - costs ) )
+            {
+                // The next one follows with the next update.
+                commands.emplace_back( *purchase );
+                return;
+            }
+        }
+    }
+
     void NeutralAI::commandWarship( const WorldState& world, const Ship& warship, std::uint32_t raidedPlanetId,
                                     std::vector<GameCommand>& commands ) const
     {
@@ -374,6 +421,39 @@ namespace gm
         mProfile                  = profileValue;
         mAggression               = aggressionValue;
         mUpdateAccumulatorSeconds = 0.0;
+    }
+
+    std::optional<SetTradeRoute> NeutralAI::findPurchase( const WorldState& world, const Planet& receiver, double budget ) const
+    {
+        // Several sellers can supply a planet until it cannot receive any more.
+        double space = economy::colonyOutput( world, receiver ).mIndustry * trade::kReceiverShare;
+        for( const TradeRoute& route : world.mTradeRoutes )
+        {
+            if( route.mReceiverPlanetId == receiver.mId )
+                space -= route.mAmount;
+        }
+        const double                 useful = std::min( budget / trade::kPricePerPoint, space );
+        std::optional<SetTradeRoute> best;
+        for( const Planet& seller : world.mGalaxy.planets() )
+        {
+            if( !trade::canBuyFrom( world, mFactionId, seller.mId ) || trade::findRoute( world, mFactionId, seller.mId ) )
+                continue;
+            const double   offer = trade::offeredIndustry( world, seller );
+            const Faction* owner = world.findFaction( seller.mOwnerFactionId );
+            double         left  = offer;
+            for( const TradeRoute& route : world.mTradeRoutes )
+            {
+                if( route.mSellerPlanetId == seller.mId )
+                    left -= route.mAmount;
+            }
+            // Neutral planets sell to everyone, so some is left for others.
+            if( owner && owner->mIsNeutral )
+                left = std::min( left, offer * 0.5 );
+            const double amount = std::floor( std::min( left, useful ) );
+            if( amount >= 1.0 && ( !best || amount > best->mAmount ) )
+                best = SetTradeRoute{ mFactionId, seller.mId, receiver.mId, amount };
+        }
+        return best;
     }
 
     bool NeutralAI::isFortified( const WorldState& world, const Faction& faction ) const
@@ -464,6 +544,7 @@ namespace gm
         if( mProfile != AIProfile::Neutral )
             commandShips( world, worldRules, *faction, commands );
         commandBuildings( world, worldRules, *faction, commands );
+        commandTrade( world, *faction, commands );
         return commands;
     }
 

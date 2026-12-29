@@ -594,6 +594,15 @@ namespace gm
         return diplomacy::setAttitude( world, command.mControllerId, command.mFactionId, command.mAttitude );
     }
 
+    bool WorldRules::apply( WorldState& world, const SetTradeOffer& command )
+    {
+        Planet* planet = world.findPlanet( command.mPlanetId );
+        if( !planet || planet->mOwnerFactionId != command.mControllerId || !std::isfinite( command.mAmount ) || command.mAmount < 0.0 )
+            return false;
+        planet->mIndustryOffer = command.mAmount;
+        return true;
+    }
+
     bool WorldRules::apply( WorldState& world, const SetTradeRoute& command )
     {
         return setTradeRoute( world, command.mControllerId, command.mSellerPlanetId, command.mReceiverPlanetId, command.mAmount );
@@ -752,6 +761,7 @@ namespace gm
             building.mFactionId = factionId;
         }
         planet->mOwnerFactionId = factionId;
+        planet->mIndustryOffer  = 0.0;
         world.mConstructionQueues.erase( planetId );
         std::erase_if( world.mShipQueues, [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
         if( Faction* faction = world.findFaction( factionId ) )

@@ -11,25 +11,12 @@
 
 namespace gm::trade
 {
-    namespace
-    {
-
-        bool isConstructing( const WorldState& world, std::uint32_t planetId )
-        {
-            // An empty queue has no entry in its map.
-            return world.mConstructionQueues.contains( planetId )
-                   || std::any_of( world.mShipQueues.begin(), world.mShipQueues.end(),
-                                   [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
-        }
-
-    } // namespace
-
     bool canBuyFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId )
     {
         const Faction* buyer  = world.findFaction( factionId );
         const Planet*  planet = world.findPlanet( planetId );
         const Faction* seller = planet ? world.findFaction( planet->mOwnerFactionId ) : nullptr;
-        return buyer && seller && seller->mIsNeutral && seller->mId != factionId && hasDiscovered( *buyer, planetId )
+        return buyer && seller && seller->mId != factionId && hasDiscovered( *buyer, planetId )
                && diplomacy::standing( world, factionId, seller->mId ) == diplomacy::Standing::Friendly;
     }
 
@@ -70,6 +57,14 @@ namespace gm::trade
         return balance;
     }
 
+    bool isConstructing( const WorldState& world, std::uint32_t planetId )
+    {
+        // An empty queue has no entry in its map.
+        return world.mConstructionQueues.contains( planetId )
+               || std::any_of( world.mShipQueues.begin(), world.mShipQueues.end(),
+                               [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
+    }
+
     bool isValid( const WorldState& world, const TradeRoute& route )
     {
         const Planet* receiver = world.findPlanet( route.mReceiverPlanetId );
@@ -80,7 +75,7 @@ namespace gm::trade
 
     double offeredIndustry( const WorldState& world, const Planet& planet )
     {
-        return economy::colonyOutput( world, planet ).mIndustry * kOfferShare;
+        return std::min( planet.mIndustryOffer, economy::colonyOutput( world, planet ).mIndustry );
     }
 
     std::vector<RouteState> routeStates( const WorldState& world )

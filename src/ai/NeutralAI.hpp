@@ -3,6 +3,7 @@
 // library includes
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 // project includes
@@ -40,6 +41,8 @@ namespace gm
         static constexpr std::size_t    kPlanetsPerWarship     = 4;
         static constexpr std::ptrdiff_t kRaidFleetSize         = 3;
         static constexpr double         kReserveSeconds        = 300.0; // Its credits have to last this long.
+        static constexpr double         kBusyOfferShare        = 0.25;  // Of its industry while a planet builds something.
+        static constexpr double         kNeutralOfferShare     = 0.5;
         static constexpr double         kUpdateIntervalSeconds = 2.0;
 
         // Whether it can pay for the ship and then keep it for a while.
@@ -56,11 +59,17 @@ namespace gm
         // there is a free planet left for it. Scraps warships it can no longer pay.
         void commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
                            std::vector<GameCommand>& commands ) const;
+        // Offers what its planets can spare, and buys industry for busy planets from
+        // friends as long as its credits last.
+        void commandTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
         // Attacks the nearest rival ship in sight, otherwise the raided planet, if there
         // is one. Without either it returns to the homeworld.
         // Damaged ships go there for repairs, badly damaged ones even from a fight.
         void commandWarship( const WorldState& world, const Ship& warship, std::uint32_t raidedPlanetId,
                              std::vector<GameCommand>& commands ) const;
+        // The best purchase for one of its planets, or none. The budget is in credits per
+        // second.
+        std::optional<SetTradeRoute> findPurchase( const WorldState& world, const Planet& receiver, double budget ) const;
         // Whether all its planets have the defences of their plans.
         bool isFortified( const WorldState& world, const Faction& faction ) const;
         // Whether its warships should go for this ship. Defenders stay near their planets.

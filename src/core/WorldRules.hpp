@@ -135,6 +135,7 @@ namespace gm
         bool apply( WorldState& world, const ScrapShip& command );
         bool apply( WorldState& world, const SelectResearch& command );
         bool apply( WorldState& world, const SetAttitude& command );
+        bool apply( WorldState& world, const SetTradeOffer& command );
         bool apply( WorldState& world, const SetTradeRoute& command );
 
         PlacementService mPlacementService;

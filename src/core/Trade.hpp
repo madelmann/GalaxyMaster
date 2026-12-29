@@ -14,7 +14,6 @@ namespace gm::trade
 {
 
     inline constexpr double kPricePerPoint = 1.0; // Credits for one point of industry.
-    inline constexpr double kOfferShare    = 0.5; // Of its industry that a neutral planet sells.
     inline constexpr double kReceiverShare = 1.0; // Of its own industry that a planet can receive on top.
 
     // What keeps a route from moving the wanted amount.
@@ -33,8 +32,8 @@ namespace gm::trade
         RouteLimit mLimit{ RouteLimit::None };
     };
 
-    // Whether the faction may buy from this planet: it has discovered the planet, whose
-    // owner is a neutral faction, and both are friendly.
+    // Whether the faction may buy from this planet: it has discovered the planet, and it is
+    // friends with the owner.
     bool canBuyFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId );
     // Credits per second that the faction gains or, if negative, pays.
     double creditBalance( const WorldState& world, std::uint32_t factionId );
@@ -42,9 +41,12 @@ namespace gm::trade
     const TradeRoute* findRoute( const WorldState& world, std::uint32_t buyerFactionId, std::uint32_t sellerPlanetId );
     // Industry per second that the planet gains or, if negative, gives away.
     double industryBalance( const WorldState& world, std::uint32_t planetId );
+    // Whether anything is built on the planet that industry could be used for.
+    bool isConstructing( const WorldState& world, std::uint32_t planetId );
     // Whether both planets still belong to the partners, and these are still friendly.
     bool isValid( const WorldState& world, const TradeRoute& route );
-    // Industry per second that the planet sells to all buyers together.
+    // Industry per second that the planet sells to all buyers together: what its owner
+    // offers, but no more than it produces.
     double offeredIndustry( const WorldState& world, const Planet& planet );
     // What every route moves now, in the order of WorldState::mTradeRoutes. Older routes
     // are served first.

@@ -72,6 +72,20 @@ namespace gm
         int           mAmountSteps{ 0 };
         int           mReceiverSteps{ 0 };
     };
+    // Changes what an own planet offers for sale.
+    struct AdjustOffer
+    {
+        std::uint32_t mPlanetId{ 0 };
+        int           mSteps{ 0 };
+    };
+    struct ShowTradePage
+    {
+        bool mSells{ false }; // Selling instead of buying.
+    };
+    struct TurnTradePage
+    {
+        int mDirection{ 0 };
+    };
     struct ToggleBuildingPlacement
     {
         BuildingType mBuildingType{ BuildingType::CommandCenter };
@@ -112,9 +126,10 @@ namespace gm
         bool mForcesAttack{ false }; // Also attacks factions that are not at war with the player.
     };
 
-    using ViewCommand = std::variant<OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition,
-                                     ToggleResearchWindow, ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits,
-                                     ProposePeace, DismissNotice, AdjustTrade, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous,
-                                     ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
+    using ViewCommand =
+    std::variant<OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleResearchWindow,
+                 ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade,
+                 AdjustOffer, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped,
+                 SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
 
 } // namespace gm

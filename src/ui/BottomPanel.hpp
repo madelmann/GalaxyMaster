@@ -24,6 +24,10 @@ namespace gm
         ToggleTrade,
         ChangeTradeAmount,
         ChangeTradeReceiver,
+        ShowPurchases,
+        ShowOffers,
+        ChangeTradeOffer,
+        TurnTradePage,
         ToggleDiplomacy,
         ChooseAttitude,
         ChangePeaceCredits,
@@ -58,6 +62,8 @@ namespace gm
     inline constexpr float kTradeAmountX       = 396.0F;
     inline constexpr float kTradeAmountWidth   = 84.0F;
     inline constexpr float kTradeStateX        = 498.0F;
+    inline constexpr float kTradePageX         = 214.0F; // Buttons and number of the page.
+    inline constexpr float kTradePageWidth     = 116.0F;
     inline constexpr float kTradeHeader        = 48.0F;
     inline constexpr float kTradeFooter        = 42.0F;
     inline constexpr float kWindowRowSpacing   = 42.0F;
@@ -146,7 +152,9 @@ namespace gm
         std::optional<SelectionBox> mSelectionBox;
         // The faction on which a second click would declare war; 0 for none.
         std::uint32_t                             mConfirmingWarWithId{ 0 };
-        std::unordered_map<std::uint32_t, double> mPeaceCredits; // For the next offer, by faction.
+        std::unordered_map<std::uint32_t, double> mPeaceCredits;           // For the next offer, by faction.
+        bool                                      mSellsIndustry{ false }; // The page of the trade window.
+        std::size_t                               mTradePage{ 0 };
     };
 
     // What the panel has to make room for.
@@ -154,9 +162,11 @@ namespace gm
     {
         InterfaceMode              mMode{ InterfaceMode::None };
         ConstructionMenu           mConstructionMenu{ ConstructionMenu::None };
-        std::vector<std::uint32_t> mOrderIds{};           // The queue to show, which may be empty.
-        std::vector<std::uint32_t> mTradePartnerIds{};    // One row each in the trade window.
-        bool                       mOffersTrade{ false }; // The selected planet is a trading partner.
+        std::vector<std::uint32_t> mOrderIds{};             // The queue to show, which may be empty.
+        bool                       mSellsIndustry{ false }; // The trade window shows offers instead of purchases.
+        std::vector<std::uint32_t> mTradePlanetIds{};       // One row each in the trade window.
+        std::size_t                mTradePage{ 0 };         // Of those that do not fit at once.
+        bool                       mOffersTrade{ false };   // The selected planet is a trading partner.
         std::vector<DiplomacyRow>  mDiplomacyRows{};
         bool                       mOffersDiplomacy{ false }; // The player has met the selected planet's owner.
         std::vector<Notice>        mNotices{};
@@ -192,6 +202,16 @@ namespace gm
         {
             return mTopBarRect;
         }
+        // The page of the trade window that is shown; the last one if the wanted one does
+        // not exist.
+        std::size_t tradePage() const
+        {
+            return mTradePage;
+        }
+        std::size_t tradePageCount() const
+        {
+            return mTradePageCount;
+        }
         // The research, trade or diplomacy window; empty while none is open.
         const UiRect& windowRect() const
         {
@@ -208,13 +228,15 @@ namespace gm
         void layoutDiplomacyWindow( const std::vector<DiplomacyRow>& rows );
         void layoutNotices( const std::vector<Notice>& notices );
         void layoutResearchWindow();
-        void layoutTradeWindow( const std::vector<std::uint32_t>& partnerIds );
+        void layoutTradeWindow( const PanelContent& content );
 
         std::vector<InterfaceButton> mButtons;
         UiRect                       mMinimapRect{};
         std::vector<UiRect>          mNoticeRects;
         UiRect                       mPanelRect{};
         UiRect                       mTopBarRect{};
+        std::size_t                  mTradePage{ 0 };
+        std::size_t                  mTradePageCount{ 1 };
         UiRect                       mWindowRect{};
     };
 

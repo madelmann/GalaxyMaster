@@ -177,6 +177,14 @@ namespace gm
                             AnswerPeace{ controllerId, button->mFactionId, button->mAction == InterfaceAction::AcceptPeace } );
                             break;
                         case InterfaceAction::DismissNotice: result.mViewCommands.emplace_back( DismissNotice{ button->mNoticeId } ); break;
+                        case InterfaceAction::ShowPurchases: result.mViewCommands.emplace_back( ShowTradePage{ false } ); break;
+                        case InterfaceAction::ShowOffers: result.mViewCommands.emplace_back( ShowTradePage{ true } ); break;
+                        case InterfaceAction::TurnTradePage:
+                            result.mViewCommands.emplace_back( TurnTradePage{ button->mDirection } );
+                            break;
+                        case InterfaceAction::ChangeTradeOffer:
+                            result.mViewCommands.emplace_back( AdjustOffer{ button->mPlanetId, button->mDirection } );
+                            break;
                         case InterfaceAction::ChangeTradeAmount:
                             result.mViewCommands.emplace_back( AdjustTrade{ button->mPlanetId, button->mDirection, 0 } );
                             break;

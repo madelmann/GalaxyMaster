@@ -53,12 +53,14 @@ namespace gm::test
         if( !stillThere )
             return;
 
-        const double credits = match.faction( kPlayer ).mResources.mCredits;
-        const double income  = economy::empireOutput( match.mWorld, kPlayer ).mCredits;
+        const double credits                                = match.faction( kPlayer ).mResources.mCredits;
+        const double income                                 = economy::empireOutput( match.mWorld, kPlayer ).mCredits;
+        match.mWorld.findPlanet( planetId )->mIndustryOffer = 5.0; // Left by a former owner.
         settle( kPlayer, ship, planetId );
         match.mRules.updateShips( match.mWorld, 0.25 );
         runner.check( planet.mOwnerFactionId == kPlayer, "the colony is founded on arrival" );
         runner.check( !find( ship ), "the colony ship is used up" );
+        runner.check( planet.mIndustryOffer == 0.0, "a new owner has not offered anything yet" );
         runner.checkNear( match.faction( kPlayer ).mResources.mCredits, credits, "founding a colony costs no credits" );
         runner.check( match.buildingCount( planetId, BuildingType::CommandCenter ) == 1, "a colony starts with a command centre" );
         runner.check( economy::empireOutput( match.mWorld, kPlayer ).mCredits > income, "a colony raises the income" );

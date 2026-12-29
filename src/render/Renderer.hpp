@@ -140,6 +140,10 @@ namespace gm
 
         // --- Interface: trade ---
         void drawTradeButtons( const GameContext& context );
+        // The texts of one row on the page for selling.
+        void drawTradeOffer( const GameContext& context, const Planet& planet, float y );
+        // The tabs and the number of the page.
+        void drawTradePages( const GameContext& context );
         void drawTradeWindow( const GameContext& context );
 
         // --- Shapes ---
