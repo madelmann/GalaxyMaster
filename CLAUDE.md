@@ -108,6 +108,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is a declaration of war with a warning period. The other side is told at once ("This player has declared war on you"), and until the period ends neither side can attack the other. It applies equally to players and computer opponents. The length is a setting, about 30 seconds by default. It gives time to prepare ships and defences.
 - **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits to the other side, or demand them from it.
 - **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself. Similar messages are grouped ("3 buildings finished"). Info disappears after a few seconds; urgent messages stay until the player clicks them.
+- **Home planet:** rather small and fully visible from the start.
 - **Ground troops:** a few types, only for defence. They stay on the planet where they were built and are placed freely there. They cost somewhat less than defence towers. They cannot cross buildings, so paths must be left open and a planet is not simply filled with buildings.
 - **Attacks on planets:** only by spaceships. There are no attacking ground troops and no troop transports, because moving troops around would be too complex.
 - **Strengths and weaknesses:** units follow the rock-paper-scissors principle, each strong against some and weak against others.
@@ -191,6 +192,7 @@ Newest first; keep about the last five entries.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: separate raw materials (ore, water, crystals) and food, to avoid managing goods. Factions trade industry and research points for credits instead.
 - Discarded: moving industry between own planets. A player could hide in a corner with one industrial world that supports the whole empire, and building up each planet would lose its point.
+- Discarded: exploring a partly hidden home planet with a first unit. The planet is small, and building troops for it would take too long.
 - Discarded: attacking ground troops and troop transports, as too complex.
 - Discarded: real trade ships.
 - Discarded: direct swaps such as research for industry, to keep interface and balancing simple.
