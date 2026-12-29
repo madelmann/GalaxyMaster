@@ -38,6 +38,16 @@ cmake --build build --parallel 1
 ./build/galaxy-master
 ```
 
+## Quality standard
+
+Decided by the user on 2026-12-29. Where `AGENTS.md`, `README.md`, `GAME_DESIGN.md` or `ARCHITECTURE.md` say "prototype", read it as "first milestone" of the real game.
+
+- There is no throwaway prototype. All code is written to stay and is the base of the finished game.
+- Code is always clean and extensible, with a sound software architecture. Do not take shortcuts with the reason that it is only a prototype.
+- A milestone limits the scope of features, never the quality of the code.
+- Extensible means clear responsibilities and boundaries. It does not mean building frameworks for features nobody has decided on (see `AGENTS.md`, working rule 4).
+- If a temporary solution cannot be avoided, tell the user and record it under "Next steps".
+
 ## Current state
 
 As of commit `8396d41` (2026-12-29), taken from the documentation and commit history. Not checked by building or playing.
@@ -62,7 +72,7 @@ As of commit `8396d41` (2026-12-29), taken from the documentation and commit his
 Newer than `GAME_DESIGN.md`; where they differ, this section applies. Move it into `GAME_DESIGN.md` once the unpushed work is merged, then delete it here. Status labels as in `AGENTS.md`.
 
 ### Decided
-- **Order of work:** first a small single-player prototype, then multiplayer with friends as the heart of the game.
+- **Order of work:** a small, playable single-player game is the first milestone. Multiplayer with friends, the heart of the game, is built on the same code.
 - **Not an Anno clone:** a full Anno-style economy is too large for this project. Managing several colonies must not turn into constant micromanagement.
 - **Problem to solve:** the current gameplay is mostly waiting. The ground phase should keep asking for decisions that matter later, for example mine first (into space sooner) or research first (weapons sooner).
 - **Players:** at most four per match.
@@ -109,6 +119,7 @@ Newest first; keep about the last five entries.
 ### 2026-12-29
 - Agreed to use this file as the handover between the VS Code plugin and the Claude app.
 - Discussed the goal of the game by voice; result in "Game concept".
+- Clarified: "prototype" only means the first milestone, see "Quality standard".
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: a full Anno-style economy, as too large for this project.
 
