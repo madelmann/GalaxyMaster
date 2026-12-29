@@ -865,15 +865,15 @@ namespace gm
             const Notice&  notice = context.mNotices[ i ];
             const Faction* other  = context.mWorld.findFaction( notice.mSubject.mFactionId );
             drawWindowFrame( rects[ i ] );
-            const SDL_Color color = notice.mType == NoticeType::Urgent ? kWarningColor
-                                    : notice.mType == NoticeType::Info ? kTextColor
-                                                                       : kNoticeColor;
+            const SDL_Color color = notice.mType == NoticeType::Urgent || notice.mType == NoticeType::Alert ? kWarningColor
+                                    : notice.mType == NoticeType::Info                                      ? kTextColor
+                                                                                                            : kNoticeColor;
             drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 7.0F, notice.mText, color );
-            if( !other )
-                continue;
             const std::uint32_t planetId = notice.mSubject.mPlanetId;
-            drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 20.0F,
-                      planetId != 0 ? "Planet " + std::to_string( planetId ) + ", " + other->mName : factionLabel( *other ), kTextColor );
+            std::string         place    = planetId != 0 ? "Planet " + std::to_string( planetId ) : "";
+            if( other )
+                place = planetId != 0 ? place + ", " + other->mName : factionLabel( *other );
+            drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 20.0F, place, kTextColor );
         }
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {

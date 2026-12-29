@@ -229,6 +229,9 @@ namespace gm
         Vec2          mPosition{};
         double        mRadius{ 0.0 };  // In world units.
         std::uint32_t mFactionId{ 0 }; // Who lost it.
+        // Only for buildings.
+        std::uint32_t               mPlanetId{ 0 };
+        std::optional<BuildingType> mBuildingType{};
     };
 
     struct ConstructionOrder

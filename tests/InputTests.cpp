@@ -15,6 +15,7 @@
 #include "ui/Text.hpp"
 #include "ui/ViewLimits.hpp"
 #include "world/Buildings.hpp"
+#include "world/Exploration.hpp"
 #include "world/Ships.hpp"
 #include "world/Technologies.hpp"
 
@@ -611,6 +612,128 @@ namespace gm::test
                           "the galaxy view shows everything" );
         }
 
+        void testBuildingNotices( TestRunner& runner )
+        {
+            TestMatch     match;
+            const Planet& home = match.homeworld( kPlayer );
+            for( const std::uint32_t planetId : { home.mId, match.homeworld( kOpponent ).mId } )
+            {
+                match.addBuilding( planetId, BuildingType::Laboratory );
+                match.addBuilding( planetId, BuildingType::Windtrap );
+            }
+            std::vector<BuildingInstance>& buildings = match.mWorld.mBuildings.at( home.mId );
+            BuildingInstance&              building  = buildings[ 1 ];
+            building.mDamage                         = 10.0;
+            NoticeLog log;
+            log.catchUp( match.mWorld, kPlayer );
+            const auto update = [ & ]( double seconds ) { log.update( match.mWorld, kPlayer, seconds ); };
+            const auto shows  = [ & ]( NoticeTopic topic, const std::string& text ) {
+                return log.notices().size() == 1 && log.notices()[ 0 ].mSubject == NoticeSubject{ topic, 0, home.mId }
+                       && log.notices()[ 0 ].mType == NoticeType::Alert && log.notices()[ 0 ].mText == text;
+            };
+            match.mWorld.mBuildings.at( match.homeworld( kOpponent ).mId )[ 1 ].mDamage += 5.0;
+            building.mDamage -= 5.0;
+            update( 1.0 );
+            runner.check( log.notices().empty(), "neither a repair nor the damage of a rival is an attack" );
+
+            building.mDamage += 5.0;
+            update( 1.0 );
+            const std::string name = buildingDefinition( building.mType )->mName;
+            runner.check( shows( NoticeTopic::BuildingAttack, name + " under attack" ), "an attack on a building is reported" );
+            const Vec2 position = WorldRules::buildingPosition( match.mWorld, home, building );
+            const auto leadsTo  = [ & ]() {
+                return log.notices().empty() ? Vec2{} : noticePosition( match.mWorld, kPlayer, log.notices()[ 0 ] ).value_or( Vec2{} );
+            };
+            runner.check( leadsTo().mX == position.mX && leadsTo().mY == position.mY, "the message leads to the building" );
+            bool isRepeated = false;
+            for( int i = 0; i < 60; ++i )
+            {
+                building.mDamage += 1.0;
+                update( 1.0 );
+                isRepeated = i > 20 && !log.notices().empty() ? true : isRepeated;
+            }
+            runner.check( !isRepeated, "it disappears by itself, and a long attack is reported once" );
+            update( 1000.0 );
+            building.mDamage += 1.0;
+            update( 1.0 );
+            runner.check( shows( NoticeTopic::BuildingAttack, name + " under attack" ), "a later one is reported again" );
+            update( 1000.0 );
+
+            const Destruction ship{ {}, 1.0, kPlayer };
+            const Destruction foreign{ {}, 1.0, kOpponent, home.mId, BuildingType::Laboratory };
+            const Destruction lost{ position, 1.0, kPlayer, home.mId, BuildingType::Laboratory };
+            log.reportLosses( { ship, foreign }, kPlayer );
+            runner.check( log.notices().empty(), "ships and the losses of others are not reported" );
+            log.reportLosses( { lost }, kPlayer );
+            runner.check( shows( NoticeTopic::BuildingLoss, buildingDefinition( BuildingType::Laboratory )->mName + " destroyed" )
+                          && leadsTo().mX == position.mX,
+                          "a destroyed building is reported" );
+            log.reportLosses( { lost, lost }, kPlayer );
+            runner.check( shows( NoticeTopic::BuildingLoss, "3 buildings destroyed" ), "further ones are counted" );
+            update( 1000.0 );
+            log.reportLosses( { lost }, kPlayer );
+            runner.check( shows( NoticeTopic::BuildingLoss, buildingDefinition( BuildingType::Laboratory )->mName + " destroyed" ),
+                          "until the message has disappeared" );
+        }
+
+        void testShipNotices( TestRunner& runner )
+        {
+            TestMatch match;
+            match.setRelation( kPlayer, kOpponent, Attitude::Neutral );
+            const Planet& home = match.homeworld( kPlayer );
+            NoticeLog     log;
+            log.catchUp( match.mWorld, kPlayer );
+            const double sight  = planetSight( match.faction( kPlayer ), home );
+            const auto   at     = [ & ]( double distance ) { return home.mPosition + Vec2{ distance, 0.0 }; };
+            const auto   update = [ & ]( double seconds ) { log.update( match.mWorld, kPlayer, seconds ); };
+            const auto   find   = [ & ]( NoticeTopic topic ) -> const Notice* {
+                const auto it = std::ranges::find_if( log.notices(),
+                                                          [ topic ]( const Notice& notice ) { return notice.mSubject.mTopic == topic; } );
+                return it == log.notices().end() ? nullptr : &*it;
+            };
+
+            const std::uint32_t fighterId = match.addShip( kOpponent, ShipType::Fighter, at( sight - 1.0 ) );
+            update( 1.0 );
+            runner.check( !find( NoticeTopic::Warships ), "ships of a neutral faction are not reported" );
+            match.setRelation( kPlayer, kOpponent, Attitude::Hostile );
+            match.mWorld.findShip( fighterId )->mPosition = at( sight + 1.0 );
+            update( 1.0 );
+            runner.check( !find( NoticeTopic::Warships ), "nor are enemies that no planet sees" );
+            match.mWorld.findShip( fighterId )->mPosition = at( sight - 1.0 );
+            update( 1.0 );
+            const Notice* notice = find( NoticeTopic::Warships );
+            runner.check( notice && notice->mType == NoticeType::Alert && notice->mSubject.mPlanetId == home.mId
+                          && notice->mSubject.mFactionId == kOpponent,
+                          "an enemy warship in sight of a planet is reported" );
+            if( !notice )
+                return;
+            const Notice sighting = *notice;
+
+            const std::uint32_t closerId = match.addShip( kOpponent, ShipType::Fighter, at( sight - 10.0 ) );
+            const auto          position = [ & ]() { return noticePosition( match.mWorld, kPlayer, sighting ).value_or( Vec2{} ); };
+            runner.checkNear( position().mX, at( sight - 10.0 ).mX, "the message leads to the closest ship" );
+            update( 60.0 );
+            runner.check( !find( NoticeTopic::Warships ), "the message disappears by itself, and ships that stay are reported once" );
+            match.mWorld.mShips.erase( closerId );
+            match.mWorld.findShip( fighterId )->mPosition = at( sight + 1.0 );
+            update( 1.0 );
+            match.mWorld.findShip( fighterId )->mPosition = at( sight - 1.0 );
+            update( 1.0 );
+            runner.check( !find( NoticeTopic::Warships ), "also if they leave for a moment" );
+            match.mWorld.mShips.clear();
+            runner.checkNear( position().mX, home.mPosition.mX, "once they are gone, the message leads to the planet" );
+            update( 1000.0 );
+            match.addShip( kOpponent, ShipType::Fighter, at( sight - 1.0 ) );
+            update( 1.0 );
+            runner.check( find( NoticeTopic::Warships ), "a later attack is reported again" );
+            match.mWorld.mShips.clear();
+            update( 1000.0 );
+
+            match.addShip( kOpponent, ShipType::Scout, at( sight - 1.0 ) );
+            update( 1.0 );
+            runner.check( !find( NoticeTopic::Warships ), "unarmed ships are not reported" );
+        }
+
         void testViewNotices( TestRunner& runner )
         {
             TestMatch match;
@@ -700,6 +823,8 @@ namespace gm::test
         testDescriptions( runner );
         testStayingHome( runner );
         testViewArea( runner );
+        testBuildingNotices( runner );
+        testShipNotices( runner );
         testViewNotices( runner );
         testZoomLevels( runner );
     }

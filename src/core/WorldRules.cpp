@@ -215,7 +215,8 @@ namespace gm
             const auto   mapIt = world.mPlanetMaps.find( planet.mId );
             const double tiles = std::max( building.mVisualWidthTiles, building.mVisualHeightTiles ) * 0.5;
             const double size  = mapIt != world.mPlanetMaps.end() ? 2.0 * planet.mRadius / mapIt->second.mSize : 1.0;
-            return { WorldRules::buildingPosition( world, planet, building ), tiles * size, planet.mOwnerFactionId };
+            return { WorldRules::buildingPosition( world, planet, building ), tiles * size, planet.mOwnerFactionId, planet.mId,
+                     building.mType };
         }
 
         double distanceBetween( const Vec2& a, const Vec2& b )

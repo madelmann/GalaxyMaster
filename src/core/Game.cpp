@@ -312,11 +312,17 @@ namespace gm
                                                            [ &command ]( const Notice& notice ) { return notice.mId == command.mNoticeId; } );
         if( it == notices.end() )
             return;
-        const NoticeSubject subject = it->mSubject;
+        const NoticeSubject       subject  = it->mSubject;
+        const std::optional<Vec2> position = noticePosition( mWorld, mWorld.mLocalFactionId, *it );
         mNoticeLog.dismiss( command.mNoticeId );
         if( subject.mTopic == NoticeTopic::Diplomacy || subject.mTopic == NoticeTopic::View )
             return;
         // Straight to the place where the player can react.
+        if( position )
+        {
+            mPresentation.mCamera.mCenter = *position;
+            return;
+        }
         executeCommand( ShowTradePage{ subject.mTopic != NoticeTopic::Purchase } );
         if( subject.mTopic == NoticeTopic::Purchase )
             mInterface.mFirstTradeRow = TradeRow{ subject.mFactionId, subject.mPlanetId };
@@ -945,8 +951,9 @@ namespace gm
                     submit( command );
             }
             mWorldRules.updateShips( mWorld, kFixedSimulationStep );
-            addExplosions( mPresentation.mExplosions, mWorldRules.updateCombat( mWorld, kFixedSimulationStep ), mWorld,
-                           mWorld.mLocalFactionId );
+            const std::vector<Destruction> destructions = mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
+            addExplosions( mPresentation.mExplosions, destructions, mWorld, mWorld.mLocalFactionId );
+            mNoticeLog.reportLosses( destructions, mWorld.mLocalFactionId );
             mWorldRules.updateRepairs( mWorld, kFixedSimulationStep );
             mWorldRules.updateOutcome( mWorld, kFixedSimulationStep );
             diplomacy::update( mWorld, kFixedSimulationStep );
