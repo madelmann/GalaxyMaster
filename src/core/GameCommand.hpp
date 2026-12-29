@@ -84,7 +84,48 @@ namespace gm
         std::uint32_t              mPlanetId{ 0 };
     };
 
-    using GameCommand = std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet,
-                                     MoveShips, AttackShip, AttackPlanet, ScrapShip>;
+    // Buys industry from a planet for one of the faction's own, or changes the route that
+    // already exists from there. An amount of 0 ends it.
+    struct SetTradeRoute
+    {
+        std::uint32_t mControllerId{ 0 };
+        std::uint32_t mSellerPlanetId{ 0 };
+        std::uint32_t mReceiverPlanetId{ 0 };
+        double        mAmount{ 0.0 }; // Industry per second.
+    };
+
+    // Attacks a single building of a rival planet and nothing else there. Unarmed ships
+    // among these ignore the order.
+    struct AttackBuilding
+    {
+        std::uint32_t              mControllerId{ 0 };
+        std::vector<std::uint32_t> mShipIds;
+        std::uint32_t              mPlanetId{ 0 };
+        std::uint32_t              mBuildingId{ 0 };
+    };
+
+    // Chooses how the faction stands to another one it has met. See diplomacy::setAttitude.
+    struct SetAttitude
+    {
+        std::uint32_t mControllerId{ 0 };
+        std::uint32_t mFactionId{ 0 };
+        Attitude      mAttitude{ Attitude::Neutral };
+    };
+    struct OfferPeace
+    {
+        std::uint32_t mControllerId{ 0 };
+        std::uint32_t mFactionId{ 0 };
+        double        mCredits{ 0.0 }; // A gift or, if negative, a demand.
+    };
+    struct AnswerPeace
+    {
+        std::uint32_t mControllerId{ 0 };
+        std::uint32_t mFactionId{ 0 };
+        bool          mAccepts{ false };
+    };
+
+    using GameCommand =
+    std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet, MoveShips, AttackShip,
+                 AttackPlanet, ScrapShip, SetTradeRoute, AttackBuilding, SetAttitude, OfferPeace, AnswerPeace>;
 
 } // namespace gm

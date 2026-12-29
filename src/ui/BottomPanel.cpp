@@ -12,26 +12,37 @@ namespace gm
     namespace
     {
 
-        constexpr float kInterfaceHeight    = 150.0F;
-        constexpr float kTopBarHeight       = 23.0F;
-        constexpr float kFirstButtonX       = 160.0F;
-        constexpr float kButtonSpacing      = 88.0F;
-        constexpr float kButtonOffsetY      = 38.0F;
-        constexpr float kButtonSize         = 80.0F;
-        constexpr float kResearchWidth      = 420.0F;
-        constexpr float kResearchTop        = 60.0F;
-        constexpr float kResearchHeader     = 30.0F;
-        constexpr float kResearchRowHeight  = 36.0F;
-        constexpr float kResearchRowSpacing = 42.0F;
-        constexpr float kResearchPadding    = 10.0F;
-        constexpr float kMinimapWidth       = 208.0F;
-        constexpr float kMinimapMargin      = 10.0F;
+        constexpr float kInterfaceHeight = 150.0F;
+        constexpr float kTopBarHeight    = 23.0F;
+        constexpr float kFirstButtonX    = 160.0F;
+        constexpr float kButtonSpacing   = 88.0F;
+        constexpr float kButtonOffsetY   = 38.0F;
+        constexpr float kButtonSize      = 80.0F;
+        constexpr float kResearchWidth   = 420.0F;
+        constexpr float kWindowTop       = 60.0F;
+        constexpr float kWindowHeader    = 30.0F;
+        constexpr float kWindowRowHeight = 36.0F;
+        constexpr float kWindowPadding   = 10.0F;
+        constexpr float kTradeButtonSize = 18.0F;
+        constexpr float kMinimapWidth    = 208.0F;
+        // Messages begin beyond the border that scrolls the map.
+        constexpr float kNoticeX         = 28.0F;
+        constexpr float kNoticeTop       = 40.0F;
+        constexpr float kNoticeWidth     = 260.0F;
+        constexpr float kNoticeHeight    = 36.0F;
+        constexpr float kDecisionHeight  = 58.0F; // With a row of buttons.
+        constexpr float kNoticeGap       = 6.0F;
+        constexpr float kAttitudeSpacing = 92.0F;
+        constexpr float kAttitudeWidth   = 86.0F;
+        constexpr float kMinimapMargin   = 10.0F;
 
         // Barracks return if there are ever ground units.
         constexpr std::array<BuildingType, 8> kBuildMenu{
             BuildingType::Windtrap,    BuildingType::DrillingTower, BuildingType::IronMine,    BuildingType::Laboratory,
             BuildingType::TradingPost, BuildingType::Starport,      BuildingType::RocketTower, BuildingType::Repair,
         };
+
+        constexpr std::array<Attitude, 3> kAttitudes{ Attitude::Friendly, Attitude::Neutral, Attitude::Hostile };
 
         bool contains( const UiRect& rect, float x, float y )
         {
@@ -42,8 +53,10 @@ namespace gm
 
     bool BottomPanel::containsPoint( float screenX, float screenY ) const
     {
-        return contains( mPanelRect, screenX, screenY ) || contains( mTopBarRect, screenX, screenY )
-               || researchWindowContains( screenX, screenY ) || minimapContains( screenX, screenY );
+        return contains( mPanelRect, screenX, screenY ) || contains( mTopBarRect, screenX, screenY ) || windowContains( screenX, screenY )
+               || minimapContains( screenX, screenY )
+               || std::any_of( mNoticeRects.begin(), mNoticeRects.end(),
+                               [ & ]( const UiRect& rect ) { return contains( rect, screenX, screenY ); } );
     }
 
     std::optional<InterfaceButton> BottomPanel::hitTest( float screenX, float screenY ) const
@@ -56,8 +69,7 @@ namespace gm
         return std::nullopt;
     }
 
-    void BottomPanel::layout( int screenWidth, int screenHeight, const std::vector<std::uint32_t>& orderIds, bool researchOpen,
-                              ConstructionMenu constructionMenu, double minimapAspect )
+    void BottomPanel::layout( int screenWidth, int screenHeight, const PanelContent& content )
     {
         const float panelY = static_cast<float>( screenHeight ) - kInterfaceHeight;
         mPanelRect         = { 0.0F, panelY, static_cast<float>( screenWidth ), kInterfaceHeight };
@@ -65,51 +77,50 @@ namespace gm
 
         mButtons.clear();
         // The current construction and the next one each get a button.
-        const std::size_t shownOrders = std::min<std::size_t>( orderIds.size(), 2 );
+        const std::size_t shownOrders = std::min<std::size_t>( content.mOrderIds.size(), 2 );
         for( std::size_t i = 0; i < shownOrders; ++i )
         {
             mButtons.push_back( { InterfaceAction::CancelConstruction,
                                   { 127.0F, panelY + 93.0F + 14.0F * static_cast<float>( i ), 11.0F, 11.0F },
                                   std::nullopt,
                                   std::nullopt,
-                                  orderIds[ i ] } );
+                                  content.mOrderIds[ i ] } );
         }
 
         const float right = static_cast<float>( screenWidth );
         mButtons.push_back( { InterfaceAction::Demolish, { right - 100.0F, panelY + 7.0F, 80.0F, 14.0F } } );
         mButtons.push_back( { InterfaceAction::ToggleResearch, { right - 240.0F, 4.0F, 232.0F, 15.0F } } );
+        mButtons.push_back( { InterfaceAction::ToggleTrade, { right - 328.0F, 4.0F, 80.0F, 15.0F } } );
+        if( content.mOffersTrade )
+            mButtons.push_back( { InterfaceAction::ToggleTrade, { 172.0F, panelY + 98.0F, 200.0F, 18.0F } } );
+        mButtons.push_back( { InterfaceAction::ToggleDiplomacy, { right - 448.0F, 4.0F, 112.0F, 15.0F } } );
+        if( content.mOffersDiplomacy )
+            mButtons.push_back(
+            { InterfaceAction::ToggleDiplomacy, { content.mOffersTrade ? 380.0F : 172.0F, panelY + 98.0F, 200.0F, 18.0F } } );
 
         mMinimapRect = {};
-        if( minimapAspect > 0.0 )
+        if( content.mMinimapAspect > 0.0 )
         {
-            const float height = std::round( kMinimapWidth / static_cast<float>( minimapAspect ) );
+            const float height = std::round( kMinimapWidth / static_cast<float>( content.mMinimapAspect ) );
             mMinimapRect       = { right - kMinimapWidth - kMinimapMargin, panelY - height - kMinimapMargin, kMinimapWidth, height };
         }
 
-        mResearchRect = {};
-        if( researchOpen )
-        {
-            const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
-            mResearchRect = { std::round( ( right - kResearchWidth ) * 0.5F ), kResearchTop, kResearchWidth,
-                              kResearchHeader + kResearchPadding + kResearchRowSpacing * static_cast<float>( technologies.size() ) };
-            float y       = mResearchRect.mY + kResearchHeader;
-            for( const TechnologyDefinition& definition : technologies )
-            {
-                mButtons.push_back(
-                { InterfaceAction::SelectResearch,
-                  { mResearchRect.mX + kResearchPadding, y, kResearchWidth - 2.0F * kResearchPadding, kResearchRowHeight },
-                  std::nullopt,
-                  definition.mTechnology } );
-                y += kResearchRowSpacing;
-            }
-        }
+        mWindowRect = {};
+        if( content.mMode == InterfaceMode::Research )
+            layoutResearchWindow();
+        else if( content.mMode == InterfaceMode::Trade )
+            layoutTradeWindow( content.mTradePartnerIds );
+        else if( content.mMode == InterfaceMode::Diplomacy )
+            layoutDiplomacyWindow( content.mDiplomacyRows );
+        // The window covers the messages, so its buttons come first.
+        layoutNotices( content.mNotices );
 
         float      x         = kFirstButtonX;
         const auto addButton = [ & ]( InterfaceAction action, BuildingType type ) {
             mButtons.push_back( { action, { x, panelY + kButtonOffsetY, kButtonSize, kButtonSize }, type } );
             x += kButtonSpacing;
         };
-        switch( constructionMenu )
+        switch( content.mConstructionMenu )
         {
             case ConstructionMenu::None: break;
             case ConstructionMenu::Buildings:
@@ -133,14 +144,132 @@ namespace gm
         }
     }
 
+    void BottomPanel::layoutDiplomacyWindow( const std::vector<DiplomacyRow>& rows )
+    {
+        // Before the first contact, one row tells how to make it.
+        const std::size_t count = std::max<std::size_t>( rows.size(), 1 );
+        mWindowRect             = { std::round( ( mTopBarRect.mWidth - kDiplomacyWidth ) * 0.5F ), kWindowTop, kDiplomacyWidth,
+                                    kDiplomacyHeader + kWindowRowSpacing * static_cast<float>( count ) + kDiplomacyFooter };
+        const float left        = mWindowRect.mX + kDiplomacyButtonsX;
+        float       y           = mWindowRect.mY + kDiplomacyHeader;
+        for( const DiplomacyRow& row : rows )
+        {
+            const auto addButton = [ & ]( InterfaceAction action, float x, float width, int direction = 0,
+                                          Attitude attitude = Attitude::Neutral ) {
+                InterfaceButton button{ action, { left + x, y + 9.0F, width, kTradeButtonSize } };
+                button.mFactionId = row.mFactionId;
+                button.mDirection = direction;
+                button.mAttitude  = attitude;
+                mButtons.push_back( button );
+            };
+            const float offerX = kDiplomacyCreditWidth + 8.0F;
+            if( row.mOffersPeace )
+            {
+                addButton( InterfaceAction::AcceptPeace, offerX, 70.0F );
+                addButton( InterfaceAction::DeclinePeace, offerX + 74.0F, 70.0F );
+            }
+            else if( row.mStanding == diplomacy::Standing::War )
+            {
+                addButton( InterfaceAction::ChangePeaceCredits, 0.0F, kTradeButtonSize, -1 );
+                addButton( InterfaceAction::ChangePeaceCredits, kDiplomacyCreditWidth - kTradeButtonSize, kTradeButtonSize, 1 );
+                addButton( InterfaceAction::OfferPeace, offerX, 144.0F );
+            }
+            else if( row.mStanding != diplomacy::Standing::WarDeclared )
+            {
+                for( std::size_t i = 0; i < kAttitudes.size(); ++i )
+                    addButton( InterfaceAction::ChooseAttitude, kAttitudeSpacing * static_cast<float>( i ), kAttitudeWidth, 0,
+                               kAttitudes[ i ] );
+            }
+            y += kWindowRowSpacing;
+        }
+    }
+
+    void BottomPanel::layoutNotices( const std::vector<Notice>& notices )
+    {
+        mNoticeRects.clear();
+        float y = kNoticeTop;
+        for( const Notice& notice : notices )
+        {
+            const bool  decides = notice.mType == NoticeType::FirstContact || notice.mType == NoticeType::PeaceOffer;
+            const float height  = decides ? kDecisionHeight : kNoticeHeight;
+            // The others follow as soon as there is room.
+            if( y + height > mPanelRect.mY )
+                break;
+            const auto addButton = [ & ]( InterfaceAction action, const UiRect& rect, Attitude attitude = Attitude::Neutral ) {
+                InterfaceButton button{ action, rect };
+                button.mFactionId = notice.mFactionId;
+                button.mAttitude  = attitude;
+                button.mNoticeId  = notice.mId;
+                mButtons.push_back( button );
+            };
+            mNoticeRects.push_back( { kNoticeX, y, kNoticeWidth, height } );
+            const float buttonY = y + 34.0F;
+            if( notice.mType == NoticeType::FirstContact )
+            {
+                for( std::size_t i = 0; i < kAttitudes.size(); ++i )
+                    addButton( InterfaceAction::ChooseAttitude,
+                               { kNoticeX + 8.0F + 82.0F * static_cast<float>( i ), buttonY, 78.0F, kTradeButtonSize }, kAttitudes[ i ] );
+            }
+            else if( notice.mType == NoticeType::PeaceOffer )
+            {
+                addButton( InterfaceAction::AcceptPeace, { kNoticeX + 8.0F, buttonY, 78.0F, kTradeButtonSize } );
+                addButton( InterfaceAction::DeclinePeace, { kNoticeX + 90.0F, buttonY, 78.0F, kTradeButtonSize } );
+            }
+            else
+            {
+                addButton( InterfaceAction::DismissNotice, mNoticeRects.back() );
+            }
+            y += height + kNoticeGap;
+        }
+    }
+
+    void BottomPanel::layoutResearchWindow()
+    {
+        const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
+        mWindowRect = { std::round( ( mTopBarRect.mWidth - kResearchWidth ) * 0.5F ), kWindowTop, kResearchWidth,
+                        kWindowHeader + kWindowPadding + kWindowRowSpacing * static_cast<float>( technologies.size() ) };
+        float y     = mWindowRect.mY + kWindowHeader;
+        for( const TechnologyDefinition& definition : technologies )
+        {
+            mButtons.push_back( { InterfaceAction::SelectResearch,
+                                  { mWindowRect.mX + kWindowPadding, y, kResearchWidth - 2.0F * kWindowPadding, kWindowRowHeight },
+                                  std::nullopt,
+                                  definition.mTechnology } );
+            y += kWindowRowSpacing;
+        }
+    }
+
+    void BottomPanel::layoutTradeWindow( const std::vector<std::uint32_t>& partnerIds )
+    {
+        // Without partners, one row tells how to find them.
+        const std::size_t rows = std::max<std::size_t>( partnerIds.size(), 1 );
+        mWindowRect            = { std::round( ( mTopBarRect.mWidth - kTradeWidth ) * 0.5F ), kWindowTop, kTradeWidth,
+                                   kTradeHeader + kWindowRowSpacing * static_cast<float>( rows ) + kTradeFooter };
+        float      y           = mWindowRect.mY + kTradeHeader;
+        const auto addButton   = [ & ]( InterfaceAction action, float x, std::uint32_t planetId, int direction ) {
+            InterfaceButton button{ action, { mWindowRect.mX + x, y + 9.0F, kTradeButtonSize, kTradeButtonSize } };
+            button.mPlanetId  = planetId;
+            button.mDirection = direction;
+            mButtons.push_back( button );
+        };
+        for( const std::uint32_t planetId : partnerIds )
+        {
+            addButton( InterfaceAction::ChangeTradeReceiver, kTradeReceiverX, planetId, -1 );
+            addButton( InterfaceAction::ChangeTradeReceiver, kTradeReceiverX + kTradeReceiverWidth - kTradeButtonSize, planetId, 1 );
+            addButton( InterfaceAction::ChangeTradeAmount, kTradeAmountX, planetId, -1 );
+            addButton( InterfaceAction::ChangeTradeAmount, kTradeAmountX + kTradeAmountWidth - kTradeButtonSize, planetId, 1 );
+            y += kWindowRowSpacing;
+        }
+    }
+
     bool BottomPanel::minimapContains( float screenX, float screenY ) const
     {
         return contains( mMinimapRect, screenX, screenY );
     }
 
-    bool BottomPanel::researchWindowContains( float screenX, float screenY ) const
+    bool BottomPanel::windowContains( float screenX, float screenY ) const
     {
-        return contains( mResearchRect, screenX, screenY );
+        return contains( mWindowRect, screenX, screenY );
     }
 
 } // namespace gm

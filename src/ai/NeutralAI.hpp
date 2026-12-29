@@ -6,6 +6,7 @@
 #include <vector>
 
 // project includes
+#include "ai/AIProfile.hpp"
 #include "core/GameCommand.hpp"
 #include "core/WorldRules.hpp"
 
@@ -15,15 +16,27 @@ namespace gm
     class NeutralAI
     {
      public:
-        void                     configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue );
+        void configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue, AIProfile profileValue = AIProfile::Conqueror,
+                        double aggressionValue = 1.0 );
         std::vector<GameCommand> update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds );
 
         std::uint32_t mFactionId{ 0 };
         std::uint32_t mHomeworldId{ 0 };
+        AIProfile     mProfile{ AIProfile::Conqueror };
+        double        mAggression{ 1.0 }; // From 0 to 1.
 
      private:
+        static constexpr double         kFriendlyAggression    = 0.25;   // Below this it offers friendship.
+        static constexpr double         kHostileAggression     = 0.5;    // From here on it seeks war.
+        static constexpr double         kForgivingSeconds      = 300.0;  // From peace to friendship.
+        static constexpr double         kPeacefulSeconds       = 600.0;  // Before an aggressive AI breaks a peace.
+        static constexpr double         kWearySeconds          = 180.0;  // Before a peaceful AI offers to end a war.
+        static constexpr double         kPeaceAggression       = 0.3;    // Agrees to peace without any credits.
+        static constexpr double         kPeacePrice            = 2000.0; // Credits it wants per aggression above that.
+        static constexpr double         kDefendedDistance      = 60.0;   // Around the planets of a defender.
+        static constexpr double         kFleetIncomeShare      = 0.5;    // What a conqueror spends on warships.
         static constexpr double         kGuardDistance         = 15.0;
-        static constexpr std::size_t    kMaxWarships           = 6;
+        static constexpr std::size_t    kMaxGuards             = 6; // Warships in peace.
         static constexpr std::size_t    kPlanetsPerWarship     = 4;
         static constexpr std::ptrdiff_t kRaidFleetSize         = 3;
         static constexpr double         kReserveSeconds        = 300.0; // Its credits have to last this long.
@@ -35,6 +48,9 @@ namespace gm
         // where energy runs short. Destroyed buildings are replaced that way too.
         void commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
                                std::vector<GameCommand>& commands ) const;
+        // Chooses an attitude towards everyone it meets, answers peace offers, and ends or
+        // starts wars, all depending on its aggression.
+        void commandDiplomacy( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
         // Sends idle ships off and orders new ones: one scout until the galaxy is
         // explored, warships in proportion to its planets, and a colony ship whenever
         // there is a free planet left for it. Scraps warships it can no longer pay.
@@ -45,10 +61,18 @@ namespace gm
         // Damaged ships go there for repairs, badly damaged ones even from a fight.
         void commandWarship( const WorldState& world, const Ship& warship, std::uint32_t raidedPlanetId,
                              std::vector<GameCommand>& commands ) const;
+        // Whether all its planets have the defences of their plans.
+        bool isFortified( const WorldState& world, const Faction& faction ) const;
+        // Whether its warships should go for this ship. Defenders stay near their planets.
+        bool isWorthAttacking( const WorldState& world, const Ship& ship ) const;
         // Goes on from another planet if the homeworld was lost.
         void moveBase( const WorldState& world );
-        // The closest rival planet it has discovered; 0 for none.
+        // The closest enemy planet it has discovered; 0 for none.
         std::uint32_t nearestRivalPlanet( const WorldState& world, const Faction& faction ) const;
+
+        // The number of warships it wants to have, given those it has and whether there
+        // is still room to expand.
+        std::size_t wantedWarships( const WorldState& world, std::size_t warships, bool expands ) const;
 
         double mUpdateAccumulatorSeconds{ 0.0 };
     };

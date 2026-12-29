@@ -6,6 +6,7 @@
 // project includes
 #include "TestMatch.hpp"
 #include "TestRunner.hpp"
+#include "ui/StartScreen.hpp"
 
 namespace gm::test
 {
@@ -35,7 +36,8 @@ namespace gm::test
             const std::string          context = " (seed " + std::to_string( options.mGalaxySeed ) + ")";
             const std::vector<Planet>& planets = match.mWorld.mGalaxy.planets();
             runner.check( planets.size() == planetCount( options.mGalaxySize ), "the galaxy has the promised size" + context );
-            runner.check( match.mWorld.mFactions.size() == static_cast<std::size_t>( options.mOpponents ) + 1,
+            runner.check( match.mWorld.mFactions.size()
+                          == static_cast<std::size_t>( options.mOpponents + 1 + neutralPlanetCount( options.mGalaxySize ) ),
                           "every player takes part" + context );
 
             std::set<std::uint32_t> homeworlds;
@@ -44,11 +46,14 @@ namespace gm::test
             {
                 const Planet& home = match.homeworld( factionId );
                 homeworlds.insert( home.mId );
-                biomes.insert( home.mType );
                 runner.check( home.mOwnerFactionId == factionId, "players own their homeworld" + context );
                 runner.check( home.mType == faction.mSpecies.mHomeworldType, "the homeworld has the species' biome" + context );
-                runner.check( home.mRadius == kHomeworldRadius && home.mBaseEnergy == kHomeworldBaseEnergy && home.mIndustryRichness == 1.0
-                              && home.mResearchRichness == 1.0,
+                if( !faction.mIsNeutral )
+                    biomes.insert( home.mType );
+                runner.check( faction.mIsNeutral != home.mIsHomeworld, "neutral planets are not turned into homeworlds" + context );
+                runner.check( faction.mIsNeutral
+                              || ( home.mRadius == kHomeworldRadius && home.mBaseEnergy == kHomeworldBaseEnergy
+                                   && home.mIndustryRichness == 1.0 && home.mResearchRichness == 1.0 ),
                               "homeworlds are equally good" + context );
                 runner.check( landShare( home, match.mWorld.mPlanetMaps.at( home.mId ) ) >= 0.6, "homeworlds are mostly land" + context );
                 runner.check( match.buildingCount( home.mId, BuildingType::CommandCenter ) == 1,
@@ -57,7 +62,8 @@ namespace gm::test
                                   "players start with the chosen credits" + context );
             }
             runner.check( homeworlds.size() == match.mWorld.mFactions.size(), "no two players share a homeworld" + context );
-            runner.check( biomes.size() == match.mWorld.mFactions.size(), "every player has a different biome" + context );
+            runner.check( biomes.size() == static_cast<std::size_t>( options.mOpponents ) + 1,
+                          "every player has a different biome" + context );
 
             bool overlap = false;
             for( const Planet& first : planets )
@@ -102,10 +108,52 @@ namespace gm::test
             runner.check( !isSame( first, other ), "another seed creates another galaxy" );
         }
 
+        void testProfiles( TestRunner& runner )
+        {
+            const auto profilesOf = []( const MatchOptions& options ) {
+                std::vector<AIProfile> profiles;
+                for( const MatchFactionSetup& faction : createMatchSetup( options ).mFactions )
+                {
+                    if( faction.mControlledByAI && !faction.mIsNeutral )
+                        profiles.push_back( faction.mProfile );
+                }
+                return profiles;
+            };
+            std::set<AIProfile> first;
+            for( std::uint32_t seed = 1; seed <= 12; ++seed )
+            {
+                MatchOptions options;
+                options.mGalaxySeed                   = seed;
+                options.mOpponents                    = kMaxOpponents;
+                const std::vector<AIProfile> profiles = profilesOf( options );
+                runner.check( std::set<AIProfile>( profiles.begin(), profiles.end() ).size()
+                              == static_cast<std::size_t>( kOpponentProfileCount ),
+                              "three opponents play in three ways" );
+                runner.check( profilesOf( options ) == profiles, "the same seed deals the same profiles" );
+                first.insert( profiles.front() );
+            }
+            runner.check( first.size() == static_cast<std::size_t>( kOpponentProfileCount ), "a single opponent can have any profile" );
+
+            // Once around: every profile, then mixed again.
+            MatchOptions options;
+            options.mOpponents = kMaxOpponents;
+            for( int i = 0; i < kOpponentProfileCount; ++i )
+            {
+                changeOption( options, StartOption::Behaviour, 1 );
+                const std::vector<AIProfile> chosen( static_cast<std::size_t>( kMaxOpponents ), static_cast<AIProfile>( i ) );
+                runner.check( profilesOf( options ) == chosen, "the chosen behaviour applies to all opponents" );
+            }
+            changeOption( options, StartOption::Behaviour, 1 );
+            runner.check( !options.mOpponentProfile, "the choice returns to mixed" );
+            changeOption( options, StartOption::Behaviour, -1 );
+            runner.check( options.mOpponentProfile == static_cast<AIProfile>( kOpponentProfileCount - 1 ), "in both directions" );
+        }
+
     } // namespace
 
     void testMatchSetup( TestRunner& runner )
     {
+        testProfiles( runner );
         testReproducibility( runner );
         // Spread over all sizes, biomes, opponents and credits.
         for( std::uint32_t seed = 1; seed <= 48; ++seed )

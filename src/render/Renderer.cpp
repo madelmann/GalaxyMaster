@@ -11,6 +11,7 @@
 #include <vector>
 
 // project includes
+#include "core/Trade.hpp"
 #include "core/WorldRules.hpp"
 #include "render/Renderer.hpp"
 #include "render/ShipGroups.hpp"
@@ -119,6 +120,8 @@ namespace gm
         drawBuildingSelection( context );
         // Planets that are only partly explored disappear into the fog.
         drawFog( context );
+        drawTradeRoutes( context );
+        drawAttackTargets( context );
         drawPlanetSelection( context );
         drawShips( context );
         drawShots( context );
@@ -126,6 +129,30 @@ namespace gm
         drawSelectionBox( context );
         drawInterface( context );
         SDL_RenderPresent( mRenderer );
+    }
+
+    void Renderer::drawAttackTargets( const GameContext& context )
+    {
+        const Camera&     camera = context.mPresentation.mCamera;
+        const WorldState& world  = context.mWorld;
+        if( !camera.allowsBuildingPlacement() )
+            return;
+        for( const std::uint32_t shipId : context.mInterface.mSelectedShipIds )
+        {
+            const Ship*             ship     = world.findShip( shipId );
+            const Planet*           planet   = ship ? world.findPlanet( ship->mAttackedPlanetId ) : nullptr;
+            const BuildingInstance* building = planet ? world.findBuilding( planet->mId, ship->mTargetBuildingId ) : nullptr;
+            const auto              mapIt    = planet ? world.mPlanetMaps.find( planet->mId ) : world.mPlanetMaps.end();
+            if( !building || mapIt == world.mPlanetMaps.end() )
+                continue;
+            const SDL_FRect area = buildingArea( *planet, mapIt->second, *building, camera );
+            SDL_SetRenderDrawColor( mRenderer, 255, 95, 80, 255 );
+            for( const float distance : { 1.0F, 2.0F } )
+            {
+                const SDL_FRect frame{ area.x - distance, area.y - distance, area.w + 2.0F * distance, area.h + 2.0F * distance };
+                SDL_RenderRect( mRenderer, &frame );
+            }
+        }
     }
 
     float Renderer::drawBuilding( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize,
@@ -213,8 +240,12 @@ namespace gm
                         // Close above the picture, but inside the building's own area, so that it
                         // is clear whose bar it is.
                         const SDL_FRect area = buildingArea( planet, planetMap, building, context.mPresentation.mCamera );
-                        drawHitPoints( definition->mHitPoints - building.mDamage, definition->mHitPoints, area.x + area.w * 0.1F,
-                                       std::max( area.y + 2.0F, upperEdges[ i ] - 8.0F ), area.w * 0.8F, buildingOpacity );
+                        // Harmless buildings only show it once they are damaged.
+                        if( definition->mWeaponRange > 0.0 || building.mDamage > 0.0 )
+                        {
+                            drawHitPoints( definition->mHitPoints - building.mDamage, definition->mHitPoints, area.x + area.w * 0.1F,
+                                           std::max( area.y + 2.0F, upperEdges[ i ] - 8.0F ), area.w * 0.8F, buildingOpacity );
+                        }
                     }
                     // The progress of a ship shows on the Starport building it.
                     const auto shipsIt = context.mWorld.mShipQueues.find( building.mId );
@@ -618,7 +649,8 @@ namespace gm
             const float size   = static_cast<float>( camera.shipScreenSize( ship ) );
             if( !own )
             {
-                SDL_SetRenderDrawColor( mRenderer, 255, 95, 80, 255 );
+                const SDL_Color color = standingColor( world, ship.mFactionId );
+                SDL_SetRenderDrawColor( mRenderer, color.r, color.g, color.b, 255 );
                 drawCircle( x, y, size * 0.6F );
             }
             bool isSelected = false;
@@ -745,6 +777,56 @@ namespace gm
                 SDL_RenderPoint( mRenderer, static_cast<float>( ( x * 37 + y * 13 ) % camera.mScreenWidth ),
                                  static_cast<float>( ( y * 19 + x * 7 ) % camera.mScreenHeight ) );
             }
+        }
+    }
+
+    void Renderer::drawTradeRoutes( const GameContext& context )
+    {
+        constexpr double kShipSpeed = 20.0; // World units per second.
+        constexpr double kShipSize  = 6.0;  // Pixels from its centre to the tip.
+
+        const WorldState& world  = context.mWorld;
+        const Camera&     camera = context.mPresentation.mCamera;
+        // Closer up they would only cross the view.
+        if( !camera.showsGalaxy() )
+            return;
+        const std::vector<trade::RouteState> states = trade::routeStates( world );
+        for( std::size_t i = 0; i < states.size(); ++i )
+        {
+            const TradeRoute& route    = world.mTradeRoutes[ i ];
+            const Planet*     seller   = world.findPlanet( route.mSellerPlanetId );
+            const Planet*     receiver = world.findPlanet( route.mReceiverPlanetId );
+            if( route.mBuyerFactionId != world.mLocalFactionId || !seller || !receiver )
+                continue;
+            // From rim to rim.
+            const Vec2   between  = receiver->mPosition - seller->mPosition;
+            const double distance = std::hypot( between.mX, between.mY );
+            const double length   = distance - seller->mRadius - receiver->mRadius;
+            if( length <= 0.0 )
+                continue;
+            const Vec2 direction = between * ( 1.0 / distance );
+            const Vec2 start     = seller->mPosition + direction * seller->mRadius;
+            const bool running   = states[ i ].mAmount > 0.0;
+            if( running )
+                SDL_SetRenderDrawColor( mRenderer, 170, 140, 50, 255 );
+            else
+                SDL_SetRenderDrawColor( mRenderer, 70, 72, 90, 255 );
+            drawLine( camera.worldToScreen( start ), camera.worldToScreen( start + direction * length ) );
+            if( !running )
+                continue;
+
+            const double     travelled = std::fmod( world.mElapsedSeconds * kShipSpeed, 2.0 * length );
+            const bool       returns   = travelled > length;
+            const Vec2       centre    = camera.worldToScreen( start + direction * ( returns ? 2.0 * length - travelled : travelled ) );
+            const Vec2       ahead     = direction * ( returns ? -kShipSize : kShipSize );
+            const Vec2       aside     = Vec2{ -ahead.mY, ahead.mX } * 0.6;
+            const SDL_FColor color{ 1.0F, 0.9F, 0.55F, 1.0F };
+            const auto       corner = [ &color ]( const Vec2& position ) {
+                return SDL_Vertex{ { static_cast<float>( position.mX ), static_cast<float>( position.mY ) }, color, {} };
+            };
+            const std::array<SDL_Vertex, 3> ship{ corner( centre + ahead ), corner( centre - ahead + aside ),
+                                                  corner( centre - ahead - aside ) };
+            SDL_RenderGeometry( mRenderer, nullptr, ship.data(), static_cast<int>( ship.size() ), nullptr, 0 );
         }
     }
 

@@ -6,6 +6,7 @@
 
 // project includes
 #include "ai/NeutralAI.hpp"
+#include "core/Diplomacy.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
@@ -26,6 +27,18 @@ namespace gm
             BuildingType::Windtrap,      BuildingType::Laboratory,  BuildingType::IronMine,    BuildingType::Starport,
             BuildingType::RocketTower,   BuildingType::RocketTower, BuildingType::Repair,
         };
+        // Its towers come before the Starport, and Trading Posts pay for them.
+        const BuildingPlan kFortressPlan{
+            BuildingType::DrillingTower, BuildingType::Laboratory,  BuildingType::TradingPost, BuildingType::Laboratory,
+            BuildingType::Windtrap,      BuildingType::Laboratory,  BuildingType::IronMine,    BuildingType::TradingPost,
+            BuildingType::RocketTower,   BuildingType::RocketTower, BuildingType::Starport,    BuildingType::TradingPost,
+            BuildingType::RocketTower,   BuildingType::RocketTower, BuildingType::Repair,      BuildingType::TradingPost,
+            BuildingType::RocketTower,   BuildingType::RocketTower,
+        };
+        const BuildingPlan kFortressColonyPlan{
+            BuildingType::TradingPost, BuildingType::RocketTower, BuildingType::RocketTower, BuildingType::TradingPost,
+            BuildingType::RocketTower, BuildingType::Laboratory,  BuildingType::TradingPost, BuildingType::RocketTower,
+        };
         const BuildingPlan kScienceColonyPlan{
             BuildingType::TradingPost,
             BuildingType::Laboratory,
@@ -39,10 +52,22 @@ namespace gm
             BuildingType::TradingPost,
         };
 
+        // Something to trade, and enough defence to deter a single raider.
+        const BuildingPlan kNeutralPlan{
+            BuildingType::TradingPost, BuildingType::DrillingTower, BuildingType::Laboratory,
+            BuildingType::RocketTower, BuildingType::TradingPost,
+        };
+
         // Colonies rich in research get laboratories, as long as there is something to
         // research.
-        const BuildingPlan& colonyPlan( const Faction& faction, const Planet& planet )
+        const BuildingPlan& buildingPlan( AIProfile profile, const Faction& faction, const Planet& planet, bool isHomeworld )
         {
+            if( profile == AIProfile::Neutral )
+                return kNeutralPlan;
+            if( profile == AIProfile::Defender )
+                return isHomeworld ? kFortressPlan : kFortressColonyPlan;
+            if( isHomeworld )
+                return kHomeworldPlan;
             const bool researchLeft = faction.mTechnologies.size() < technologyDefinitions().size();
             return researchLeft && planet.mResearchRichness > 1.0 ? kScienceColonyPlan : kWealthColonyPlan;
         }
@@ -102,7 +127,7 @@ namespace gm
             // Energy comes first, because a shortage slows everything down.
             if( spareEnergy < 0 && order( BuildingType::Windtrap ) )
                 continue;
-            for( const BuildingType planned : planet.mId == mHomeworldId ? kHomeworldPlan : colonyPlan( faction, planet ) )
+            for( const BuildingType planned : buildingPlan( mProfile, faction, planet, planet.mId == mHomeworldId ) )
             {
                 if( ++missing[ planned ] <= 0 )
                     continue;
@@ -110,6 +135,56 @@ namespace gm
                 // The plan waits for its technologies, but skips what finds no room.
                 if( !definition || !isUnlocked( faction, *definition ) || order( planned ) )
                     break;
+            }
+        }
+    }
+
+    void NeutralAI::commandDiplomacy( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const
+    {
+        for( const Relation& relation : world.mRelations )
+        {
+            const auto& [ first, second ] = relation.mFactionIds;
+            if( first != mFactionId && second != mFactionId )
+                continue;
+            const std::uint32_t otherId = first == mFactionId ? second : first;
+            // Neutral factions are more useful as trading partners.
+            const Faction*                other     = world.findFaction( otherId );
+            const bool                    isHostile = mAggression >= kHostileAggression && other && !other->mIsNeutral;
+            const std::optional<Attitude> own       = diplomacy::attitude( world, mFactionId, otherId );
+            const diplomacy::Standing     standing  = diplomacy::standing( world, mFactionId, otherId );
+            if( standing == diplomacy::Standing::War )
+            {
+                const std::optional<PeaceOffer>& offer = relation.mPeaceOffer;
+                if( offer && offer->mFactionId == otherId )
+                {
+                    const bool enough     = offer->mCredits >= ( mAggression - kPeaceAggression ) * kPeacePrice;
+                    const bool affordable = offer->mCredits >= 0.0 || faction.mResources.mCredits > -offer->mCredits;
+                    const bool paid       = other && other->mResources.mCredits >= offer->mCredits;
+                    commands.emplace_back( AnswerPeace{ mFactionId, otherId, enough && affordable && paid } );
+                }
+                else if( !offer && !isHostile && relation.mSeconds >= kWearySeconds )
+                {
+                    commands.emplace_back( OfferPeace{ mFactionId, otherId, 0.0 } );
+                }
+            }
+            else if( standing == diplomacy::Standing::WarDeclared )
+            {
+                continue;
+            }
+            else if( !own )
+            {
+                const Attitude choice = isHostile                           ? Attitude::Hostile
+                                        : mAggression < kFriendlyAggression ? Attitude::Friendly
+                                                                            : Attitude::Neutral;
+                commands.emplace_back( SetAttitude{ mFactionId, otherId, choice } );
+            }
+            else if( isHostile && relation.mSeconds >= kPeacefulSeconds )
+            {
+                commands.emplace_back( SetAttitude{ mFactionId, otherId, Attitude::Hostile } );
+            }
+            else if( own == Attitude::Neutral && mAggression < kFriendlyAggression && relation.mSeconds >= kForgivingSeconds )
+            {
+                commands.emplace_back( SetAttitude{ mFactionId, otherId, Attitude::Friendly } );
             }
         }
     }
@@ -141,7 +216,9 @@ namespace gm
 
         const auto fleetSize = std::count_if(
         ships.begin(), ships.end(), []( const Ship* ship ) { return ship->mType == ShipType::Warship && !isBadlyDamaged( *ship ); } );
-        const std::uint32_t raidedPlanetId = fleetSize >= kRaidFleetSize ? nearestRivalPlanet( world, faction ) : 0;
+        const std::uint32_t raidedPlanetId = fleetSize >= kRaidFleetSize && mProfile != AIProfile::Defender
+                                             ? nearestRivalPlanet( world, faction )
+                                             : 0;
 
         bool        hasScout = false;
         std::size_t warships = 0;
@@ -185,10 +262,14 @@ namespace gm
         const auto buildingsIt = world.mBuildings.find( mHomeworldId );
         if( buildingsIt == world.mBuildings.end() )
             return;
-        const std::vector<Planet>& planets        = world.mGalaxy.planets();
-        const auto                 colonies       = std::count_if( planets.begin(), planets.end(),
-                                                                   [ this ]( const Planet& planet ) { return planet.mOwnerFactionId == mFactionId; } );
-        const std::size_t          wantedWarships = std::min( 1 + static_cast<std::size_t>( colonies ) / kPlanetsPerWarship, kMaxWarships );
+        // Defenders found one colony at a time, and only behind finished defences.
+        const bool isPreparing = mProfile == AIProfile::Defender
+                                 && ( !isFortified( world, faction ) || std::any_of( ships.begin(), ships.end(), []( const Ship* ship ) {
+                                        return ship->mType == ShipType::ColonyShip;
+                                    } ) );
+        if( isPreparing )
+            freePlanets.clear();
+        const std::size_t wanted = wantedWarships( world, warships, !freePlanets.empty() );
         for( const BuildingInstance& building : buildingsIt->second )
         {
             // One order at a time, so that buildings are not held up for long.
@@ -201,8 +282,7 @@ namespace gm
                 commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, building.mId, ShipType::Scout } );
                 hasScout = true;
             }
-            else if( hasTechnology( faction, Technology::Warships ) && warships < wantedWarships
-                     && canAfford( world, faction, ShipType::Warship ) )
+            else if( hasTechnology( faction, Technology::Warships ) && warships < wanted && canAfford( world, faction, ShipType::Warship ) )
             {
                 commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, building.mId, ShipType::Warship } );
                 ++warships;
@@ -223,16 +303,16 @@ namespace gm
         };
         const Planet* homeworld  = world.findPlanet( mHomeworldId );
         const auto    returnHome = [ & ]() {
-            const double gap = distance( homeworld->mPosition );
-            if( gap <= 0.0 )
-                return;
-            const Vec2 outwards = ( warship.mPosition - homeworld->mPosition ) * ( 1.0 / gap );
+            const double gap      = distance( homeworld->mPosition );
+            const Vec2   outwards = gap > 0.0 ? ( warship.mPosition - homeworld->mPosition ) * ( 1.0 / gap ) : Vec2{ 1.0, 0.0 };
             commands.emplace_back(
             MoveShips{ mFactionId, { warship.mId }, homeworld->mPosition + outwards * ( homeworld->mRadius + kGuardDistance ) } );
         };
 
-        const Faction* faction   = world.findFaction( mFactionId );
-        const bool     canRepair = homeworld && faction && faction->mResources.mCredits > 0.0 && homeworld->mOwnerFactionId == mFactionId
+        const Faction* faction = world.findFaction( mFactionId );
+        if( !faction )
+            return;
+        const bool canRepair = homeworld && faction->mResources.mCredits > 0.0 && homeworld->mOwnerFactionId == mFactionId
                                && world.hasBuilding( mHomeworldId, BuildingType::Repair );
         const bool isFighting = warship.mTargetShipId != 0 || warship.mAttackedPlanetId != 0;
         const bool isHome     = homeworld && WorldRules::isInRepairRange( *homeworld, warship.mPosition );
@@ -243,12 +323,16 @@ namespace gm
                 returnHome();
             return;
         }
-        if( warship.mTargetShipId != 0 )
+        if( const Ship* pursued = world.findShip( warship.mTargetShipId ) )
+        {
+            if( !isWorthAttacking( world, *pursued ) && homeworld )
+                returnHome();
             return;
+        }
         const Ship* target = nullptr;
         for( const auto& [ shipId, ship ] : world.mShips )
         {
-            if( ship.mFactionId == mFactionId || !WorldRules::isInSight( world, mFactionId, ship.mPosition ) )
+            if( !WorldRules::isInSight( world, mFactionId, ship.mPosition ) || !isWorthAttacking( world, ship ) )
                 continue;
             if( !target || distance( ship.mPosition ) < distance( target->mPosition )
                 || ( distance( ship.mPosition ) == distance( target->mPosition ) && shipId < target->mId ) )
@@ -283,11 +367,40 @@ namespace gm
         returnHome();
     }
 
-    void NeutralAI::configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue )
+    void NeutralAI::configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue, AIProfile profileValue, double aggressionValue )
     {
         mFactionId                = factionIdValue;
         mHomeworldId              = homeworldIdValue;
+        mProfile                  = profileValue;
+        mAggression               = aggressionValue;
         mUpdateAccumulatorSeconds = 0.0;
+    }
+
+    bool NeutralAI::isFortified( const WorldState& world, const Faction& faction ) const
+    {
+        const std::vector<Planet>& planets = world.mGalaxy.planets();
+        return std::all_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
+            const auto buildingsIt = world.mBuildings.find( planet.mId );
+            if( planet.mOwnerFactionId != mFactionId || buildingsIt == world.mBuildings.end() )
+                return true;
+            const BuildingPlan& plan    = buildingPlan( mProfile, faction, planet, planet.mId == mHomeworldId );
+            const auto          planned = std::count( plan.begin(), plan.end(), BuildingType::RocketTower );
+            const auto          towers  = std::count_if( buildingsIt->second.begin(), buildingsIt->second.end(),
+                                                         []( const auto& building ) { return building.mType == BuildingType::RocketTower; } );
+            return towers >= planned;
+        } );
+    }
+
+    bool NeutralAI::isWorthAttacking( const WorldState& world, const Ship& ship ) const
+    {
+        if( !diplomacy::isAtWar( world, mFactionId, ship.mFactionId ) )
+            return false;
+        const std::vector<Planet>& planets = world.mGalaxy.planets();
+        return mProfile != AIProfile::Defender || std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
+                   return planet.mOwnerFactionId == mFactionId
+                          && std::hypot( ship.mPosition.mX - planet.mPosition.mX, ship.mPosition.mY - planet.mPosition.mY )
+                             <= planet.mRadius + kDefendedDistance;
+               } );
     }
 
     void NeutralAI::moveBase( const WorldState& world )
@@ -311,7 +424,8 @@ namespace gm
         double        nearestDistance = 0.0;
         for( const Planet& planet : world.mGalaxy.planets() )
         {
-            if( !base || planet.mOwnerFactionId == 0 || planet.mOwnerFactionId == mFactionId || !hasDiscovered( faction, planet.mId ) )
+            if( !base || planet.mOwnerFactionId == 0 || !diplomacy::isAtWar( world, mFactionId, planet.mOwnerFactionId )
+                || !hasDiscovered( faction, planet.mId ) )
                 continue;
             const double distance = std::hypot( planet.mPosition.mX - base->mPosition.mX, planet.mPosition.mY - base->mPosition.mY );
             if( nearest == 0 || distance < nearestDistance )
@@ -345,11 +459,29 @@ namespace gm
             }
         }
 
+        commandDiplomacy( world, *faction, commands );
         moveBase( world );
-        commandShips( world, worldRules, *faction, commands );
-
+        if( mProfile != AIProfile::Neutral )
+            commandShips( world, worldRules, *faction, commands );
         commandBuildings( world, worldRules, *faction, commands );
         return commands;
+    }
+
+    std::size_t NeutralAI::wantedWarships( const WorldState& world, std::size_t warships, bool expands ) const
+    {
+        const std::vector<Planet>& planets  = world.mGalaxy.planets();
+        const auto                 colonies = static_cast<std::size_t>( std::count_if(
+        planets.begin(), planets.end(), [ this ]( const Planet& planet ) { return planet.mOwnerFactionId == mFactionId; } ) );
+        const std::size_t          guards   = std::min( 1 + colonies / kPlanetsPerWarship, kMaxGuards );
+        const bool                 isInWar  = std::any_of( world.mFactions.begin(), world.mFactions.end(),
+                                                           [ & ]( const auto& entry ) { return diplomacy::isAtWar( world, mFactionId, entry.first ); } );
+        if( mProfile != AIProfile::Conqueror && ( mProfile != AIProfile::Settler || !isInWar ) )
+            return guards;
+        // What the income pays for, but no more than its colonies while it still expands.
+        const double upkeep     = shipDefinition( ShipType::Warship )->mUpkeep;
+        const double income     = economy::empireOutput( world, mFactionId ).mCredits + static_cast<double>( warships ) * upkeep;
+        const auto   affordable = static_cast<std::size_t>( std::max( income, 0.0 ) * kFleetIncomeShare / upkeep );
+        return std::max( guards, expands ? std::min( affordable, colonies ) : affordable );
     }
 
 } // namespace gm

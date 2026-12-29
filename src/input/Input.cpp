@@ -30,7 +30,21 @@ namespace gm
         {
             const float x = static_cast<float>( inputState.mLeftButtonPressedAt.mX );
             const float y = static_cast<float>( inputState.mLeftButtonPressedAt.mY );
-            return inputState.mLeftButtonHeld && bottomPanel.minimapContains( x, y ) && !bottomPanel.researchWindowContains( x, y );
+            return inputState.mLeftButtonHeld && bottomPanel.minimapContains( x, y ) && !bottomPanel.windowContains( x, y );
+        }
+
+        // The button that opens and closes the window of this mode, if it has one.
+        std::optional<InterfaceAction> windowToggle( InterfaceMode mode )
+        {
+            switch( mode )
+            {
+                case InterfaceMode::None:
+                case InterfaceMode::Demolish: break;
+                case InterfaceMode::Research: return InterfaceAction::ToggleResearch;
+                case InterfaceMode::Trade: return InterfaceAction::ToggleTrade;
+                case InterfaceMode::Diplomacy: return InterfaceAction::ToggleDiplomacy;
+            }
+            return std::nullopt;
         }
 
     } // namespace
@@ -70,6 +84,16 @@ namespace gm
             {
                 if( !keyEvent.mRepeat )
                     result.mViewCommands.emplace_back( ToggleResearchWindow{} );
+            }
+            else if( keyEvent.mKey == NeutralKey::F )
+            {
+                if( !keyEvent.mRepeat )
+                    result.mViewCommands.emplace_back( ToggleDiplomacyWindow{} );
+            }
+            else if( keyEvent.mKey == NeutralKey::T )
+            {
+                if( !keyEvent.mRepeat )
+                    result.mViewCommands.emplace_back( ToggleTradeWindow{} );
             }
             else if( keyEvent.mKey == NeutralKey::Home )
             {
@@ -118,10 +142,10 @@ namespace gm
             if( buttonEvent.mButton == NeutralMouseButton::Left )
             {
                 const std::optional<InterfaceButton> button = bottomPanel.hitTest( buttonEvent.mX, buttonEvent.mY );
-                // A click elsewhere closes the research window and still does what it
-                // normally does. The research button closes the window by itself.
-                if( interface.mMode == InterfaceMode::Research && !bottomPanel.researchWindowContains( buttonEvent.mX, buttonEvent.mY )
-                    && !( button && button->mAction == InterfaceAction::ToggleResearch ) )
+                // A click elsewhere closes an open window and still does what it normally
+                // does. The button that opened the window closes it by itself.
+                const std::optional<InterfaceAction> toggle = windowToggle( interface.mMode );
+                if( toggle && !bottomPanel.windowContains( buttonEvent.mX, buttonEvent.mY ) && !( button && button->mAction == *toggle ) )
                 {
                     result.mViewCommands.emplace_back( CancelAction{} );
                 }
@@ -138,6 +162,27 @@ namespace gm
                             break;
                         case InterfaceAction::Demolish: result.mViewCommands.emplace_back( ToggleDemolition{} ); break;
                         case InterfaceAction::ToggleResearch: result.mViewCommands.emplace_back( ToggleResearchWindow{} ); break;
+                        case InterfaceAction::ToggleTrade: result.mViewCommands.emplace_back( ToggleTradeWindow{} ); break;
+                        case InterfaceAction::ToggleDiplomacy: result.mViewCommands.emplace_back( ToggleDiplomacyWindow{} ); break;
+                        case InterfaceAction::ChooseAttitude:
+                            result.mViewCommands.emplace_back( ChooseAttitude{ button->mFactionId, button->mAttitude } );
+                            break;
+                        case InterfaceAction::ChangePeaceCredits:
+                            result.mViewCommands.emplace_back( AdjustPeaceCredits{ button->mFactionId, button->mDirection } );
+                            break;
+                        case InterfaceAction::OfferPeace: result.mViewCommands.emplace_back( ProposePeace{ button->mFactionId } ); break;
+                        case InterfaceAction::AcceptPeace:
+                        case InterfaceAction::DeclinePeace:
+                            result.mGameCommands.emplace_back(
+                            AnswerPeace{ controllerId, button->mFactionId, button->mAction == InterfaceAction::AcceptPeace } );
+                            break;
+                        case InterfaceAction::DismissNotice: result.mViewCommands.emplace_back( DismissNotice{ button->mNoticeId } ); break;
+                        case InterfaceAction::ChangeTradeAmount:
+                            result.mViewCommands.emplace_back( AdjustTrade{ button->mPlanetId, button->mDirection, 0 } );
+                            break;
+                        case InterfaceAction::ChangeTradeReceiver:
+                            result.mViewCommands.emplace_back( AdjustTrade{ button->mPlanetId, 0, button->mDirection } );
+                            break;
                         case InterfaceAction::SelectResearch:
                             if( button->mTechnology )
                             {
@@ -163,7 +208,7 @@ namespace gm
                 result.mViewCommands.emplace_back( CancelAction{} );
                 continue;
             }
-            if( buttonEvent.mButton == NeutralMouseButton::Left && !bottomPanel.researchWindowContains( buttonEvent.mX, buttonEvent.mY )
+            if( buttonEvent.mButton == NeutralMouseButton::Left && !bottomPanel.windowContains( buttonEvent.mX, buttonEvent.mY )
                 && bottomPanel.minimapContains( buttonEvent.mX, buttonEvent.mY ) )
             {
                 result.mViewCommands.emplace_back( centerCameraFromMinimap( bottomPanel, { buttonEvent.mX, buttonEvent.mY } ) );
@@ -193,12 +238,12 @@ namespace gm
                 }
                 else if( !interface.mBuildingPlacementType )
                 {
-                    result.mViewCommands.emplace_back( SelectAt{ world } );
+                    result.mViewCommands.emplace_back( SelectAt{ world, inputState.mKeyShift } );
                 }
             }
             else
             {
-                result.mViewCommands.emplace_back( ContextClick{ world } );
+                result.mViewCommands.emplace_back( ContextClick{ world, inputState.mKeyControl } );
             }
         }
 

@@ -63,6 +63,8 @@ namespace gm
         // The part of the screen that the building's footprint covers.
         static SDL_FRect buildingArea( const Planet& planet, const PlanetMap& planetMap, const SurfaceBuilding& building,
                                        const Camera& camera );
+        // Marks the buildings that the selected ships were sent to destroy.
+        void drawAttackTargets( const GameContext& context );
         // Buildings stand on the lower edge of their area and may be taller. Returns the
         // upper edge of the picture on the screen.
         float drawBuilding( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize, float opacity,
@@ -77,6 +79,9 @@ namespace gm
         void drawGalaxyAndPlanets( const GameContext& context );
         void drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity );
         void drawStars( const Camera& camera );
+        // Lines between the partners of the player's trade routes. The ships on them are
+        // only a picture of the trade, not units.
+        void drawTradeRoutes( const GameContext& context );
         bool loadPlanetImages();
         bool loadPlanetSurfaceAtlas();
         // Copies what the player has explored into the fog texture.
@@ -86,6 +91,16 @@ namespace gm
         void drawActionHint( const GameContext& context );
         void drawBuildMenu( const GameContext& context );
         void drawDetails( const GameContext& context, const std::string& text );
+
+        // --- Interface: diplomacy ---
+        void drawDiplomacyButtons( const GameContext& context );
+        // One button of the window or of a message.
+        void drawDiplomacyChoice( const GameContext& context, const InterfaceButton& button );
+        void drawDiplomacyWindow( const GameContext& context );
+        // First contacts, peace offers and news at the left edge.
+        void drawNotices( const GameContext& context );
+        // How everything of another faction is marked on the map.
+        static SDL_Color standingColor( const WorldState& world, std::uint32_t factionId );
 
         // --- Interface: frame ---
         void drawInterface( const GameContext& context );
@@ -113,14 +128,19 @@ namespace gm
         void drawResearchButton( const GameContext& context );
         void drawResearchWindow( const GameContext& context );
 
-        // --- Interface: result ---
+        // --- Interface: windows ---
         void drawResultWindow( const GameContext& context );
+        void drawWindowFrame( const UiRect& window );
 
         // --- Interface: text ---
         void drawOutlinedText( float x, float y, const std::string& text, SDL_Color color );
         void drawSmallText( float x, float y, const std::string& text, SDL_Color color );
         void drawText( float x, float y, const std::string& text, SDL_Color color );
         void drawTextButton( const InterfaceButton& button, const std::string& text, bool hovered, SDL_Color color );
+
+        // --- Interface: trade ---
+        void drawTradeButtons( const GameContext& context );
+        void drawTradeWindow( const GameContext& context );
 
         // --- Shapes ---
         void drawCircle( float x, float y, float radius );

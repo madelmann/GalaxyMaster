@@ -6,17 +6,235 @@
 #include "TestMatch.hpp"
 #include "TestRunner.hpp"
 #include "ai/NeutralAI.hpp"
+#include "core/Diplomacy.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
 
 namespace gm::test
 {
+    namespace
+    {
+
+        double distanceTo( const Ship& ship, const Vec2& position )
+        {
+            return std::hypot( ship.mPosition.mX - position.mX, ship.mPosition.mY - position.mY );
+        }
+
+        // An opponent with this profile and a fleet, in a galaxy that it knows. A settler
+        // starts without any contact, the others at war.
+        struct Rival
+        {
+            TestMatch mMatch;
+            NeutralAI mAI;
+
+            explicit Rival( AIProfile profile )
+            {
+                const double aggression = profile == AIProfile::Conqueror ? 1.0 : 0.0;
+                mAI.configure( kOpponent, mMatch.faction( kOpponent ).mHomeworldId, profile, aggression );
+                if( profile == AIProfile::Settler )
+                    mMatch.mWorld.mRelations.clear();
+                mMatch.revealGalaxy();
+            }
+
+            void addFleet( const Vec2& position )
+            {
+                for( int i = 0; i < 4; ++i )
+                    mMatch.addShip( kOpponent, ShipType::Warship, position + Vec2{ 0.0, 20.0 * i } );
+            }
+            std::size_t count( ShipType type ) const
+            {
+                return static_cast<std::size_t>(
+                std::count_if( mMatch.mWorld.mShips.begin(), mMatch.mWorld.mShips.end(), [ type ]( const auto& entry ) {
+                    return entry.second.mFactionId == kOpponent && entry.second.mType == type;
+                } ) );
+            }
+            bool isAttacking() const
+            {
+                return std::any_of( mMatch.mWorld.mShips.begin(), mMatch.mWorld.mShips.end(), []( const auto& entry ) {
+                    const Ship& ship = entry.second;
+                    return ship.mFactionId == kOpponent && ( ship.mAttackedPlanetId != 0 || ship.mTargetShipId != 0 );
+                } );
+            }
+            void think( double seconds = 2.0 )
+            {
+                for( const GameCommand& command : mAI.update( mMatch.mWorld, mMatch.mRules, seconds ) )
+                    mMatch.mRules.execute( mMatch.mWorld, command );
+            }
+        };
+
+        void testConqueror( TestRunner& runner )
+        {
+            Rival rival( AIProfile::Conqueror );
+            rival.addFleet( { 150.0, 150.0 } );
+            rival.think();
+            runner.check( rival.isAttacking(), "a conqueror attacks without a reason" );
+
+            // The same empire and income, with and without the will to fight.
+            const auto fleetOf = []( AIProfile profile ) {
+                Rival rich( profile );
+                rich.mMatch.faction( kOpponent ).mTechnologies = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight,
+                                                                   Technology::Warships };
+                const std::uint32_t home                       = rich.mMatch.homeworld( kOpponent ).mId;
+                rich.mMatch.addBuilding( home, BuildingType::Starport );
+                for( int i = 0; i < 20; ++i )
+                    rich.mMatch.addBuilding( home, i % 4 == 0 ? BuildingType::Windtrap : BuildingType::TradingPost );
+                rich.mMatch.faction( kOpponent ).mResources.mCredits = 100000.0;
+                for( const Planet& planet : rich.mMatch.mWorld.mGalaxy.planets() )
+                {
+                    if( planet.mOwnerFactionId == 0 )
+                        rich.mMatch.mWorld.findPlanet( planet.mId )->mOwnerFactionId = kPlayer;
+                }
+                // Completes every order at once, but leaves the ships at home.
+                rich.mMatch.faction( kOpponent ).mCompletesInstantly = true;
+                for( int i = 0; i < 100; ++i )
+                {
+                    rich.think();
+                    rich.mMatch.mRules.updateConstruction( rich.mMatch.mWorld, 0.25 );
+                }
+                return rich.count( ShipType::Warship );
+            };
+            const std::size_t guards = fleetOf( AIProfile::Settler );
+            runner.check( guards > 0 && fleetOf( AIProfile::Conqueror ) > 2 * guards, "a conqueror's fleet grows with its income" );
+        }
+
+        void testDefender( TestRunner& runner )
+        {
+            Rival         rival( AIProfile::Defender );
+            TestMatch&    match = rival.mMatch;
+            const Planet& home  = match.homeworld( kOpponent );
+            rival.addFleet( home.mPosition );
+            const std::uint32_t distant = match.addShip( kPlayer, ShipType::Scout, {} );
+            match.addShip( kOpponent, ShipType::Scout, { 0.0, 10.0 } );
+            rival.think();
+            runner.check( WorldRules::isInSight( match.mWorld, kOpponent, {} ) && !rival.isAttacking(),
+                          "a defender neither raids nor hunts far from its planets" );
+            match.mWorld.findShip( distant )->mPosition = home.mPosition + Vec2{ home.mRadius + 30.0, 0.0 };
+            rival.think();
+            runner.check( rival.isAttacking(), "but attacks what comes close to them" );
+            match.mWorld.findShip( distant )->mPosition = {};
+            rival.think();
+            runner.check( !rival.isAttacking(), "and does not follow it far" );
+
+            // Free planets are known, but the homeworld is not safe yet.
+            match.mWorld.mShips.clear();
+            match.faction( kOpponent ).mTechnologies       = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
+            match.faction( kOpponent ).mCompletesInstantly = true;
+            match.faction( kOpponent ).mResources.mCredits = 10000.0;
+            match.addBuilding( home.mId, BuildingType::Starport );
+            const auto expands = [ & ]() {
+                rival.think();
+                const bool ordered = std::any_of( match.mWorld.mShipQueues.begin(), match.mWorld.mShipQueues.end(),
+                                                  []( const auto& entry ) { return entry.second.front().mType == ShipType::ColonyShip; } );
+                match.mWorld.mShipQueues.clear();
+                return ordered;
+            };
+            match.addShip( kOpponent, ShipType::Scout, home.mPosition );
+            runner.check( !expands(), "a defender does not expand before its planets are fortified" );
+            for( int i = 0; i < 10; ++i )
+                match.addBuilding( home.mId, BuildingType::RocketTower );
+            runner.check( expands(), "a fortified defender does" );
+        }
+
+        void testNeutral( TestRunner& runner )
+        {
+            TestMatch           match;
+            const std::uint32_t factionId = match.neutralFaction();
+            const Planet&       home      = match.homeworld( factionId );
+            NeutralAI           ai;
+            ai.configure( factionId, home.mId, AIProfile::Neutral );
+            match.revealGalaxy();
+            bool allAccepted = true;
+            for( int step = 0; step < 4 * 60 * 30; ++step )
+            {
+                for( const GameCommand& command : ai.update( match.mWorld, match.mRules, 0.25 ) )
+                    allAccepted = match.mRules.execute( match.mWorld, command ) && allAccepted;
+                match.advance( 0.25 );
+            }
+            const std::vector<Planet>& planets = match.mWorld.mGalaxy.planets();
+            runner.check( std::count_if( planets.begin(), planets.end(),
+                                         [ factionId ]( const Planet& planet ) { return planet.mOwnerFactionId == factionId; } )
+                          == 1,
+                          "neutral planets do not expand" );
+            runner.check( match.mWorld.mShips.empty() && match.buildingCount( home.mId, BuildingType::Starport ) == 0,
+                          "nor do they build ships" );
+            runner.check( match.buildingCount( home.mId, BuildingType::TradingPost ) == 2
+                          && match.buildingCount( home.mId, BuildingType::RocketTower ) == 1,
+                          "but they develop, with a modest defence" );
+            runner.check( allAccepted && !match.faction( factionId ).mResources.isExhausted(), "within the rules and their means" );
+
+            // The nearest planet known to the conqueror is a neutral one.
+            Rival rival( AIProfile::Conqueror );
+            for( const Planet& planet : rival.mMatch.mWorld.mGalaxy.planets() )
+            {
+                const Faction* owner = rival.mMatch.mWorld.findFaction( planet.mOwnerFactionId );
+                if( owner && !owner->mIsNeutral && owner->mId != kOpponent )
+                    std::erase( rival.mMatch.faction( kOpponent ).mDiscoveredPlanetIds, planet.mId );
+            }
+            rival.addFleet( { 150.0, 150.0 } );
+            rival.think();
+            runner.check( !rival.isAttacking(), "opponents leave neutral planets alone" );
+        }
+
+        void testSettler( TestRunner& runner )
+        {
+            Rival      rival( AIProfile::Settler );
+            TestMatch& match = rival.mMatch;
+            // Within sight, but out of weapon range.
+            const Vec2 meeting{ 150.0, 150.0 };
+            rival.addFleet( meeting );
+            const std::uint32_t visitor = match.addShip( kPlayer, ShipType::Warship, meeting + Vec2{ 30.0, 0.0 } );
+            rival.think();
+            runner.check( !rival.isAttacking(), "a settler leaves others in peace" );
+
+            // Even close by, nobody fires without an order.
+            match.mWorld.findShip( visitor )->mPosition = meeting + Vec2{ 5.0, 0.0 };
+            match.mRules.updateCombat( match.mWorld, 0.25 );
+            rival.think();
+            runner.check( !rival.isAttacking() && !diplomacy::isAtWar( match.mWorld, kPlayer, kOpponent ),
+                          "a chance encounter starts no war" );
+
+            std::uint32_t victim = 0;
+            for( const auto& [ shipId, ship ] : match.mWorld.mShips )
+            {
+                if( ship.mFactionId == kOpponent && distanceTo( ship, meeting ) < 1.0 )
+                    victim = shipId;
+            }
+            match.mRules.execute( match.mWorld, AttackShip{ kPlayer, { visitor }, victim } );
+            match.mWorld.findShip( visitor )->mReloadSeconds = 0.0;
+            match.mWorld.findShip( visitor )->mHitPoints     = 1000.0;
+            match.mRules.updateCombat( match.mWorld, 0.25 );
+            rival.think();
+            runner.check( diplomacy::isAtWar( match.mWorld, kPlayer, kOpponent ), "an attack starts a war" );
+            runner.check( rival.isAttacking(), "and fights back" );
+            match.mWorld.mShips.erase( visitor );
+            rival.think();
+            runner.check( std::any_of( match.mWorld.mShips.begin(), match.mWorld.mShips.end(),
+                                       []( const auto& entry ) { return entry.second.mAttackedPlanetId != 0; } ),
+                          "even against the attacker's planets" );
+
+            Rival               other( AIProfile::Settler );
+            TestMatch&          siege  = other.mMatch;
+            const Planet&       home   = siege.homeworld( kOpponent );
+            const std::uint32_t raider = siege.addShip( kPlayer, ShipType::Warship, home.mPosition );
+            siege.mRules.execute( siege.mWorld, AttackPlanet{ kPlayer, { raider }, home.mId } );
+            siege.mRules.updateCombat( siege.mWorld, 0.25 );
+            runner.check( diplomacy::isAtWar( siege.mWorld, kPlayer, kOpponent ), "an attack on a planet does so as well" );
+        }
+
+    } // namespace
 
     void testAI( TestRunner& runner )
     {
+        testConqueror( runner );
+        testDefender( runner );
+        testNeutral( runner );
+        testSettler( runner );
+
         TestMatch match;
         NeutralAI ai;
-        ai.configure( kOpponent, match.faction( kOpponent ).mHomeworldId );
+        // It develops in peace first; the war begins further below.
+        ai.configure( kOpponent, match.faction( kOpponent ).mHomeworldId, AIProfile::Conqueror, 0.0 );
+        match.mWorld.mRelations.clear();
 
         constexpr double kStepSeconds = 0.25;
         constexpr double kLimit       = 20.0 * 60.0;
@@ -94,6 +312,8 @@ namespace gm::test
         runner.check( match.buildingCount( colonyId, BuildingType::RocketTower ) == 1, "the AI replaces destroyed defences" );
 
         // A rival ship in the open attracts the AI's warships.
+        runner.check( !match.faction( kPlayer ).mIsDefeated, "in peace the AI does not conquer" );
+        diplomacy::startWar( match.mWorld, kPlayer, kOpponent );
         const Planet&       home   = match.homeworld( kOpponent );
         const std::uint32_t target = match.addShip(
         kPlayer, ShipType::ColonyShip,

@@ -5,6 +5,7 @@
 
 // project includes
 #include "TestMatch.hpp"
+#include "core/Diplomacy.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -17,6 +18,14 @@ namespace gm::test
         std::string error;
         if( !mRules.initializeMatch( mWorld, createMatchSetup( options ), error ) )
             throw std::runtime_error( "Could not create the test match: " + error );
+        for( const auto& [ firstId, first ] : mWorld.mFactions )
+        {
+            for( const auto& [ secondId, second ] : mWorld.mFactions )
+            {
+                if( firstId < secondId && !first.mIsNeutral && !second.mIsNeutral )
+                    diplomacy::startWar( mWorld, firstId, secondId );
+            }
+        }
     }
 
     BuildingInstance TestMatch::addBuilding( std::uint32_t planetId, BuildingType type )
@@ -61,6 +70,7 @@ namespace gm::test
             mRules.updateCombat( mWorld, stepSeconds );
             mRules.updateRepairs( mWorld, stepSeconds );
             mRules.updateOutcome( mWorld, stepSeconds );
+            diplomacy::update( mWorld, stepSeconds );
         }
     }
 
@@ -93,6 +103,16 @@ namespace gm::test
         return *mWorld.findPlanet( faction( factionId ).mHomeworldId );
     }
 
+    std::uint32_t TestMatch::neutralFaction() const
+    {
+        for( const auto& [ factionId, faction ] : mWorld.mFactions )
+        {
+            if( faction.mIsNeutral )
+                return factionId;
+        }
+        throw std::runtime_error( "No neutral faction" );
+    }
+
     bool TestMatch::order( std::uint32_t factionId, std::uint32_t planetId, BuildingType type )
     {
         const std::optional<Vec2> site = mRules.findBuildingSite( mWorld, factionId, planetId, type );
@@ -117,6 +137,16 @@ namespace gm::test
         {
             (void)factionId;
             explore( faction, mWorld.mGalaxy.planets(), {}, 2.0 * ( mWorld.mHalfExtent.mX + mWorld.mHalfExtent.mY ) );
+        }
+    }
+
+    void TestMatch::setRelation( std::uint32_t factionId, std::uint32_t otherId, Attitude attitude )
+    {
+        diplomacy::startWar( mWorld, factionId, otherId );
+        for( Relation& relation : mWorld.mRelations )
+        {
+            if( &relation == diplomacy::findRelation( mWorld, factionId, otherId ) )
+                relation.mAttitudes = { attitude, attitude };
         }
     }
 

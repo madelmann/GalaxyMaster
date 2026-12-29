@@ -8,7 +8,11 @@
 #include <variant>
 
 // project includes
+#include "core/Diplomacy.hpp"
 #include "core/Game.hpp"
+#include "core/Trade.hpp"
+#include "ui/DiplomacyWindow.hpp"
+#include "ui/TradeWindow.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -52,22 +56,28 @@ namespace gm
         }
     }
 
-    std::optional<GameCommand> Game::attackAt( const Vec2& worldPosition ) const
+    std::optional<GameCommand> Game::attackAt( const Vec2& worldPosition, bool forced ) const
     {
-        const std::vector<std::uint32_t>& selected = mInterface.mSelectedShipIds;
-        const bool                        armed    = std::any_of( selected.begin(), selected.end(), [ & ]( std::uint32_t shipId ) {
-            const Ship*           ship       = mWorld.findShip( shipId );
-            const ShipDefinition* definition = ship ? shipDefinition( ship->mType ) : nullptr;
-            return definition && definition->mWeaponRange > 0.0;
-        } );
-        if( !armed )
+        if( !hasSelectedWarship() )
             return std::nullopt;
-        const ShipGroup rivals = shipGroupAt( worldPosition, false );
-        if( !rivals.mShips.empty() )
+        // A plain click must not start a war.
+        const auto mayAttack = [ & ]( std::uint32_t factionId ) {
+            return forced ? diplomacy::canAttack( mWorld, mWorld.mLocalFactionId, factionId )
+                          : diplomacy::isAtWar( mWorld, mWorld.mLocalFactionId, factionId );
+        };
+        const std::vector<std::uint32_t>& selected = mInterface.mSelectedShipIds;
+        const ShipGroup                   rivals   = shipGroupAt( worldPosition, false );
+        if( !rivals.mShips.empty() && mayAttack( rivals.mShips.front()->mFactionId ) )
             return AttackShip{ mWorld.mLocalFactionId, selected, rivals.mShips.front()->mId };
         const Planet* planet = selectablePlanetAt( worldPosition );
-        if( planet && planet->mOwnerFactionId != 0 && planet->mOwnerFactionId != mWorld.mLocalFactionId )
-            return AttackPlanet{ mWorld.mLocalFactionId, selected, planet->mId };
+        if( planet && mayAttack( planet->mOwnerFactionId ) )
+        {
+            if( !mPresentation.mCamera.allowsBuildingPlacement() )
+                return AttackPlanet{ mWorld.mLocalFactionId, selected, planet->mId };
+            // Where buildings can be told apart, the player picks the target.
+            if( const BuildingInstance* building = rivalBuildingAt( worldPosition ) )
+                return AttackBuilding{ mWorld.mLocalFactionId, selected, planet->mId, building->mId };
+        }
         return std::nullopt;
     }
 
@@ -127,7 +137,7 @@ namespace gm
         const Vec2 world = mPresentation.mCamera.screenToWorld( mouse );
         if( !shipGroupAt( world, true ).mShips.empty() )
             return CursorShape::Active;
-        if( attackAt( world ) )
+        if( attackAt( world, inputState.mKeyControl ) )
             return CursorShape::Attack;
         if( !mInterface.mSelectedShipIds.empty() )
             return colonizationAt( world ) ? CursorShape::Colonize : CursorShape::Move;
@@ -141,7 +151,21 @@ namespace gm
 
     void Game::drawMatch( const PlacementPreview* placementPreview, const ResultView* result )
     {
-        mRenderer.draw( { mWorld, mPresentation, mBottomPanel, mInterface, placementPreview, result } );
+        mRenderer.draw( { mWorld, mPresentation, mBottomPanel, mInterface, mNotices, placementPreview, result } );
+    }
+
+    void Game::executeCommand( const AdjustPeaceCredits& command )
+    {
+        double& credits = mInterface.mPeaceCredits[ command.mFactionId ];
+        credits         = steppedPeaceCredits( credits, command.mDirection );
+    }
+
+    void Game::executeCommand( const AdjustTrade& command )
+    {
+        const std::optional<SetTradeRoute> route = adjustedTrade( mWorld, mWorld.mLocalFactionId, command.mSellerPlanetId,
+                                                                  command.mAmountSteps, command.mReceiverSteps );
+        if( route )
+            submit( *route );
     }
 
     void Game::executeCommand( const CancelAction& )
@@ -156,9 +180,20 @@ namespace gm
                                           ( command.mGalaxyShare.mY * 2.0 - 1.0 ) * mWorld.mHalfExtent.mY };
     }
 
+    void Game::executeCommand( const ChooseAttitude& command )
+    {
+        if( command.mAttitude == Attitude::Hostile && mInterface.mConfirmingWarWithId != command.mFactionId )
+        {
+            mInterface.mConfirmingWarWithId = command.mFactionId;
+            return;
+        }
+        mInterface.mConfirmingWarWithId = 0;
+        submit( SetAttitude{ mWorld.mLocalFactionId, command.mFactionId, command.mAttitude } );
+    }
+
     void Game::executeCommand( const ContextClick& command )
     {
-        if( const std::optional<GameCommand> attack = attackAt( command.mWorldPosition ) )
+        if( const std::optional<GameCommand> attack = attackAt( command.mWorldPosition, command.mForcesAttack ) )
         {
             submit( *attack );
             return;
@@ -183,6 +218,11 @@ namespace gm
                 submit( CancelConstruction{ mWorld.mLocalFactionId, order->mPlanetId, order->mId } );
             }
         }
+    }
+
+    void Game::executeCommand( const DismissNotice& command )
+    {
+        mNoticeLog.dismiss( command.mNoticeId );
     }
 
     void Game::executeCommand( const DragSelectionBox& command )
@@ -225,6 +265,11 @@ namespace gm
         mPresentation.mPendingPan.mY += command.mDirection.mY;
     }
 
+    void Game::executeCommand( const ProposePeace& command )
+    {
+        submit( OfferPeace{ mWorld.mLocalFactionId, command.mFactionId, mInterface.mPeaceCredits[ command.mFactionId ] } );
+    }
+
     void Game::executeCommand( const ResetCamera& )
     {
         mPresentation.mCamera.mCenter = { 0.0, 0.0 };
@@ -232,8 +277,9 @@ namespace gm
 
     void Game::executeCommand( const SelectAt& command )
     {
-        mInterface.mSelectionBox = SelectionBox{ command.mWorldPosition, command.mWorldPosition };
-        if( selectShipAt( command.mWorldPosition ) )
+        mInterface.mSelectionBox = SelectionBox{ command.mWorldPosition, command.mWorldPosition, command.mExtendsSelection };
+        // Extending only concerns ships; missing them keeps the selection.
+        if( selectShipAt( command.mWorldPosition, command.mExtendsSelection ) || command.mExtendsSelection )
             return;
         selectPlanetAt( command.mWorldPosition );
         // Buildings can only be picked at zoom levels where they are clearly seen.
@@ -276,9 +322,19 @@ namespace gm
         toggleMode( InterfaceMode::Demolish );
     }
 
+    void Game::executeCommand( const ToggleDiplomacyWindow& )
+    {
+        toggleMode( InterfaceMode::Diplomacy );
+    }
+
     void Game::executeCommand( const ToggleResearchWindow& )
     {
         toggleMode( InterfaceMode::Research );
+    }
+
+    void Game::executeCommand( const ToggleTradeWindow& )
+    {
+        toggleMode( InterfaceMode::Trade );
     }
 
     void Game::executeCommand( const ZoomCameraContinuous& command )
@@ -316,6 +372,16 @@ namespace gm
         mPresentation.mCamera.mTargetZoomLevel       = nextLevel;
     }
 
+    bool Game::hasSelectedWarship() const
+    {
+        const std::vector<std::uint32_t>& selected = mInterface.mSelectedShipIds;
+        return std::any_of( selected.begin(), selected.end(), [ & ]( std::uint32_t shipId ) {
+            const Ship*           ship       = mWorld.findShip( shipId );
+            const ShipDefinition* definition = ship ? shipDefinition( ship->mType ) : nullptr;
+            return definition && definition->mWeaponRange > 0.0;
+        } );
+    }
+
     bool Game::initialize( const Camera& cameraSettings, bool fullscreen, bool debugMode )
     {
         mDebugMode            = debugMode;
@@ -335,15 +401,42 @@ namespace gm
 
     void Game::layoutPanel()
     {
-        mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, shownOrderIds(),
-                             mInterface.mMode == InterfaceMode::Research, mInterface.mConstructionMenu,
-                             mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY );
+        PanelContent content;
+        content.mMode             = mInterface.mMode;
+        content.mConstructionMenu = mInterface.mConstructionMenu;
+        content.mOrderIds         = shownOrderIds();
+        content.mTradePartnerIds  = tradePartners( mWorld, mWorld.mLocalFactionId );
+        content.mOffersTrade      = mInterface.mSelectedShipIds.empty()
+                               && trade::canBuyFrom( mWorld, mWorld.mLocalFactionId, mInterface.mSelectedPlanetId );
+        content.mDiplomacyRows   = diplomacyRows( mWorld, mWorld.mLocalFactionId );
+        const Planet* selected   = mWorld.findPlanet( mInterface.mSelectedPlanetId );
+        content.mOffersDiplomacy = mInterface.mSelectedShipIds.empty() && selected
+                                   && diplomacy::findRelation( mWorld, mWorld.mLocalFactionId, selected->mOwnerFactionId );
+        // Decisions come first, because the match goes on without them.
+        mNotices = openDecisions( mWorld, mWorld.mLocalFactionId );
+        mNotices.insert( mNotices.end(), mNoticeLog.notices().begin(), mNoticeLog.notices().end() );
+        content.mNotices       = mNotices;
+        content.mMinimapAspect = mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY;
+        mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, content );
     }
 
     void Game::panCamera( const Vec2& direction, double deltaSeconds )
     {
         constexpr double kPixelsPerSecond = 520.0;
         mPresentation.mCamera.mCenter += direction * ( kPixelsPerSecond * deltaSeconds / mPresentation.mCamera.mZoom );
+    }
+
+    const BuildingInstance* Game::rivalBuildingAt( const Vec2& worldPosition ) const
+    {
+        const Planet* planet = selectablePlanetAt( worldPosition );
+        if( !planet || planet->mOwnerFactionId == 0 || planet->mOwnerFactionId == mWorld.mLocalFactionId )
+            return nullptr;
+        // Nothing reveals what the fog still covers.
+        const ExploredMap& explored = mWorld.localFaction().mExplored;
+        const Vec2         cell     = ( worldPosition - explored.mOrigin ) * ( 1.0 / explored.mCellSize );
+        if( !isExplored( explored, static_cast<int>( std::floor( cell.mX ) ), static_cast<int>( std::floor( cell.mY ) ) ) )
+            return nullptr;
+        return WorldRules::findBuildingAt( mWorld, planet->mOwnerFactionId, worldPosition );
     }
 
     int Game::run()
@@ -395,14 +488,29 @@ namespace gm
         mInterface.mSelectedBuildingId = 0;
     }
 
-    bool Game::selectShipAt( const Vec2& worldPosition )
+    bool Game::selectShipAt( const Vec2& worldPosition, bool extendsSelection )
     {
-        mInterface.mSelectedShipIds.clear();
-        for( const Ship* ship : shipGroupAt( worldPosition, true ).mShips )
-            mInterface.mSelectedShipIds.push_back( ship->mId );
-        if( mInterface.mSelectedShipIds.empty() )
+        std::vector<std::uint32_t>& selected = mInterface.mSelectedShipIds;
+        const ShipGroup             group    = shipGroupAt( worldPosition, true );
+        if( !extendsSelection )
+            selected.clear();
+        if( group.mShips.empty() )
             return false;
-        std::sort( mInterface.mSelectedShipIds.begin(), mInterface.mSelectedShipIds.end() );
+        const std::size_t before = selected.size();
+        for( const Ship* ship : group.mShips )
+        {
+            if( std::find( selected.begin(), selected.end(), ship->mId ) == selected.end() )
+                selected.push_back( ship->mId );
+        }
+        // Everything there was selected already, so this click removes it.
+        if( selected.size() == before )
+        {
+            std::erase_if( selected, [ &group ]( std::uint32_t shipId ) {
+                return std::any_of( group.mShips.begin(), group.mShips.end(),
+                                    [ shipId ]( const Ship* ship ) { return ship->mId == shipId; } );
+            } );
+        }
+        std::sort( selected.begin(), selected.end() );
         mInterface.mSelectedBuildingId = 0;
         return true;
     }
@@ -411,6 +519,8 @@ namespace gm
     {
         const auto isBetween = []( double value, double a, double b ) { return value >= std::min( a, b ) && value <= std::max( a, b ); };
         std::vector<std::uint32_t> shipIds;
+        if( box.mExtendsSelection )
+            shipIds = mInterface.mSelectedShipIds;
         for( const auto& [ shipId, ship ] : mWorld.mShips )
         {
             if( ship.mFactionId == mWorld.mLocalFactionId && isBetween( ship.mPosition.mX, box.mStart.mX, box.mEnd.mX )
@@ -423,6 +533,7 @@ namespace gm
         if( shipIds.empty() )
             return;
         std::sort( shipIds.begin(), shipIds.end() );
+        shipIds.erase( std::unique( shipIds.begin(), shipIds.end() ), shipIds.end() );
         mInterface.mSelectedShipIds    = std::move( shipIds );
         mInterface.mSelectedBuildingId = 0;
     }
@@ -472,9 +583,10 @@ namespace gm
     void Game::startMatch()
     {
         // A failed setup must not damage a match that is still running.
-        WorldState  world;
-        std::string error;
-        if( !mWorldRules.initializeMatch( world, createMatchSetup( mStartState.mOptions ), error ) )
+        const MatchSetup setup = createMatchSetup( mStartState.mOptions );
+        WorldState       world;
+        std::string      error;
+        if( !mWorldRules.initializeMatch( world, setup, error ) )
         {
             SDL_Log( "%s", error.c_str() );
             mStartState.mError = error;
@@ -484,16 +596,18 @@ namespace gm
         mWorld.localFaction().mCompletesInstantly = mDebugMode;
 
         mNeutralAIs.clear();
-        for( const auto& [ factionId, faction ] : mWorld.mFactions )
+        for( const MatchFactionSetup& factionSetup : setup.mFactions )
         {
-            if( factionId == mWorld.mLocalFactionId )
+            const Faction* faction = mWorld.findFaction( factionSetup.mId );
+            if( !faction || !factionSetup.mControlledByAI )
                 continue;
             NeutralAI ai;
-            ai.configure( factionId, faction.mHomeworldId );
+            ai.configure( faction->mId, faction->mHomeworldId, factionSetup.mProfile, factionSetup.mAggression );
             mNeutralAIs.push_back( ai );
         }
 
         mInterface                   = {};
+        mNoticeLog                   = {};
         mInterface.mSelectedPlanetId = mWorld.localFaction().mHomeworldId;
         Camera camera;
         camera.mZoomMode          = mPresentation.mCamera.mZoomMode;
@@ -517,11 +631,14 @@ namespace gm
             return;
 
         // Placing, demolishing, scrapping and picking research are one-off actions.
-        // Ordering a ship, cancelling an order or sending ships leaves the current
-        // action alone.
+        // Ordering a ship, cancelling an order, sending ships, trade and diplomacy
+        // leave the current action alone.
         if( std::holds_alternative<ColonizePlanet>( command ) || std::holds_alternative<BuildShip>( command )
             || std::holds_alternative<CancelConstruction>( command ) || std::holds_alternative<MoveShips>( command )
-            || std::holds_alternative<AttackShip>( command ) || std::holds_alternative<AttackPlanet>( command ) )
+            || std::holds_alternative<AttackShip>( command ) || std::holds_alternative<AttackPlanet>( command )
+            || std::holds_alternative<AttackBuilding>( command ) || std::holds_alternative<SetTradeRoute>( command )
+            || std::holds_alternative<SetAttitude>( command ) || std::holds_alternative<OfferPeace>( command )
+            || std::holds_alternative<AnswerPeace>( command ) )
             return;
         executeCommand( CancelAction{} );
         if( const auto* demolished = std::get_if<DemolishBuilding>( &command ) )
@@ -592,6 +709,12 @@ namespace gm
         std::sort( factionIds.begin(), factionIds.end() );
         const InputResult input = processInput( mPresentation.mCamera, mBottomPanel, mInterface, mWorld.mLocalFactionId, factionIds,
                                                 inputState );
+        // Any other click takes back the first click on a declaration of war.
+        const bool choosesAttitude = std::any_of( input.mViewCommands.begin(), input.mViewCommands.end(), []( const ViewCommand& command ) {
+            return std::holds_alternative<ChooseAttitude>( command );
+        } );
+        if( !inputState.mMouseButtonDown.empty() && !choosesAttitude )
+            mInterface.mConfirmingWarWithId = 0;
         for( const ViewCommand& command : input.mViewCommands )
         {
             std::visit( [ & ]( const auto& value ) { executeCommand( value ); }, command );
@@ -618,8 +741,11 @@ namespace gm
             mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
             mWorldRules.updateRepairs( mWorld, kFixedSimulationStep );
             mWorldRules.updateOutcome( mWorld, kFixedSimulationStep );
+            diplomacy::update( mWorld, kFixedSimulationStep );
             mSimulationAccumulator -= kFixedSimulationStep;
         }
+
+        mNoticeLog.update( mWorld, mWorld.mLocalFactionId, deltaSeconds );
 
         // Every way of moving the camera ends here.
         mPresentation.mCamera.keepInside( mWorld.mHalfExtent, mBottomPanel.topBarRect().mHeight, mBottomPanel.panelRect().mHeight );
@@ -628,6 +754,7 @@ namespace gm
         const Vec2                      mouse = inputState.mMousePosition;
         const Vec2                      world = mPresentation.mCamera.screenToWorld( mouse );
         mInterface.mHoveredButton             = mBottomPanel.hitTest( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) );
+        mInterface.mAttackTarget              = std::nullopt;
         mInterface.mCancellableBuilding       = std::nullopt;
         mInterface.mDemolitionTarget          = std::nullopt;
         mInterface.mScrappableShipId          = 0;
@@ -667,6 +794,15 @@ namespace gm
             const ConstructionOrder* order = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, world );
             if( order )
                 mInterface.mCancellableBuilding = order->mBuildingType;
+        }
+        else if( mInterface.mMode == InterfaceMode::None && mPresentation.mCamera.allowsBuildingPlacement() && hasSelectedWarship() )
+        {
+            // Ships are above the buildings, and hide them from the click.
+            const BuildingInstance* building = shipGroupAt( world, false ).mShips.empty() ? rivalBuildingAt( world ) : nullptr;
+            if( building )
+                mInterface.mAttackTarget = AttackTarget{ building->mType, attackAt( world, false )  ? AttackPermission::Granted
+                                                                          : attackAt( world, true ) ? AttackPermission::NeedsControl
+                                                                                                    : AttackPermission::AtPeace };
         }
         const PlacementPreview* preview = placementPreview ? &*placementPreview : nullptr;
         mPlatform.setCursor( cursorFor( inputState, preview ) );
@@ -708,6 +844,7 @@ namespace gm
         const Vec2&      mouse = inputState.mMousePosition;
         const ResultView view{ mResultScreen, mResultScreen.hitTest( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) };
         mInterface.mHoveredButton       = std::nullopt;
+        mInterface.mAttackTarget        = std::nullopt;
         mInterface.mCancellableBuilding = std::nullopt;
         mInterface.mDemolitionTarget    = std::nullopt;
         mPlatform.setCursor( view.mHoveredAction ? CursorShape::Active : CursorShape::Arrow );

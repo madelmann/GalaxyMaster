@@ -25,7 +25,7 @@ namespace gm::test
                 mCamera.mZoom                  = mCamera.mZoomLevels[ 1 ];
                 mInterface.mSelectedPlanetId   = 7;
                 mInterface.mSelectedBuildingId = 8;
-                mPanel.layout( mCamera.mScreenWidth, mCamera.mScreenHeight, {}, false, ConstructionMenu::Buildings );
+                mPanel.layout( mCamera.mScreenWidth, mCamera.mScreenHeight, { .mConstructionMenu = ConstructionMenu::Buildings } );
                 mInput.mMousePosition   = { 640.0, 300.0 };
                 mInput.mPointerInWindow = true;
             }
@@ -86,6 +86,15 @@ namespace gm::test
             scene.mInput.mMouseButtonDown.push_back( { NeutralMouseButton::Left, 640.0F, 300.0F } );
             const InputResult result = scene.process();
             const ScrapShip*  scrap  = result.mGameCommands.size() == 1 ? std::get_if<ScrapShip>( &result.mGameCommands[ 0 ] ) : nullptr;
+            for( const bool control : { false, true } )
+            {
+                Scene other;
+                other.mInput.mKeyControl = control;
+                other.mInput.mMouseButtonDown.push_back( { NeutralMouseButton::Right, 640.0F, 300.0F } );
+                const InputResult sent = other.process();
+                const ContextClick* click = sent.mViewCommands.size() == 1 ? std::get_if<ContextClick>( &sent.mViewCommands[ 0 ] ) : nullptr;
+                runner.check( click && click->mForcesAttack == control, "only Ctrl forces an attack" );
+            }
             runner.check( scrap && scrap->mShipId == 7, "a click in demolish mode scraps the ship under the pointer" );
         }
 
@@ -117,6 +126,19 @@ namespace gm::test
             result                             = scene.process();
             runner.check( result.mViewCommands.size() == 1 && std::holds_alternative<CancelAction>( result.mViewCommands[ 0 ] ),
                           "a right click ends the current action" );
+        }
+
+        void testExtendingSelection( TestRunner& runner )
+        {
+            for( const bool shift : { false, true } )
+            {
+                Scene scene;
+                scene.mInput.mKeyShift = shift;
+                scene.mInput.mMouseButtonDown.push_back( { NeutralMouseButton::Left, 640.0F, 300.0F } );
+                const InputResult result = scene.process();
+                const SelectAt*   select = result.mViewCommands.size() == 1 ? std::get_if<SelectAt>( &result.mViewCommands[ 0 ] ) : nullptr;
+                runner.check( select && select->mExtendsSelection == shift, "Shift extends the selection" );
+            }
         }
 
         void testEdgeScrolling( TestRunner& runner )
@@ -161,7 +183,7 @@ namespace gm::test
         {
             Scene scene;
             runner.check( scene.mPanel.minimapRect().mWidth == 0.0F, "there is no minimap unless asked for" );
-            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, {}, false, ConstructionMenu::None, 1.6 );
+            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, { .mMinimapAspect = 1.6 } );
             const UiRect& map = scene.mPanel.minimapRect();
             runner.check( map.mX + map.mWidth <= scene.mCamera.mScreenWidth && map.mY + map.mHeight <= scene.mPanel.panelRect().mY,
                           "the minimap lies on screen, above the panel" );
@@ -212,10 +234,105 @@ namespace gm::test
             runner.check( scene.process().mViewCommands.empty(), "holding R does not make the window flicker" );
         }
 
+        void testTradeWindow( TestRunner& runner )
+        {
+            Scene scene;
+            scene.mInput.mKeyEvents.push_back( { NeutralKey::T, false } );
+            InputResult result = scene.process();
+            runner.check( result.mViewCommands.size() == 1 && std::holds_alternative<ToggleTradeWindow>( result.mViewCommands[ 0 ] ),
+                          "T toggles the trade window" );
+            scene.mInput.mKeyEvents.clear();
+
+            scene.mInterface.mMode = InterfaceMode::Trade;
+            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight,
+                                 { .mMode = InterfaceMode::Trade, .mTradePartnerIds = { 3, 5 } } );
+            const auto click = [ & ]( float x, float y ) {
+                scene.mInput.mMouseButtonDown = { { NeutralMouseButton::Left, x, y } };
+                return scene.process();
+            };
+            int  changes = 0;
+            bool fits    = true;
+            bool correct = true;
+            for( const InterfaceButton& button : scene.mPanel.buttons() )
+            {
+                const bool amount = button.mAction == InterfaceAction::ChangeTradeAmount;
+                if( !amount && button.mAction != InterfaceAction::ChangeTradeReceiver )
+                    continue;
+                ++changes;
+                fits = fits && scene.mPanel.windowContains( button.mRect.mX, button.mRect.mY )
+                       && scene.mPanel.windowContains( button.mRect.mX + button.mRect.mWidth, button.mRect.mY + button.mRect.mHeight );
+                result                    = click( button.mRect.mX + 1.0F, button.mRect.mY + 1.0F );
+                const AdjustTrade* change = result.mViewCommands.size() == 1 ? std::get_if<AdjustTrade>( &result.mViewCommands[ 0 ] )
+                                                                             : nullptr;
+                correct                   = correct && change && change->mSellerPlanetId == button.mPlanetId
+                          && change->mAmountSteps == ( amount ? button.mDirection : 0 )
+                          && change->mReceiverSteps == ( amount ? 0 : button.mDirection );
+            }
+            runner.check( changes == 8 && fits, "every partner has its four buttons inside the window" );
+            runner.check( correct, "each button changes its own route by one step" );
+
+            result = click( 640.0F, 500.0F );
+            runner.check( !result.mViewCommands.empty() && std::holds_alternative<CancelAction>( result.mViewCommands[ 0 ] ),
+                          "a click elsewhere closes the window" );
+            for( const InterfaceButton& button : scene.mPanel.buttons() )
+            {
+                if( button.mAction == InterfaceAction::ToggleTrade )
+                    result = click( button.mRect.mX + 1.0F, button.mRect.mY + 1.0F );
+            }
+            runner.check( result.mViewCommands.size() == 1 && std::holds_alternative<ToggleTradeWindow>( result.mViewCommands[ 0 ] ),
+                          "its button closes the window only once" );
+        }
+
+        void testDiplomacyWindow( TestRunner& runner )
+        {
+            Scene scene;
+            scene.mInput.mKeyEvents.push_back( { NeutralKey::F, false } );
+            InputResult result = scene.process();
+            runner.check( result.mViewCommands.size() == 1 && std::holds_alternative<ToggleDiplomacyWindow>( result.mViewCommands[ 0 ] ),
+                          "F toggles the diplomacy window" );
+            scene.mInput.mKeyEvents.clear();
+
+            PanelContent content{ .mMode = InterfaceMode::Diplomacy };
+            content.mDiplomacyRows = { { 2, diplomacy::Standing::Neutral, false },
+                                       { 3, diplomacy::Standing::War, false },
+                                       { 4, diplomacy::Standing::War, true },
+                                       { 5, diplomacy::Standing::WarDeclared, false } };
+            scene.mInterface.mMode = InterfaceMode::Diplomacy;
+            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, content );
+            std::size_t choices = 0;
+            bool        fits    = true;
+            for( const InterfaceButton& button : scene.mPanel.buttons() )
+            {
+                if( button.mFactionId == 0 )
+                    continue;
+                ++choices;
+                fits = fits && scene.mPanel.windowContains( button.mRect.mX, button.mRect.mY )
+                       && scene.mPanel.windowContains( button.mRect.mX + button.mRect.mWidth, button.mRect.mY + button.mRect.mHeight );
+                scene.mInput.mMouseButtonDown = { { NeutralMouseButton::Left, button.mRect.mX + 1.0F, button.mRect.mY + 1.0F } };
+                result                        = scene.process();
+                if( button.mAction == InterfaceAction::AcceptPeace || button.mAction == InterfaceAction::DeclinePeace )
+                {
+                    const AnswerPeace* answer = result.mGameCommands.size() == 1 ? std::get_if<AnswerPeace>( &result.mGameCommands[ 0 ] )
+                                                                                 : nullptr;
+                    runner.check( answer && answer->mFactionId == 4
+                                  && answer->mAccepts == ( button.mAction == InterfaceAction::AcceptPeace ),
+                                  "a peace offer is answered" );
+                }
+                else if( button.mAction == InterfaceAction::ChooseAttitude )
+                {
+                    const ChooseAttitude* choice = result.mViewCommands.size() == 1
+                                                   ? std::get_if<ChooseAttitude>( &result.mViewCommands[ 0 ] )
+                                                   : nullptr;
+                    runner.check( choice && choice->mFactionId == 2 && choice->mAttitude == button.mAttitude, "an attitude is chosen" );
+                }
+            }
+            runner.check( choices == 8 && fits, "each relation has its own buttons inside the window" );
+        }
+
         void testShipButtons( TestRunner& runner )
         {
             Scene scene;
-            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, {}, false, ConstructionMenu::Ships );
+            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, { .mConstructionMenu = ConstructionMenu::Ships } );
             for( const ShipType type : { ShipType::Scout, ShipType::ColonyShip } )
             {
                 scene.mInput.mMouseButtonDown.clear();
@@ -281,11 +398,14 @@ namespace gm::test
         testClicks( runner );
         testScrapping( runner );
         testEdgeScrolling( runner );
+        testExtendingSelection( runner );
         testEscape( runner );
         testMinimap( runner );
         testSelectionBox( runner );
         testResearchKey( runner );
         testShipButtons( runner );
+        testTradeWindow( runner );
+        testDiplomacyWindow( runner );
         testZoomLevels( runner );
     }
 

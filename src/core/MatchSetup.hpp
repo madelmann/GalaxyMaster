@@ -2,10 +2,12 @@
 
 // library includes
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 // project includes
+#include "ai/AIProfile.hpp"
 #include "world/Galaxy.hpp"
 #include "world/Types.hpp"
 
@@ -37,6 +39,8 @@ namespace gm
         GalaxySize      mGalaxySize{ GalaxySize::Medium };
         StartingCredits mStartingCredits{ StartingCredits::Normal };
         std::uint32_t   mGalaxySeed{ 1 };
+        // How all opponents play. By default they differ, depending on the seed.
+        std::optional<AIProfile> mOpponentProfile{};
     };
 
     struct MatchFactionSetup
@@ -47,6 +51,9 @@ namespace gm
         std::uint32_t mHomeworldId{ 0 }; // 0 picks the planet farthest from other homeworlds.
         ResourceStock mStartingResources;
         bool          mControlledByAI{ false };
+        AIProfile     mProfile{ AIProfile::Conqueror }; // If controlled by an AI.
+        double        mAggression{ 0.0 };               // From 0 to 1; decides how the AI treats others.
+        bool          mIsNeutral{ false };              // Keeps its planet as it is and takes its species from it.
     };
 
     struct MatchSetup
@@ -56,6 +63,7 @@ namespace gm
         std::uint32_t                  mLocalFactionId{ 0 };
     };
 
+    int         neutralPlanetCount( GalaxySize size );
     std::size_t planetCount( GalaxySize size );
     double      creditAmount( StartingCredits credits );
     MatchSetup  createMatchSetup( const MatchOptions& options );

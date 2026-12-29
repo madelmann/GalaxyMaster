@@ -1,0 +1,89 @@
+// library includes
+#include <algorithm>
+#include <cmath>
+
+// project includes
+#include "core/Trade.hpp"
+#include "ui/TradeWindow.hpp"
+
+namespace gm
+{
+    namespace
+    {
+
+        constexpr double kAmountStep = 1.0; // Industry per second.
+
+        std::vector<std::uint32_t> ownPlanets( const WorldState& world, std::uint32_t factionId )
+        {
+            std::vector<std::uint32_t> planetIds;
+            for( const Planet& planet : world.mGalaxy.planets() )
+            {
+                if( planet.mOwnerFactionId == factionId )
+                    planetIds.push_back( planet.mId );
+            }
+            std::sort( planetIds.begin(), planetIds.end() );
+            return planetIds;
+        }
+
+    } // namespace
+
+    std::optional<SetTradeRoute> adjustedTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId,
+                                                int amountSteps, int receiverSteps )
+    {
+        const SetTradeRoute current = currentTrade( world, factionId, sellerPlanetId );
+        const Planet*       seller  = world.findPlanet( sellerPlanetId );
+        if( !seller || current.mReceiverPlanetId == 0 )
+            return std::nullopt;
+
+        SetTradeRoute next = current;
+        if( amountSteps > 0 )
+        {
+            // More than the offer is pointless, but an offer that has shrunk may grow again.
+            const double useful = std::ceil( trade::offeredIndustry( world, *seller ) / kAmountStep ) * kAmountStep;
+            next.mAmount        = std::max( current.mAmount, std::min( current.mAmount + amountSteps * kAmountStep, useful ) );
+        }
+        else
+        {
+            next.mAmount = std::max( current.mAmount + amountSteps * kAmountStep, 0.0 );
+        }
+
+        // Without an amount there is no route yet that could be sent elsewhere.
+        if( receiverSteps != 0 && current.mAmount > 0.0 )
+        {
+            const std::vector<std::uint32_t> planetIds = ownPlanets( world, factionId );
+            const auto                       it        = std::find( planetIds.begin(), planetIds.end(), current.mReceiverPlanetId );
+            const int                        count     = static_cast<int>( planetIds.size() );
+            const int                        index     = static_cast<int>( it - planetIds.begin() ) + receiverSteps;
+            next.mReceiverPlanetId                     = planetIds[ static_cast<std::size_t>( ( index % count + count ) % count ) ];
+        }
+        if( next.mAmount == current.mAmount && next.mReceiverPlanetId == current.mReceiverPlanetId )
+            return std::nullopt;
+        return next;
+    }
+
+    SetTradeRoute currentTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId )
+    {
+        const TradeRoute* route = trade::findRoute( world, factionId, sellerPlanetId );
+        if( route && trade::isValid( world, *route ) )
+            return { factionId, sellerPlanetId, route->mReceiverPlanetId, route->mAmount };
+        const std::vector<std::uint32_t> planetIds = ownPlanets( world, factionId );
+        const Faction*                   faction   = world.findFaction( factionId );
+        if( !faction || planetIds.empty() )
+            return { factionId, sellerPlanetId, 0, 0.0 };
+        const bool hasHomeworld = std::find( planetIds.begin(), planetIds.end(), faction->mHomeworldId ) != planetIds.end();
+        return { factionId, sellerPlanetId, hasHomeworld ? faction->mHomeworldId : planetIds.front(), 0.0 };
+    }
+
+    std::vector<std::uint32_t> tradePartners( const WorldState& world, std::uint32_t factionId )
+    {
+        std::vector<std::uint32_t> planetIds;
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            if( trade::canBuyFrom( world, factionId, planet.mId ) )
+                planetIds.push_back( planet.mId );
+        }
+        std::sort( planetIds.begin(), planetIds.end() );
+        return planetIds;
+    }
+
+} // namespace gm

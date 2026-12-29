@@ -32,6 +32,7 @@ namespace gm::test
     void testColonization( TestRunner& runner );
     void testConquest( TestRunner& runner );
     void testConstruction( TestRunner& runner );
+    void testDiplomacy( TestRunner& runner );
     void testEconomy( TestRunner& runner );
     void testInput( TestRunner& runner );
     void testMatchSetup( TestRunner& runner );
@@ -40,5 +41,6 @@ namespace gm::test
     void testResearch( TestRunner& runner );
     void testShips( TestRunner& runner );
     void testTerrain( TestRunner& runner );
+    void testTrade( TestRunner& runner );
 
 } // namespace gm::test

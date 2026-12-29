@@ -67,6 +67,8 @@ namespace gm
 
         // --- Match ---
         bool initializeMatch( WorldState& world, const MatchSetup& setup, std::string& error );
+        // Spends the industry of every planet, including what trade routes move, on its
+        // queues. Buyers pay for their routes in the same step.
         void updateConstruction( WorldState& world, double deltaSeconds );
         void updateEconomy( WorldState& world, double deltaSeconds );
         // Advances the match clock. A faction without planets and colony ships is
@@ -80,6 +82,10 @@ namespace gm
         bool selectResearch( WorldState& world, std::uint32_t factionId, Technology technology );
 
         // --- Ships ---
+        // Sends the faction's armed ships among these to destroy one building of a rival
+        // planet. They stop there until they get a new order.
+        bool attackBuilding( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, std::uint32_t planetId,
+                             std::uint32_t buildingId );
         // Sends the faction's armed ships among these to a rival planet. Once its command
         // centre and all defences are destroyed, nobody owns it any more; whoever founds
         // a colony there also gets the buildings that are left.
@@ -107,8 +113,16 @@ namespace gm
         // of colony ships that have arrived.
         void updateShips( WorldState& world, double deltaSeconds );
 
+        // --- Trade ---
+        // Creates, changes or, with an amount of 0, ends the faction's route from a planet
+        // it can buy from. Routes also end when a partner loses its planet or at war.
+        bool setTradeRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId, std::uint32_t receiverPlanetId,
+                            double amount );
+
      private:
         // --- Commands ---
+        bool apply( WorldState& world, const AnswerPeace& command );
+        bool apply( WorldState& world, const AttackBuilding& command );
         bool apply( WorldState& world, const AttackPlanet& command );
         bool apply( WorldState& world, const AttackShip& command );
         bool apply( WorldState& world, const BuildShip& command );
@@ -116,9 +130,12 @@ namespace gm
         bool apply( WorldState& world, const ColonizePlanet& command );
         bool apply( WorldState& world, const DemolishBuilding& command );
         bool apply( WorldState& world, const MoveShips& command );
+        bool apply( WorldState& world, const OfferPeace& command );
         bool apply( WorldState& world, const PlaceBuilding& command );
         bool apply( WorldState& world, const ScrapShip& command );
         bool apply( WorldState& world, const SelectResearch& command );
+        bool apply( WorldState& world, const SetAttitude& command );
+        bool apply( WorldState& world, const SetTradeRoute& command );
 
         PlacementService mPlacementService;
     };

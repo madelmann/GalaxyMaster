@@ -76,6 +76,7 @@ namespace gm::test
                           "the match goes on while two factions are left" );
             removePlanets( match, kOpponent + 1 );
             match.advance( 1.0 );
+            runner.check( !match.faction( match.neutralFaction() ).mIsDefeated, "neutral planets do not have to be conquered" );
             runner.check( match.mWorld.resultFor( kPlayer ) == MatchResult::Victory, "the player wins once all opponents are defeated" );
         }
 

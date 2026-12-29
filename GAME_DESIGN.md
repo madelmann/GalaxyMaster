@@ -45,6 +45,9 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Players can demolish their own completed buildings, without a refund. The command centre cannot be demolished because it holds the colony.
 - **Credits** come from command centres and trading posts and pay building upkeep. They also pay for ships: a price with the order, refunded if it is cancelled, and upkeep. Industry decides how fast a fleet is built, credits how large it can be. Founding a colony costs nothing beyond its colony ship.
 - **There is no debt.** Without credits nothing new can be ordered. If the income then does not cover the upkeep, industry and research of all planets drop to the share that it covers; the income itself does not, so that the empire can recover. Ships can be scrapped without a refund.
+- **Trade (decided):** A trade route is a purchase of industry for credits between a planet of each side. Nothing is created or lost: the seller builds more slowly, and the buyer's planet builds faster. Only the smaller of the offered and the wanted amount is traded. Bought industry only counts for construction on the receiving planet. All routes are managed in one trade window; In the galaxy view a route is a line between the two planets, with a ship that is only a picture.
+- **Trade, current behaviour:** Only neutral planets sell, and only to friends. Each offers half of its industry at a fixed price of 1 credit per point. A planet receives at most as much as it produces itself. A route pauses, without costs, while the receiving planet builds nothing, slows down when credits run short, and ends when the friendship ends or when either planet changes hands. Each faction has at most one route from a planet.
+- **Trade, open:** prices set by the seller, trade between players, research exchange, and trade by computer opponents.
 - **Prototype values:** scout 100 credits and 0.2 per second, colony ship 300 and 0.2, warship 400 and 1.
 - **Queues share the industry.** A planet's building queue and the queue of each of its Starports progress at the same time and split the planet's industry evenly. More Starports therefore build more ships in parallel, but not more in total.
 - **Time is a resource.** Construction of buildings and, later, ships cannot be sped up with credits; only more industry on the planet makes it faster.
@@ -135,7 +138,9 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Decided:** Planets are conquered by warships and a colony ship, without ground troops. The warships destroy the command centre and all defences; the planet then belongs to nobody. Whoever lands a colony ship first founds a new command centre and takes over the remaining buildings.
 
-**Prototype behaviour:** Warships fire at Rocket Towers in range by themselves, but at a command centre only when ordered to attack that planet, and only after its last tower has fallen. Other buildings are never damaged. A planet without a command centre cannot build; its towers hold it until they are destroyed as well, and its owner can send a colony ship to restore it. One Rocket Tower beats one warship, two warships beat one tower.
+**Prototype behaviour:** Warships fire at Rocket Towers in range by themselves, but at a command centre only when ordered to attack that planet, and only after its last tower has fallen. A planet without a command centre cannot build; its towers hold it until they are destroyed as well, and its owner can send a colony ship to restore it. One Rocket Tower beats one warship, two warships beat one tower.
+
+**Decided:** Zoomed in, the player chooses what ships attack: every building and every ship can be attacked on its own. **Current behaviour:** Ships sent to one building destroy only that one and then wait. In the galaxy view an order still concerns the whole planet, defences first. Buildings that are destroyed are lost, together with the ships that a Starport was building.
 
 **Decided:** The command centre defends itself with a weak gun, without any technology. **Prototype behaviour:** A lone command centre falls to a single warship, which loses most of its hull.
 
@@ -150,11 +155,23 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 - Multiplayer with friends is the intended heart of the finished game.
 - The first target remains single-player with a simple AI, both as opponent and for neutral planets, if a basic AI proves feasible.
 - A rule-based AI is sufficient initially; it need not be strategically sophisticated.
+- **Decided:** Opponents have different profiles. A **settler** expands peacefully until it is attacked, a **defender** grows slowly but builds heavy defences, and a **conqueror** lets its fleet grow with its income. Profiles change decisions, never the rules or the output.
+- **Decided:** Neutral planets have a profile of their own: they do not expand, are not aggressive and only modestly defended. All factions can trade with them; computer opponents do not do so yet.
+- **Prototype behaviour:** Every neutral planet is a faction of its own with the species of its biome. It is friendly to everyone who does not attack it, does not count for victory, and can be conquered like any other planet. Computer opponents leave neutral planets alone.
+- **Prototype behaviour:** A settler treats a faction as an enemy for the rest of the match once that faction has fired on one of its buildings or, on orders, at one of its ships. It then arms and raids like a conqueror, but only against its attackers. Guns that fire by themselves at a passing ship start no war.
 - Multiplayer is implemented after the core game loop works. Until then, all game actions go through commands that carry the acting player, for humans and AI alike.
 
 **Proposed:** One player hosts and runs the simulation; the others send commands and receive the results.
 
 Multiplayer is not assumed to be easier than AI: networking, synchronization, authority, latency, and disconnect handling add complexity. Keep future options in mind without designing the prototype around speculative multiplayer requirements.
+
+### Diplomacy
+
+- **Decided:** When two factions meet, each chooses an attitude: friendly, neutral or hostile. The match goes on meanwhile. The worse attitude applies. Trade needs both to be friendly. There are no formal alliances.
+- **Decided:** Until both have chosen neutral or better, either may attack at once. After that, a war is declared with a warning period in which nobody can attack. A war ends when one side accepts the other's peace offer, which can give or demand credits; then both are neutral.
+- **Current behaviour:** Factions meet when one discovers a planet of the other or sees one of its ships. Before a war, ships and defences only fire on an order, and the first hit starts the war. The warning takes 30 seconds and cannot be withdrawn. Credits of a peace offer change hands when it is accepted.
+- **Current behaviour of computer opponents:** The seed gives each an aggression from 0 to 1, within the range of its profile. Conquerors are always hostile, defenders sometimes, settlers never; nobody is hostile to neutral planets by choice. Peaceful ones offer peace after three minutes of war. Aggressive ones want credits for peace and break it after ten minutes.
+- **Open:** Whether the warning period becomes a setting and how long it should be; whether players can see an opponent's aggression.
 
 ## 10. First prototype direction
 **Decided direction:** Keep scope deliberately small: one or a few species, a small set of planet types, simple resources, basic buildings and ship production, exploration/discovery, basic ship movement, a basic combat loop, and a simple AI. The exact implementation order remains open.

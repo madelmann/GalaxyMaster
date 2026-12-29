@@ -34,7 +34,10 @@ namespace gm
         // Ship orders per Starport, by its building ID, in the same way. All queues of a
         // planet share its industry evenly.
         std::map<std::uint32_t, std::vector<ShipOrder>> mShipQueues;
-        std::uint32_t                                   mNextBuildingId{ 1 }; // Also numbers all orders.
+        std::vector<Relation>                           mRelations;                  // One per pair that has met.
+        double                                          mContactCheckSeconds{ 0.0 }; // Since the last search for contacts.
+        std::vector<TradeRoute>                         mTradeRoutes;                // Oldest first.
+        std::uint32_t                                   mNextBuildingId{ 1 };        // Also numbers all orders.
         std::uint32_t                                   mNextShipId{ 1 };
         // The playable space reaches this far from the centre in both directions.
         Vec2                                      mHalfExtent{};

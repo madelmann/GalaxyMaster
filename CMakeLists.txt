@@ -25,7 +25,9 @@ add_library(galaxy-logic STATIC
     src/core/WorldState.cpp
     src/core/MatchSetup.cpp
     src/core/WorldRules.cpp
+    src/core/Diplomacy.cpp
     src/core/Economy.cpp
+    src/core/Trade.cpp
     src/ai/NeutralAI.cpp
     src/world/Buildings.cpp
     src/world/Technologies.cpp
@@ -40,6 +42,8 @@ add_library(galaxy-logic STATIC
     src/ui/BottomPanel.cpp
     src/ui/ResultScreen.cpp
     src/ui/StartScreen.cpp
+    src/ui/DiplomacyWindow.cpp
+    src/ui/TradeWindow.cpp
 )
 target_include_directories(galaxy-logic PUBLIC src)
 
@@ -63,6 +67,7 @@ add_executable(galaxy-tests
     tests/ColonizationTests.cpp
     tests/ConquestTests.cpp
     tests/ConstructionTests.cpp
+    tests/DiplomacyTests.cpp
     tests/EconomyTests.cpp
     tests/InputTests.cpp
     tests/MatchSetupTests.cpp
@@ -71,11 +76,12 @@ add_executable(galaxy-tests
     tests/ResearchTests.cpp
     tests/ShipTests.cpp
     tests/TerrainTests.cpp
+    tests/TradeTests.cpp
 )
 target_include_directories(galaxy-tests PRIVATE tests)
 target_link_libraries(galaxy-tests PRIVATE galaxy-logic)
 target_compile_definitions(galaxy-tests PRIVATE GALAXY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-foreach(area ai colonization conquest construction economy input match outcome repairs research ships terrain)
+foreach(area ai colonization conquest construction diplomacy economy input match outcome repairs research ships terrain trade)
     add_test(NAME ${area} COMMAND galaxy-tests ${area})
 endforeach()
 

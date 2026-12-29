@@ -16,6 +16,7 @@ namespace gm
     {
         Homeworld,
         Opponents,
+        Behaviour,
         GalaxySize,
         Credits,
         Seed,

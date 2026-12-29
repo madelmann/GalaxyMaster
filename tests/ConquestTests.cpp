@@ -1,5 +1,6 @@
 // library includes
 #include <algorithm>
+#include <cmath>
 
 // project includes
 #include "TestMatch.hpp"
@@ -51,6 +52,71 @@ namespace gm::test
                                []( const BuildingInstance& building ) { return building.mType == BuildingType::CommandCenter; } );
             }
         };
+
+        void testSingleBuilding( TestRunner& runner )
+        {
+            Siege                            siege;
+            TestMatch&                       match      = siege.mMatch;
+            const BuildingInstance           laboratory = match.addBuilding( siege.mPlanetId, BuildingType::Laboratory );
+            const BuildingInstance           starport   = match.addBuilding( siege.mPlanetId, BuildingType::Starport );
+            const std::vector<std::uint32_t> ships      = siege.addWarships( 2 );
+            const auto                       attack     = [ & ]( std::uint32_t factionId, std::uint32_t buildingId ) {
+                return match.mRules.execute( match.mWorld, AttackBuilding{ factionId, ships, siege.mPlanetId, buildingId } );
+            };
+            runner.check( !attack( kPlayer, 999999 ), "a building that does not exist cannot be attacked" );
+            runner.check( !attack( kOpponent, laboratory.mId ), "nor can one's own" );
+            const auto fight = [ & ]( BuildingType type ) {
+                for( int step = 0; step < 4 * 120 && match.buildingCount( siege.mPlanetId, type ) > 0; ++step )
+                {
+                    match.mRules.updateShips( match.mWorld, 0.25 );
+                    match.mRules.updateCombat( match.mWorld, 0.25 );
+                }
+                match.mRules.updateShips( match.mWorld, 0.25 );
+                return match.buildingCount( siege.mPlanetId, type ) == 0;
+            };
+            runner.check( attack( kPlayer, laboratory.mId ) && fight( BuildingType::Laboratory ), "warships destroy the chosen building" );
+            const std::vector<BuildingInstance>& left = match.mWorld.mBuildings.at( siege.mPlanetId );
+            runner.check(
+            left.size() == 2
+            && std::all_of( left.begin(), left.end(), []( const BuildingInstance& building ) { return building.mDamage == 0.0; } ),
+            "and spare all others, even the command centre" );
+            runner.check( siege.planet().mOwnerFactionId == kOpponent, "the planet keeps its owner" );
+            runner.check( match.mWorld.findShip( ships.front() )->mAttackedPlanetId == 0, "then they wait for new orders" );
+
+            match.faction( kOpponent ).mTechnologies = { Technology::Spaceflight };
+            match.mRules.execute( match.mWorld, BuildShip{ kOpponent, siege.mPlanetId, starport.mId, ShipType::Scout } );
+            runner.check( !match.mWorld.mShipQueues.empty() && attack( kPlayer, starport.mId ) && fight( BuildingType::Starport )
+                          && match.mWorld.mShipQueues.empty(),
+                          "a Starport takes its unfinished ships with it" );
+
+            // Above the command centre, but with a target that is out of reach.
+            const BuildingInstance distant = match.addBuilding( siege.mPlanetId, BuildingType::Laboratory );
+            BuildingInstance&      moved   = match.mWorld.mBuildings.at( siege.mPlanetId ).back();
+            const Vec2             centre  = match.positionOf( siege.mPlanetId, match.mWorld.mBuildings.at( siege.mPlanetId ).front() );
+            const auto             offset  = [ & ]() { return match.positionOf( siege.mPlanetId, moved ) - centre; };
+            const double           range   = shipDefinition( ShipType::Warship )->mWeaponRange;
+            while( moved.mTileX > 0 && std::hypot( offset().mX, offset().mY ) <= range )
+                --moved.mTileX;
+            runner.check( std::hypot( offset().mX, offset().mY ) > range, "the test puts the target out of reach" );
+            Ship& passing          = *match.mWorld.findShip( ships.front() );
+            passing.mPosition      = centre;
+            passing.mReloadSeconds = 0.0;
+            match.mWorld.mShips.erase( ships.back() );
+            attack( kPlayer, distant.mId );
+            match.mRules.updateCombat( match.mWorld, 0.25 );
+            runner.checkNear( match.mWorld.mBuildings.at( siege.mPlanetId ).front().mDamage, 0.0,
+                              "on their way to a building they spare the command centre" );
+
+            // An order for the whole planet replaces one for a building.
+            const BuildingInstance second = match.addBuilding( siege.mPlanetId, BuildingType::Laboratory );
+            attack( kPlayer, second.mId );
+            siege.attack( kPlayer, ships );
+            runner.check( match.mWorld.findShip( ships.front() )->mTargetBuildingId == 0, "the latest order counts" );
+            for( const BuildingType type :
+                 { BuildingType::DrillingTower, BuildingType::IronMine, BuildingType::Repair, BuildingType::Windtrap,
+                   BuildingType::TradingPost, BuildingType::CommandCenter, BuildingType::RocketTower } )
+                runner.check( buildingDefinition( type )->mHitPoints > 0.0, "every building can be destroyed" );
+        }
 
         void testCommandCentreDefence( TestRunner& runner )
         {
@@ -137,16 +203,55 @@ namespace gm::test
                     runner.check( !stands && !siege.mMatch.mWorld.mShips.empty(), "two warships beat a tower" );
             }
 
-            Siege               siege;
-            TestMatch&          match = siege.mMatch;
-            const Vec2          site = match.positionOf( siege.mPlanetId, match.addBuilding( siege.mPlanetId, BuildingType::RocketTower ) );
-            const std::uint32_t own  = match.addShip( kOpponent, ShipType::Scout, site );
+            Siege      siege;
+            TestMatch& match = siege.mMatch;
+            const Vec2 site  = match.positionOf( siege.mPlanetId, match.addBuilding( siege.mPlanetId, BuildingType::RocketTower ) );
+            siege.removeCommandCenter(); // It would fire as well.
+            const std::uint32_t own   = match.addShip( kOpponent, ShipType::Scout, site );
             const std::uint32_t rival = match.addShip( kPlayer, ShipType::Scout, site + Vec2{ 0.0, tower.mWeaponRange * 0.5 } );
             match.mRules.updateCombat( match.mWorld, 0.25 );
             runner.checkNear( match.mWorld.findShip( rival )->mHitPoints, shipDefinition( ShipType::Scout )->mHitPoints - tower.mShotDamage,
                               "a tower fires at rival ships" );
             runner.checkNear( match.mWorld.findShip( own )->mHitPoints, shipDefinition( ShipType::Scout )->mHitPoints,
                               "a tower spares its own side" );
+        }
+
+        void testNeutralPlanet( TestRunner& runner )
+        {
+            TestMatch           match;
+            const std::uint32_t neutral = match.neutralFaction();
+            const Planet&       planet  = match.homeworld( neutral );
+            match.revealGalaxy();
+            match.addBuilding( planet.mId, BuildingType::RocketTower );
+            const Vec2 site     = match.positionOf( planet.mId, match.mWorld.mBuildings.at( planet.mId ).back() );
+            const auto fireOnce = [ & ]() {
+                for( auto& [ shipId, ship ] : match.mWorld.mShips )
+                {
+                    (void)shipId;
+                    ship.mReloadSeconds = 0.0;
+                }
+                match.mRules.updateCombat( match.mWorld, buildingDefinition( BuildingType::CommandCenter )->mReloadSeconds );
+            };
+            const double        hull      = shipDefinition( ShipType::Warship )->mHitPoints;
+            const std::uint32_t visitor   = match.addShip( kPlayer, ShipType::Warship, site );
+            const std::uint32_t bystander = match.addShip( kOpponent, ShipType::Scout, site + Vec2{ 1000.0, 0.0 } );
+            const auto          damage    = [ & ]() { return match.mWorld.mBuildings.at( planet.mId ).back().mDamage; };
+            fireOnce();
+            runner.check( match.mWorld.findShip( visitor )->mHitPoints == hull && damage() == 0.0,
+                          "warships and neutral planets leave each other alone" );
+            runner.check( !match.mRules.canColonize( match.mWorld, kPlayer, planet.mId ), "a neutral planet is not free" );
+
+            runner.check( match.mRules.execute( match.mWorld, AttackPlanet{ kPlayer, { visitor }, planet.mId } ),
+                          "a neutral planet can be attacked on orders" );
+            fireOnce();
+            runner.check( damage() > 0.0, "then warships fire at it" );
+            fireOnce();
+            runner.check( match.mWorld.findShip( visitor )->mHitPoints < hull, "and it defends itself" );
+            match.mWorld.mShips.erase( visitor );
+            match.mWorld.findShip( bystander )->mPosition = site;
+            fireOnce();
+            runner.checkNear( match.mWorld.findShip( bystander )->mHitPoints, shipDefinition( ShipType::Scout )->mHitPoints,
+                              "but stays at peace with everyone else" );
         }
 
         void testOrders( TestRunner& runner )
@@ -203,8 +308,10 @@ namespace gm::test
         testCommandCentreDefence( runner );
         testConqueredPlanet( runner );
         testDefence( runner );
+        testNeutralPlanet( runner );
         testOrders( runner );
         testPlanetWithoutCentre( runner );
+        testSingleBuilding( runner );
     }
 
 } // namespace gm::test

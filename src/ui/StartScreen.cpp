@@ -12,7 +12,7 @@ namespace gm
     {
 
         constexpr float kWindowWidth   = 620.0F;
-        constexpr float kWindowHeight  = 390.0F;
+        constexpr float kWindowHeight  = 434.0F;
         constexpr float kTitleHeight   = 90.0F; // Space above the window.
         constexpr float kPadding       = 20.0F;
         constexpr float kRowHeight     = 44.0F;
@@ -23,8 +23,9 @@ namespace gm
         constexpr float kActionHeight  = 40.0F;
         constexpr float kActionSpacing = 12.0F;
 
-        constexpr std::array<StartOption, 5> kOptions{
-            StartOption::Homeworld, StartOption::Opponents, StartOption::GalaxySize, StartOption::Credits, StartOption::Seed,
+        constexpr std::array<StartOption, 6> kOptions{
+            StartOption::Homeworld,  StartOption::Opponents, StartOption::Behaviour,
+            StartOption::GalaxySize, StartOption::Credits,   StartOption::Seed,
         };
 
         bool contains( const UiRect& rect, float x, float y )
@@ -49,6 +50,13 @@ namespace gm
                 options.mHomeworldType = cycled( options.mHomeworldType, direction, static_cast<int>( kPlanetBiomeCount ) );
                 break;
             case StartOption::Opponents: options.mOpponents = cycled( options.mOpponents, direction, kMaxOpponents + 1 ); break;
+            case StartOption::Behaviour: {
+                // Mixed comes before the profiles.
+                const int choice = cycled( options.mOpponentProfile ? static_cast<int>( *options.mOpponentProfile ) + 1 : 0, direction,
+                                           kOpponentProfileCount + 1 );
+                options.mOpponentProfile = choice == 0 ? std::nullopt : std::optional( static_cast<AIProfile>( choice - 1 ) );
+                break;
+            }
             case StartOption::GalaxySize: options.mGalaxySize = cycled( options.mGalaxySize, direction, 3 ); break;
             case StartOption::Credits: options.mStartingCredits = cycled( options.mStartingCredits, direction, 3 ); break;
             case StartOption::Seed:
@@ -67,6 +75,7 @@ namespace gm
         {
             case StartOption::Homeworld: return "Your species' home biome. It decides which planets suit your colonies.";
             case StartOption::Opponents: return "Computer players, each with a different home biome.";
+            case StartOption::Behaviour: return "Settlers only fight back, defenders fortify, conquerors attack.";
             case StartOption::GalaxySize:
                 return "Small has " + std::to_string( planetCount( GalaxySize::Small ) ) + " planets, medium "
                        + std::to_string( planetCount( GalaxySize::Medium ) ) + " and large "
@@ -83,6 +92,7 @@ namespace gm
         {
             case StartOption::Homeworld: return "Homeworld";
             case StartOption::Opponents: return "Opponents";
+            case StartOption::Behaviour: return "Behaviour";
             case StartOption::GalaxySize: return "Galaxy";
             case StartOption::Credits: return "Credits";
             case StartOption::Seed: return "Seed";
@@ -96,6 +106,17 @@ namespace gm
         {
             case StartOption::Homeworld: return planetTypeName( options.mHomeworldType );
             case StartOption::Opponents: return options.mOpponents == 0 ? "None" : std::to_string( options.mOpponents );
+            case StartOption::Behaviour:
+                if( !options.mOpponentProfile )
+                    return "Mixed";
+                switch( *options.mOpponentProfile )
+                {
+                    case AIProfile::Settler: return "Settlers";
+                    case AIProfile::Defender: return "Defenders";
+                    case AIProfile::Conqueror: return "Conquerors";
+                    case AIProfile::Neutral: break;
+                }
+                break;
             case StartOption::GalaxySize:
                 switch( options.mGalaxySize )
                 {

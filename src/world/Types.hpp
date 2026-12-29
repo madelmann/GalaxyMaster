@@ -1,6 +1,7 @@
 #pragma once
 
 // library includes
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -141,7 +142,7 @@ namespace gm
         double                    mUpkeep{ 0.0 };     // Credits per second once completed.
         SurfaceBuilding           mSurface;
         std::optional<Technology> mRequiredTechnology{};
-        double                    mHitPoints{ 0.0 };   // Warships spare the building if 0.
+        double                    mHitPoints{ 0.0 };   // Cannot be attacked if 0.
         double                    mWeaponRange{ 0.0 }; // Unarmed if 0.
         double                    mShotDamage{ 0.0 };
         double                    mReloadSeconds{ 0.0 };
@@ -195,6 +196,39 @@ namespace gm
         double        mPaidCredits{ 0.0 }; // Refunded when the order is cancelled.
     };
 
+    enum class Attitude : std::uint8_t
+    {
+        Hostile,
+        Neutral,
+        Friendly,
+    };
+
+    struct PeaceOffer
+    {
+        std::uint32_t mFactionId{ 0 }; // Who offers it.
+        double        mCredits{ 0.0 }; // A gift to the other side or, if negative, a demand.
+    };
+
+    // How two factions that have met stand to each other; see core/Diplomacy.hpp.
+    struct Relation
+    {
+        std::array<std::uint32_t, 2>           mFactionIds{};
+        std::array<std::optional<Attitude>, 2> mAttitudes{};           // None until that side has chosen.
+        double                                 mWarningSeconds{ 0.0 }; // Until a declared war begins.
+        double                                 mSeconds{ 0.0 };        // Since the last change or declined offer.
+        std::optional<PeaceOffer>              mPeaceOffer{};
+    };
+
+    // One faction buys industry for one of its planets from a planet of another one.
+    struct TradeRoute
+    {
+        std::uint32_t mBuyerFactionId{ 0 };
+        std::uint32_t mSellerFactionId{ 0 };
+        std::uint32_t mSellerPlanetId{ 0 };
+        std::uint32_t mReceiverPlanetId{ 0 };
+        double        mAmount{ 0.0 }; // Industry per second that the buyer wants.
+    };
+
     struct Species
     {
         std::string mName;
@@ -218,6 +252,7 @@ namespace gm
         double        mHitPoints{ 1.0 };
         std::uint32_t mTargetShipId{ 0 };     // Ship to pursue and attack; 0 for none.
         std::uint32_t mAttackedPlanetId{ 0 }; // Planet to attack; 0 for none.
+        std::uint32_t mTargetBuildingId{ 0 }; // The only target there; 0 for its defences and command centre.
         double        mReloadSeconds{ 0.0 };  // Time until the next shot.
         Vec2          mShotPosition{};        // Where the last shot hit.
         double        mDetourSide{ 0.0 };     // Side on which it passes an obstacle; 0 for none.
@@ -249,6 +284,7 @@ namespace gm
         std::optional<Technology> mCurrentResearch;
         std::vector<Technology>   mTechnologies;
         bool                      mIsDefeated{ false };
+        bool                      mIsNeutral{ false };          // Takes no part in the contest for victory.
         bool                      mCompletesInstantly{ false }; // Debug mode; to be removed later.
     };
 

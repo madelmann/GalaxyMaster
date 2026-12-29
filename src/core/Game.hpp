@@ -65,16 +65,22 @@ namespace gm
         void updateResultScreen( const InputState& inputState );
 
         // --- Selection ---
-        // The order that sends selected warships after the rival ship or planet at this
-        // position.
-        std::optional<GameCommand> attackAt( const Vec2& worldPosition ) const;
+        // The order that sends selected warships after the rival ship at this position, or
+        // else against the planet in the galaxy view and the single building closer up.
+        // Unless forced, only during a war, because the attack could start one.
+        std::optional<GameCommand> attackAt( const Vec2& worldPosition, bool forced ) const;
         // The order that sends a selected colony ship to the planet at this position,
         // if it can be colonized.
         std::optional<ColonizePlanet> colonizationAt( const Vec2& worldPosition ) const;
+        // Whether a selected ship has a weapon.
+        bool hasSelectedWarship() const;
+        // The completed building of another faction at this position that the player can see,
+        // or null.
+        const BuildingInstance* rivalBuildingAt( const Vec2& worldPosition ) const;
         // What a click at this position would select, or null.
         const Planet* selectablePlanetAt( const Vec2& worldPosition ) const;
         void          selectPlanetAt( const Vec2& worldPosition );
-        bool          selectShipAt( const Vec2& worldPosition );
+        bool          selectShipAt( const Vec2& worldPosition, bool extendsSelection );
         void          selectShipsIn( const SelectionBox& box );
         // The visible own or rival ships shown at this position; empty if there are none.
         ShipGroup shipGroupAt( const Vec2& worldPosition, bool own ) const;
@@ -88,19 +94,26 @@ namespace gm
         void updateStartScreen( const InputState& inputState );
 
         // --- View commands ---
+        void executeCommand( const AdjustPeaceCredits& );
+        void executeCommand( const AdjustTrade& );
         void executeCommand( const CancelAction& );
         void executeCommand( const CenterCamera& );
+        void executeCommand( const ChooseAttitude& );
         void executeCommand( const ContextClick& );
+        void executeCommand( const DismissNotice& );
         void executeCommand( const DragSelectionBox& );
         void executeCommand( const FinishSelectionBox& );
         void executeCommand( const JumpToFactionHomeworld& );
         void executeCommand( const OpenStartScreen& );
         void executeCommand( const PanCamera& );
+        void executeCommand( const ProposePeace& );
         void executeCommand( const ResetCamera& );
         void executeCommand( const SelectAt& );
         void executeCommand( const ToggleBuildingPlacement& );
         void executeCommand( const ToggleDemolition& );
+        void executeCommand( const ToggleDiplomacyWindow& );
         void executeCommand( const ToggleResearchWindow& );
+        void executeCommand( const ToggleTradeWindow& );
         void executeCommand( const ZoomCameraContinuous& );
         void executeCommand( const ZoomCameraStepped& );
 
@@ -112,6 +125,8 @@ namespace gm
         Vec2                   mEdgeScrollScreen;
         InterfaceState         mInterface;
         std::vector<NeutralAI> mNeutralAIs;
+        NoticeLog              mNoticeLog;
+        std::vector<Notice>    mNotices; // Shown in this frame.
         Platform               mPlatform;
         PresentationState      mPresentation;
         Renderer               mRenderer;

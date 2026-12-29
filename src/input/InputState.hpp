@@ -32,6 +32,8 @@ namespace gm
         Up,
         Down,
         R,
+        F,
+        T,
     };
 
     enum class NeutralMouseButton
@@ -65,6 +67,8 @@ namespace gm
         std::vector<NeutralKeyEvent>         mKeyEvents;
         std::vector<NeutralMouseButtonEvent> mMouseButtonDown;
         std::vector<NeutralMouseWheelEvent>  mMouseWheel;
+        bool                                 mKeyControl{ false };
+        bool                                 mKeyShift{ false };
         bool                                 mKeyA{ false };
         bool                                 mKeyD{ false };
         bool                                 mKeyW{ false };

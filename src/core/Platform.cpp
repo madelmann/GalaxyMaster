@@ -45,6 +45,10 @@ namespace gm
                 return NeutralKey::Digit9;
             if( key == SDLK_R )
                 return NeutralKey::R;
+            if( key == SDLK_F )
+                return NeutralKey::F;
+            if( key == SDLK_T )
+                return NeutralKey::T;
             if( key == SDLK_A )
                 return NeutralKey::A;
             if( key == SDLK_D )
@@ -216,6 +220,8 @@ namespace gm
         state.mPointerInWindow      = mWindow && ( SDL_GetWindowFlags( mWindow ) & focus ) == focus;
 
         const bool* keys   = SDL_GetKeyboardState( nullptr );
+        state.mKeyControl  = ( SDL_GetModState() & SDL_KMOD_CTRL ) != 0;
+        state.mKeyShift    = ( SDL_GetModState() & SDL_KMOD_SHIFT ) != 0;
         state.mKeyA        = keys[ SDL_SCANCODE_A ] != 0;
         state.mKeyD        = keys[ SDL_SCANCODE_D ] != 0;
         state.mKeyW        = keys[ SDL_SCANCODE_W ] != 0;

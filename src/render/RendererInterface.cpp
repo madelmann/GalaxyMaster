@@ -9,9 +9,13 @@
 #include <vector>
 
 // project includes
+#include "core/Diplomacy.hpp"
 #include "core/Economy.hpp"
+#include "core/Trade.hpp"
 #include "core/WorldRules.hpp"
 #include "render/Renderer.hpp"
+#include "ui/DiplomacyWindow.hpp"
+#include "ui/TradeWindow.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -41,9 +45,13 @@ namespace gm
         constexpr SDL_Color kLabelColor{ 140, 150, 185, 255 };
         constexpr SDL_Color kOwnColor{ 90, 230, 110, 255 };
         constexpr SDL_Color kWarningColor{ 255, 95, 80, 255 };
+        constexpr SDL_Color kDisabledColor{ 75, 82, 115, 255 };
         constexpr SDL_Color kNoticeColor{ 255, 210, 70, 255 };
+        constexpr SDL_Color kFriendColor{ 95, 185, 255, 255 };
 
         float textWidth( const std::string& text );
+
+        std::string standingText( const WorldState& world, std::uint32_t factionId );
 
         // Writes the lines of the info box from top to bottom.
         class InfoLines
@@ -84,6 +92,12 @@ namespace gm
             float         mRight;
             float         mY;
         };
+
+        // What the planet can spend on construction, including what it buys.
+        double constructionIndustry( const WorldState& world, const Planet& planet )
+        {
+            return economy::colonyOutput( world, planet ).mIndustry + trade::industryBalance( world, planet.mId );
+        }
 
         std::string credits( double amount )
         {
@@ -155,10 +169,18 @@ namespace gm
 
         bool isHovered( const InterfaceState& interface, const InterfaceButton& button )
         {
-            return interface.mHoveredButton && interface.mHoveredButton->mAction == button.mAction
-                   && interface.mHoveredButton->mBuildingType == button.mBuildingType
-                   && interface.mHoveredButton->mTechnology == button.mTechnology && interface.mHoveredButton->mOrderId == button.mOrderId
-                   && interface.mHoveredButton->mShipType == button.mShipType;
+            return interface.mHoveredButton == button;
+        }
+
+        const char* attitudeName( Attitude attitude )
+        {
+            switch( attitude )
+            {
+                case Attitude::Hostile: return "Hostile";
+                case Attitude::Neutral: return "Neutral";
+                case Attitude::Friendly: return "Friendly";
+            }
+            return "";
         }
 
         std::string percent( double value )
@@ -182,6 +204,25 @@ namespace gm
         float textWidth( const std::string& text )
         {
             return static_cast<float>( text.size() ) * kGlyphSize;
+        }
+
+        // How the player and this faction stand to each other.
+        std::string standingText( const WorldState& world, std::uint32_t factionId )
+        {
+            switch( diplomacy::standing( world, world.mLocalFactionId, factionId ) )
+            {
+                case diplomacy::Standing::NoContact: return "Unknown";
+                case diplomacy::Standing::Unsettled: return "Unsettled";
+                case diplomacy::Standing::WarDeclared:
+                    return "War in "
+                           + std::to_string( static_cast<int>(
+                           std::ceil( diplomacy::findRelation( world, world.mLocalFactionId, factionId )->mWarningSeconds ) ) )
+                           + " s";
+                case diplomacy::Standing::War: return "At war";
+                case diplomacy::Standing::Neutral: return "Neutral";
+                case diplomacy::Standing::Friendly: return "Friendly";
+            }
+            return "";
         }
 
     } // namespace
@@ -227,6 +268,23 @@ namespace gm
             else if( const BuildingDefinition* definition = buildingDefinition( interface.mDemolitionTarget->mType ) )
             {
                 drawDetails( context, "Click to demolish " + definition->mName + " (no refund)" );
+            }
+        }
+        else if( interface.mAttackTarget )
+        {
+            const BuildingDefinition* definition = buildingDefinition( interface.mAttackTarget->mType );
+            if( definition )
+            {
+                switch( interface.mAttackTarget->mPermission )
+                {
+                    case AttackPermission::Granted: drawDetails( context, "Right-click to attack this " + definition->mName ); break;
+                    case AttackPermission::NeedsControl:
+                        drawDetails( context, "Ctrl + right-click to attack this " + definition->mName + " and start a war" );
+                        break;
+                    case AttackPermission::AtPeace:
+                        drawDetails( context, "You are not at war with the owner. Declare it first with Diplomacy (F)" );
+                        break;
+                }
             }
         }
         else if( interface.mCancellableBuilding )
@@ -359,7 +417,11 @@ namespace gm
                                                                       : "Right-click to send the ship. It discovers planets on its way.";
             drawText( panel.mX + 172.0F, panel.mY + 64.0F, order, kLabelColor );
             if( fights )
-                drawText( panel.mX + 172.0F, panel.mY + 80.0F, "Right-click a rival ship or planet to attack it.", kLabelColor );
+                drawText( panel.mX + 172.0F, panel.mY + 80.0F,
+                          context.mPresentation.mCamera.allowsBuildingPlacement()
+                          ? "Right-click a rival ship or building to attack it. Neutral planets need Ctrl + right-click."
+                          : "Right-click a rival ship or planet to attack it. Neutral planets need Ctrl + right-click.",
+                          kLabelColor );
             if( colonizes )
                 drawText( panel.mX + 172.0F, panel.mY + ( fights ? 96.0F : 80.0F ), "Right-click a free planet to found a colony there.",
                           kLabelColor );
@@ -520,6 +582,128 @@ namespace gm
         drawOutlinedText( panel.mX + 160.0F, panel.mY + 10.0F, text, kTextColor );
     }
 
+    void Renderer::drawDiplomacyButtons( const GameContext& context )
+    {
+        for( const InterfaceButton& button : context.mBottomPanel.buttons() )
+        {
+            if( button.mAction != InterfaceAction::ToggleDiplomacy )
+                continue;
+            // The second one appears in the panel while a planet of a known faction is selected.
+            const bool inTopBar = button.mRect.mY < context.mBottomPanel.topBarRect().mHeight;
+            drawTextButton( button, inTopBar ? "Diplomacy (F)" : "Relations with owner", isHovered( context.mInterface, button ),
+                            kTextColor );
+        }
+    }
+
+    void Renderer::drawDiplomacyChoice( const GameContext& context, const InterfaceButton& button )
+    {
+        const WorldState&   world     = context.mWorld;
+        const std::uint32_t factionId = world.mLocalFactionId;
+        const Relation*     relation  = diplomacy::findRelation( world, factionId, button.mFactionId );
+        if( !relation )
+            return;
+        const bool  hovered = isHovered( context.mInterface, button );
+        std::string text;
+        SDL_Color   color = kTextColor;
+        switch( button.mAction )
+        {
+            case InterfaceAction::ChooseAttitude:
+                text = attitudeName( button.mAttitude );
+                if( button.mAttitude == Attitude::Hostile && context.mInterface.mConfirmingWarWithId == button.mFactionId )
+                {
+                    text  = "Sure?";
+                    color = kWarningColor;
+                }
+                else if( diplomacy::attitude( world, factionId, button.mFactionId ) == button.mAttitude )
+                {
+                    color = kOwnColor;
+                }
+                break;
+            case InterfaceAction::ChangePeaceCredits: text = button.mDirection < 0 ? "-" : "+"; break;
+            case InterfaceAction::OfferPeace:
+                text = "Offer peace";
+                if( relation->mPeaceOffer )
+                {
+                    const auto planned = context.mInterface.mPeaceCredits.find( button.mFactionId );
+                    const bool same    = relation->mPeaceOffer->mCredits
+                                      == ( planned == context.mInterface.mPeaceCredits.end() ? 0.0 : planned->second );
+                    text  = same ? "Peace offered" : "Change offer";
+                    color = same ? kLabelColor : kTextColor;
+                }
+                break;
+            case InterfaceAction::AcceptPeace:
+                text = "Accept";
+                if( relation->mPeaceOffer && world.localFaction().mResources.mCredits < -relation->mPeaceOffer->mCredits )
+                    color = kDisabledColor;
+                break;
+            case InterfaceAction::DeclinePeace: text = "Decline"; break;
+            default: return;
+        }
+        drawTextButton( button, text, hovered, color );
+    }
+
+    void Renderer::drawDiplomacyWindow( const GameContext& context )
+    {
+        if( context.mInterface.mMode != InterfaceMode::Diplomacy )
+            return;
+        const WorldState&   world     = context.mWorld;
+        const std::uint32_t factionId = world.mLocalFactionId;
+        const UiRect&       window    = context.mBottomPanel.windowRect();
+        const float         left      = window.mX + 10.0F;
+        const float         buttonsX  = window.mX + kDiplomacyButtonsX;
+        const float         bottom    = window.mY + window.mHeight;
+        drawWindowFrame( window );
+        drawText( left, window.mY + 11.0F, "Diplomacy", kTextColor );
+        drawText( left, bottom - 30.0F, "The worse attitude of both sides counts. Trade needs both to be friendly.", kLabelColor );
+        drawText( left, bottom - 17.0F,
+                  "A declared war begins after " + std::to_string( std::lround( diplomacy::kWarWarningSeconds ) )
+                  + " seconds, but at once if nothing was settled.",
+                  kLabelColor );
+
+        const std::vector<DiplomacyRow> rows = diplomacyRows( world, factionId );
+        float                           y    = window.mY + kDiplomacyHeader;
+        if( rows.empty() )
+        {
+            drawText( left, y + 7.0F, "You have not met anyone yet.", kTextColor );
+            drawText( left, y + 21.0F, "Send ships to discover other factions.", kLabelColor );
+            return;
+        }
+        drawText( left, window.mY + 32.0F, "Faction", kLabelColor );
+        drawText( window.mX + kDiplomacyStandingX, window.mY + 32.0F, "Relation", kLabelColor );
+        drawText( buttonsX, window.mY + 32.0F, "Your attitude or offer", kLabelColor );
+        for( const DiplomacyRow& row : rows )
+        {
+            const Faction* other = world.findFaction( row.mFactionId );
+            if( other )
+            {
+                const std::optional<Attitude> theirs = diplomacy::attitude( world, row.mFactionId, factionId );
+                drawText( left, y + 9.0F, factionLabel( *other ), kTextColor );
+                drawText( left, y + 21.0F, std::string( "Attitude to you: " ) + ( theirs ? attitudeName( *theirs ) : "undecided" ),
+                          kLabelColor );
+                drawText( window.mX + kDiplomacyStandingX, y + 14.0F, standingText( world, row.mFactionId ),
+                          standingColor( world, row.mFactionId ) );
+            }
+            if( row.mStanding == diplomacy::Standing::War )
+            {
+                double     credits = 0.0;
+                const auto planned = context.mInterface.mPeaceCredits.find( row.mFactionId );
+                if( row.mOffersPeace )
+                    credits = -diplomacy::findRelation( world, factionId, row.mFactionId )->mPeaceOffer->mCredits;
+                else if( planned != context.mInterface.mPeaceCredits.end() )
+                    credits = planned->second;
+                const std::string amount = std::to_string( std::lround( std::abs( credits ) ) );
+                const std::string text   = credits > 0.0 ? "Give " + amount : credits < 0.0 ? "Get " + amount : "No credits";
+                drawText( std::round( buttonsX + ( kDiplomacyCreditWidth - textWidth( text ) ) * 0.5F ), y + 14.0F, text, kTextColor );
+            }
+            y += kWindowRowSpacing;
+        }
+        for( const InterfaceButton& button : context.mBottomPanel.buttons() )
+        {
+            if( context.mBottomPanel.windowContains( button.mRect.mX, button.mRect.mY ) )
+                drawDiplomacyChoice( context, button );
+        }
+    }
+
     void Renderer::drawInfoBox( const GameContext& context )
     {
         const WorldState& world = context.mWorld;
@@ -594,7 +778,12 @@ namespace gm
         drawInfoBox( context );
         drawBuildMenu( context );
         drawActionHint( context );
+        drawTradeButtons( context );
+        drawDiplomacyButtons( context );
+        drawNotices( context );
         drawResearchWindow( context );
+        drawTradeWindow( context );
+        drawDiplomacyWindow( context );
         drawResultWindow( context );
     }
 
@@ -624,9 +813,10 @@ namespace gm
         {
             if( !hasDiscovered( world.localFaction(), planet.mId ) )
                 continue;
-            const SDL_Color color = planet.mOwnerFactionId == 0                       ? kLabelColor
-                                    : planet.mOwnerFactionId == world.mLocalFactionId ? kOwnColor
-                                                                                      : kWarningColor;
+            const Faction*  owner = world.findFaction( planet.mOwnerFactionId );
+            const SDL_Color color = !owner                                ? kLabelColor
+                                    : owner->mId == world.mLocalFactionId ? kOwnColor
+                                                                          : standingColor( world, owner->mId );
             drawDot( planet.mPosition, std::max( std::round( static_cast<float>( planet.mRadius * 2.0 * scale ) ), 4.0F ), color );
         }
         SDL_RenderTexture( mRenderer, mFog, nullptr, &area );
@@ -635,7 +825,7 @@ namespace gm
             (void)shipId;
             const bool own = ship.mFactionId == world.mLocalFactionId;
             if( own || WorldRules::isInSight( world, world.mLocalFactionId, ship.mPosition ) )
-                drawDot( ship.mPosition, 3.0F, own ? kTextColor : kWarningColor );
+                drawDot( ship.mPosition, 3.0F, own ? kTextColor : standingColor( world, ship.mFactionId ) );
         }
 
         // The visible part of the galaxy, cut off at the map's border.
@@ -655,6 +845,32 @@ namespace gm
             const SDL_FRect frame{ area.x - distance, area.y - distance, area.w + 2.0F * distance, area.h + 2.0F * distance };
             SDL_SetRenderDrawColor( mRenderer, grey, grey, grey, 255 );
             SDL_RenderRect( mRenderer, &frame );
+        }
+    }
+
+    void Renderer::drawNotices( const GameContext& context )
+    {
+        const std::vector<UiRect>& rects = context.mBottomPanel.noticeRects();
+        for( std::size_t i = 0; i < std::min( rects.size(), context.mNotices.size() ); ++i )
+        {
+            const Notice&  notice = context.mNotices[ i ];
+            const Faction* other  = context.mWorld.findFaction( notice.mFactionId );
+            drawWindowFrame( rects[ i ] );
+            const SDL_Color color = notice.mType == NoticeType::Urgent ? kWarningColor
+                                    : notice.mType == NoticeType::Info ? kTextColor
+                                                                       : kNoticeColor;
+            drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 7.0F, notice.mText, color );
+            if( other )
+                drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 20.0F, factionLabel( *other ), kTextColor );
+        }
+        for( const InterfaceButton& button : context.mBottomPanel.buttons() )
+        {
+            const bool onNotice = std::any_of( rects.begin(), rects.end(), [ &button ]( const UiRect& rect ) {
+                return button.mRect.mX > rect.mX && button.mRect.mX < rect.mX + rect.mWidth && button.mRect.mY > rect.mY
+                       && button.mRect.mY < rect.mY + rect.mHeight;
+            } );
+            if( onNotice )
+                drawDiplomacyChoice( context, button );
         }
     }
 
@@ -703,7 +919,11 @@ namespace gm
         if( !own )
         {
             // What a rival planet reveals is an open design question; show no numbers.
-            info.line( "Rival planet", kWarningColor );
+            const Faction* owner = world.findFaction( planet.mOwnerFactionId );
+            if( !owner )
+                return;
+            info.line( owner->mName, kTextColor );
+            info.line( standingText( world, owner->mId ), standingColor( world, owner->mId ) );
             return;
         }
         const economy::ColonyOutput output = economy::colonyOutput( world, planet );
@@ -713,7 +933,8 @@ namespace gm
         info.gap();
         // Missing energy or credits slow the output, so mark what they reduce.
         const SDL_Color color = output.mEfficiency < 1.0 ? kWarningColor : kTextColor;
-        info.valueLine( "Industry", decimal( output.mIndustry ) + "/s", color );
+        const bool      buys  = trade::industryBalance( world, planet.mId ) > 0.0;
+        info.valueLine( "Industry", decimal( constructionIndustry( world, planet ) ) + "/s", buys ? kOwnColor : color );
         info.valueLine( "Energy", std::to_string( output.mEnergyDemand ) + "/" + std::to_string( output.mEnergySupply ),
                         output.mEnergyShare < 1.0 ? kWarningColor : kTextColor );
         info.valueLine( "Research", decimal( output.mResearch ) + "/s", color );
@@ -740,7 +961,7 @@ namespace gm
                 {
                     drawOutlinedText( std::round( static_cast<float>( screen.mX ) - textWidth( owner->mName ) * 0.5F ),
                                       std::round( static_cast<float>( screen.mY + planet.mRadius * camera.mZoom ) + 8.0F ), owner->mName,
-                                      kWarningColor );
+                                      standingColor( context.mWorld, owner->mId ) );
                 }
                 continue;
             }
@@ -760,7 +981,7 @@ namespace gm
                 y += kLineHeight;
             };
             line( "Cr", signedDecimal( output.mCredits - output.mUpkeep ) );
-            line( "Ind", decimal( output.mIndustry ) );
+            line( "Ind", decimal( constructionIndustry( context.mWorld, planet ) ) );
             line( "Res", decimal( output.mResearch ) );
             line( "En", std::to_string( output.mEnergyDemand ) + "/" + std::to_string( output.mEnergySupply ) );
         }
@@ -812,12 +1033,8 @@ namespace gm
     {
         if( context.mInterface.mMode != InterfaceMode::Research )
             return;
-        const UiRect&   window = context.mBottomPanel.researchRect();
-        const SDL_FRect frame{ window.mX, window.mY, window.mWidth, window.mHeight };
-        SDL_SetRenderDrawColor( mRenderer, 12, 14, 34, 255 );
-        SDL_RenderFillRect( mRenderer, &frame );
-        SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
-        SDL_RenderRect( mRenderer, &frame );
+        const UiRect& window = context.mBottomPanel.windowRect();
+        drawWindowFrame( window );
 
         const Faction& faction = context.mWorld.localFaction();
         drawText( window.mX + 10.0F, window.mY + 11.0F, "Research", kTextColor );
@@ -871,11 +1088,7 @@ namespace gm
         const WorldState& world   = context.mWorld;
         const bool        victory = world.resultFor( world.mLocalFactionId ) == MatchResult::Victory;
         const UiRect&     window  = context.mResult->mScreen.windowRect();
-        const SDL_FRect   frame{ window.mX, window.mY, window.mWidth, window.mHeight };
-        SDL_SetRenderDrawColor( mRenderer, 12, 14, 34, 255 );
-        SDL_RenderFillRect( mRenderer, &frame );
-        SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
-        SDL_RenderRect( mRenderer, &frame );
+        drawWindowFrame( window );
 
         const Faction* winner = world.findFaction( world.mWinnerFactionId );
         std::string    text   = "You are the master of the galaxy.";
@@ -1010,15 +1223,128 @@ namespace gm
 
         const Faction&              faction    = context.mWorld.localFaction();
         const economy::EmpireOutput output     = economy::empireOutput( context.mWorld, faction.mId );
+        const double                income     = output.mCredits + trade::creditBalance( context.mWorld, faction.mId );
         const auto                  valueColor = []( double value ) { return value < 0.0 ? kWarningColor : kTextColor; };
         const auto                  drawSlot   = [ & ]( std::size_t slot, const std::string& text, SDL_Color color ) {
             drawOutlinedText( std::round( bar.mX + kTopSlotX[ slot ] + ( kTopSlotWidth - textWidth( text ) ) * 0.5F ), bar.mY + 6.0F, text,
                                                  color );
         };
         drawSlot( 0, credits( faction.mResources.mCredits ), faction.mResources.isExhausted() ? kWarningColor : kTextColor );
-        drawSlot( 1, signedDecimal( output.mCredits ) + "/s", valueColor( output.mCredits ) );
+        drawSlot( 1, signedDecimal( income ) + "/s", valueColor( income ) );
         drawSlot( 2, std::to_string( static_cast<long>( faction.mResearchPoints ) ) + " RP", kTextColor );
         drawResearchButton( context );
+    }
+
+    void Renderer::drawTradeButtons( const GameContext& context )
+    {
+        for( const InterfaceButton& button : context.mBottomPanel.buttons() )
+        {
+            if( button.mAction != InterfaceAction::ToggleTrade )
+                continue;
+            // The second one appears in the panel while a trading partner is selected.
+            const bool inTopBar = button.mRect.mY < context.mBottomPanel.topBarRect().mHeight;
+            drawTextButton( button, inTopBar ? "Trade (T)" : "Trade with this planet", isHovered( context.mInterface, button ), kTextColor );
+        }
+    }
+
+    void Renderer::drawTradeWindow( const GameContext& context )
+    {
+        if( context.mInterface.mMode != InterfaceMode::Trade )
+            return;
+        const WorldState&   world     = context.mWorld;
+        const std::uint32_t factionId = world.mLocalFactionId;
+        const UiRect&       window    = context.mBottomPanel.windowRect();
+        drawWindowFrame( window );
+
+        const float left = window.mX + 10.0F;
+        drawText( left, window.mY + 11.0F, "Trade", kTextColor );
+        const std::string total = signedDecimal( trade::creditBalance( world, factionId ) ) + " Cr/s";
+        drawText( window.mX + window.mWidth - 10.0F - textWidth( total ), window.mY + 11.0F, total, kTextColor );
+        const float bottom = window.mY + window.mHeight;
+        drawText( left, bottom - 30.0F, "Bought industry speeds up construction on the planet it goes to, up to", kLabelColor );
+        drawText( left, bottom - 17.0F, "twice its own speed. You only pay while that planet builds something.", kLabelColor );
+
+        const std::vector<trade::RouteState> states = trade::routeStates( world );
+        bool                                 empty  = true;
+        for( const InterfaceButton& button : context.mBottomPanel.buttons() )
+        {
+            const bool changesAmount = button.mAction == InterfaceAction::ChangeTradeAmount;
+            if( !changesAmount && button.mAction != InterfaceAction::ChangeTradeReceiver )
+                continue;
+            empty = false;
+            // A step that would change nothing is greyed out.
+            const int  steps  = button.mDirection;
+            const bool usable = adjustedTrade( world, factionId, button.mPlanetId, changesAmount ? steps : 0, changesAmount ? 0 : steps )
+                                .has_value();
+            const char* symbol = changesAmount ? ( steps < 0 ? "-" : "+" ) : ( steps < 0 ? "<" : ">" );
+            drawTextButton( button, symbol, usable && isHovered( context.mInterface, button ), usable ? kTextColor : kDisabledColor );
+            // The first button of a row draws its texts.
+            if( changesAmount || steps > 0 )
+                continue;
+
+            const Planet*  planet = world.findPlanet( button.mPlanetId );
+            const Faction* seller = planet ? world.findFaction( planet->mOwnerFactionId ) : nullptr;
+            if( !seller )
+                continue;
+            const SetTradeRoute current   = currentTrade( world, factionId, planet->mId );
+            const bool          active    = current.mAmount > 0.0;
+            const float         y         = button.mRect.mY;
+            const auto          drawValue = [ & ]( float x, float width, const std::string& text ) {
+                drawText( std::round( window.mX + x + ( width - textWidth( text ) ) * 0.5F ), y + 5.0F, text,
+                          active ? kTextColor : kLabelColor );
+            };
+            drawText( left, y, "Planet " + std::to_string( planet->mId ) + ", " + seller->mName,
+                      planet->mId == context.mInterface.mSelectedPlanetId ? kNoticeColor : kTextColor );
+            drawText( left, y + 12.0F,
+                      "sells " + decimal( trade::offeredIndustry( world, *planet ) ) + "/s, " + decimal( trade::kPricePerPoint )
+                      + " Cr each",
+                      kLabelColor );
+            drawValue( kTradeReceiverX, kTradeReceiverWidth,
+                       current.mReceiverPlanetId != 0 ? "Planet " + std::to_string( current.mReceiverPlanetId ) : "-" );
+            drawValue( kTradeAmountX, kTradeAmountWidth, decimal( current.mAmount ) + "/s" );
+
+            const TradeRoute* route = trade::findRoute( world, factionId, planet->mId );
+            const std::size_t index = route ? static_cast<std::size_t>( route - world.mTradeRoutes.data() ) : states.size();
+            if( index >= states.size() )
+            {
+                drawText( window.mX + kTradeStateX, y + 5.0F, "No route", kLabelColor );
+                continue;
+            }
+            const trade::RouteState& state  = states[ index ];
+            const std::string        amount = decimal( state.mAmount ) + "/s for " + decimal( state.mAmount * trade::kPricePerPoint );
+            const char*              reason = "Running";
+            switch( state.mLimit )
+            {
+                case trade::RouteLimit::None: break;
+                case trade::RouteLimit::NoConstruction: reason = "Nothing to build"; break;
+                case trade::RouteLimit::Offer: reason = "Offer used up"; break;
+                case trade::RouteLimit::Receiver: reason = "Planet's limit"; break;
+                case trade::RouteLimit::Credits: reason = "Few credits"; break;
+            }
+            drawText( window.mX + kTradeStateX, y, amount, kTextColor );
+            drawText( window.mX + kTradeStateX, y + 12.0F, reason, state.mLimit == trade::RouteLimit::None ? kOwnColor : kNoticeColor );
+        }
+        const float titleY = window.mY + 32.0F;
+        if( empty )
+        {
+            drawText( left, window.mY + kTradeHeader + 7.0F, "No trading partners yet.", kTextColor );
+            drawText( left, window.mY + kTradeHeader + 21.0F,
+                      "Neutral planets sell once you are friends. Send ships to find them, then press F.", kLabelColor );
+            return;
+        }
+        drawText( left, titleY, "Seller", kLabelColor );
+        drawText( window.mX + kTradeReceiverX, titleY, "Goes to", kLabelColor );
+        drawText( window.mX + kTradeAmountX, titleY, "Wanted", kLabelColor );
+        drawText( window.mX + kTradeStateX, titleY, "Traded, Cr/s", kLabelColor );
+    }
+
+    void Renderer::drawWindowFrame( const UiRect& window )
+    {
+        const SDL_FRect frame{ window.mX, window.mY, window.mWidth, window.mHeight };
+        SDL_SetRenderDrawColor( mRenderer, 12, 14, 34, 255 );
+        SDL_RenderFillRect( mRenderer, &frame );
+        SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
+        SDL_RenderRect( mRenderer, &frame );
     }
 
     bool Renderer::loadInterface()
@@ -1067,6 +1393,17 @@ namespace gm
                && loadTexture( "button_left_hover.bmp", mInterface.mArrowLeftHover, SDL_Color{ 0, 0, 0, 255 } )
                && loadTexture( "button_right_normal.bmp", mInterface.mArrowRight, SDL_Color{ 0, 0, 0, 255 } )
                && loadTexture( "button_right_hover.bmp", mInterface.mArrowRightHover, SDL_Color{ 0, 0, 0, 255 } );
+    }
+
+    SDL_Color Renderer::standingColor( const WorldState& world, std::uint32_t factionId )
+    {
+        switch( diplomacy::standing( world, world.mLocalFactionId, factionId ) )
+        {
+            case diplomacy::Standing::WarDeclared:
+            case diplomacy::Standing::War: return kWarningColor;
+            case diplomacy::Standing::Friendly: return kFriendColor;
+            default: return kNoticeColor;
+        }
     }
 
     void Renderer::unloadInterface()

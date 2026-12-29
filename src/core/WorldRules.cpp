@@ -7,7 +7,9 @@
 #include <variant>
 
 // project includes
+#include "core/Diplomacy.hpp"
 #include "core/Economy.hpp"
+#include "core/Trade.hpp"
 #include "core/WorldRules.hpp"
 #include "navigation/Movement.hpp"
 #include "world/Buildings.hpp"
@@ -44,6 +46,7 @@ namespace gm
             std::uint32_t mBuildingId{ 0 };
             Vec2          mPosition{};
             bool          mIsDefence{ false };
+            std::uint32_t mFactionId{ 0 };
         };
 
         std::optional<Target> attackableBuilding( const WorldState& world, const Planet& planet, const Vec2& position );
@@ -52,6 +55,7 @@ namespace gm
         Vec2 freePosition( const WorldState& world, const Vec2& centre, const Vec2& direction, double radius, double spacing,
                            const std::vector<Place>& taken );
         std::vector<BuildingInstance> occupiedSites( const WorldState& world, std::uint32_t planetId );
+        std::optional<Target>         orderedBuilding( const WorldState& world, const Planet& planet, const Ship& ship );
         std::vector<Place> restingPlaces( const WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& ignoredIds );
 
         // Completes the chosen technology once the pooled research covers its cost.
@@ -68,20 +72,21 @@ namespace gm
             faction.mCurrentResearch = std::nullopt;
         }
 
-        // Steers a ship that attacks a planet into range of the next building there.
+        // Steers a ship that attacks a planet into range of its next target there.
         void approachAttackedPlanet( const WorldState& world, Ship& ship )
         {
             if( ship.mAttackedPlanetId == 0 )
                 return;
             const Planet*               planet     = world.findPlanet( ship.mAttackedPlanetId );
             const ShipDefinition*       definition = shipDefinition( ship.mType );
-            const std::optional<Target> target     = planet && definition && planet->mOwnerFactionId != 0
-                                                 && planet->mOwnerFactionId != ship.mFactionId
-                                                     ? attackableBuilding( world, *planet, ship.mPosition )
+            const std::optional<Target> target     = planet && definition
+                                                 && diplomacy::canAttack( world, ship.mFactionId, planet->mOwnerFactionId )
+                                                     ? orderedBuilding( world, *planet, ship )
                                                      : std::nullopt;
             if( !target )
             {
                 ship.mAttackedPlanetId = 0;
+                ship.mTargetBuildingId = 0;
                 ship.mHasDestination   = false;
                 return;
             }
@@ -100,10 +105,10 @@ namespace gm
             for( const BuildingInstance& building : buildingsIt->second )
             {
                 const BuildingDefinition* definition = buildingDefinition( building.mType );
-                if( !definition || definition->mHitPoints <= 0.0 )
+                const bool                isCentre   = building.mType == BuildingType::CommandCenter;
+                if( !definition || definition->mHitPoints <= 0.0 || ( !isCentre && definition->mWeaponRange <= 0.0 ) )
                     continue;
-                const Target candidate{ 0, building.mId, buildingPosition( world, planet, building ),
-                                        building.mType != BuildingType::CommandCenter };
+                const Target candidate{ 0, building.mId, buildingPosition( world, planet, building ), !isCentre, planet.mOwnerFactionId };
                 if( !best || ( candidate.mIsDefence && !best->mIsDefence )
                     || ( candidate.mIsDefence == best->mIsDefence
                          && distanceBetween( candidate.mPosition, position ) < distanceBetween( best->mPosition, position ) ) )
@@ -326,20 +331,39 @@ namespace gm
             return sites;
         }
 
+        // What a ship that attacks this planet aims at: the building it was sent to, or the
+        // next one if it was sent to the whole planet.
+        std::optional<Target> orderedBuilding( const WorldState& world, const Planet& planet, const Ship& ship )
+        {
+            if( ship.mTargetBuildingId == 0 )
+                return attackableBuilding( world, planet, ship.mPosition );
+            const BuildingInstance* building = world.findBuilding( planet.mId, ship.mTargetBuildingId );
+            if( !building )
+                return std::nullopt;
+            return Target{ 0, building->mId, buildingPosition( world, planet, *building ), building->mType != BuildingType::CommandCenter,
+                           planet.mOwnerFactionId };
+        }
+
         // Gives every faction the same starting conditions and its species' biome. Types
         // are swapped with an unclaimed planet where possible so the configured biome
         // counts are preserved.
-        void prepareHomeworlds( Galaxy& galaxy, const MatchSetup& setup )
+        void prepareHomeworlds( Galaxy& galaxy, MatchSetup& setup )
         {
             const auto isHomeworld = [ & ]( std::uint32_t planetId ) {
                 return std::any_of( setup.mFactions.begin(), setup.mFactions.end(),
                                     [ & ]( const MatchFactionSetup& faction ) { return faction.mHomeworldId == planetId; } );
             };
-            for( const MatchFactionSetup& faction : setup.mFactions )
+            for( MatchFactionSetup& faction : setup.mFactions )
             {
                 Planet* homeworld = galaxy.findPlanet( faction.mHomeworldId );
                 if( !homeworld )
                     continue;
+                if( faction.mIsNeutral )
+                {
+                    faction.mSpecies = { planetTypeName( homeworld->mType ), homeworld->mType };
+                    faction.mName    = faction.mSpecies.mName + " Natives";
+                    continue;
+                }
                 homeworld->mIsHomeworld      = true;
                 homeworld->mRadius           = kHomeworldRadius;
                 homeworld->mBaseEnergy       = kHomeworldBaseEnergy;
@@ -367,7 +391,8 @@ namespace gm
                 return;
             const Ship*           target     = world.findShip( ship.mTargetShipId );
             const ShipDefinition* definition = shipDefinition( ship.mType );
-            if( !target || !definition || !WorldRules::isInSight( world, ship.mFactionId, target->mPosition ) )
+            if( !target || !definition || !diplomacy::canAttack( world, ship.mFactionId, target->mFactionId )
+                || !WorldRules::isInSight( world, ship.mFactionId, target->mPosition ) )
             {
                 ship.mTargetShipId   = 0;
                 ship.mHasDestination = false;
@@ -399,6 +424,26 @@ namespace gm
             return places;
         }
 
+        // Ends the routes that are no longer possible and moves the credits of the others.
+        // Returns the industry that each planet gains or gives away in this step.
+        std::map<std::uint32_t, double> settleTrade( WorldState& world, double deltaSeconds )
+        {
+            std::erase_if( world.mTradeRoutes, [ &world ]( const TradeRoute& route ) { return !trade::isValid( world, route ); } );
+            const std::vector<trade::RouteState> states = trade::routeStates( world );
+            std::map<std::uint32_t, double>      industry;
+            for( std::size_t i = 0; i < states.size(); ++i )
+            {
+                const TradeRoute& route  = world.mTradeRoutes[ i ];
+                const double      amount = states[ i ].mAmount * deltaSeconds;
+                industry[ route.mReceiverPlanetId ] += amount;
+                industry[ route.mSellerPlanetId ] -= amount;
+                const double price = amount * trade::kPricePerPoint;
+                world.findFaction( route.mBuyerFactionId )->mResources.mCredits -= price;
+                world.findFaction( route.mSellerFactionId )->mResources.mCredits += price;
+            }
+            return industry;
+        }
+
         // The rival ship to fire at, or null if none is in range.
         const Ship* shipInRange( const WorldState& world, std::uint32_t factionId, const Vec2& position, double range,
                                  std::uint32_t preferredId = 0 )
@@ -412,6 +457,8 @@ namespace gm
                     continue;
                 if( shipId == preferredId )
                     return &ship;
+                if( !diplomacy::isAtWar( world, factionId, ship.mFactionId ) )
+                    continue;
                 // The map has no fixed order; equal distances go to the older ship.
                 if( !nearest || distance < nearestDistance || ( distance == nearestDistance && shipId < nearest->mId ) )
                 {
@@ -433,12 +480,22 @@ namespace gm
         {
             const Ship* ship = shipInRange( world, shooter.mFactionId, shooter.mPosition, range, shooter.mTargetShipId );
             if( ship && ship->mId == shooter.mTargetShipId )
-                return Target{ ship->mId, 0, ship->mPosition };
+                return Target{ ship->mId, 0, ship->mPosition, false, ship->mFactionId };
 
+            // A single building that the ship was sent to comes before everything else.
+            const Planet* attacked = world.findPlanet( shooter.mAttackedPlanetId );
+            if( attacked && shooter.mTargetBuildingId != 0 )
+            {
+                const std::optional<Target> building = orderedBuilding( world, *attacked, shooter );
+                if( building && distanceBetween( building->mPosition, shooter.mPosition ) <= range )
+                    return building;
+            }
+            const std::uint32_t   attackedId = shooter.mTargetBuildingId == 0 ? shooter.mAttackedPlanetId : 0;
             std::optional<Target> defence;
             for( const Planet& planet : world.mGalaxy.planets() )
             {
-                if( planet.mOwnerFactionId == 0 || planet.mOwnerFactionId == shooter.mFactionId
+                const bool isTarget = planet.mId == attackedId || diplomacy::isAtWar( world, shooter.mFactionId, planet.mOwnerFactionId );
+                if( !isTarget || planet.mOwnerFactionId == 0 || planet.mOwnerFactionId == shooter.mFactionId
                     || distanceBetween( planet.mPosition, shooter.mPosition ) > planet.mRadius + range )
                 {
                     continue;
@@ -450,7 +507,7 @@ namespace gm
                 if( candidate->mIsDefence ? !defence || !defence->mIsDefence
                                             || distanceBetween( candidate->mPosition, shooter.mPosition )
                                                < distanceBetween( defence->mPosition, shooter.mPosition )
-                                          : planet.mId == shooter.mAttackedPlanetId && !defence )
+                                          : planet.mId == attackedId && !defence )
                 {
                     defence = candidate;
                 }
@@ -459,10 +516,20 @@ namespace gm
                                    && ( !defence || !defence->mIsDefence
                                         || distanceBetween( ship->mPosition, shooter.mPosition )
                                            <= distanceBetween( defence->mPosition, shooter.mPosition ) );
-            return shipFirst ? Target{ ship->mId, 0, ship->mPosition } : defence;
+            return shipFirst ? Target{ ship->mId, 0, ship->mPosition, false, ship->mFactionId } : defence;
         }
 
     } // namespace
+
+    bool WorldRules::apply( WorldState& world, const AnswerPeace& command )
+    {
+        return diplomacy::answerPeace( world, command.mControllerId, command.mFactionId, command.mAccepts );
+    }
+
+    bool WorldRules::apply( WorldState& world, const AttackBuilding& command )
+    {
+        return attackBuilding( world, command.mControllerId, command.mShipIds, command.mPlanetId, command.mBuildingId );
+    }
 
     bool WorldRules::apply( WorldState& world, const AttackPlanet& command )
     {
@@ -499,6 +566,11 @@ namespace gm
         return moveShips( world, command.mControllerId, command.mShipIds, command.mDestination );
     }
 
+    bool WorldRules::apply( WorldState& world, const OfferPeace& command )
+    {
+        return diplomacy::offerPeace( world, command.mControllerId, command.mFactionId, command.mCredits );
+    }
+
     bool WorldRules::apply( WorldState& world, const PlaceBuilding& command )
     {
         const std::optional<PlacementPreview> preview = previewBuilding( world, command.mControllerId, command.mWorldPosition,
@@ -517,12 +589,38 @@ namespace gm
         return selectResearch( world, command.mControllerId, command.mTechnology );
     }
 
+    bool WorldRules::apply( WorldState& world, const SetAttitude& command )
+    {
+        return diplomacy::setAttitude( world, command.mControllerId, command.mFactionId, command.mAttitude );
+    }
+
+    bool WorldRules::apply( WorldState& world, const SetTradeRoute& command )
+    {
+        return setTradeRoute( world, command.mControllerId, command.mSellerPlanetId, command.mReceiverPlanetId, command.mAmount );
+    }
+
+    bool WorldRules::attackBuilding( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds,
+                                     std::uint32_t planetId, std::uint32_t buildingId )
+    {
+        const BuildingInstance*   building   = world.findBuilding( planetId, buildingId );
+        const BuildingDefinition* definition = building ? buildingDefinition( building->mType ) : nullptr;
+        if( !definition || definition->mHitPoints <= 0.0 || !attackPlanet( world, factionId, shipIds, planetId ) )
+            return false;
+        for( const std::uint32_t shipId : shipIds )
+        {
+            Ship* ship = world.findShip( shipId );
+            if( ship && ship->mFactionId == factionId && ship->mAttackedPlanetId == planetId )
+                ship->mTargetBuildingId = buildingId;
+        }
+        return true;
+    }
+
     bool WorldRules::attackPlanet( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds,
                                    std::uint32_t planetId )
     {
         const Faction* faction = world.findFaction( factionId );
         const Planet*  planet  = world.findPlanet( planetId );
-        if( !faction || !planet || planet->mOwnerFactionId == 0 || planet->mOwnerFactionId == factionId
+        if( !faction || !planet || !diplomacy::canAttack( world, factionId, planet->mOwnerFactionId )
             || !hasDiscovered( *faction, planetId ) )
             return false;
         bool attacking = false;
@@ -533,6 +631,7 @@ namespace gm
             if( !definition || ship->mFactionId != factionId || definition->mWeaponRange <= 0.0 )
                 continue;
             ship->mAttackedPlanetId = planetId;
+            ship->mTargetBuildingId = 0;
             ship->mTargetPlanetId   = 0;
             ship->mTargetShipId     = 0;
             attacking               = true;
@@ -544,7 +643,7 @@ namespace gm
                                  std::uint32_t targetShipId )
     {
         const Ship* target = world.findShip( targetShipId );
-        if( !target || target->mFactionId == factionId || !isInSight( world, factionId, target->mPosition ) )
+        if( !target || !diplomacy::canAttack( world, factionId, target->mFactionId ) || !isInSight( world, factionId, target->mPosition ) )
             return false;
         bool attacking = false;
         for( const std::uint32_t shipId : shipIds )
@@ -556,6 +655,7 @@ namespace gm
             ship->mTargetShipId     = targetShipId;
             ship->mTargetPlanetId   = 0;
             ship->mAttackedPlanetId = 0;
+            ship->mTargetBuildingId = 0;
             attacking               = true;
         }
         return attacking;
@@ -782,10 +882,12 @@ namespace gm
                 return false;
             }
             // A homeworld that is mostly water would leave no room to play.
+            const bool isSettled = std::any_of(
+            setup.mFactions.begin(), setup.mFactions.end(),
+            [ &planet ]( const MatchFactionSetup& faction ) { return faction.mHomeworldId == planet.mId; } );
             constexpr double kMinimumHomeworldLand = 0.6;
             constexpr int    kMaxMapAttempts       = 100;
-            for( int attempt = 1; planet.mIsHomeworld && attempt < kMaxMapAttempts && landShare( planet, map ) < kMinimumHomeworldLand;
-                 ++attempt )
+            for( int attempt = 1; isSettled && attempt < kMaxMapAttempts && landShare( planet, map ) < kMinimumHomeworldLand; ++attempt )
             {
                 generatePlanetMap( map, planet.mType, ++mapSeed, mapSize );
             }
@@ -801,6 +903,7 @@ namespace gm
             faction.mSpecies     = factionSetup.mSpecies;
             faction.mHomeworldId = factionSetup.mHomeworldId;
             faction.mResources   = factionSetup.mStartingResources;
+            faction.mIsNeutral   = factionSetup.mIsNeutral;
             faction.mExplored    = createExploredMap( world.mHalfExtent );
 
             // Everything beyond the homeworld has to be discovered by ships.
@@ -913,6 +1016,7 @@ namespace gm
             ship.mTargetPlanetId   = 0;
             ship.mTargetShipId     = 0;
             ship.mAttackedPlanetId = 0;
+            ship.mTargetBuildingId = 0;
             ship.mDetourSide       = 0.0;
             ships.erase( first );
         }
@@ -1056,6 +1160,34 @@ namespace gm
         return true;
     }
 
+    bool WorldRules::setTradeRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId,
+                                    std::uint32_t receiverPlanetId, double amount )
+    {
+        const Planet* seller   = world.findPlanet( sellerPlanetId );
+        const Planet* receiver = world.findPlanet( receiverPlanetId );
+        if( !std::isfinite( amount ) || amount < 0.0 || !receiver || receiver->mOwnerFactionId != factionId
+            || !trade::canBuyFrom( world, factionId, sellerPlanetId ) )
+            return false;
+        const auto it = std::find_if( world.mTradeRoutes.begin(), world.mTradeRoutes.end(), [ & ]( const TradeRoute& route ) {
+            return route.mBuyerFactionId == factionId && route.mSellerPlanetId == sellerPlanetId;
+        } );
+        if( it == world.mTradeRoutes.end() )
+        {
+            if( amount == 0.0 )
+                return false;
+            world.mTradeRoutes.push_back( { factionId, seller->mOwnerFactionId, sellerPlanetId, receiverPlanetId, amount } );
+        }
+        else if( amount == 0.0 )
+        {
+            world.mTradeRoutes.erase( it );
+        }
+        else
+        {
+            *it = { factionId, seller->mOwnerFactionId, sellerPlanetId, receiverPlanetId, amount };
+        }
+        return true;
+    }
+
     double WorldRules::shipPrice( const Faction& faction, const ShipDefinition& definition )
     {
         return faction.mCompletesInstantly ? 0.0 : definition.mPrice;
@@ -1080,6 +1212,9 @@ namespace gm
             const std::optional<Target> target = targetInRange( world, ship, definition->mWeaponRange );
             if( !target )
                 continue;
+            // Without a war only an order can lead to this shot, and it starts one.
+            if( !diplomacy::isAtWar( world, ship.mFactionId, target->mFactionId ) )
+                diplomacy::startWar( world, ship.mFactionId, target->mFactionId );
             if( target->mShipId != 0 )
                 shipDamage[ target->mShipId ] += definition->mShotDamage;
             else
@@ -1124,12 +1259,16 @@ namespace gm
             return;
         for( auto& [ planetId, buildings ] : world.mBuildings )
         {
-            const std::size_t destroyed = std::erase_if( buildings, [ &buildingDamage ]( BuildingInstance& building ) {
+            const std::size_t destroyed = std::erase_if( buildings, [ &buildingDamage, &world ]( BuildingInstance& building ) {
                 const auto damage = buildingDamage.find( building.mId );
                 if( damage == buildingDamage.end() )
                     return false;
                 building.mDamage += damage->second;
-                return building.mDamage >= buildingDefinition( building.mType )->mHitPoints;
+                if( building.mDamage < buildingDefinition( building.mType )->mHitPoints )
+                    return false;
+                // The ships that a Starport was to build are lost with it.
+                world.mShipQueues.erase( building.mId );
+                return true;
             } );
             if( destroyed > 0 )
                 dropUnheldPlanet( world, planetId );
@@ -1140,6 +1279,8 @@ namespace gm
     {
         if( deltaSeconds <= 0.0 )
             return;
+
+        const std::map<std::uint32_t, double> traded = settleTrade( world, deltaSeconds );
 
         // Every queue of a planet gets the same share of its industry. The shares are
         // set before anything is completed, because that can change the output.
@@ -1157,7 +1298,9 @@ namespace gm
         for( auto& [ planetId, share ] : shares )
         {
             const Planet* planet = world.findPlanet( planetId );
-            share                = planet ? economy::colonyOutput( world, *planet ).mIndustry * deltaSeconds / share : 0.0;
+            const auto    bought = traded.find( planetId );
+            const double  extra  = bought != traded.end() ? bought->second : 0.0;
+            share                = planet ? ( economy::colonyOutput( world, *planet ).mIndustry * deltaSeconds + extra ) / share : 0.0;
         }
 
         for( auto& [ planetId, queue ] : world.mConstructionQueues )
@@ -1212,7 +1355,9 @@ namespace gm
     void WorldRules::updateOutcome( WorldState& world, double deltaSeconds )
     {
         world.mElapsedSeconds += deltaSeconds;
-        if( world.mWinnerFactionId != 0 || world.mFactions.size() < 2 )
+        const auto contestants = std::count_if( world.mFactions.begin(), world.mFactions.end(),
+                                                []( const auto& entry ) { return !entry.second.mIsNeutral; } );
+        if( world.mWinnerFactionId != 0 || contestants < 2 )
             return;
 
         std::uint32_t survivorId = 0;
@@ -1228,6 +1373,8 @@ namespace gm
                                  || std::any_of( world.mShips.begin(), world.mShips.end(), [ id ]( const auto& entry ) {
                                         return entry.second.mFactionId == id && entry.second.mType == ShipType::ColonyShip;
                                     } );
+            if( canGoOn && faction.mIsNeutral )
+                continue;
             if( canGoOn )
             {
                 survivorId = id;

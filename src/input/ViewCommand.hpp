@@ -38,6 +38,40 @@ namespace gm
     struct ToggleResearchWindow
     {
     };
+    struct ToggleTradeWindow
+    {
+    };
+    struct ToggleDiplomacyWindow
+    {
+    };
+    // Chooses an attitude towards a faction. One that leads to war has to be chosen twice.
+    struct ChooseAttitude
+    {
+        std::uint32_t mFactionId{ 0 };
+        Attitude      mAttitude{ Attitude::Neutral };
+    };
+    // Changes the credits that the next peace offer to a faction gives or demands.
+    struct AdjustPeaceCredits
+    {
+        std::uint32_t mFactionId{ 0 };
+        int           mDirection{ 0 };
+    };
+    struct ProposePeace
+    {
+        std::uint32_t mFactionId{ 0 };
+    };
+    struct DismissNotice
+    {
+        std::uint32_t mNoticeId{ 0 };
+    };
+    // Changes the route from a trading partner by steps of the amount or by going
+    // through the own planets that could receive it.
+    struct AdjustTrade
+    {
+        std::uint32_t mSellerPlanetId{ 0 };
+        int           mAmountSteps{ 0 };
+        int           mReceiverSteps{ 0 };
+    };
     struct ToggleBuildingPlacement
     {
         BuildingType mBuildingType{ BuildingType::CommandCenter };
@@ -60,6 +94,7 @@ namespace gm
     struct SelectAt
     {
         Vec2 mWorldPosition;
+        bool mExtendsSelection{ false }; // Adds ships, or removes them if they are selected.
     };
     // The box that starts with a left click on the world follows the pointer and
     // selects the ships inside when the button is released.
@@ -74,10 +109,12 @@ namespace gm
     struct ContextClick
     {
         Vec2 mWorldPosition;
+        bool mForcesAttack{ false }; // Also attacks factions that are not at war with the player.
     };
 
     using ViewCommand = std::variant<OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition,
-                                     ToggleResearchWindow, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped,
-                                     SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
+                                     ToggleResearchWindow, ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits,
+                                     ProposePeace, DismissNotice, AdjustTrade, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous,
+                                     ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
 
 } // namespace gm
