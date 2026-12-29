@@ -233,6 +233,63 @@ namespace gm::test
                           "a cannon tower is stronger than a rocket tower, but reaches less far" );
         }
 
+        void testRuins( TestRunner& runner )
+        {
+            Siege                  siege;
+            TestMatch&             match  = siege.mMatch;
+            const std::uint32_t    planet = siege.mPlanetId;
+            const BuildingInstance tower  = match.addBuilding( planet, BuildingType::RocketTower );
+            const auto             ruins  = [ & ]() {
+                const auto it = match.mWorld.mRuins.find( planet );
+                return it != match.mWorld.mRuins.end() ? it->second : std::vector<Ruin>{};
+            };
+            const auto destroy = [ & ]( const BuildingInstance& building ) {
+                const std::uint32_t shipId = match.addShip( kPlayer, ShipType::Fighter, match.positionOf( planet, building ) );
+                match.mWorld.findShip( shipId )->mReloadSeconds = 0.0;
+                std::vector<BuildingInstance>& buildings        = match.mWorld.mBuildings.at( planet );
+                std::find_if( buildings.begin(), buildings.end(),
+                              [ & ]( const BuildingInstance& candidate ) { return candidate.mId == building.mId; } )
+                ->mDamage = buildingDefinition( building.mType )->mHitPoints - 0.1;
+                match.mRules.execute( match.mWorld, AttackBuilding{ kPlayer, { shipId }, planet, building.mId } );
+                const std::vector<Destruction> destructions = match.mRules.updateCombat( match.mWorld, 0.25 );
+                match.mWorld.mShips.erase( shipId );
+                return destructions;
+            };
+
+            const std::vector<Destruction> destructions = destroy( tower );
+            runner.check( destructions.size() == 1 && destructions.front().mFactionId == kOpponent && destructions.front().mRadius > 0.0,
+                          "a destroyed building is reported" );
+            runner.check( ruins().size() == 1 && ruins().front().mType == tower.mType && ruins().front().mTileX == tower.mTileX
+                          && ruins().front().mTileY == tower.mTileY
+                          && ruins().front().mSpecies == match.faction( kOpponent ).mSpecies.mHomeworldType,
+                          "and leaves a ruin that looks like its owner's building" );
+
+            // Next to the ruin, and then over a corner of it.
+            match.revealGalaxy();
+            match.faction( kOpponent ).mResources.mCredits = 10000.0;
+            const auto place                               = [ & ]( int offsetX, int offsetY ) {
+                SurfaceBuilding site = tower;
+                site.mTileX += offsetX;
+                site.mTileY += offsetY;
+                return match.mRules.execute( match.mWorld,
+                                                                           PlaceBuilding{ kOpponent, planet, match.positionOf( planet, site ), BuildingType::Windtrap } );
+            };
+            const bool isBeside = place( 2, 0 ) || place( -2, 0 ) || place( 0, 2 ) || place( 0, -2 );
+            runner.check( isBeside && ruins().size() == 1, "building beside a ruin leaves it" );
+            match.mRules.execute( match.mWorld, CancelConstruction{ kOpponent, planet, match.queue( planet ).front().mId } );
+            runner.check( place( 1, 0 ) || place( -1, 0 ) || place( 0, 1 ) || place( 0, -1 ), "a ruin does not keep anyone from building" );
+            runner.check( ruins().empty(), "a new building that overlaps a ruin removes it" );
+
+            const BuildingInstance laboratory = match.addBuilding( planet, BuildingType::Laboratory );
+            match.mRules.execute( match.mWorld, DemolishBuilding{ kOpponent, match.positionOf( planet, laboratory ) } );
+            runner.check( ruins().empty(), "a demolished building leaves no ruin" );
+
+            destroy( match.mWorld.mBuildings.at( planet ).front() );
+            runner.check( ruins().size() == 1 && siege.planet().mOwnerFactionId == 0, "a command centre leaves a ruin too" );
+            match.mRules.colonizePlanet( match.mWorld, planet, kPlayer );
+            runner.check( ruins().empty(), "which a new command centre replaces" );
+        }
+
         void testShield( TestRunner& runner )
         {
             const ShipDefinition warship = *shipDefinition( ShipType::Fighter );
@@ -436,6 +493,7 @@ namespace gm::test
         testConqueredPlanet( runner );
         testHeavyWeapons( runner );
         testNextTarget( runner );
+        testRuins( runner );
         testShield( runner );
         testDefence( runner );
         testNeutralPlanet( runner );

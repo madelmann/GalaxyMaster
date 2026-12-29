@@ -40,6 +40,8 @@ namespace gm
         }
     };
 
+    // Whether both cover a common tile.
+    bool footprintsOverlap( const SurfaceBuilding& a, const SurfaceBuilding& b );
     bool loadPlanetMap( const std::filesystem::path& path, PlanetMap& map, std::string& error );
     bool generatePlanetMap( PlanetMap& map, PlanetType type, std::uint32_t seed, int size = kMaxPlanetMapSize );
     bool planetMapTileIsWithinPlanet( const Planet& planet, const PlanetMap& map, int tileX, int tileY );

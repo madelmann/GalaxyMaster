@@ -11,6 +11,7 @@
 #include "core/Diplomacy.hpp"
 #include "core/Game.hpp"
 #include "core/Trade.hpp"
+#include "render/Explosions.hpp"
 #include "ui/BuildMenu.hpp"
 #include "ui/DiplomacyWindow.hpp"
 #include "ui/NoticeLog.hpp"
@@ -614,7 +615,7 @@ namespace gm
             if( mScreen == Screen::Start )
                 updateStartScreen( inputState );
             else if( mScreen == Screen::Result )
-                updateResultScreen( inputState );
+                updateResultScreen( inputState, deltaSeconds );
             else if( mScreen == Screen::Saves )
                 updateSaveScreen( inputState );
             else
@@ -914,7 +915,8 @@ namespace gm
                     submit( command );
             }
             mWorldRules.updateShips( mWorld, kFixedSimulationStep );
-            mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
+            addExplosions( mPresentation.mExplosions, mWorldRules.updateCombat( mWorld, kFixedSimulationStep ), mWorld,
+                           mWorld.mLocalFactionId );
             mWorldRules.updateRepairs( mWorld, kFixedSimulationStep );
             mWorldRules.updateOutcome( mWorld, kFixedSimulationStep );
             diplomacy::update( mWorld, kFixedSimulationStep );
@@ -926,6 +928,7 @@ namespace gm
             autosave();
 
         mNoticeLog.update( mWorld, mWorld.mLocalFactionId, deltaSeconds );
+        updateExplosions( mPresentation.mExplosions, deltaSeconds );
 
         // Every way of moving the camera ends here.
         mPresentation.mCamera.keepInside( mWorld.mHalfExtent, mBottomPanel.topBarRect().mHeight, mBottomPanel.panelRect().mHeight );
@@ -998,8 +1001,10 @@ namespace gm
         mScreen                  = Screen::Result;
     }
 
-    void Game::updateResultScreen( const InputState& inputState )
+    void Game::updateResultScreen( const InputState& inputState, double deltaSeconds )
     {
+        // The last explosion of the match still burns out behind the window.
+        updateExplosions( mPresentation.mExplosions, deltaSeconds );
         const Camera& camera = mPresentation.mCamera;
         updateSelection();
         layoutPanel();

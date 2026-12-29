@@ -11,6 +11,7 @@
 #include "TestRunner.hpp"
 #include "core/Economy.hpp"
 #include "navigation/Movement.hpp"
+#include "render/Explosions.hpp"
 #include "render/ShipGroups.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -285,6 +286,31 @@ namespace gm::test
                 match.advance( 30.0 );
                 runner.check( planet.mOwnerFactionId == kPlayer, "a waiting ship does not keep a planet from being colonized" );
             }
+        }
+
+        void testExplosions( TestRunner& runner )
+        {
+            TestMatch              match;
+            const Vec2             far{ match.mWorld.mHalfExtent.mX, match.mWorld.mHalfExtent.mY };
+            const Vec2             near = match.homeworld( kPlayer ).mPosition;
+            std::vector<Explosion> explosions;
+            addExplosions( explosions, { { near, 1.0, kOpponent }, { far, 1.0, kOpponent } }, match.mWorld, kPlayer );
+            runner.check( explosions.size() == 1 && explosions.front().mPosition.mX == near.mX, "only explosions in sight are shown" );
+            addExplosions( explosions, { { far, 1.0, kPlayer } }, match.mWorld, kPlayer );
+            runner.check( explosions.size() == 2, "the player sees every own loss" );
+            updateExplosions( explosions, kExplosionSeconds * 0.5 );
+            addExplosions( explosions, { { near, 1.0, kOpponent } }, match.mWorld, kPlayer );
+            updateExplosions( explosions, kExplosionSeconds * 0.6 );
+            runner.check( explosions.size() == 1, "explosions burn out one by one" );
+
+            const std::uint32_t shipId                  = match.addShip( kOpponent, ShipType::Scout, near );
+            match.mWorld.findShip( shipId )->mHitPoints = 0.1;
+            std::vector<Destruction> destructions;
+            for( int step = 0; step < 20 && destructions.empty(); ++step )
+                destructions = match.mRules.updateCombat( match.mWorld, 0.25 );
+            runner.check( destructions.size() == 1 && destructions.front().mFactionId == kOpponent && !match.mWorld.findShip( shipId ),
+                          "a destroyed ship is reported" );
+            runner.check( match.mRules.updateCombat( match.mWorld, 0.25 ).empty(), "but only once" );
         }
 
         // Zero for a destroyed ship.
@@ -587,6 +613,7 @@ namespace gm::test
         testDiscovery( runner );
         testMovement( runner );
         testCombat( runner );
+        testExplosions( runner );
         testCollisions( runner );
         testShipGroups( runner );
     }

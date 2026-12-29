@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <vector>
 
 // project includes
 #include "core/GameCommand.hpp"
@@ -109,8 +110,9 @@ namespace gm
         // Armed ships fire at what is in range: at their target ship, otherwise at the
         // nearest rival ship or defence, and last at the command centre of a planet they
         // were sent to attack. Defences fire at the nearest rival ship. All shots of a
-        // step hit at the same time.
-        void updateCombat( WorldState& world, double deltaSeconds );
+        // step hit at the same time. Destroyed buildings leave ruins. Returns what was
+        // destroyed in this step.
+        std::vector<Destruction> updateCombat( WorldState& world, double deltaSeconds );
         // Repair Stations restore the owner's ships near their planet and the buildings
         // on it. They share their rate evenly among all that are damaged, suffer from
         // energy shortages and stop when the owner has no credits left. Command centres

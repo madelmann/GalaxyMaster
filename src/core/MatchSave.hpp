@@ -18,7 +18,7 @@ namespace gm
 
     // Has to grow with every change to the saved data, see MatchSave.cpp. Files of other
     // versions are refused.
-    inline constexpr std::uint32_t kSaveVersion = 5;
+    inline constexpr std::uint32_t kSaveVersion = 6;
 
     // What the list of saved games shows.
     struct SaveSummary

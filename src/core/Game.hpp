@@ -66,7 +66,7 @@ namespace gm
         // player's. Every change to the match goes through here.
         void submit( const GameCommand& command );
         void updateMatch( const InputState& inputState, double deltaSeconds );
-        void updateResultScreen( const InputState& inputState );
+        void updateResultScreen( const InputState& inputState, double deltaSeconds );
 
         // --- Saved games ---
         // Overwrites the autosave with the running match, unless that has been decided.

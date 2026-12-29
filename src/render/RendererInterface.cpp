@@ -115,6 +115,13 @@ namespace gm
             return text;
         }
 
+        // A whole number, and never 0 while anything is left.
+        std::string hitPointText( double hitPoints )
+        {
+            constexpr double kRoundingError = 1e-6;
+            return std::to_string( std::max( std::lround( std::ceil( hitPoints - kRoundingError ) ), 0L ) );
+        }
+
         std::string percent( double value );
 
         std::string describeBuilding( const BuildingDefinition& definition )
@@ -175,7 +182,7 @@ namespace gm
                     text += ", range " + decimal( definition.mWeaponRange );
                     break;
             }
-            return text + ", hull " + decimal( definition.mHitPoints ) + ", sensors " + decimal( definition.mSensorRange ) + ", speed "
+            return text + ", hull " + hitPointText( definition.mHitPoints ) + ", sensors " + decimal( definition.mSensorRange ) + ", speed "
                    + decimal( definition.mSpeed ) + ", costs " + decimal( definition.mUpkeep ) + " Cr/s";
         }
 
@@ -365,7 +372,8 @@ namespace gm
         }
         if( definition->mHitPoints > 0.0 )
         {
-            info.valueLine( "Hull", decimal( definition->mHitPoints - building.mDamage ) + "/" + decimal( definition->mHitPoints ) );
+            info.valueLine( "Hull",
+                            hitPointText( definition->mHitPoints - building.mDamage ) + "/" + hitPointText( definition->mHitPoints ) );
         }
         if( definition->mWeaponRange > 0.0 )
         {
@@ -1171,7 +1179,7 @@ namespace gm
         info.gap();
         if( const ShipDefinition* definition = shipDefinition( ship.mType ) )
         {
-            info.valueLine( "Hull", decimal( ship.mHitPoints ) + "/" + decimal( definition->mHitPoints ) );
+            info.valueLine( "Hull", hitPointText( ship.mHitPoints ) + "/" + hitPointText( definition->mHitPoints ) );
             if( definition->mWeaponRange > 0.0 )
             {
                 info.valueLine( "Damage", decimal( definition->mShotDamage / definition->mReloadSeconds ) + "/s" );
@@ -1213,7 +1221,7 @@ namespace gm
         for( const auto& [ type, count ] : counts )
             info.valueLine( shipDefinition( type )->mName, std::to_string( count ) );
         info.gap();
-        info.valueLine( "Hull", decimal( hitPoints ) + "/" + decimal( maximum ) );
+        info.valueLine( "Hull", hitPointText( hitPoints ) + "/" + hitPointText( maximum ) );
         info.valueLine( "Slowest", decimal( speed ) );
         info.valueLine( "Credits", signedDecimal( -upkeep ) + "/s" );
     }

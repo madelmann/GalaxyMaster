@@ -1,7 +1,11 @@
 #pragma once
 
+// library includes
+#include <vector>
+
 // project includes
 #include "render/Camera.hpp"
+#include "render/Explosions.hpp"
 #include "world/Types.hpp"
 
 namespace gm
@@ -9,8 +13,9 @@ namespace gm
 
     struct PresentationState
     {
-        Camera mCamera;
-        Vec2   mPendingPan{};
+        Camera                 mCamera;
+        std::vector<Explosion> mExplosions;
+        Vec2                   mPendingPan{};
     };
 
 } // namespace gm

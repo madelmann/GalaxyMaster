@@ -105,6 +105,11 @@ namespace gm::test
                     match.mWorld.mShipQueues[ 7 ].push_back( { 1, home, kPlayer, type, 100, 0.1, 5.0 } );
                 }
             }
+            Ruin ruin;
+            ruin.mTileX   = 5;
+            ruin.mType    = BuildingType::Refinery;
+            ruin.mSpecies = PlanetType::Ice;
+            match.mWorld.mRuins[ home ].push_back( ruin );
             match.mWorld.mTradeRoutes.push_back( { kPlayer, kOpponent, 2, home, 1.5, 4.0 } );
             match.mWorld.mResearchRoutes.push_back( { kPlayer, kOpponent, 2.5, 5.0 } );
             player.mResearchOffer                           = 3.5;
@@ -135,6 +140,10 @@ namespace gm::test
                           && diplomacy::attitude( world, kPlayer, kOpponent ) == Attitude::Friendly
                           && world.mGalaxy.planets().size() == match.mWorld.mGalaxy.planets().size(),
                           "ships, orders, research, trade and relations are saved" );
+            runner.check( world.mRuins.at( home ).size() == 1 && world.mRuins.at( home ).front().mTileX == 5
+                          && world.mRuins.at( home ).front().mType == BuildingType::Refinery
+                          && world.mRuins.at( home ).front().mSpecies == PlanetType::Ice,
+                          "ruins are saved" );
             const std::optional<SaveSummary> summary = decodeSummary( bytes, error );
             runner.check( summary && summary->mSavedAt == 1234567890123 && summary->mPlanets == 1 && summary->mOpponents == 1
                           && summary->mHomeworldType == player.mSpecies.mHomeworldType,

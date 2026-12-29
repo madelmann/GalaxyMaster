@@ -60,6 +60,7 @@ namespace gm
         {
             PlanetType                               mSpecies{ PlanetType::Thea };
             std::unordered_map<BuildingType, Sprite> mBuildings;
+            std::unordered_map<BuildingType, Sprite> mRuins;
             std::unordered_map<ShipType, Sprite>     mShips;
         };
 
@@ -77,10 +78,16 @@ namespace gm
         void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
                                         const Camera& camera, float tileScreenSize, float opacity );
         void  drawPlacementPreview( const GameContext& context );
+        void  drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity );
         // Where a defence hits, whether it is selected or being placed.
         void drawWeaponRange( const GameContext& context, const Planet& planet, const SurfaceBuilding& building, BuildingType type );
         // The part of the screen that the building's picture covers, given its footprint's.
         static SDL_FRect pictureArea( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize );
+
+        // --- Explosions ---
+        void drawExplosions( const GameContext& context );
+        // A disc that fades out towards its rim.
+        void drawGlow( const SDL_FPoint& centre, float radius, const SDL_FColor& color, SDL_BlendMode blendMode );
 
         // --- Galaxy and planets ---
         void drawFog( const GameContext& context );
@@ -175,7 +182,10 @@ namespace gm
         void drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target );
         // Draws the picture as large as possible in the middle of a button.
         void drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness );
+        bool createSprite( SDL_Surface* surface, int pictures, Sprite& sprite );
         bool loadSprite( const std::string& path, int pictures, Sprite& sprite );
+        // A building and its ruin, which is made from the same picture.
+        bool loadBuildingSprite( const std::string& path, Sprite& building, Sprite& ruin );
         bool loadSprites();
         // The look of the faction's species, or of the planet's buildings. Abandoned ones
         // belong to no faction and keep the look of the last owner.

@@ -29,6 +29,7 @@ namespace gm
         std::uint32_t                                                    mLocalFactionId{ 1 };
         std::unordered_map<std::uint32_t, PlanetMap>                     mPlanetMaps;
         std::unordered_map<std::uint32_t, std::vector<BuildingInstance>> mBuildings;
+        std::unordered_map<std::uint32_t, std::vector<Ruin>>             mRuins; // By planet.
         // Orders per planet; the first is under construction, the rest are waiting.
         std::unordered_map<std::uint32_t, std::vector<ConstructionOrder>> mConstructionQueues;
         // Ship orders per Starport, by its building ID, in the same way. All queues of a

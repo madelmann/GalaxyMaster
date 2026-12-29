@@ -123,12 +123,27 @@ namespace gm::test
             }
         }
 
+        void testLargeConsumers( TestRunner& runner )
+        {
+            const int windtrap = buildingDefinition( BuildingType::Windtrap )->mEnergySupply;
+            const int reactor  = buildingDefinition( BuildingType::FusionReactor )->mEnergySupply;
+            int       demand   = 0;
+            for( const BuildingType type : { BuildingType::Starport, BuildingType::LargeStarport, BuildingType::Refinery,
+                                             BuildingType::ResearchCentre, BuildingType::CannonTower, BuildingType::ShieldGenerator } )
+            {
+                runner.check( buildingDefinition( type )->mEnergyDemand > windtrap, "a large building needs more than one Windtrap" );
+                demand += buildingDefinition( type )->mEnergyDemand;
+            }
+            runner.check( demand > kHomeworldBaseEnergy + 2 * reactor, "all of them together need more than two Fusion Reactors" );
+        }
+
     } // namespace
 
     void testEconomy( TestRunner& runner )
     {
         testIncome( runner );
         testEnergy( runner );
+        testLargeConsumers( runner );
         testShipUpkeep( runner );
         testYield( runner );
     }

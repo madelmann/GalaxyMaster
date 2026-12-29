@@ -40,6 +40,8 @@ add_library(galaxy-logic STATIC
     src/world/Placement.cpp
     src/navigation/Movement.cpp
     src/input/Input.cpp
+    src/render/Explosions.cpp
+    src/render/RuinPicture.cpp
     src/render/ShipGroups.cpp
     src/ui/BottomPanel.cpp
     src/ui/BuildMenu.cpp
@@ -57,6 +59,7 @@ add_executable(galaxy-master
     src/core/Game.cpp
     src/core/Platform.cpp
     src/render/Renderer.cpp
+    src/render/RendererExplosions.cpp
     src/render/RendererInterface.cpp
     src/render/RendererSaveScreen.cpp
     src/render/RendererStartScreen.cpp

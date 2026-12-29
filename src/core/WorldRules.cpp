@@ -192,6 +192,25 @@ namespace gm
             } );
         }
 
+        // Something new is built here.
+        void clearRuins( WorldState& world, std::uint32_t planetId, const SurfaceBuilding& building )
+        {
+            const auto it = world.mRuins.find( planetId );
+            if( it == world.mRuins.end() )
+                return;
+            std::erase_if( it->second, [ &building ]( const Ruin& ruin ) { return footprintsOverlap( ruin, building ); } );
+            if( it->second.empty() )
+                world.mRuins.erase( it );
+        }
+
+        Destruction destructionOf( const WorldState& world, const Planet& planet, const BuildingInstance& building )
+        {
+            const auto   mapIt = world.mPlanetMaps.find( planet.mId );
+            const double tiles = std::max( building.mVisualWidthTiles, building.mVisualHeightTiles ) * 0.5;
+            const double size  = mapIt != world.mPlanetMaps.end() ? 2.0 * planet.mRadius / mapIt->second.mSize : 1.0;
+            return { WorldRules::buildingPosition( world, planet, building ), tiles * size, planet.mOwnerFactionId };
+        }
+
         double distanceBetween( const Vec2& a, const Vec2& b )
         {
             return std::hypot( a.mX - b.mX, a.mY - b.mY );
@@ -319,6 +338,17 @@ namespace gm
                 }
             }
             return sites;
+        }
+
+        void leaveRuin( WorldState& world, const Planet& planet, const BuildingInstance& building )
+        {
+            // The buildings of an abandoned planet keep the look of its last owner.
+            const Faction* owner = world.findFaction( planet.mOwnerFactionId != 0 ? planet.mOwnerFactionId : planet.mLastOwnerFactionId );
+            Ruin           ruin;
+            static_cast<SurfaceBuilding&>( ruin ) = building;
+            ruin.mType                            = building.mType;
+            ruin.mSpecies                         = owner ? owner->mSpecies.mHomeworldType : PlanetType::Thea;
+            world.mRuins[ planet.mId ].push_back( std::move( ruin ) );
         }
 
         // What a ship that attacks this planet aims at: the building it was sent to, or the
@@ -1130,6 +1160,7 @@ namespace gm
         order.mAccumulatedIndustry = faction->mShortcuts.mInstantBuildings ? definition->mIndustryRequired : 0.0;
         order.mPaidCredits         = orderPrice( *faction, definition->mPrice );
         faction->mResources.mCredits -= order.mPaidCredits;
+        clearRuins( world, preview->mPlanetId, order.mBuilding );
         world.mConstructionQueues[ preview->mPlanetId ].push_back( std::move( order ) );
         return true;
     }
@@ -1160,6 +1191,7 @@ namespace gm
         building.mId                      = world.mNextBuildingId++;
         building.mFactionId               = planet->mOwnerFactionId;
         building.mType                    = BuildingType::CommandCenter;
+        clearRuins( world, planetId, building );
         existing.push_back( building );
         return true;
     }
@@ -1303,10 +1335,11 @@ namespace gm
         return strength > 0.0 ? strength * economy::colonyOutput( world, planet ).mEfficiency : 0.0;
     }
 
-    void WorldRules::updateCombat( WorldState& world, double deltaSeconds )
+    std::vector<Destruction> WorldRules::updateCombat( WorldState& world, double deltaSeconds )
     {
+        std::vector<Destruction> destructions;
         if( deltaSeconds <= 0.0 )
-            return;
+            return destructions;
 
         std::unordered_map<std::uint32_t, double> shipDamage;
         std::unordered_map<std::uint32_t, double> buildingDamage;
@@ -1362,16 +1395,18 @@ namespace gm
         {
             Ship* ship = world.findShip( shipId );
             ship->mHitPoints -= amount;
-            if( ship->mHitPoints <= 0.0 )
-                world.mShips.erase( shipId );
+            if( ship->mHitPoints > 0.0 )
+                continue;
+            destructions.push_back( { ship->mPosition, ship->mRadius, ship->mFactionId } );
+            world.mShips.erase( shipId );
         }
         if( buildingDamage.empty() )
-            return;
+            return destructions;
         for( auto& [ planetId, buildings ] : world.mBuildings )
         {
             const Planet*     planet    = world.findPlanet( planetId );
             const double      passed    = planet ? 1.0 - shieldStrength( world, *planet ) : 1.0;
-            const std::size_t destroyed = std::erase_if( buildings, [ &buildingDamage, &world, passed ]( BuildingInstance& building ) {
+            const std::size_t destroyed = std::erase_if( buildings, [ & ]( BuildingInstance& building ) {
                 const auto damage = buildingDamage.find( building.mId );
                 if( damage == buildingDamage.end() )
                     return false;
@@ -1380,11 +1415,17 @@ namespace gm
                     return false;
                 // The ships that a Starport was to build are lost with it.
                 world.mShipQueues.erase( building.mId );
+                if( planet )
+                {
+                    destructions.push_back( destructionOf( world, *planet, building ) );
+                    leaveRuin( world, *planet, building );
+                }
                 return true;
             } );
             if( destroyed > 0 )
                 dropUnheldPlanet( world, planetId );
         }
+        return destructions;
     }
 
     void WorldRules::updateConstruction( WorldState& world, double deltaSeconds )

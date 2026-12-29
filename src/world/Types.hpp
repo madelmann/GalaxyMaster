@@ -212,6 +212,22 @@ namespace gm
         }
     };
 
+    // What is left of a building that was destroyed in combat. It has no effect and
+    // disappears when something new is placed on it.
+    struct Ruin : SurfaceBuilding
+    {
+        BuildingType mType{ BuildingType::CommandCenter };
+        PlanetType   mSpecies{ PlanetType::Thea }; // Home biome of the last owner's species, for its look.
+    };
+
+    // A ship or building that has just been destroyed in combat.
+    struct Destruction
+    {
+        Vec2          mPosition{};
+        double        mRadius{ 0.0 };  // In world units.
+        std::uint32_t mFactionId{ 0 }; // Who lost it.
+    };
+
     struct ConstructionOrder
     {
         std::uint32_t    mId{ 0 };

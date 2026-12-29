@@ -26,21 +26,21 @@ namespace gm
         using BuildingPlan = std::vector<BuildingType>;
 
         const BuildingPlan kHomeworldPlan{
-            BuildingType::DrillingTower,   BuildingType::Laboratory,    BuildingType::TradingPost,    BuildingType::Laboratory,
-            BuildingType::Windtrap,        BuildingType::Laboratory,    BuildingType::IronMine,       BuildingType::Starport,
-            BuildingType::RocketTower,     BuildingType::RocketTower,   BuildingType::ResearchCentre, BuildingType::Repair,
-            BuildingType::LargeStarport,   BuildingType::FusionReactor, BuildingType::Refinery,       BuildingType::CannonTower,
-            BuildingType::ShieldGenerator, BuildingType::CannonTower,
+            BuildingType::DrillingTower, BuildingType::Laboratory,      BuildingType::TradingPost,    BuildingType::Laboratory,
+            BuildingType::Windtrap,      BuildingType::Laboratory,      BuildingType::IronMine,       BuildingType::Starport,
+            BuildingType::RocketTower,   BuildingType::RocketTower,     BuildingType::ResearchCentre, BuildingType::Repair,
+            BuildingType::FusionReactor, BuildingType::LargeStarport,   BuildingType::Refinery,       BuildingType::CannonTower,
+            BuildingType::FusionReactor, BuildingType::ShieldGenerator, BuildingType::CannonTower,
         };
         // Its towers come before the Starport, and Trading Posts pay for them.
         const BuildingPlan kFortressPlan{
-            BuildingType::DrillingTower, BuildingType::Laboratory,     BuildingType::TradingPost,     BuildingType::Laboratory,
-            BuildingType::Windtrap,      BuildingType::Laboratory,     BuildingType::IronMine,        BuildingType::TradingPost,
-            BuildingType::RocketTower,   BuildingType::RocketTower,    BuildingType::Starport,        BuildingType::TradingPost,
-            BuildingType::RocketTower,   BuildingType::RocketTower,    BuildingType::TradingPost,     BuildingType::RocketTower,
-            BuildingType::RocketTower,   BuildingType::ResearchCentre, BuildingType::Repair,          BuildingType::FusionReactor,
-            BuildingType::Refinery,      BuildingType::CannonTower,    BuildingType::ShieldGenerator, BuildingType::CannonTower,
-            BuildingType::LargeStarport,
+            BuildingType::DrillingTower, BuildingType::Laboratory,     BuildingType::TradingPost,   BuildingType::Laboratory,
+            BuildingType::Windtrap,      BuildingType::Laboratory,     BuildingType::IronMine,      BuildingType::TradingPost,
+            BuildingType::RocketTower,   BuildingType::RocketTower,    BuildingType::Starport,      BuildingType::TradingPost,
+            BuildingType::RocketTower,   BuildingType::RocketTower,    BuildingType::TradingPost,   BuildingType::RocketTower,
+            BuildingType::RocketTower,   BuildingType::ResearchCentre, BuildingType::Repair,        BuildingType::FusionReactor,
+            BuildingType::Refinery,      BuildingType::CannonTower,    BuildingType::FusionReactor, BuildingType::ShieldGenerator,
+            BuildingType::CannonTower,   BuildingType::LargeStarport,
         };
         const BuildingPlan kFortressColonyPlan{
             BuildingType::TradingPost, BuildingType::RocketTower,     BuildingType::RocketTower, BuildingType::TradingPost,

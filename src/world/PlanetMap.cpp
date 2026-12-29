@@ -139,22 +139,8 @@ namespace gm
             }
         }
 
-        for( const BuildingInstance& placed : existingBuildings )
-        {
-            for( const TileOffset& candidateOffset : building.mFootprint )
-            {
-                const int candidateX = building.mTileX + candidateOffset.mX;
-                const int candidateY = building.mTileY + candidateOffset.mY;
-                for( const TileOffset& placedOffset : placed.mFootprint )
-                {
-                    if( candidateX == placed.mTileX + placedOffset.mX && candidateY == placed.mTileY + placedOffset.mY )
-                    {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
+        return std::none_of( existingBuildings.begin(), existingBuildings.end(),
+                             [ &building ]( const BuildingInstance& placed ) { return footprintsOverlap( building, placed ); } );
     }
 
     bool findSurfaceBuildingPlacement( const Planet& planet, const PlanetMap& map, SurfaceBuilding& building,
@@ -178,6 +164,19 @@ namespace gm
                     if( canPlaceSurfaceBuilding( planet, map, building, existingBuildings ) )
                         return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    bool footprintsOverlap( const SurfaceBuilding& a, const SurfaceBuilding& b )
+    {
+        for( const TileOffset& offsetA : a.mFootprint )
+        {
+            for( const TileOffset& offsetB : b.mFootprint )
+            {
+                if( a.mTileX + offsetA.mX == b.mTileX + offsetB.mX && a.mTileY + offsetA.mY == b.mTileY + offsetB.mY )
+                    return true;
             }
         }
         return false;

@@ -14,6 +14,7 @@
 #include "core/Trade.hpp"
 #include "core/WorldRules.hpp"
 #include "render/Renderer.hpp"
+#include "render/RuinPicture.hpp"
 #include "render/ShipGroups.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
@@ -106,6 +107,22 @@ namespace gm
                  static_cast<float>( pivot.mY ) + building.mVisualPivotOffsetYTiles * tileSize - height * 0.5F, width, height };
     }
 
+    bool Renderer::createSprite( SDL_Surface* surface, int pictures, Sprite& sprite )
+    {
+        // All rows together are this many times as high as the first one.
+        const float rows = 2.0F - 1.0F / static_cast<float>( 1 << ( kSpriteLevels - 1 ) );
+        sprite.mWidth    = static_cast<float>( surface->w ) / static_cast<float>( pictures );
+        sprite.mHeight   = static_cast<float>( surface->h ) / rows;
+        sprite.mTexture  = SDL_CreateTextureFromSurface( mRenderer, surface );
+        if( !sprite.mTexture )
+        {
+            SDL_Log( "Could not create a sprite texture: %s", SDL_GetError() );
+            return false;
+        }
+        SDL_SetTextureBlendMode( sprite.mTexture, SDL_BLENDMODE_BLEND );
+        return true;
+    }
+
     void Renderer::draw( const GameContext& context )
     {
         SDL_SetRenderDrawColor( mRenderer, 5, 8, 20, 255 );
@@ -125,6 +142,7 @@ namespace gm
         drawPlanetSelection( context );
         drawShips( context );
         drawShots( context );
+        drawExplosions( context );
         drawPlanetOverviews( context );
         drawSelectionBox( context );
         drawInterface( context );
@@ -207,6 +225,7 @@ namespace gm
                     return std::nullopt;
                 return std::array<float, 3>{ 1.0F, 0.3F, 0.3F };
             };
+            drawRuins( context, planet, planetMap, buildingOpacity );
             // Unowned planets have no buildings yet.
             if( buildingsIt != context.mWorld.mBuildings.end() )
             {
@@ -643,6 +662,25 @@ namespace gm
         SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
     }
 
+    void Renderer::drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity )
+    {
+        const auto ruinsIt = context.mWorld.mRuins.find( planet.mId );
+        if( ruinsIt == context.mWorld.mRuins.end() )
+            return;
+        const Camera& camera   = context.mPresentation.mCamera;
+        const float   tileSize = static_cast<float>( planet.mRadius * 2.0 / planetMap.mSize * camera.mZoom );
+        for( const Ruin& ruin : ruinsIt->second )
+        {
+            const SpeciesSprites& sprites = mSpeciesSprites[ static_cast<std::size_t>( ruin.mSpecies ) ];
+            const auto            it      = sprites.mRuins.find( ruin.mType );
+            if( it == sprites.mRuins.end() )
+                continue;
+            SDL_SetTextureAlphaModFloat( it->second.mTexture, opacity );
+            drawSprite( it->second, 0, pictureArea( sprites, ruin.mType, buildingArea( planet, planetMap, ruin, camera ), tileSize ) );
+            SDL_SetTextureAlphaModFloat( it->second.mTexture, 1.0F );
+        }
+    }
+
     void Renderer::drawSelectionBox( const GameContext& context )
     {
         const std::optional<SelectionBox>& box    = context.mInterface.mSelectionBox;
@@ -907,6 +945,28 @@ namespace gm
         return loadPlanetSurfaceAtlas() && loadPlanetImages() && loadSprites() && loadInterface();
     }
 
+    bool Renderer::loadBuildingSprite( const std::string& path, Sprite& building, Sprite& ruin )
+    {
+        SDL_Surface* loaded  = SDL_LoadBMP( path.c_str() );
+        SDL_Surface* surface = loaded ? SDL_ConvertSurface( loaded, SDL_PIXELFORMAT_RGBA32 ) : nullptr;
+        SDL_DestroySurface( loaded );
+        if( !surface )
+        {
+            SDL_Log( "Could not load sprite %s: %s", path.c_str(), SDL_GetError() );
+            return false;
+        }
+        bool isCreated = createSprite( surface, 1, building );
+        if( isCreated )
+        {
+            const auto pitch = static_cast<std::size_t>( surface->pitch );
+            ruinPicture( { static_cast<std::uint8_t*>( surface->pixels ), pitch * static_cast<std::size_t>( surface->h ) }, pitch,
+                         surface->w, static_cast<int>( std::lround( building.mHeight ) ), kSpriteLevels );
+            isCreated = createSprite( surface, 1, ruin );
+        }
+        SDL_DestroySurface( surface );
+        return isCreated;
+    }
+
     bool Renderer::loadPlanetImages()
     {
         constexpr std::array<std::string_view, 4> filenames{ "thea.bmp", "desert.bmp", "vulcan.bmp", "ice.bmp" };
@@ -972,19 +1032,9 @@ namespace gm
             SDL_Log( "Could not load sprite %s: %s", path.c_str(), SDL_GetError() );
             return false;
         }
-        // All rows together are this many times as high as the first one.
-        const float rows = 2.0F - 1.0F / static_cast<float>( 1 << ( kSpriteLevels - 1 ) );
-        sprite.mWidth    = static_cast<float>( surface->w ) / static_cast<float>( pictures );
-        sprite.mHeight   = static_cast<float>( surface->h ) / rows;
-        sprite.mTexture  = SDL_CreateTextureFromSurface( mRenderer, surface );
+        const bool isCreated = createSprite( surface, pictures, sprite );
         SDL_DestroySurface( surface );
-        if( !sprite.mTexture )
-        {
-            SDL_Log( "Could not create sprite texture %s: %s", path.c_str(), SDL_GetError() );
-            return false;
-        }
-        SDL_SetTextureBlendMode( sprite.mTexture, SDL_BLENDMODE_BLEND );
-        return true;
+        return isCreated;
     }
 
     bool Renderer::loadSprites()
@@ -1023,7 +1073,8 @@ namespace gm
             mSpeciesSprites[ i ].mSpecies = static_cast<PlanetType>( i );
             for( const auto& [ type, name ] : buildings )
             {
-                if( !loadSprite( folder + name + ".bmp", 1, mSpeciesSprites[ i ].mBuildings[ type ] ) )
+                SpeciesSprites& sprites = mSpeciesSprites[ i ];
+                if( !loadBuildingSprite( folder + name + ".bmp", sprites.mBuildings[ type ], sprites.mRuins[ type ] ) )
                     return false;
             }
             for( const auto& [ type, name ] : ships )
@@ -1068,10 +1119,13 @@ namespace gm
         }
         for( SpeciesSprites& sprites : mSpeciesSprites )
         {
-            for( const auto& [ type, sprite ] : sprites.mBuildings )
+            for( const auto* buildings : { &sprites.mBuildings, &sprites.mRuins } )
             {
-                (void)type;
-                SDL_DestroyTexture( sprite.mTexture );
+                for( const auto& [ type, sprite ] : *buildings )
+                {
+                    (void)type;
+                    SDL_DestroyTexture( sprite.mTexture );
+                }
             }
             for( const auto& [ type, sprite ] : sprites.mShips )
             {
