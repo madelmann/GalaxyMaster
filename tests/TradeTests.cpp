@@ -1,6 +1,7 @@
 // library includes
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 // project includes
 #include "TestMatch.hpp"
@@ -59,6 +60,65 @@ namespace gm::test
                 return trade::routeStates( mMatch.mWorld ).at( 0 );
             }
         };
+
+        void testDiscovery( TestRunner& runner )
+        {
+            Market              market;
+            WorldState&         world   = market.mMatch.mWorld;
+            Faction&            player  = market.mMatch.faction( kPlayer );
+            Faction&            rival   = market.mMatch.faction( kOpponent );
+            const std::uint32_t rivalId = market.mMatch.homeworld( kOpponent ).mId;
+            market.mMatch.setRelation( kPlayer, kOpponent, Attitude::Friendly );
+            const auto trades = [ & ]() {
+                const bool buys  = trade::canBuyFrom( world, kPlayer, rivalId ) && trade::canBuyResearchFrom( world, kPlayer, kOpponent );
+                const bool sells = trade::canBuyFrom( world, kOpponent, market.mHomeId )
+                                   && trade::canBuyResearchFrom( world, kOpponent, kPlayer );
+                const bool any = trade::canBuyFrom( world, kPlayer, rivalId ) || trade::canBuyResearchFrom( world, kPlayer, kOpponent )
+                                 || trade::canBuyFrom( world, kOpponent, market.mHomeId )
+                                 || trade::canBuyResearchFrom( world, kOpponent, kPlayer );
+                return std::pair( buys && sells, any );
+            };
+            const std::vector<std::uint32_t> known = player.mDiscoveredPlanetIds;
+            rival.mDiscoveredPlanetIds             = { rivalId };
+            runner.check( trades().first, "who has discovered a friend can buy from it and sell to it" );
+            player.mDiscoveredPlanetIds = { market.mHomeId };
+            runner.check( !trades().second, "nobody trades while neither has discovered the other" );
+            runner.check( !market.mMatch.mRules.execute( world, SetResearchRoute{ kPlayer, kOpponent, 1.0, 10.0 } ),
+                          "the rules refuse such an exchange" );
+            rival.mDiscoveredPlanetIds = known;
+            runner.check( trades().first, "being discovered is enough too" );
+            market.mMatch.setRelation( kPlayer, kOpponent, Attitude::Neutral );
+            runner.check( !trades().second, "but only friends trade" );
+        }
+
+        void testNeutralBuyer( TestRunner& runner )
+        {
+            Market              market;
+            WorldState&         world    = market.mMatch.mWorld;
+            Faction&            neutral  = market.mMatch.faction( market.mNeutralId );
+            const std::uint32_t planet   = market.mSellerId;
+            neutral.mDiscoveredPlanetIds = { planet };
+            neutral.mResources.mCredits  = 100000.0;
+            market.sell( kPlayer, market.mHomeId, 2.0 );
+            market.mMatch.mRules.execute( world, SetResearchOffer{ kPlayer, 1.0, 1.0 } );
+            const auto think = [ & ]() {
+                NeutralAI ai;
+                ai.configure( market.mNeutralId, planet, AIProfile::Neutral );
+                for( const GameCommand& command : ai.update( world, market.mMatch.mRules, 2.0 ) )
+                    runner.check( market.mMatch.mRules.execute( world, command ), "a neutral faction only gives orders the rules allow" );
+            };
+            think();
+            think();
+            const TradeRoute* route = trade::findRoute( world, market.mNeutralId, market.mHomeId );
+            runner.check( route && route->mReceiverPlanetId == planet, "a neutral planet that builds buys industry from whoever found it" );
+            runner.check( trade::findResearchRoute( world, market.mNeutralId, kPlayer ), "and research" );
+            const double before = market.mMatch.faction( kPlayer ).mResources.mCredits;
+            market.mMatch.mRules.updateConstruction( world, 1.0 );
+            runner.check( market.mMatch.faction( kPlayer ).mResources.mCredits > before, "for which it pays" );
+            neutral.mResources.mCredits = 10.0;
+            think();
+            runner.check( !trade::findRoute( world, market.mNeutralId, market.mHomeId ), "it stops when its credits run short" );
+        }
 
         void testEnd( TestRunner& runner )
         {
@@ -315,7 +375,8 @@ namespace gm::test
             runner.check( !market.mMatch.mRules.execute(
                           market.mMatch.mWorld, SetTradeRoute{ kPlayer, market.mMatch.homeworld( kOpponent ).mId, market.mHomeId, 1.0 } ),
                           "opponents at war do not sell" );
-            market.mMatch.faction( kPlayer ).mDiscoveredPlanetIds = { market.mHomeId };
+            market.mMatch.faction( kPlayer ).mDiscoveredPlanetIds           = { market.mHomeId };
+            market.mMatch.faction( market.mNeutralId ).mDiscoveredPlanetIds = { market.mSellerId };
             runner.check( !market.set( 1.0 ) && tradePartners( market.mMatch.mWorld, kPlayer ).empty(),
                           "a partner has to be discovered first" );
         }
@@ -422,6 +483,7 @@ namespace gm::test
 
             ResearchMarket()
             {
+                mMatch.revealGalaxy();
                 for( const std::uint32_t factionId : { kPlayer, kOpponent, mNeutralId } )
                 {
                     for( int i = 0; i < 4; ++i )
@@ -707,9 +769,11 @@ namespace gm::test
 
     void testTrade( TestRunner& runner )
     {
+        testDiscovery( runner );
         testEnd( runner );
         testExchange( runner );
         testLimits( runner );
+        testNeutralBuyer( runner );
         testNotices( runner );
         testOffers( runner );
         testOpponents( runner );

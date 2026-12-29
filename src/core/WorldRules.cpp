@@ -700,7 +700,7 @@ namespace gm
         return attacking;
     }
 
-    Vec2 WorldRules::buildingPosition( const WorldState& world, const Planet& planet, const BuildingInstance& building )
+    Vec2 WorldRules::buildingPosition( const WorldState& world, const Planet& planet, const SurfaceBuilding& building )
     {
         const auto mapIt = world.mPlanetMaps.find( planet.mId );
         if( mapIt == world.mPlanetMaps.end() )

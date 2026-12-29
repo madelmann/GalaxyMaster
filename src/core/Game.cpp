@@ -538,8 +538,9 @@ namespace gm
         // Decisions come first, because the match goes on without them.
         mNotices = openDecisions( mWorld, mWorld.mLocalFactionId );
         mNotices.insert( mNotices.end(), mNoticeLog.notices().begin(), mNoticeLog.notices().end() );
-        content.mNotices       = mNotices;
-        content.mMinimapAspect = mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY;
+        content.mNotices = mNotices;
+        if( hasMinimap( mWorld, mWorld.mLocalFactionId ) )
+            content.mMinimapAspect = mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY;
         mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, content );
     }
 

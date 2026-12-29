@@ -397,11 +397,9 @@ namespace gm
         if( !planet || !building || mapIt == context.mWorld.mPlanetMaps.end() )
             return;
         const BuildingDefinition* definition = buildingDefinition( building->mType );
-        if( definition && definition->mWeaponRange > 0.0 )
-        {
-            const Vec2 centre = camera.worldToScreen( WorldRules::buildingPosition( context.mWorld, *planet, *building ) );
-            drawRange( centre, definition->mWeaponRange * camera.mZoom, { 255, 110, 90, 255 } );
-        }
+        // Meanwhile only the range of the building that is being placed matters.
+        if( !context.mInterface.mBuildingPlacementType )
+            drawWeaponRange( context, *planet, *building, building->mType );
         if( definition && definition->mRepairRate > 0.0 )
         {
             drawRange( camera.worldToScreen( planet->mPosition ), ( planet->mRadius + WorldRules::kRepairRange ) * camera.mZoom,
@@ -1503,7 +1501,8 @@ namespace gm
         {
             drawText( left, window.mY + kTradeHeader + 7.0F, sells ? "You have no planet." : "Nobody sells to you yet.", kTextColor );
             drawText( left, window.mY + kTradeHeader + 21.0F,
-                      sells ? "" : "Factions sell once you are friends. Send ships to find them, then press F.", kLabelColor );
+                      sells ? "" : "Factions sell once you are friends and one has found the other's planet. Press F for that.",
+                      kLabelColor );
             return;
         }
         drawText( left, titleY, sells ? "Your goods" : "Seller", kLabelColor );

@@ -77,6 +77,8 @@ namespace gm
         void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
                                         const Camera& camera, float tileScreenSize, float opacity );
         void  drawPlacementPreview( const GameContext& context );
+        // Where a defence hits, whether it is selected or being placed.
+        void drawWeaponRange( const GameContext& context, const Planet& planet, const SurfaceBuilding& building, BuildingType type );
         // The part of the screen that the building's picture covers, given its footprint's.
         static SDL_FRect pictureArea( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize );
 

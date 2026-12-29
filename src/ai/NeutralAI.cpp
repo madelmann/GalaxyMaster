@@ -370,8 +370,6 @@ namespace gm
         const double price = researches ? askedPrice( mProfile ) : trade::kMinPrice;
         if( offer != faction.mResearchOffer || price != faction.mResearchPrice )
             commands.emplace_back( SetResearchOffer{ mFactionId, offer, price } );
-        if( mProfile == AIProfile::Neutral )
-            return;
 
         const double budget = faction.mResources.mCredits / kReserveSeconds;
         double       costs  = industryCosts( world, mFactionId );
@@ -543,8 +541,6 @@ namespace gm
             if( offer != planet.mIndustryOffer || price != planet.mIndustryPrice )
                 commands.emplace_back( SetTradeOffer{ mFactionId, planet.mId, offer, price } );
         }
-        if( mProfile == AIProfile::Neutral )
-            return;
 
         const double budget = faction.mResources.mCredits / kReserveSeconds;
         double       costs  = researchCosts( world, mFactionId );

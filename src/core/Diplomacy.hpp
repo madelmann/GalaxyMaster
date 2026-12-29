@@ -32,7 +32,9 @@ namespace gm::diplomacy
     bool            canAttack( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
     const Relation* findRelation( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
     // Only then do ships and defences fire at each other by themselves.
-    bool     isAtWar( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
+    bool isAtWar( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
+    // Whether the faction has discovered a planet that belongs to the other one now.
+    bool     knowsPlanetOf( const WorldState& world, const Faction& faction, std::uint32_t otherId );
     Standing standing( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId );
 
     // --- Changes ---

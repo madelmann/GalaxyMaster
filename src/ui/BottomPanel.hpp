@@ -251,4 +251,8 @@ namespace gm
         UiRect                       mWindowRect{};
     };
 
+    // Whether the faction has a map of the galaxy: it has a finished Starport of either
+    // size, or it has already discovered other planets with ships of an earlier one.
+    bool hasMinimap( const WorldState& world, std::uint32_t factionId );
+
 } // namespace gm

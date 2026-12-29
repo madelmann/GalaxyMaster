@@ -3,6 +3,7 @@
 #include <variant>
 
 // project includes
+#include "TestMatch.hpp"
 #include "TestRunner.hpp"
 #include "input/Input.hpp"
 #include "ui/BuildMenu.hpp"
@@ -224,6 +225,22 @@ namespace gm::test
 
             scene.mInput.mMouseButtonDown[ 0 ].mButton = NeutralMouseButton::Right;
             runner.check( scene.process().mViewCommands.empty(), "a right click on the minimap does not reach the map behind it" );
+        }
+
+        void testMinimapAccess( TestRunner& runner )
+        {
+            for( const BuildingType type : { BuildingType::Starport, BuildingType::LargeStarport } )
+            {
+                TestMatch           match;
+                const std::uint32_t home = match.homeworld( kPlayer ).mId;
+                match.addBuilding( match.homeworld( kOpponent ).mId, type );
+                runner.check( !hasMinimap( match.mWorld, kPlayer ), "there is no minimap before the first own Starport" );
+                match.addBuilding( home, type );
+                runner.check( hasMinimap( match.mWorld, kPlayer ), "a Starport of either size brings the minimap" );
+                match.mWorld.mBuildings.at( home ).clear();
+                match.revealGalaxy();
+                runner.check( hasMinimap( match.mWorld, kPlayer ), "it stays when the Starport is lost after exploring" );
+            }
         }
 
         void testResearchKey( TestRunner& runner )
@@ -509,6 +526,7 @@ namespace gm::test
         testExtendingSelection( runner );
         testEscape( runner );
         testMinimap( runner );
+        testMinimapAccess( runner );
         testSelectionBox( runner );
         testResearchKey( runner );
         testShipButtons( runner );

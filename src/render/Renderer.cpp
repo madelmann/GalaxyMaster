@@ -500,6 +500,7 @@ namespace gm
 
         const double tileWorldSize  = ( previewPlanet->mRadius * 2.0 ) / previewMap.mSize;
         const float  tileScreenSize = static_cast<float>( tileWorldSize * context.mPresentation.mCamera.mZoom );
+        drawWeaponRange( context, *previewPlanet, placementPreview.mBuilding, placementPreview.mType );
         SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
         const SDL_Color placementColor = placementPreview.mCanPlace ? SDL_Color{ 45, 230, 90, 112 } : SDL_Color{ 245, 45, 45, 140 };
         SDL_SetRenderDrawColor( mRenderer, placementColor.r, placementColor.g, placementColor.b, placementColor.a );
@@ -882,6 +883,16 @@ namespace gm
             if( isInvolved( route ) && isKnown( seller ) && isKnown( receiver ) )
                 drawTradeRoute( context, *seller, *receiver, researchStates[ i ].mAmount > 0.0, kResearchColor, kResearchOffset );
         }
+    }
+
+    void Renderer::drawWeaponRange( const GameContext& context, const Planet& planet, const SurfaceBuilding& building, BuildingType type )
+    {
+        const Camera&             camera     = context.mPresentation.mCamera;
+        const BuildingDefinition* definition = buildingDefinition( type );
+        if( !definition || definition->mWeaponRange <= 0.0 )
+            return;
+        const Vec2 centre = camera.worldToScreen( WorldRules::buildingPosition( context.mWorld, planet, building ) );
+        drawRange( centre, definition->mWeaponRange * camera.mZoom, { 255, 110, 90, 255 } );
     }
 
     bool Renderer::initialize( SDL_Window* window )

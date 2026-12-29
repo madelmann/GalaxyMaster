@@ -30,10 +30,7 @@ namespace gm::diplomacy
         // Whether the faction knows a planet of the other one or sees one of its ships.
         bool sees( const WorldState& world, const Faction& faction, std::uint32_t otherId )
         {
-            const std::vector<Planet>& planets = world.mGalaxy.planets();
-            return std::any_of(
-                   planets.begin(), planets.end(),
-                   [ & ]( const Planet& planet ) { return planet.mOwnerFactionId == otherId && hasDiscovered( faction, planet.mId ); } )
+            return knowsPlanetOf( world, faction, otherId )
                    || std::any_of( world.mShips.begin(), world.mShips.end(), [ & ]( const auto& entry ) {
                           return entry.second.mFactionId == otherId && WorldRules::isInSight( world, faction.mId, entry.second.mPosition );
                       } );
@@ -130,6 +127,14 @@ namespace gm::diplomacy
     bool isAtWar( const WorldState& world, std::uint32_t factionId, std::uint32_t otherId )
     {
         return standing( world, factionId, otherId ) == Standing::War;
+    }
+
+    bool knowsPlanetOf( const WorldState& world, const Faction& faction, std::uint32_t otherId )
+    {
+        const std::vector<Planet>& planets = world.mGalaxy.planets();
+        return std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
+            return planet.mOwnerFactionId == otherId && hasDiscovered( faction, planet.mId );
+        } );
     }
 
     bool offerPeace( WorldState& world, std::uint32_t factionId, std::uint32_t otherId, double credits )

@@ -42,10 +42,12 @@ namespace gm::trade
     // What the seller of the route asks per point now.
     double askingPrice( const WorldState& world, const ResearchRoute& route );
     double askingPrice( const WorldState& world, const TradeRoute& route );
-    // Whether the faction may buy from this planet: it has discovered the planet, and it is
-    // friends with the owner.
+    // Whether the faction may buy from this planet: it is friends with the owner, and has
+    // discovered the planet or been discovered by the owner. So whoever finds a faction can
+    // buy from it and sell to it, even if that one never explores.
     bool canBuyFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId );
-    // Whether the faction may buy research from the other one: they are friends.
+    // Whether the faction may buy research from the other one: they are friends, and at
+    // least one has discovered a planet of the other.
     bool canBuyResearchFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerId );
     // Credits per second that the faction gains or, if negative, pays, for all its trade.
     double creditBalance( const WorldState& world, std::uint32_t factionId );

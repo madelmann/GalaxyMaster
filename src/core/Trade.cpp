@@ -33,6 +33,11 @@ namespace gm::trade
             }
         };
 
+        bool areFriends( const WorldState& world, const Faction& first, const Faction& second )
+        {
+            return first.mId != second.mId && diplomacy::standing( world, first.mId, second.mId ) == diplomacy::Standing::Friendly;
+        }
+
         // Cuts the wishes of factions that research nothing down to what others want from
         // them. This can in turn cut the wishes of the factions that they buy from.
         void dropUselessPurchases( const std::vector<ResearchRoute>& routes, const std::map<std::uint32_t, ResearchPartner>& partners,
@@ -81,16 +86,16 @@ namespace gm::trade
         const Faction* buyer  = world.findFaction( factionId );
         const Planet*  planet = world.findPlanet( planetId );
         const Faction* seller = planet ? world.findFaction( planet->mOwnerFactionId ) : nullptr;
-        return buyer && seller && seller->mId != factionId && hasDiscovered( *buyer, planetId )
-               && diplomacy::standing( world, factionId, seller->mId ) == diplomacy::Standing::Friendly;
+        return buyer && seller && areFriends( world, *buyer, *seller )
+               && ( hasDiscovered( *buyer, planetId ) || diplomacy::knowsPlanetOf( world, *seller, factionId ) );
     }
 
     bool canBuyResearchFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerId )
     {
         const Faction* buyer  = world.findFaction( factionId );
         const Faction* seller = world.findFaction( sellerId );
-        return buyer && seller && factionId != sellerId && !buyer->mIsDefeated && !seller->mIsDefeated
-               && diplomacy::standing( world, factionId, sellerId ) == diplomacy::Standing::Friendly;
+        return buyer && seller && !buyer->mIsDefeated && !seller->mIsDefeated && areFriends( world, *buyer, *seller )
+               && ( diplomacy::knowsPlanetOf( world, *buyer, sellerId ) || diplomacy::knowsPlanetOf( world, *seller, factionId ) );
     }
 
     double creditBalance( const WorldState& world, std::uint32_t factionId )
