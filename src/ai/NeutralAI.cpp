@@ -1,8 +1,10 @@
 // library includes
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <optional>
+#include <tuple>
 
 // project includes
 #include "ai/NeutralAI.hpp"
@@ -54,6 +56,16 @@ namespace gm
             BuildingType::TradingPost, BuildingType::Refinery,    BuildingType::CannonTower,
         };
 
+        constexpr double kHighestPrice = 3.0; // That it pays for a point of industry or research.
+
+        // What is left of an offer for one buyer.
+        struct TradeOffer
+        {
+            std::uint32_t mSellerId{ 0 }; // A planet for industry, a faction for research.
+            double        mAmount{ 0.0 };
+            double        mPrice{ 0.0 };
+        };
+
         // Something to trade, and enough defence to deter a single raider.
         const BuildingPlan kNeutralPlan{
             BuildingType::TradingPost, BuildingType::DrillingTower, BuildingType::Laboratory,
@@ -100,28 +112,104 @@ namespace gm
             return definition && ship.mHitPoints < definition->mHitPoints * 0.5;
         }
 
+        // Steady, because a higher price interrupts the routes until the buyers accept it.
+        double askedPrice( AIProfile profile )
+        {
+            switch( profile )
+            {
+                case AIProfile::Settler:
+                case AIProfile::Defender: return 2.0;
+                case AIProfile::Conqueror: return 3.0;
+                case AIProfile::Neutral: break;
+            }
+            return trade::kMinPrice;
+        }
+
+        // The cheapest offer that is worth a route and, among equals, the largest. At most
+        // this amount is needed, and the budget is in credits per second.
+        std::optional<TradeOffer> bestOffer( const std::vector<TradeOffer>& offers, double needed, double budget )
+        {
+            std::optional<TradeOffer> best;
+            for( TradeOffer offer : offers )
+            {
+                offer.mAmount = std::floor( std::min( { offer.mAmount, needed, budget / offer.mPrice } ) );
+                if( offer.mAmount < 1.0 )
+                    continue;
+                // Factions have no fixed order; equal offers go to the older seller.
+                const auto rank = []( const TradeOffer& ranked ) { return std::tuple( ranked.mPrice, -ranked.mAmount, ranked.mSellerId ); };
+                if( !best || rank( offer ) < rank( *best ) )
+                    best = offer;
+            }
+            return best;
+        }
+
         // Credits per second that the faction pays at most for its purchases.
         double industryCosts( const WorldState& world, std::uint32_t factionId )
         {
             double costs = 0.0;
             for( const TradeRoute& route : world.mTradeRoutes )
-                costs += route.mBuyerFactionId == factionId ? route.mAmount * trade::kPricePerPoint : 0.0;
+                costs += route.mBuyerFactionId == factionId ? route.mAmount * trade::askingPrice( world, route ) : 0.0;
             return costs;
+        }
+
+        // What the faction can buy from planets that do not supply it yet.
+        std::vector<TradeOffer> industryOffers( const WorldState& world, std::uint32_t factionId )
+        {
+            std::vector<TradeOffer> offers;
+            for( const Planet& planet : world.mGalaxy.planets() )
+            {
+                if( planet.mIndustryPrice > kHighestPrice || !trade::canBuyFrom( world, factionId, planet.mId )
+                    || trade::findRoute( world, factionId, planet.mId ) )
+                    continue;
+                const double   offered = trade::offeredIndustry( world, planet );
+                const Faction* owner   = world.findFaction( planet.mOwnerFactionId );
+                double         left    = offered;
+                for( const TradeRoute& route : world.mTradeRoutes )
+                    left -= route.mSellerPlanetId == planet.mId ? route.mAmount : 0.0;
+                // Neutral planets sell to everyone, so some is left for others.
+                if( owner && owner->mIsNeutral )
+                    left = std::min( left, offered * 0.5 );
+                offers.push_back( { planet.mId, left, planet.mIndustryPrice } );
+            }
+            return offers;
+        }
+
+        // Whether this amount is for sale elsewhere for less.
+        bool isUndercut( const std::vector<TradeOffer>& offers, double price, double amount )
+        {
+            return std::any_of( offers.begin(), offers.end(), [ & ]( const TradeOffer& offer ) {
+                return offer.mPrice < price && std::floor( offer.mAmount ) >= amount;
+            } );
         }
 
         double researchCosts( const WorldState& world, std::uint32_t factionId )
         {
             double costs = 0.0;
             for( const ResearchRoute& route : world.mResearchRoutes )
-                costs += route.mBuyerFactionId == factionId ? route.mAmount * trade::kPricePerPoint : 0.0;
+                costs += route.mBuyerFactionId == factionId ? route.mAmount * trade::askingPrice( world, route ) : 0.0;
             return costs;
         }
 
-        // Down to a whole step, so that small changes of the output need no new orders.
-        double roundedResearch( double amount )
+        // What the faction can buy from others that do not supply it yet.
+        std::vector<TradeOffer> researchOffers( const WorldState& world, std::uint32_t factionId )
         {
-            constexpr double kStep = 0.5;
-            return std::max( std::floor( amount / kStep ) * kStep, 0.0 );
+            std::vector<TradeOffer> offers;
+            for( const auto& [ sellerId, seller ] : world.mFactions )
+            {
+                // Buying from its own customers would only send the research in a circle.
+                if( seller.mResearchPrice > kHighestPrice || !trade::canBuyResearchFrom( world, factionId, sellerId )
+                    || trade::findResearchRoute( world, factionId, sellerId ) || trade::findResearchRoute( world, sellerId, factionId ) )
+                    continue;
+                const double offered = trade::offeredResearch( world, seller );
+                double       left    = offered;
+                for( const ResearchRoute& route : world.mResearchRoutes )
+                    left -= route.mSellerFactionId == sellerId ? route.mAmount : 0.0;
+                // Neutral factions sell to everyone, so some is left for others.
+                if( seller.mIsNeutral )
+                    left = std::min( left, offered * 0.5 );
+                offers.push_back( { sellerId, left, seller.mResearchPrice } );
+            }
+            return offers;
         }
 
     } // namespace
@@ -278,22 +366,25 @@ namespace gm
                                                 } );
         // Unused research would be lost.
         const double share = !researches ? 1.0 : mProfile == AIProfile::Neutral ? kNeutralOfferShare : kBusyOfferShare;
-        const double offer = roundedResearch( economy::empireOutput( world, mFactionId ).mResearch * share );
-        if( offer != faction.mResearchOffer )
-            commands.emplace_back( SetResearchOffer{ mFactionId, offer } );
+        const double offer = std::floor( economy::empireOutput( world, mFactionId ).mResearch * share );
+        const double price = researches ? askedPrice( mProfile ) : trade::kMinPrice;
+        if( offer != faction.mResearchOffer || price != faction.mResearchPrice )
+            commands.emplace_back( SetResearchOffer{ mFactionId, offer, price } );
         if( mProfile == AIProfile::Neutral )
             return;
 
         const double budget = faction.mResources.mCredits / kReserveSeconds;
         double       costs  = industryCosts( world, mFactionId );
         bool         ends   = false;
+        const auto   offers = researchOffers( world, mFactionId );
         for( const ResearchRoute& route : world.mResearchRoutes )
         {
             if( route.mBuyerFactionId != mFactionId || !trade::isValid( world, route ) )
                 continue;
-            costs += route.mAmount * trade::kPricePerPoint;
+            const double price = trade::askingPrice( world, route );
+            costs += route.mAmount * price;
             // Twice the budget, so that routes do not end as soon as they have begun.
-            if( researches && costs <= 2.0 * budget )
+            if( researches && costs <= 2.0 * budget && price <= route.mAcceptedPrice && !isUndercut( offers, price, route.mAmount ) )
                 continue;
             commands.emplace_back( SetResearchRoute{ mFactionId, route.mSellerFactionId, 0.0 } );
             ends = true;
@@ -448,8 +539,9 @@ namespace gm
                                  : trade::isConstructing( world, planet.mId ) ? kBusyOfferShare
                                                                               : 1.0;
             const double offer = std::floor( economy::colonyOutput( world, planet ).mIndustry * share );
-            if( offer != planet.mIndustryOffer )
-                commands.emplace_back( SetTradeOffer{ mFactionId, planet.mId, offer } );
+            const double price = askedPrice( mProfile );
+            if( offer != planet.mIndustryOffer || price != planet.mIndustryPrice )
+                commands.emplace_back( SetTradeOffer{ mFactionId, planet.mId, offer, price } );
         }
         if( mProfile == AIProfile::Neutral )
             return;
@@ -457,13 +549,16 @@ namespace gm
         const double budget = faction.mResources.mCredits / kReserveSeconds;
         double       costs  = researchCosts( world, mFactionId );
         bool         ends   = false;
+        const auto   offers = industryOffers( world, mFactionId );
         for( const TradeRoute& route : world.mTradeRoutes )
         {
             if( route.mBuyerFactionId != mFactionId || !trade::isValid( world, route ) )
                 continue;
-            costs += route.mAmount * trade::kPricePerPoint;
+            const double price = trade::askingPrice( world, route );
+            costs += route.mAmount * price;
             // Twice the budget, so that routes do not end as soon as they have begun.
-            if( trade::isConstructing( world, route.mReceiverPlanetId ) && costs <= 2.0 * budget )
+            if( trade::isConstructing( world, route.mReceiverPlanetId ) && costs <= 2.0 * budget && price <= route.mAcceptedPrice
+                && !isUndercut( offers, price, route.mAmount ) )
                 continue;
             commands.emplace_back( SetTradeRoute{ mFactionId, route.mSellerPlanetId, route.mReceiverPlanetId, 0.0 } );
             ends = true;
@@ -579,55 +674,16 @@ namespace gm
             if( route.mReceiverPlanetId == receiver.mId )
                 space -= route.mAmount;
         }
-        const double                 useful = std::min( budget / trade::kPricePerPoint, space );
-        std::optional<SetTradeRoute> best;
-        for( const Planet& seller : world.mGalaxy.planets() )
-        {
-            if( !trade::canBuyFrom( world, mFactionId, seller.mId ) || trade::findRoute( world, mFactionId, seller.mId ) )
-                continue;
-            const double   offer = trade::offeredIndustry( world, seller );
-            const Faction* owner = world.findFaction( seller.mOwnerFactionId );
-            double         left  = offer;
-            for( const TradeRoute& route : world.mTradeRoutes )
-            {
-                if( route.mSellerPlanetId == seller.mId )
-                    left -= route.mAmount;
-            }
-            // Neutral planets sell to everyone, so some is left for others.
-            if( owner && owner->mIsNeutral )
-                left = std::min( left, offer * 0.5 );
-            const double amount = std::floor( std::min( left, useful ) );
-            if( amount >= 1.0 && ( !best || amount > best->mAmount ) )
-                best = SetTradeRoute{ mFactionId, seller.mId, receiver.mId, amount };
-        }
-        return best;
+        const std::optional<TradeOffer> best = bestOffer( industryOffers( world, mFactionId ), space, budget );
+        return best ? std::optional( SetTradeRoute{ mFactionId, best->mSellerId, receiver.mId, best->mAmount, best->mPrice } )
+                    : std::nullopt;
     }
 
     std::optional<SetResearchRoute> NeutralAI::findResearchPurchase( const WorldState& world, double budget ) const
     {
-        std::optional<SetResearchRoute> best;
-        for( const auto& [ sellerId, seller ] : world.mFactions )
-        {
-            // Buying from its own customers would only send the research in a circle.
-            if( !trade::canBuyResearchFrom( world, mFactionId, sellerId ) || trade::findResearchRoute( world, mFactionId, sellerId )
-                || trade::findResearchRoute( world, sellerId, mFactionId ) )
-                continue;
-            const double offer = trade::offeredResearch( world, seller );
-            double       left  = offer;
-            for( const ResearchRoute& route : world.mResearchRoutes )
-            {
-                if( route.mSellerFactionId == sellerId )
-                    left -= route.mAmount;
-            }
-            // Neutral factions sell to everyone, so some is left for others.
-            if( seller.mIsNeutral )
-                left = std::min( left, offer * 0.5 );
-            const double amount = roundedResearch( std::min( left, budget / trade::kPricePerPoint ) );
-            // The map has no fixed order; equal offers go to the older faction.
-            if( amount > 0.0 && ( !best || amount > best->mAmount || ( amount == best->mAmount && sellerId < best->mSellerFactionId ) ) )
-                best = SetResearchRoute{ mFactionId, sellerId, amount };
-        }
-        return best;
+        const std::vector<TradeOffer>   offers = researchOffers( world, mFactionId );
+        const std::optional<TradeOffer> best   = bestOffer( offers, std::numeric_limits<double>::infinity(), budget );
+        return best ? std::optional( SetResearchRoute{ mFactionId, best->mSellerId, best->mAmount, best->mPrice } ) : std::nullopt;
     }
 
     bool NeutralAI::isFortified( const WorldState& world, const Faction& faction ) const

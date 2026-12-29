@@ -278,6 +278,12 @@ namespace gm
             const InterfaceAction amount = content.mSellsIndustry ? offer : wanted;
             addButton( amount, kTradeAmountX, y, row, -1 );
             addButton( amount, kTradeAmountX + kTradeAmountWidth - kTradeButtonSize, y, row, 1 );
+            if( content.mSellsIndustry )
+            {
+                const InterfaceAction price = isResearch ? InterfaceAction::ChangeResearchPrice : InterfaceAction::ChangeTradePrice;
+                addButton( price, kTradePriceX, y, row, -1 );
+                addButton( price, kTradePriceX + kTradePriceWidth - kTradeButtonSize, y, row, 1 );
+            }
             y += kWindowRowSpacing;
         }
     }

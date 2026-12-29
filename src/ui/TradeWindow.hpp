@@ -26,16 +26,21 @@ namespace gm
     // The order for the next step of what an own planet offers, or none if it would
     // change nothing.
     std::optional<SetTradeOffer> adjustedOffer( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId, int steps );
+    // The order for the next step of the price of an own planet's industry, or none if it
+    // would change nothing.
+    std::optional<SetTradeOffer> adjustedPrice( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId, int steps );
     // The same for the research that the faction offers, and for what it buys from a seller.
     std::optional<SetResearchOffer> adjustedResearchOffer( const WorldState& world, std::uint32_t factionId, int steps );
+    std::optional<SetResearchOffer> adjustedResearchPrice( const WorldState& world, std::uint32_t factionId, int steps );
     std::optional<SetResearchRoute> adjustedResearchTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerId,
                                                            int steps );
     // The order for the next step of the amount or the next receiving planet, or none
-    // if it would change nothing.
+    // if it would change nothing. If the seller asks more than before, a step up accepts
+    // the new price instead of raising the amount; so it does for research.
     std::optional<SetTradeRoute> adjustedTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId,
                                                 int amountSteps, int receiverSteps );
     // The faction's route from this planet. Without one, what a new route would start
-    // with: no amount yet, and the homeworld as receiver. Its receiver is 0 if the
+    // with: no amount yet, the price asked now, and the homeworld as receiver. Its receiver is 0 if the
     // faction has no planet.
     SetTradeRoute currentTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId );
     // The rows of the page for selling: the faction's research and its planets.

@@ -78,6 +78,12 @@ namespace gm
         std::uint32_t mPlanetId{ 0 };
         int           mSteps{ 0 };
     };
+    // Changes the price of an own planet's industry.
+    struct AdjustPrice
+    {
+        std::uint32_t mPlanetId{ 0 };
+        int           mSteps{ 0 };
+    };
     // The same for the research bought from a faction, and for what the player offers.
     struct AdjustResearchTrade
     {
@@ -85,6 +91,10 @@ namespace gm
         int           mSteps{ 0 };
     };
     struct AdjustResearchOffer
+    {
+        int mSteps{ 0 };
+    };
+    struct AdjustResearchPrice
     {
         int mSteps{ 0 };
     };
@@ -136,10 +146,10 @@ namespace gm
         bool mForcesAttack{ false }; // Also attacks factions that are not at war with the player.
     };
 
-    using ViewCommand =
-    std::variant<OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleResearchWindow,
-                 ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade,
-                 AdjustOffer, AdjustResearchTrade, AdjustResearchOffer, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera,
-                 ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
+    using ViewCommand = std::variant<
+    OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleResearchWindow,
+    ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade, AdjustOffer,
+    AdjustPrice, AdjustResearchTrade, AdjustResearchOffer, AdjustResearchPrice, ShowTradePage, TurnTradePage, ToggleBuildingPlacement,
+    PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
 
 } // namespace gm

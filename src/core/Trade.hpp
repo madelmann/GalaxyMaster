@@ -14,7 +14,10 @@
 namespace gm::trade
 {
 
-    inline constexpr double kPricePerPoint = 1.0; // Credits for one point of industry or research.
+    // Sellers can ask this many credits for one point of industry or research.
+    inline constexpr double kMinPrice = 1.0;
+    inline constexpr double kMaxPrice = 10.0;
+
     inline constexpr double kReceiverShare = 1.0; // Of its own industry that a planet can receive on top.
 
     // What keeps a route from moving the wanted amount.
@@ -26,14 +29,19 @@ namespace gm::trade
         Receiver,
         Credits,
         NoResearch, // The buyer neither researches anything nor sells the research on.
+        Price,      // The seller asks more than the buyer has accepted.
     };
 
     struct RouteState
     {
         double     mAmount{ 0.0 }; // Industry or research per second.
+        double     mPrice{ 0.0 };  // What the seller asks per point now.
         RouteLimit mLimit{ RouteLimit::None };
     };
 
+    // What the seller of the route asks per point now.
+    double askingPrice( const WorldState& world, const ResearchRoute& route );
+    double askingPrice( const WorldState& world, const TradeRoute& route );
     // Whether the faction may buy from this planet: it has discovered the planet, and it is
     // friends with the owner.
     bool canBuyFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId );
@@ -49,6 +57,8 @@ namespace gm::trade
     double industryBalance( const WorldState& world, std::uint32_t planetId );
     // Whether anything is built on the planet that industry could be used for.
     bool isConstructing( const WorldState& world, std::uint32_t planetId );
+    // Whether a seller may ask this price.
+    bool isPrice( double price );
     // Whether both sides are still in the match and friendly.
     bool isValid( const WorldState& world, const ResearchRoute& route );
     // Whether both planets still belong to the partners, and these are still friendly.

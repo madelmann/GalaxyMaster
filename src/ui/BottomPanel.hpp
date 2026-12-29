@@ -28,8 +28,10 @@ namespace gm
         ShowPurchases,
         ShowOffers,
         ChangeTradeOffer,
+        ChangeTradePrice,
         ChangeResearchAmount,
         ChangeResearchOffer,
+        ChangeResearchPrice,
         TurnTradePage,
         ToggleDiplomacy,
         ChooseAttitude,
@@ -59,12 +61,14 @@ namespace gm
 
     // Columns of the trade window, relative to its left edge, and the space above and
     // below its rows.
-    inline constexpr float kTradeWidth         = 640.0F;
+    inline constexpr float kTradeWidth         = 740.0F;
     inline constexpr float kTradeReceiverX     = 246.0F;
     inline constexpr float kTradeReceiverWidth = 132.0F;
     inline constexpr float kTradeAmountX       = 396.0F;
     inline constexpr float kTradeAmountWidth   = 84.0F;
-    inline constexpr float kTradeStateX        = 498.0F;
+    inline constexpr float kTradePriceX        = 498.0F;
+    inline constexpr float kTradePriceWidth    = 84.0F;
+    inline constexpr float kTradeStateX        = 600.0F;
     inline constexpr float kTradePageX         = 214.0F; // Buttons and number of the page.
     inline constexpr float kTradePageWidth     = 116.0F;
     inline constexpr float kTradeHeader        = 48.0F;

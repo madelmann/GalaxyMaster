@@ -104,9 +104,11 @@ namespace gm::test
                     match.mWorld.mShipQueues[ 7 ].push_back( { 1, home, kPlayer, type, 100, 0.1, 5.0 } );
                 }
             }
-            match.mWorld.mTradeRoutes.push_back( { kPlayer, kOpponent, 2, home, 1.5 } );
-            match.mWorld.mResearchRoutes.push_back( { kPlayer, kOpponent, 2.5 } );
-            player.mResearchOffer = 3.5;
+            match.mWorld.mTradeRoutes.push_back( { kPlayer, kOpponent, 2, home, 1.5, 4.0 } );
+            match.mWorld.mResearchRoutes.push_back( { kPlayer, kOpponent, 2.5, 5.0 } );
+            player.mResearchOffer                           = 3.5;
+            player.mResearchPrice                           = 6.0;
+            match.mWorld.findPlanet( home )->mIndustryPrice = 7.0;
             match.setRelation( kPlayer, kOpponent, Attitude::Friendly );
             match.mWorld.mRelations.front().mPeaceOffer = PeaceOffer{ kOpponent, -250.0 };
 
@@ -126,7 +128,9 @@ namespace gm::test
                           && world.localFaction().mTechnologies == player.mTechnologies
                           && world.localFaction().mCurrentResearch == player.mCurrentResearch && world.mTradeRoutes.front().mAmount == 1.5
                           && world.mResearchRoutes.size() == 1 && world.mResearchRoutes.front().mAmount == 2.5
-                          && world.localFaction().mResearchOffer == 3.5 && world.mRelations.front().mPeaceOffer->mCredits == -250.0
+                          && world.localFaction().mResearchOffer == 3.5 && world.mTradeRoutes.front().mAcceptedPrice == 4.0
+                          && world.mResearchRoutes.front().mAcceptedPrice == 5.0 && world.localFaction().mResearchPrice == 6.0
+                          && world.findPlanet( home )->mIndustryPrice == 7.0 && world.mRelations.front().mPeaceOffer->mCredits == -250.0
                           && diplomacy::attitude( world, kPlayer, kOpponent ) == Attitude::Friendly
                           && world.mGalaxy.planets().size() == match.mWorld.mGalaxy.planets().size(),
                           "ships, orders, research, trade and relations are saved" );

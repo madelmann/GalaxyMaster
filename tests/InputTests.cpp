@@ -297,6 +297,26 @@ namespace gm::test
                 runner.check( steps == 2, "research has its own two buttons" );
             }
 
+            // Prices are changed on the page for selling only.
+            for( const bool sells : { false, true } )
+            {
+                scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight,
+                                     { .mMode = InterfaceMode::Trade, .mSellsIndustry = sells, .mTradeRows = { { 1, 0 }, { 1, 9 } } } );
+                int research = 0;
+                int industry = 0;
+                for( const InterfaceButton& button : scene.mPanel.buttons() )
+                {
+                    if( button.mAction != InterfaceAction::ChangeTradePrice && button.mAction != InterfaceAction::ChangeResearchPrice )
+                        continue;
+                    const InputResult pressed = click( button.mRect.mX + 1.0F, button.mRect.mY + 1.0F );
+                    const auto*       price   = std::get_if<AdjustPrice>( &pressed.mViewCommands.at( 0 ) );
+                    const auto*       other   = std::get_if<AdjustResearchPrice>( &pressed.mViewCommands.at( 0 ) );
+                    industry += price && price->mPlanetId == 9 && price->mSteps == button.mDirection;
+                    research += other && other->mSteps == button.mDirection;
+                }
+                runner.check( industry == ( sells ? 2 : 0 ) && research == industry, "each price has two buttons" );
+            }
+
             // The page for selling, with more planets than fit at once.
             PanelContent offers{ .mMode = InterfaceMode::Trade, .mSellsIndustry = true, .mTradePage = 1000 };
             for( std::uint32_t planetId = 1; planetId <= 50; ++planetId )

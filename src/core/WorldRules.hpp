@@ -119,12 +119,12 @@ namespace gm
 
         // --- Trade ---
         // Creates, changes or, with an amount of 0, ends the purchase of research from a
-        // friendly faction.
-        bool setResearchRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerId, double amount );
+        // friendly faction. It pauses while the seller asks more than the price given here.
+        bool setResearchRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerId, double amount, double price );
         // Creates, changes or, with an amount of 0, ends the faction's route from a planet
         // it can buy from. Routes also end when a partner loses its planet or at war.
         bool setTradeRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId, std::uint32_t receiverPlanetId,
-                            double amount );
+                            double amount, double price );
 
      private:
         // --- Commands ---

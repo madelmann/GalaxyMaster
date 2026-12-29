@@ -12,8 +12,13 @@ namespace gm
     namespace
     {
 
-        constexpr double kAmountStep   = 1.0; // Industry per second.
-        constexpr double kResearchStep = 0.5; // Research per second.
+        constexpr double kAmountStep = 1.0; // Industry or research per second.
+        constexpr double kPriceStep  = 1.0; // Credits per point.
+
+        double steppedPrice( double price, int steps )
+        {
+            return std::clamp( price + steps * kPriceStep, trade::kMinPrice, trade::kMaxPrice );
+        }
 
     } // namespace
 
@@ -27,7 +32,17 @@ namespace gm
         const double useful  = std::ceil( economy::colonyOutput( world, *planet ).mIndustry / kAmountStep ) * kAmountStep;
         const double wanted  = std::max( current + steps * kAmountStep, 0.0 );
         const double next    = steps > 0 ? std::max( current, std::min( wanted, useful ) ) : wanted;
-        return next == current ? std::nullopt : std::optional( SetTradeOffer{ factionId, planetId, next } );
+        return next == current ? std::nullopt : std::optional( SetTradeOffer{ factionId, planetId, next, planet->mIndustryPrice } );
+    }
+
+    std::optional<SetTradeOffer> adjustedPrice( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId, int steps )
+    {
+        const Planet* planet = world.findPlanet( planetId );
+        if( !planet || planet->mOwnerFactionId != factionId )
+            return std::nullopt;
+        const double next = steppedPrice( planet->mIndustryPrice, steps );
+        return next == planet->mIndustryPrice ? std::nullopt
+                                              : std::optional( SetTradeOffer{ factionId, planetId, planet->mIndustryOffer, next } );
     }
 
     std::optional<SetResearchOffer> adjustedResearchOffer( const WorldState& world, std::uint32_t factionId, int steps )
@@ -41,10 +56,20 @@ namespace gm
         for( const ResearchRoute& route : world.mResearchRoutes )
             available += route.mBuyerFactionId == factionId ? route.mAmount : 0.0;
         const double current = faction->mResearchOffer;
-        const double useful  = std::ceil( available / kResearchStep ) * kResearchStep;
-        const double wanted  = std::max( current + steps * kResearchStep, 0.0 );
+        const double useful  = std::ceil( available / kAmountStep ) * kAmountStep;
+        const double wanted  = std::max( current + steps * kAmountStep, 0.0 );
         const double next    = steps > 0 ? std::max( current, std::min( wanted, useful ) ) : wanted;
-        return next == current ? std::nullopt : std::optional( SetResearchOffer{ factionId, next } );
+        return next == current ? std::nullopt : std::optional( SetResearchOffer{ factionId, next, faction->mResearchPrice } );
+    }
+
+    std::optional<SetResearchOffer> adjustedResearchPrice( const WorldState& world, std::uint32_t factionId, int steps )
+    {
+        const Faction* faction = world.findFaction( factionId );
+        if( !faction )
+            return std::nullopt;
+        const double next = steppedPrice( faction->mResearchPrice, steps );
+        return next == faction->mResearchPrice ? std::nullopt
+                                               : std::optional( SetResearchOffer{ factionId, faction->mResearchOffer, next } );
     }
 
     std::optional<SetResearchRoute> adjustedResearchTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerId,
@@ -55,11 +80,16 @@ namespace gm
             return std::nullopt;
         const ResearchRoute* route   = trade::findResearchRoute( world, factionId, sellerId );
         const double         current = route ? route->mAmount : 0.0;
+        const double         asked   = seller->mResearchPrice;
+        if( route && steps > 0 && asked > route->mAcceptedPrice )
+            return SetResearchRoute{ factionId, sellerId, current, asked };
         // More than the offer is pointless, but an offer that has shrunk may grow again.
-        const double useful = std::ceil( trade::offeredResearch( world, *seller ) / kResearchStep ) * kResearchStep;
-        const double wanted = std::max( current + steps * kResearchStep, 0.0 );
+        const double useful = std::ceil( trade::offeredResearch( world, *seller ) / kAmountStep ) * kAmountStep;
+        const double wanted = std::max( current + steps * kAmountStep, 0.0 );
         const double next   = steps > 0 ? std::max( current, std::min( wanted, useful ) ) : wanted;
-        return next == current ? std::nullopt : std::optional( SetResearchRoute{ factionId, sellerId, next } );
+        return next == current
+               ? std::nullopt
+               : std::optional( SetResearchRoute{ factionId, sellerId, next, steps > 0 || !route ? asked : route->mAcceptedPrice } );
     }
 
     std::optional<SetTradeRoute> adjustedTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId,
@@ -73,6 +103,9 @@ namespace gm
         SetTradeRoute next = current;
         if( amountSteps > 0 )
         {
+            next.mPrice = seller->mIndustryPrice;
+            if( next.mPrice > current.mPrice )
+                return next;
             // More than the offer is pointless, but an offer that has shrunk may grow again.
             const double useful = std::ceil( trade::offeredIndustry( world, *seller ) / kAmountStep ) * kAmountStep;
             next.mAmount        = std::max( current.mAmount, std::min( current.mAmount + amountSteps * kAmountStep, useful ) );
@@ -100,13 +133,15 @@ namespace gm
     {
         const TradeRoute* route = trade::findRoute( world, factionId, sellerPlanetId );
         if( route && trade::isValid( world, *route ) )
-            return { factionId, sellerPlanetId, route->mReceiverPlanetId, route->mAmount };
+            return { factionId, sellerPlanetId, route->mReceiverPlanetId, route->mAmount, route->mAcceptedPrice };
         const std::vector<std::uint32_t> planetIds = tradeOffers( world, factionId );
         const Faction*                   faction   = world.findFaction( factionId );
+        const Planet*                    seller    = world.findPlanet( sellerPlanetId );
+        const double                     price     = seller ? seller->mIndustryPrice : kDefaultTradePrice;
         if( !faction || planetIds.empty() )
-            return { factionId, sellerPlanetId, 0, 0.0 };
+            return { factionId, sellerPlanetId, 0, 0.0, price };
         const bool hasHomeworld = std::find( planetIds.begin(), planetIds.end(), faction->mHomeworldId ) != planetIds.end();
-        return { factionId, sellerPlanetId, hasHomeworld ? faction->mHomeworldId : planetIds.front(), 0.0 };
+        return { factionId, sellerPlanetId, hasHomeworld ? faction->mHomeworldId : planetIds.front(), 0.0, price };
     }
 
     std::vector<TradeRow> offerRows( const WorldState& world, std::uint32_t factionId )

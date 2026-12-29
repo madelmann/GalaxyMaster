@@ -211,9 +211,21 @@ namespace gm
         credits         = steppedPeaceCredits( credits, command.mDirection );
     }
 
+    void Game::executeCommand( const AdjustPrice& command )
+    {
+        if( const std::optional<SetTradeOffer> offer = adjustedPrice( mWorld, mWorld.mLocalFactionId, command.mPlanetId, command.mSteps ) )
+            submit( *offer );
+    }
+
     void Game::executeCommand( const AdjustResearchOffer& command )
     {
         if( const std::optional<SetResearchOffer> offer = adjustedResearchOffer( mWorld, mWorld.mLocalFactionId, command.mSteps ) )
+            submit( *offer );
+    }
+
+    void Game::executeCommand( const AdjustResearchPrice& command )
+    {
+        if( const std::optional<SetResearchOffer> offer = adjustedResearchPrice( mWorld, mWorld.mLocalFactionId, command.mSteps ) )
             submit( *offer );
     }
 

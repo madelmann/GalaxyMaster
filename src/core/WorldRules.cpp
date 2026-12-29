@@ -440,7 +440,7 @@ namespace gm
                 const double         amount = states[ i ].mAmount * seconds;
                 research[ route.mBuyerFactionId ] += amount;
                 research[ route.mSellerFactionId ] -= amount;
-                const double price = amount * trade::kPricePerPoint;
+                const double price = amount * states[ i ].mPrice;
                 world.findFaction( route.mBuyerFactionId )->mResources.mCredits -= price;
                 world.findFaction( route.mSellerFactionId )->mResources.mCredits += price;
             }
@@ -460,7 +460,7 @@ namespace gm
                 const double      amount = states[ i ].mAmount * deltaSeconds;
                 industry[ route.mReceiverPlanetId ] += amount;
                 industry[ route.mSellerPlanetId ] -= amount;
-                const double price = amount * trade::kPricePerPoint;
+                const double price = amount * states[ i ].mPrice;
                 world.findFaction( route.mBuyerFactionId )->mResources.mCredits -= price;
                 world.findFaction( route.mSellerFactionId )->mResources.mCredits += price;
             }
@@ -620,29 +620,33 @@ namespace gm
     bool WorldRules::apply( WorldState& world, const SetResearchOffer& command )
     {
         Faction* faction = world.findFaction( command.mControllerId );
-        if( !faction || !std::isfinite( command.mAmount ) || command.mAmount < 0.0 )
+        if( !faction || !std::isfinite( command.mAmount ) || command.mAmount < 0.0 || !trade::isPrice( command.mPrice ) )
             return false;
         faction->mResearchOffer = command.mAmount;
+        faction->mResearchPrice = command.mPrice;
         return true;
     }
 
     bool WorldRules::apply( WorldState& world, const SetResearchRoute& command )
     {
-        return setResearchRoute( world, command.mControllerId, command.mSellerFactionId, command.mAmount );
+        return setResearchRoute( world, command.mControllerId, command.mSellerFactionId, command.mAmount, command.mPrice );
     }
 
     bool WorldRules::apply( WorldState& world, const SetTradeOffer& command )
     {
         Planet* planet = world.findPlanet( command.mPlanetId );
-        if( !planet || planet->mOwnerFactionId != command.mControllerId || !std::isfinite( command.mAmount ) || command.mAmount < 0.0 )
+        if( !planet || planet->mOwnerFactionId != command.mControllerId || !std::isfinite( command.mAmount ) || command.mAmount < 0.0
+            || !trade::isPrice( command.mPrice ) )
             return false;
         planet->mIndustryOffer = command.mAmount;
+        planet->mIndustryPrice = command.mPrice;
         return true;
     }
 
     bool WorldRules::apply( WorldState& world, const SetTradeRoute& command )
     {
-        return setTradeRoute( world, command.mControllerId, command.mSellerPlanetId, command.mReceiverPlanetId, command.mAmount );
+        return setTradeRoute( world, command.mControllerId, command.mSellerPlanetId, command.mReceiverPlanetId, command.mAmount,
+                              command.mPrice );
     }
 
     bool WorldRules::attackBuilding( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds,
@@ -806,6 +810,7 @@ namespace gm
         }
         planet->mOwnerFactionId = factionId;
         planet->mIndustryOffer  = 0.0;
+        planet->mIndustryPrice  = kDefaultTradePrice;
         world.mConstructionQueues.erase( planetId );
         std::erase_if( world.mShipQueues, [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
         if( Faction* faction = world.findFaction( factionId ) )
@@ -1223,9 +1228,9 @@ namespace gm
         return true;
     }
 
-    bool WorldRules::setResearchRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerId, double amount )
+    bool WorldRules::setResearchRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerId, double amount, double price )
     {
-        if( !std::isfinite( amount ) || amount < 0.0 || !trade::canBuyResearchFrom( world, factionId, sellerId ) )
+        if( !std::isfinite( amount ) || amount < 0.0 || !trade::isPrice( price ) || !trade::canBuyResearchFrom( world, factionId, sellerId ) )
             return false;
         const auto it = std::find_if( world.mResearchRoutes.begin(), world.mResearchRoutes.end(), [ & ]( const ResearchRoute& route ) {
             return route.mBuyerFactionId == factionId && route.mSellerFactionId == sellerId;
@@ -1234,7 +1239,7 @@ namespace gm
         {
             if( amount == 0.0 )
                 return false;
-            world.mResearchRoutes.push_back( { factionId, sellerId, amount } );
+            world.mResearchRoutes.push_back( { factionId, sellerId, amount, price } );
         }
         else if( amount == 0.0 )
         {
@@ -1242,17 +1247,17 @@ namespace gm
         }
         else
         {
-            it->mAmount = amount;
+            *it = { factionId, sellerId, amount, price };
         }
         return true;
     }
 
     bool WorldRules::setTradeRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId,
-                                    std::uint32_t receiverPlanetId, double amount )
+                                    std::uint32_t receiverPlanetId, double amount, double price )
     {
         const Planet* seller   = world.findPlanet( sellerPlanetId );
         const Planet* receiver = world.findPlanet( receiverPlanetId );
-        if( !std::isfinite( amount ) || amount < 0.0 || !receiver || receiver->mOwnerFactionId != factionId
+        if( !std::isfinite( amount ) || amount < 0.0 || !trade::isPrice( price ) || !receiver || receiver->mOwnerFactionId != factionId
             || !trade::canBuyFrom( world, factionId, sellerPlanetId ) )
             return false;
         const auto it = std::find_if( world.mTradeRoutes.begin(), world.mTradeRoutes.end(), [ & ]( const TradeRoute& route ) {
@@ -1262,7 +1267,7 @@ namespace gm
         {
             if( amount == 0.0 )
                 return false;
-            world.mTradeRoutes.push_back( { factionId, seller->mOwnerFactionId, sellerPlanetId, receiverPlanetId, amount } );
+            world.mTradeRoutes.push_back( { factionId, seller->mOwnerFactionId, sellerPlanetId, receiverPlanetId, amount, price } );
         }
         else if( amount == 0.0 )
         {
@@ -1270,7 +1275,7 @@ namespace gm
         }
         else
         {
-            *it = { factionId, seller->mOwnerFactionId, sellerPlanetId, receiverPlanetId, amount };
+            *it = { factionId, seller->mOwnerFactionId, sellerPlanetId, receiverPlanetId, amount, price };
         }
         return true;
     }

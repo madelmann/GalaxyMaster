@@ -354,8 +354,8 @@ namespace gm
         void transfer( SaveStream& stream, Faction& faction )
         {
             transferAll( stream, faction.mId, faction.mName, faction.mSpecies, faction.mHomeworldId, faction.mDiscoveredPlanetIds,
-                         faction.mExplored, faction.mResources, faction.mResearchOffer, faction.mResearchPoints, faction.mCurrentResearch,
-                         faction.mTechnologies, faction.mIsDefeated, faction.mIsNeutral );
+                         faction.mExplored, faction.mResources, faction.mResearchOffer, faction.mResearchPrice, faction.mResearchPoints,
+                         faction.mCurrentResearch, faction.mTechnologies, faction.mIsDefeated, faction.mIsNeutral );
         }
 
         void transfer( SaveStream& stream, Galaxy& galaxy )
@@ -380,7 +380,7 @@ namespace gm
         {
             transferAll( stream, planet.mId, planet.mPosition, planet.mType, planet.mRadius, planet.mIsHomeworld, planet.mOwnerFactionId,
                          planet.mLastOwnerFactionId, planet.mIndustryRichness, planet.mResearchRichness, planet.mBaseEnergy,
-                         planet.mIndustryOffer );
+                         planet.mIndustryOffer, planet.mIndustryPrice );
         }
 
         void transfer( SaveStream& stream, PlanetMap& map )
@@ -413,7 +413,7 @@ namespace gm
 
         void transfer( SaveStream& stream, ResearchRoute& route )
         {
-            transferAll( stream, route.mBuyerFactionId, route.mSellerFactionId, route.mAmount );
+            transferAll( stream, route.mBuyerFactionId, route.mSellerFactionId, route.mAmount, route.mAcceptedPrice );
         }
 
         void transfer( SaveStream& stream, ResourceStock& stock )
@@ -460,7 +460,7 @@ namespace gm
         void transfer( SaveStream& stream, TradeRoute& route )
         {
             transferAll( stream, route.mBuyerFactionId, route.mSellerFactionId, route.mSellerPlanetId, route.mReceiverPlanetId,
-                         route.mAmount );
+                         route.mAmount, route.mAcceptedPrice );
         }
 
         void transfer( SaveStream& stream, Vec2& vector )

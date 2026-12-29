@@ -35,15 +35,15 @@ namespace gm::test
                 sell( mNeutralId, mSellerId, own( mSellerId ) * 0.5 );
             }
 
-            bool sell( std::uint32_t factionId, std::uint32_t planetId, double amount )
+            bool sell( std::uint32_t factionId, std::uint32_t planetId, double amount, double price = kDefaultTradePrice )
             {
-                return mMatch.mRules.execute( mMatch.mWorld, SetTradeOffer{ factionId, planetId, amount } );
+                return mMatch.mRules.execute( mMatch.mWorld, SetTradeOffer{ factionId, planetId, amount, price } );
             }
 
-            bool set( double amount, std::uint32_t receiverId = 0 )
+            bool set( double amount, std::uint32_t receiverId = 0, double price = kDefaultTradePrice )
             {
                 return mMatch.mRules.execute( mMatch.mWorld,
-                                              SetTradeRoute{ kPlayer, mSellerId, receiverId == 0 ? mHomeId : receiverId, amount } );
+                                              SetTradeRoute{ kPlayer, mSellerId, receiverId == 0 ? mHomeId : receiverId, amount, price } );
             }
             double own( std::uint32_t planetId )
             {
@@ -91,14 +91,14 @@ namespace gm::test
             const double seconds       = 4.0;
             // Only this step, so that no other income gets in the way.
             market.mMatch.mRules.updateConstruction( market.mMatch.mWorld, seconds );
-            const double price = amount * trade::kPricePerPoint * seconds;
+            const double price = amount * kDefaultTradePrice * seconds;
             runner.checkNear( market.mMatch.queue( market.mHomeId ).at( 0 ).mAccumulatedIndustry,
                               ( market.own( market.mHomeId ) + amount ) * seconds, "bought industry speeds up construction" );
             runner.checkNear( market.mMatch.queue( market.mSellerId ).at( 0 ).mAccumulatedIndustry,
                               ( market.own( market.mSellerId ) - amount ) * seconds, "the seller gives it up" );
             runner.checkNear( player.mResources.mCredits, playerBefore - price, "the buyer pays" );
             runner.checkNear( neutral.mResources.mCredits, neutralBefore + price, "the seller gets the same credits" );
-            runner.checkNear( trade::creditBalance( market.mMatch.mWorld, kPlayer ), -amount * trade::kPricePerPoint,
+            runner.checkNear( trade::creditBalance( market.mMatch.mWorld, kPlayer ), -amount * kDefaultTradePrice,
                               "the balance shows the running costs" );
 
             runner.check( market.set( 1.0 ) && market.mMatch.mWorld.mTradeRoutes.size() == 1, "a second order changes the route" );
@@ -165,7 +165,7 @@ namespace gm::test
             runner.check( market.mMatch.mRules.execute( world, SetTradeRoute{ kOpponent, market.mHomeId, rivalId, 1000.0 } ),
                           "and a friendly opponent buys it" );
             runner.checkNear( market.state().mAmount, 2.0, "but no more than is offered" );
-            runner.checkNear( trade::creditBalance( world, kPlayer ), 2.0 * trade::kPricePerPoint, "which earns credits" );
+            runner.checkNear( trade::creditBalance( world, kPlayer ), 2.0 * kDefaultTradePrice, "which earns credits" );
             market.sell( kPlayer, market.mHomeId, 1000.0 );
             runner.checkNear( trade::offeredIndustry( world, market.mMatch.homeworld( kPlayer ) ), market.own( market.mHomeId ),
                               "a planet cannot sell more than it produces" );
@@ -229,6 +229,100 @@ namespace gm::test
                           "a partner has to be discovered first" );
         }
 
+        void testPrices( TestRunner& runner )
+        {
+            Market      market;
+            WorldState& world = market.mMatch.mWorld;
+            for( const double price : { 0.0, trade::kMinPrice - 0.5, trade::kMaxPrice + 1.0, std::nan( "" ) } )
+                runner.check( !market.sell( market.mNeutralId, market.mSellerId, 4.0, price ) && !market.set( 1.0, 0, price ),
+                              "only prices within the limits are allowed" );
+            market.sell( market.mNeutralId, market.mSellerId, 4.0, 3.0 );
+            market.set( 2.0, 0, 2.0 );
+            runner.check( market.state().mAmount == 0.0 && market.state().mLimit == trade::RouteLimit::Price,
+                          "nobody pays more than they have accepted" );
+            const std::optional<SetTradeRoute> accept = adjustedTrade( world, kPlayer, market.mSellerId, 1, 0 );
+            runner.check( accept && accept->mPrice == 3.0 && accept->mAmount == 2.0, "a step up accepts the new price first" );
+            const std::optional<SetTradeRoute> less = adjustedTrade( world, kPlayer, market.mSellerId, -1, 0 );
+            runner.check( less && less->mPrice == 2.0, "a step down does not accept it" );
+            market.mMatch.mRules.execute( world, *accept );
+            runner.checkNear( market.state().mAmount, 2.0, "then the route runs again" );
+            runner.checkNear( trade::creditBalance( world, kPlayer ), -6.0, "at the new price" );
+            const double before = market.mMatch.faction( kPlayer ).mResources.mCredits;
+            market.mMatch.mRules.updateConstruction( world, 0.5 );
+            runner.checkNear( market.mMatch.faction( kPlayer ).mResources.mCredits, before - 3.0, "which the buyer pays" );
+            market.sell( market.mNeutralId, market.mSellerId, 4.0, 1.0 );
+            runner.checkNear( trade::creditBalance( world, kPlayer ), -2.0, "a lower price counts at once" );
+            market.mMatch.faction( kPlayer ).mResources.mCredits = 3.0;
+            market.sell( market.mNeutralId, market.mSellerId, 4.0, 3.0 );
+            runner.checkNear( market.state().mAmount, 1.0, "a high price uses up few credits sooner" );
+
+            const auto price = [ & ]( int steps ) {
+                const std::optional<SetTradeOffer> order = adjustedPrice( world, kPlayer, market.mHomeId, steps );
+                return order && market.mMatch.mRules.execute( world, *order );
+            };
+            market.sell( kPlayer, market.mHomeId, 2.0 );
+            int steps = 0;
+            while( steps < 100 && price( 1 ) )
+                ++steps;
+            const Planet& home = market.mMatch.homeworld( kPlayer );
+            runner.check( home.mIndustryPrice == trade::kMaxPrice && home.mIndustryOffer == 2.0,
+                          "the window raises the price up to the limit" );
+            const std::optional<SetTradeOffer> offer = adjustedOffer( world, kPlayer, market.mHomeId, 1 );
+            runner.check( offer && offer->mPrice == trade::kMaxPrice, "a new amount keeps the price" );
+            while( price( -1 ) )
+                --steps;
+            runner.check( steps == 0 && home.mIndustryPrice == trade::kMinPrice, "and lowers it again" );
+        }
+
+        void testPriceComparison( TestRunner& runner )
+        {
+            Market              market;
+            WorldState&         world   = market.mMatch.mWorld;
+            const std::uint32_t rivalId = market.mMatch.homeworld( kOpponent ).mId;
+            market.mMatch.setRelation( kPlayer, kOpponent, Attitude::Friendly );
+            market.mMatch.faction( kOpponent ).mResources.mCredits = 100000.0;
+            market.mMatch.order( kOpponent, rivalId, BuildingType::Laboratory );
+            // It can receive so little that one seller is enough.
+            market.mMatch.homeworld( kOpponent ).mIndustryRichness = 0.25;
+            const auto think                                       = [ & ]( std::uint32_t factionId, AIProfile profile ) {
+                NeutralAI ai;
+                ai.configure( factionId, market.mMatch.homeworld( factionId ).mId, profile, 0.0 );
+                for( const GameCommand& command : ai.update( world, market.mMatch.mRules, 2.0 ) )
+                    runner.check( market.mMatch.mRules.execute( world, command ), "the AI only gives orders the rules allow" );
+            };
+            const auto buysFrom = [ & ]( std::uint32_t planetId ) { return trade::findRoute( world, kOpponent, planetId ) != nullptr; };
+            market.sell( market.mNeutralId, market.mSellerId, 0.0 );
+            market.sell( kPlayer, market.mHomeId, 2.0, trade::kMaxPrice );
+            think( kOpponent, AIProfile::Settler );
+            runner.check( !buysFrom( market.mHomeId ), "an AI does not pay any price" );
+            market.sell( kPlayer, market.mHomeId, 2.0, 2.0 );
+            think( kOpponent, AIProfile::Settler );
+            runner.check( buysFrom( market.mHomeId ), "but a fair one" );
+            market.sell( market.mNeutralId, market.mSellerId, 6.0, 1.0 );
+            think( kOpponent, AIProfile::Settler );
+            think( kOpponent, AIProfile::Settler );
+            runner.check( buysFrom( market.mSellerId ) && !buysFrom( market.mHomeId ), "it changes to a cheaper seller" );
+            const std::size_t routes = world.mTradeRoutes.size();
+            for( int i = 0; i < 6; ++i )
+            {
+                think( kOpponent, AIProfile::Settler );
+                runner.check( buysFrom( market.mSellerId ) && world.mTradeRoutes.size() >= routes, "and stays there" );
+            }
+            market.sell( market.mNeutralId, market.mSellerId, 6.0, trade::kMaxPrice );
+            think( kOpponent, AIProfile::Settler );
+            runner.check( !buysFrom( market.mSellerId ), "it leaves a seller that becomes too dear" );
+
+            const auto asked = [ & ]( AIProfile profile ) {
+                think( kOpponent, profile );
+                return market.mMatch.homeworld( kOpponent ).mIndustryPrice;
+            };
+            runner.check( asked( AIProfile::Conqueror ) > asked( AIProfile::Settler ) && asked( AIProfile::Settler ) > trade::kMinPrice,
+                          "opponents ask different prices" );
+            think( market.mNeutralId, AIProfile::Neutral );
+            runner.check( market.mMatch.homeworld( market.mNeutralId ).mIndustryPrice == trade::kMinPrice,
+                          "neutral planets are the cheapest" );
+        }
+
         // Three factions that are friends and produce much research.
         struct ResearchMarket
         {
@@ -257,13 +351,13 @@ namespace gm::test
                                .mAmount
                              : 0.0;
             }
-            bool buy( std::uint32_t buyerId, std::uint32_t sellerId, double amount )
+            bool buy( std::uint32_t buyerId, std::uint32_t sellerId, double amount, double price = kDefaultTradePrice )
             {
-                return mMatch.mRules.execute( mMatch.mWorld, SetResearchRoute{ buyerId, sellerId, amount } );
+                return mMatch.mRules.execute( mMatch.mWorld, SetResearchRoute{ buyerId, sellerId, amount, price } );
             }
-            bool offer( std::uint32_t factionId, double amount )
+            bool offer( std::uint32_t factionId, double amount, double price = kDefaultTradePrice )
             {
-                return mMatch.mRules.execute( mMatch.mWorld, SetResearchOffer{ factionId, amount } );
+                return mMatch.mRules.execute( mMatch.mWorld, SetResearchOffer{ factionId, amount, price } );
             }
             double own( std::uint32_t factionId )
             {
@@ -291,7 +385,7 @@ namespace gm::test
             const double rivalIncome  = economy::empireOutput( world, kOpponent ).mCredits * seconds;
             const double playerBefore = player.mResources.mCredits;
             const double rivalBefore  = rival.mResources.mCredits;
-            const double price        = 2.0 * trade::kPricePerPoint * seconds;
+            const double price        = 2.0 * kDefaultTradePrice * seconds;
             runner.checkNear( trade::creditBalance( world, kPlayer ) * seconds, -price, "the balance shows the costs" );
             market.mMatch.mRules.updateEconomy( world, seconds );
             runner.checkNear( player.mResearchPoints, ( market.own( kPlayer ) + 2.0 ) * seconds, "the buyer researches faster" );
@@ -303,7 +397,7 @@ namespace gm::test
             market.buy( kPlayer, kOpponent, 1000.0 );
             runner.checkNear( market.amount( kPlayer, kOpponent ), market.own( kOpponent ), "nobody sells more than there is" );
             player.mResources.mCredits = 1.0;
-            runner.check( market.amount( kPlayer, kOpponent ) <= 1.0 / trade::kPricePerPoint + 1e-9
+            runner.check( market.amount( kPlayer, kOpponent ) <= 1.0 / kDefaultTradePrice + 1e-9
                           && trade::researchRouteStates( world )[ 0 ].mLimit == trade::RouteLimit::Credits,
                           "nobody buys on credit" );
             player.mResources.mCredits = 1000.0;
@@ -342,6 +436,13 @@ namespace gm::test
                           "and leaves some of a neutral faction's offer to others" );
             const Faction& rival = market.mMatch.faction( kOpponent );
             runner.check( rival.mResearchOffer > 0.0 && rival.mResearchOffer < market.own( kOpponent ), "it keeps most of its own" );
+            for( const std::uint32_t factionId : { kOpponent, market.mNeutralId } )
+            {
+                const double offer = market.mMatch.faction( factionId ).mResearchOffer;
+                runner.check( offer == std::floor( offer ), "the AI offers whole numbers" );
+            }
+            for( const ResearchRoute& route : world.mResearchRoutes )
+                runner.check( route.mAmount == std::floor( route.mAmount ), "and buys them" );
 
             market.mMatch.faction( kOpponent ).mResources.mCredits = 10.0;
             think( kOpponent, AIProfile::Settler );
@@ -352,8 +453,45 @@ namespace gm::test
             for( const TechnologyDefinition& technology : technologyDefinitions() )
                 finished.mTechnologies.push_back( technology.mTechnology );
             think( kOpponent, AIProfile::Settler );
-            runner.check( world.mResearchRoutes.empty() && finished.mResearchOffer > market.own( kOpponent ) - 0.5,
+            runner.check( world.mResearchRoutes.empty() && finished.mResearchOffer > market.own( kOpponent ) - 1.0,
                           "an AI that has researched everything sells all and buys nothing" );
+        }
+
+        void testResearchPrices( TestRunner& runner )
+        {
+            ResearchMarket market;
+            WorldState&    world = market.mMatch.mWorld;
+            for( const double price : { 0.0, trade::kMaxPrice + 1.0, std::nan( "" ) } )
+                runner.check( !market.offer( kPlayer, 1.0, price ) && !market.buy( kPlayer, kOpponent, 1.0, price ),
+                              "research has the same limits for its price" );
+
+            // Bought cheaply from the neutral faction and sold on for more.
+            market.offer( market.mNeutralId, 2.0, 1.0 );
+            market.mMatch.faction( kPlayer ).mCurrentResearch = std::nullopt;
+            const double own                                  = market.own( kPlayer );
+            market.offer( kPlayer, own + 2.0, 3.0 );
+            market.buy( kPlayer, market.mNeutralId, 2.0, 1.0 );
+            market.buy( kOpponent, kPlayer, own + 2.0, 3.0 );
+            runner.checkNear( trade::creditBalance( world, kPlayer ), ( own + 2.0 ) * 3.0 - 2.0, "resale makes a profit" );
+            const double before = market.mMatch.faction( kPlayer ).mResources.mCredits;
+            const double income = economy::empireOutput( world, kPlayer ).mCredits;
+            market.mMatch.mRules.updateEconomy( world, 1.0 );
+            runner.checkNear( market.mMatch.faction( kPlayer ).mResources.mCredits, before + income + ( own + 2.0 ) * 3.0 - 2.0,
+                              "that is really paid" );
+
+            market.offer( kPlayer, own + 2.0, 4.0 );
+            const auto routeState = [ & ]( std::size_t index ) { return trade::researchRouteStates( world ).at( index ); };
+            runner.check( market.amount( kOpponent, kPlayer ) == 0.0 && routeState( 1 ).mLimit == trade::RouteLimit::Price,
+                          "a higher price has to be accepted" );
+            runner.checkNear( market.amount( kPlayer, market.mNeutralId ), 0.0, "until then the reseller buys nothing either" );
+            const std::optional<SetResearchRoute> less = adjustedResearchTrade( world, kOpponent, kPlayer, -1 );
+            runner.check( less && less->mPrice == 3.0, "a step down does not accept it" );
+            const std::optional<SetResearchRoute> accept = adjustedResearchTrade( world, kOpponent, kPlayer, 1 );
+            runner.check( accept && accept->mPrice == 4.0 && accept->mAmount == own + 2.0, "a step up accepts it" );
+            market.mMatch.mRules.execute( world, *accept );
+            runner.checkNear( market.amount( kOpponent, kPlayer ), own + 2.0, "then the exchange runs again" );
+            const std::optional<SetResearchOffer> dearer = adjustedResearchPrice( world, kPlayer, 1 );
+            runner.check( dearer && dearer->mPrice == 5.0 && dearer->mAmount == own + 2.0, "the window changes only the price" );
         }
 
         void testResearchResale( TestRunner& runner )
@@ -377,7 +515,7 @@ namespace gm::test
                 runner.checkNear( market.amount( kPlayer, market.mNeutralId ), 2.0,
                                   "without a research of its own it only buys what it sells on" );
                 runner.checkNear( market.amount( kOpponent, kPlayer ), own + 2.0, "bought research can be sold on" );
-                runner.checkNear( trade::creditBalance( world, kPlayer ), own * trade::kPricePerPoint, "and the seller earns its own part" );
+                runner.checkNear( trade::creditBalance( world, kPlayer ), own * kDefaultTradePrice, "and the seller earns its own part" );
                 double sum = 0.0;
                 for( const std::uint32_t factionId : { kPlayer, kOpponent, market.mNeutralId } )
                     sum += trade::researchBalance( world, factionId );
@@ -423,7 +561,8 @@ namespace gm::test
                 if( ++steps > 100 )
                     break;
             }
-            runner.check( steps > 0 && steps <= 100, "the amount can be raised to the offer" );
+            runner.check( steps == 2 && world.mResearchRoutes.front().mAmount == 2.0,
+                          "the amount is raised to the offer in whole numbers" );
             runner.checkNear( market.amount( kPlayer, kOpponent ), 1.8, "and then all of it is bought" );
             market.offer( kOpponent, 0.0 );
             runner.check( sellsResearch(), "a route stays visible while nothing is offered" );
@@ -484,8 +623,11 @@ namespace gm::test
         testOpponents( runner );
         testPartners( runner );
         testPauses( runner );
+        testPrices( runner );
+        testPriceComparison( runner );
         testResearchExchange( runner );
         testResearchOpponents( runner );
+        testResearchPrices( runner );
         testResearchResale( runner );
         testResearchWindow( runner );
         testWindow( runner );

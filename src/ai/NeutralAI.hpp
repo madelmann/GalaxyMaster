@@ -58,7 +58,8 @@ namespace gm
         // Chooses an attitude towards everyone it meets, answers peace offers, and ends or
         // starts wars, all depending on its aggression.
         void commandDiplomacy( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
-        // Offers research it can spare and buys from friends as long as its credits last.
+        // Offers research it can spare and buys from its cheapest friends as long as its credits
+        // last.
         void commandResearchTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
         // Sends idle ships off and orders new ones: one scout until the galaxy is
         // explored, warships in proportion to its planets, and a colony ship whenever
@@ -66,8 +67,8 @@ namespace gm
         // Pays with the credits left for this update.
         void commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction, double& credits,
                            std::vector<GameCommand>& commands ) const;
-        // Offers what its planets can spare, and buys industry for busy planets from
-        // friends as long as its credits last.
+        // Offers what its planets can spare, and buys industry for busy planets from its
+        // cheapest friends as long as its credits last. Leaves sellers that become too dear.
         void commandTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
         // Attacks the nearest rival ship in sight, otherwise the raided planet, if there
         // is one. Without either it returns to the homeworld.

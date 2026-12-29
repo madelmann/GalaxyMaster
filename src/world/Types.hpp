@@ -10,6 +10,9 @@
 namespace gm
 {
 
+    // Credits for one point of industry or research, until the seller sets another price.
+    inline constexpr double kDefaultTradePrice = 1.0;
+
     struct Vec2
     {
         double mX{ 0.0 };
@@ -73,7 +76,8 @@ namespace gm
         double mResearchRichness{ 1.0 };
         int    mBaseEnergy{ 10 };
 
-        double mIndustryOffer{ 0.0 }; // Industry per second that the owner would sell.
+        double mIndustryOffer{ 0.0 };                // Industry per second that the owner would sell.
+        double mIndustryPrice{ kDefaultTradePrice }; // Credits that it asks per point.
     };
 
     struct TileOffset
@@ -251,7 +255,8 @@ namespace gm
         std::uint32_t mSellerFactionId{ 0 };
         std::uint32_t mSellerPlanetId{ 0 };
         std::uint32_t mReceiverPlanetId{ 0 };
-        double        mAmount{ 0.0 }; // Industry per second that the buyer wants.
+        double        mAmount{ 0.0 };                       // Industry per second that the buyer wants.
+        double        mAcceptedPrice{ kDefaultTradePrice }; // The most that it pays per point.
     };
 
     // One faction buys research from another one. Research belongs to the whole empire, so
@@ -260,7 +265,8 @@ namespace gm
     {
         std::uint32_t mBuyerFactionId{ 0 };
         std::uint32_t mSellerFactionId{ 0 };
-        double        mAmount{ 0.0 }; // Research per second that the buyer wants.
+        double        mAmount{ 0.0 };                       // Research per second that the buyer wants.
+        double        mAcceptedPrice{ kDefaultTradePrice }; // The most that it pays per point.
     };
 
     struct Species
@@ -323,7 +329,8 @@ namespace gm
         std::vector<std::uint32_t> mDiscoveredPlanetIds;
         ExploredMap                mExplored;
         ResourceStock              mResources;
-        double                     mResearchOffer{ 0.0 }; // Research per second that it would sell.
+        double                     mResearchOffer{ 0.0 };                // Research per second that it would sell.
+        double                     mResearchPrice{ kDefaultTradePrice }; // Credits that it asks per point.
         // Progress on the current research, pooled from all owned planets.
         double                    mResearchPoints{ 0.0 };
         std::optional<Technology> mCurrentResearch;

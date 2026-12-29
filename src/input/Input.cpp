@@ -185,6 +185,12 @@ namespace gm
                         case InterfaceAction::ChangeTradeOffer:
                             result.mViewCommands.emplace_back( AdjustOffer{ button->mPlanetId, button->mDirection } );
                             break;
+                        case InterfaceAction::ChangeTradePrice:
+                            result.mViewCommands.emplace_back( AdjustPrice{ button->mPlanetId, button->mDirection } );
+                            break;
+                        case InterfaceAction::ChangeResearchPrice:
+                            result.mViewCommands.emplace_back( AdjustResearchPrice{ button->mDirection } );
+                            break;
                         case InterfaceAction::ChangeResearchAmount:
                             result.mViewCommands.emplace_back( AdjustResearchTrade{ button->mFactionId, button->mDirection } );
                             break;

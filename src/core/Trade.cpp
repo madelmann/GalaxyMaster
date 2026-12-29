@@ -1,5 +1,6 @@
 // library includes
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <map>
 
@@ -63,6 +64,18 @@ namespace gm::trade
 
     } // namespace
 
+    double askingPrice( const WorldState& world, const ResearchRoute& route )
+    {
+        const Faction* seller = world.findFaction( route.mSellerFactionId );
+        return seller ? seller->mResearchPrice : 0.0;
+    }
+
+    double askingPrice( const WorldState& world, const TradeRoute& route )
+    {
+        const Planet* seller = world.findPlanet( route.mSellerPlanetId );
+        return seller ? seller->mIndustryPrice : 0.0;
+    }
+
     bool canBuyFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId )
     {
         const Faction* buyer  = world.findFaction( factionId );
@@ -82,18 +95,20 @@ namespace gm::trade
 
     double creditBalance( const WorldState& world, std::uint32_t factionId )
     {
-        const std::vector<RouteState> states  = routeStates( world );
-        double                        balance = 0.0;
-        for( std::size_t i = 0; i < states.size(); ++i )
-        {
-            const double credits = states[ i ].mAmount * kPricePerPoint;
-            if( world.mTradeRoutes[ i ].mBuyerFactionId == factionId )
-                balance -= credits;
-            if( world.mTradeRoutes[ i ].mSellerFactionId == factionId )
-                balance += credits;
-        }
-        // Every point costs the same, so the research tells what it earns or costs.
-        return balance - researchBalance( world, factionId ) * kPricePerPoint;
+        double     balance = 0.0;
+        const auto add     = [ & ]( const auto& routes, const std::vector<RouteState>& states ) {
+            for( std::size_t i = 0; i < states.size(); ++i )
+            {
+                const double credits = states[ i ].mAmount * states[ i ].mPrice;
+                if( routes[ i ].mBuyerFactionId == factionId )
+                    balance -= credits;
+                if( routes[ i ].mSellerFactionId == factionId )
+                    balance += credits;
+            }
+        };
+        add( world.mTradeRoutes, routeStates( world ) );
+        add( world.mResearchRoutes, researchRouteStates( world ) );
+        return balance;
     }
 
     const ResearchRoute* findResearchRoute( const WorldState& world, std::uint32_t buyerFactionId, std::uint32_t sellerFactionId )
@@ -132,6 +147,11 @@ namespace gm::trade
         return world.mConstructionQueues.contains( planetId )
                || std::any_of( world.mShipQueues.begin(), world.mShipQueues.end(),
                                [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
+    }
+
+    bool isPrice( double price )
+    {
+        return std::isfinite( price ) && price >= kMinPrice && price <= kMaxPrice;
     }
 
     bool isValid( const WorldState& world, const ResearchRoute& route )
@@ -188,7 +208,8 @@ namespace gm::trade
         {
             if( !isValid( world, routes[ i ] ) )
                 continue;
-            wanted[ i ] = routes[ i ].mAmount;
+            states[ i ].mPrice = askingPrice( world, routes[ i ] );
+            wanted[ i ]        = states[ i ].mPrice <= routes[ i ].mAcceptedPrice ? routes[ i ].mAmount : 0.0;
             for( const std::uint32_t factionId : { routes[ i ].mBuyerFactionId, routes[ i ].mSellerFactionId } )
             {
                 if( partners.contains( factionId ) )
@@ -218,12 +239,12 @@ namespace gm::trade
                 ResearchPartner& buyer  = partners.at( routes[ i ].mBuyerFactionId );
                 ResearchPartner& seller = partners.at( routes[ i ].mSellerFactionId );
                 const double     amount = std::min(
-                { wanted[ i ] - states[ i ].mAmount, seller.available(), std::max( buyer.mCredits, 0.0 ) / kPricePerPoint } );
+                { wanted[ i ] - states[ i ].mAmount, seller.available(), std::max( buyer.mCredits, 0.0 ) / states[ i ].mPrice } );
                 if( amount <= kNegligible )
                     continue;
                 states[ i ].mAmount += amount;
                 buyer.mBought += amount;
-                buyer.mCredits -= amount * kPricePerPoint;
+                buyer.mCredits -= amount * states[ i ].mPrice;
                 seller.mSold += amount;
                 moved = true;
             }
@@ -232,6 +253,11 @@ namespace gm::trade
         {
             if( states[ i ].mAmount >= routes[ i ].mAmount - kNegligible )
                 continue;
+            if( states[ i ].mPrice > routes[ i ].mAcceptedPrice )
+            {
+                states[ i ].mLimit = RouteLimit::Price;
+                continue;
+            }
             const auto buyer   = partners.find( routes[ i ].mBuyerFactionId );
             states[ i ].mLimit = states[ i ].mAmount >= wanted[ i ] - kNegligible                   ? RouteLimit::NoResearch
                                  : buyer != partners.end() && buyer->second.mCredits <= kNegligible ? RouteLimit::Credits
@@ -252,9 +278,15 @@ namespace gm::trade
             RouteState&   state    = states.emplace_back();
             const Planet* seller   = world.findPlanet( route.mSellerPlanetId );
             const Planet* receiver = world.findPlanet( route.mReceiverPlanetId );
+            state.mPrice           = askingPrice( world, route );
             if( !isValid( world, route ) || !isConstructing( world, route.mReceiverPlanetId ) )
             {
                 state.mLimit = RouteLimit::NoConstruction;
+                continue;
+            }
+            if( state.mPrice > route.mAcceptedPrice )
+            {
+                state.mLimit = RouteLimit::Price;
                 continue;
             }
             // Spending at most the whole stock per second slows a route down gradually
@@ -267,15 +299,17 @@ namespace gm::trade
 
             state.mAmount      = route.mAmount;
             const auto limitTo = [ &state ]( double maximum, RouteLimit limit ) {
-                if( state.mAmount > maximum )
-                    state = { maximum, limit };
+                if( state.mAmount <= maximum )
+                    return;
+                state.mAmount = maximum;
+                state.mLimit  = limit;
             };
             limitTo( offered, RouteLimit::Offer );
             limitTo( space, RouteLimit::Receiver );
-            limitTo( available / kPricePerPoint, RouteLimit::Credits );
+            limitTo( available / state.mPrice, RouteLimit::Credits );
             offered -= state.mAmount;
             space -= state.mAmount;
-            available -= state.mAmount * kPricePerPoint;
+            available -= state.mAmount * state.mPrice;
         }
         return states;
     }
