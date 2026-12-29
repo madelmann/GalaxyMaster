@@ -14,14 +14,14 @@ namespace gm
         SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY,
                                        std::vector<TileOffset> footprint );
 
-        const std::array<BuildingDefinition, 10>& buildingDefinitions()
+        const std::array<BuildingDefinition, 13>& buildingDefinitions()
         {
             // Type, name, industry to build, {industry, research, credits} per second,
             // energy supplied, energy used, upkeep in credits per second, geometry,
             // technology needed (none if left out), hit points, and
-            // the weapon's range, damage per shot and seconds between shots, and hit
-            // points repaired per second.
-            static const std::array<BuildingDefinition, 10> definitions{ {
+            // the weapon's range, damage per shot and seconds between shots, hit points
+            // repaired per second, and the price in credits.
+            static const std::array<BuildingDefinition, 13> definitions{ {
             { BuildingType::CommandCenter,
               "Command Centre",
               400,
@@ -134,6 +134,53 @@ namespace gm
               9.5,
               10.0,
               1.0 },
+            { BuildingType::Refinery,
+              "Refinery",
+              700,
+              { 8.0, 0.0, 0.0 },
+              0,
+              6,
+              1.0,
+              smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } } ),
+              Technology::HeavyIndustry,
+              300.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              800.0 },
+            { BuildingType::FusionReactor,
+              "Fusion Reactor",
+              800,
+              {},
+              25,
+              0,
+              1.0,
+              smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
+                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              Technology::HeavyIndustry,
+              300.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1000.0 },
+            { BuildingType::ResearchCentre,
+              "Research Centre",
+              700,
+              { 0.0, 8.0, 0.0 },
+              0,
+              6,
+              2.0,
+              smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
+                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              Technology::AdvancedScience,
+              300.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1000.0 },
             } };
             return definitions;
         }

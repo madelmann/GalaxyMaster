@@ -24,33 +24,31 @@ namespace gm
         using BuildingPlan = std::vector<BuildingType>;
 
         const BuildingPlan kHomeworldPlan{
-            BuildingType::DrillingTower, BuildingType::Laboratory,  BuildingType::TradingPost, BuildingType::Laboratory,
-            BuildingType::Windtrap,      BuildingType::Laboratory,  BuildingType::IronMine,    BuildingType::Starport,
-            BuildingType::RocketTower,   BuildingType::RocketTower, BuildingType::Repair,
+            BuildingType::DrillingTower, BuildingType::Laboratory,  BuildingType::TradingPost,    BuildingType::Laboratory,
+            BuildingType::Windtrap,      BuildingType::Laboratory,  BuildingType::IronMine,       BuildingType::Starport,
+            BuildingType::RocketTower,   BuildingType::RocketTower, BuildingType::ResearchCentre, BuildingType::Repair,
+            BuildingType::FusionReactor, BuildingType::Refinery,
         };
         // Its towers come before the Starport, and Trading Posts pay for them.
         const BuildingPlan kFortressPlan{
-            BuildingType::DrillingTower, BuildingType::Laboratory,  BuildingType::TradingPost, BuildingType::Laboratory,
-            BuildingType::Windtrap,      BuildingType::Laboratory,  BuildingType::IronMine,    BuildingType::TradingPost,
-            BuildingType::RocketTower,   BuildingType::RocketTower, BuildingType::Starport,    BuildingType::TradingPost,
-            BuildingType::RocketTower,   BuildingType::RocketTower, BuildingType::Repair,      BuildingType::TradingPost,
-            BuildingType::RocketTower,   BuildingType::RocketTower,
+            BuildingType::DrillingTower, BuildingType::Laboratory,     BuildingType::TradingPost, BuildingType::Laboratory,
+            BuildingType::Windtrap,      BuildingType::Laboratory,     BuildingType::IronMine,    BuildingType::TradingPost,
+            BuildingType::RocketTower,   BuildingType::RocketTower,    BuildingType::Starport,    BuildingType::TradingPost,
+            BuildingType::RocketTower,   BuildingType::RocketTower,    BuildingType::TradingPost, BuildingType::RocketTower,
+            BuildingType::RocketTower,   BuildingType::ResearchCentre, BuildingType::Repair,      BuildingType::FusionReactor,
+            BuildingType::Refinery,
         };
         const BuildingPlan kFortressColonyPlan{
             BuildingType::TradingPost, BuildingType::RocketTower, BuildingType::RocketTower, BuildingType::TradingPost,
             BuildingType::RocketTower, BuildingType::Laboratory,  BuildingType::TradingPost, BuildingType::RocketTower,
         };
         const BuildingPlan kScienceColonyPlan{
-            BuildingType::TradingPost,
-            BuildingType::Laboratory,
-            BuildingType::RocketTower,
-            BuildingType::Laboratory,
+            BuildingType::TradingPost, BuildingType::Laboratory,     BuildingType::RocketTower,
+            BuildingType::Laboratory,  BuildingType::ResearchCentre,
         };
         const BuildingPlan kWealthColonyPlan{
-            BuildingType::TradingPost,
-            BuildingType::RocketTower,
-            BuildingType::DrillingTower,
-            BuildingType::TradingPost,
+            BuildingType::TradingPost, BuildingType::RocketTower, BuildingType::DrillingTower,
+            BuildingType::TradingPost, BuildingType::Refinery,
         };
 
         // Something to trade, and enough defence to deter a single raider.
@@ -58,6 +56,11 @@ namespace gm
             BuildingType::TradingPost, BuildingType::DrillingTower, BuildingType::Laboratory,
             BuildingType::RocketTower, BuildingType::TradingPost,
         };
+
+        bool isResearchLeft( const Faction& faction )
+        {
+            return faction.mTechnologies.size() < technologyDefinitions().size();
+        }
 
         // Colonies rich in research get laboratories, as long as there is something to
         // research.
@@ -69,8 +72,7 @@ namespace gm
                 return isHomeworld ? kFortressPlan : kFortressColonyPlan;
             if( isHomeworld )
                 return kHomeworldPlan;
-            const bool researchLeft = faction.mTechnologies.size() < technologyDefinitions().size();
-            return researchLeft && planet.mResearchRichness > 1.0 ? kScienceColonyPlan : kWealthColonyPlan;
+            return isResearchLeft( faction ) && planet.mResearchRichness > 1.0 ? kScienceColonyPlan : kWealthColonyPlan;
         }
 
         // A warship in this state gives up its fight for a repair.
@@ -82,17 +84,14 @@ namespace gm
 
     } // namespace
 
-    bool NeutralAI::canAfford( const WorldState& world, const Faction& faction, ShipType type ) const
+    bool NeutralAI::canAfford( const WorldState& world, double credits, double price, double upkeep ) const
     {
-        const ShipDefinition* definition = shipDefinition( type );
-        if( !definition )
-            return false;
-        const double left   = faction.mResources.mCredits - definition->mPrice;
-        const double income = economy::empireOutput( world, mFactionId ).mCredits - definition->mUpkeep;
+        const double left   = credits - price;
+        const double income = economy::empireOutput( world, mFactionId ).mCredits - upkeep;
         return left > 0.0 && left + income * kReserveSeconds >= 0.0;
     }
 
-    void NeutralAI::commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
+    void NeutralAI::commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction, double& credits,
                                       std::vector<GameCommand>& commands ) const
     {
         for( const Planet& planet : world.mGalaxy.planets() )
@@ -134,8 +133,26 @@ namespace gm
                     continue;
                 const BuildingDefinition* definition = buildingDefinition( planned );
                 // The plan waits for its technologies, but skips what finds no room.
-                if( !definition || !isUnlocked( faction, *definition ) || order( planned ) )
+                if( !definition || !isUnlocked( faction, *definition ) )
                     break;
+                const double price = WorldRules::orderPrice( faction, definition->mPrice );
+                if( definition->mPrice > 0.0 )
+                {
+                    // The large buildings wait until nothing else is to be built, so that they
+                    // never hold up defences, and until there are credits to spare for them.
+                    // Their upkeep must not turn the income into a loss.
+                    const bool   isUseful = definition->mOutput.mResearch <= 0.0 || isResearchLeft( faction );
+                    const double income   = economy::empireOutput( world, mFactionId ).mCredits - definition->mUpkeep;
+                    if( !isUseful || world.mConstructionQueues.contains( planet.mId ) || credits - price < kSpareCredits || income < 0.0 )
+                        continue;
+                    // They use so much energy that it has to be there first.
+                    if( spareEnergy < definition->mEnergyDemand && order( BuildingType::Windtrap ) )
+                        break;
+                }
+                if( !order( planned ) )
+                    continue;
+                credits -= price;
+                break;
             }
         }
     }
@@ -190,7 +207,7 @@ namespace gm
         }
     }
 
-    void NeutralAI::commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
+    void NeutralAI::commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction, double& credits,
                                   std::vector<GameCommand>& commands ) const
     {
         std::vector<const Ship*>   ships;
@@ -270,6 +287,15 @@ namespace gm
                                     } ) );
         if( isPreparing )
             freePlanets.clear();
+        const auto order = [ & ]( std::uint32_t starportId, ShipType type ) {
+            const ShipDefinition* definition = shipDefinition( type );
+            const double          price      = definition ? WorldRules::orderPrice( faction, definition->mPrice ) : 0.0;
+            if( !definition || !canAfford( world, credits, price, definition->mUpkeep ) )
+                return false;
+            commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, starportId, type } );
+            credits -= price;
+            return true;
+        };
         const std::size_t wanted = wantedWarships( world, warships, !freePlanets.empty() );
         for( const BuildingInstance& building : buildingsIt->second )
         {
@@ -278,19 +304,14 @@ namespace gm
                 continue;
             if( !hasScout && nearestUnexplored( faction.mExplored, {} ) )
             {
-                if( !canAfford( world, faction, ShipType::Scout ) )
-                    continue;
-                commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, building.mId, ShipType::Scout } );
-                hasScout = true;
+                hasScout = order( building.mId, ShipType::Scout );
             }
-            else if( hasTechnology( faction, Technology::Warships ) && warships < wanted && canAfford( world, faction, ShipType::Warship ) )
+            else if( hasTechnology( faction, Technology::Warships ) && warships < wanted && order( building.mId, ShipType::Warship ) )
             {
-                commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, building.mId, ShipType::Warship } );
                 ++warships;
             }
-            else if( !freePlanets.empty() && canAfford( world, faction, ShipType::ColonyShip ) )
+            else if( !freePlanets.empty() && order( building.mId, ShipType::ColonyShip ) )
             {
-                commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, building.mId, ShipType::ColonyShip } );
                 freePlanets.pop_back();
             }
         }
@@ -539,11 +560,13 @@ namespace gm
             }
         }
 
+        // What this update can still spend.
+        double credits = faction->mResources.mCredits;
         commandDiplomacy( world, *faction, commands );
         moveBase( world );
         if( mProfile != AIProfile::Neutral )
-            commandShips( world, worldRules, *faction, commands );
-        commandBuildings( world, worldRules, *faction, commands );
+            commandShips( world, worldRules, *faction, credits, commands );
+        commandBuildings( world, worldRules, *faction, credits, commands );
         commandTrade( world, *faction, commands );
         return commands;
     }

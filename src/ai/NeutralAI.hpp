@@ -41,15 +41,17 @@ namespace gm
         static constexpr std::size_t    kPlanetsPerWarship     = 4;
         static constexpr std::ptrdiff_t kRaidFleetSize         = 3;
         static constexpr double         kReserveSeconds        = 300.0; // Its credits have to last this long.
+        static constexpr double         kSpareCredits          = 500.0; // Left for ships after paying for a large building.
         static constexpr double         kBusyOfferShare        = 0.25;  // Of its industry while a planet builds something.
         static constexpr double         kNeutralOfferShare     = 0.5;
         static constexpr double         kUpdateIntervalSeconds = 2.0;
 
-        // Whether it can pay for the ship and then keep it for a while.
-        bool canAfford( const WorldState& world, const Faction& faction, ShipType type ) const;
+        // Whether these credits cover the price and then the upkeep for a while.
+        bool canAfford( const WorldState& world, double credits, double price, double upkeep ) const;
         // Orders the next missing building of each planet's plan, but a Windtrap first
         // where energy runs short. Destroyed buildings are replaced that way too.
-        void commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
+        // Pays with the credits left for this update.
+        void commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction, double& credits,
                                std::vector<GameCommand>& commands ) const;
         // Chooses an attitude towards everyone it meets, answers peace offers, and ends or
         // starts wars, all depending on its aggression.
@@ -57,7 +59,8 @@ namespace gm
         // Sends idle ships off and orders new ones: one scout until the galaxy is
         // explored, warships in proportion to its planets, and a colony ship whenever
         // there is a free planet left for it. Scraps warships it can no longer pay.
-        void commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
+        // Pays with the credits left for this update.
+        void commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction, double& credits,
                            std::vector<GameCommand>& commands ) const;
         // Offers what its planets can spare, and buys industry for busy planets from
         // friends as long as its credits last.

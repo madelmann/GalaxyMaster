@@ -458,7 +458,9 @@ namespace gm
                                                          : ship     ? ship->mRequiredTechnology
                                                                     : std::nullopt;
             const bool                      locked     = required && !hasTechnology( context.mWorld.localFaction(), *required );
-            const double                    price      = ship ? WorldRules::shipPrice( context.mWorld.localFaction(), *ship ) : 0.0;
+            const double                    price      = WorldRules::orderPrice( context.mWorld.localFaction(), ship ? ship->mPrice
+                                                                                                                : definition ? definition->mPrice
+                                                                                                                             : 0.0 );
             const bool                      affordable = resources.mCredits >= price;
             const bool disabled = locked || queueFull || resources.isExhausted() || !affordable || ( tooFarAway && !buildsShip );
             SDL_RenderTexture( mRenderer, mInterface.mButtonFrame, nullptr, &frame );
@@ -491,19 +493,18 @@ namespace gm
             {
                 cost = "locked";
             }
-            else if( ship )
+            else if( ship || definition )
             {
-                cost                        = std::to_string( ship->mIndustryRequired ) + " ind";
-                const std::string priceText = decimal( price ) + " Cr";
-                drawText( std::round( frame.x + ( frame.w - textWidth( priceText ) ) * 0.5F ), frame.y + frame.h + 13.0F, priceText,
-                          affordable ? priceColor : kWarningColor );
+                cost = std::to_string( ship ? ship->mIndustryRequired : definition->mIndustryRequired ) + " ind";
+                if( price > 0.0 )
+                {
+                    const std::string priceText = decimal( price ) + " Cr";
+                    drawText( std::round( frame.x + ( frame.w - textWidth( priceText ) ) * 0.5F ), frame.y + frame.h + 13.0F, priceText,
+                              affordable ? priceColor : kWarningColor );
+                }
             }
-            else if( definition )
-            {
-                cost = std::to_string( definition->mIndustryRequired ) + " ind";
-            }
-            drawText( std::round( frame.x + ( frame.w - textWidth( cost ) ) * 0.5F ), frame.y + frame.h + ( ship && !locked ? 2.0F : 5.0F ),
-                      cost, priceColor );
+            drawText( std::round( frame.x + ( frame.w - textWidth( cost ) ) * 0.5F ),
+                      frame.y + frame.h + ( price > 0.0 && !locked ? 2.0F : 5.0F ), cost, priceColor );
 
             if( !hovered )
                 continue;
@@ -524,7 +525,8 @@ namespace gm
             }
             else if( !affordable )
             {
-                drawDetails( context, ship->mName + ": not enough credits, the price is " + decimal( price ) + " Cr" );
+                drawDetails( context, ( ship ? ship->mName : definition->mName ) + ": not enough credits, the price is " + decimal( price )
+                                      + " Cr" );
             }
             else if( ship )
             {

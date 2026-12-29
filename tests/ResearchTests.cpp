@@ -54,6 +54,20 @@ namespace gm::test
         }
         runner.check( faction.mTechnologies.size() == technologyDefinitions().size(), "the whole technology tree can be reached" );
         runner.check( isUnlocked( faction, *buildingDefinition( BuildingType::Starport ) ), "the technology tree leads to the starport" );
+
+        // The large buildings are worth their price: more on less ground.
+        const auto beats = []( BuildingType large, BuildingType small, const auto& output ) {
+            const BuildingDefinition& a = *buildingDefinition( large );
+            const BuildingDefinition& b = *buildingDefinition( small );
+            return a.mPrice > 0.0 && a.mRequiredTechnology
+                   && output( a ) / static_cast<double>( a.mSurface.mFootprint.size() )
+                      > output( b ) / static_cast<double>( b.mSurface.mFootprint.size() );
+        };
+        runner.check( beats( BuildingType::Refinery, BuildingType::IronMine, []( const auto& b ) { return b.mOutput.mIndustry; } )
+                      && beats( BuildingType::ResearchCentre, BuildingType::Laboratory, []( const auto& b ) { return b.mOutput.mResearch; } )
+                      && beats( BuildingType::FusionReactor, BuildingType::Windtrap,
+                                []( const auto& b ) { return static_cast<double>( b.mEnergySupply ); } ),
+                      "the large buildings use their ground better than the small ones" );
     }
 
 } // namespace gm::test

@@ -37,9 +37,10 @@ namespace gm
         constexpr float kMinimapMargin   = 10.0F;
 
         // Barracks return if there are ever ground units.
-        constexpr std::array<BuildingType, 8> kBuildMenu{
-            BuildingType::Windtrap,    BuildingType::DrillingTower, BuildingType::IronMine,    BuildingType::Laboratory,
-            BuildingType::TradingPost, BuildingType::Starport,      BuildingType::RocketTower, BuildingType::Repair,
+        constexpr std::array<BuildingType, 11> kBuildMenu{
+            BuildingType::Windtrap, BuildingType::FusionReactor, BuildingType::DrillingTower,  BuildingType::IronMine,
+            BuildingType::Refinery, BuildingType::Laboratory,    BuildingType::ResearchCentre, BuildingType::TradingPost,
+            BuildingType::Starport, BuildingType::RocketTower,   BuildingType::Repair,
         };
 
         constexpr std::array<Attitude, 3> kAttitudes{ Attitude::Friendly, Attitude::Neutral, Attitude::Hostile };
@@ -115,18 +116,19 @@ namespace gm
         // The window covers the messages, so its buttons come first.
         layoutNotices( content.mNotices );
 
-        float      x         = kFirstButtonX;
-        const auto addButton = [ & ]( InterfaceAction action, BuildingType type ) {
-            mButtons.push_back( { action, { x, panelY + kButtonOffsetY, kButtonSize, kButtonSize }, type } );
-            x += kButtonSpacing;
-        };
+        float x = kFirstButtonX;
+        // On a narrow screen the building buttons shrink until all of them fit.
+        const float room    = ( right - kFirstButtonX ) / static_cast<float>( kBuildMenu.size() );
+        const float spacing = std::min( kButtonSpacing, std::floor( room ) );
+        const float size    = spacing - ( kButtonSpacing - kButtonSize );
         switch( content.mConstructionMenu )
         {
             case ConstructionMenu::None: break;
             case ConstructionMenu::Buildings:
                 for( BuildingType type : kBuildMenu )
                 {
-                    addButton( InterfaceAction::PlaceBuilding, type );
+                    mButtons.push_back( { InterfaceAction::PlaceBuilding, { x, panelY + kButtonOffsetY, size, size }, type } );
+                    x += spacing;
                 }
                 break;
             case ConstructionMenu::Ships:

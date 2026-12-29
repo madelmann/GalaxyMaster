@@ -927,7 +927,7 @@ namespace gm
     bool Renderer::loadSprites()
     {
         // Barracks have no picture, because they cannot be built yet.
-        const std::array<std::pair<BuildingType, std::string>, 9> buildings{ {
+        const std::array<std::pair<BuildingType, std::string>, 12> buildings{ {
         { BuildingType::CommandCenter, "commandcentre" },
         { BuildingType::DrillingTower, "drillingtower" },
         { BuildingType::IronMine, "ironmine" },
@@ -937,8 +937,11 @@ namespace gm
         { BuildingType::Laboratory, "laboratory" },
         { BuildingType::TradingPost, "tradingpost" },
         { BuildingType::RocketTower, "rockettower" },
+        { BuildingType::Refinery, "refinery" },
+        { BuildingType::FusionReactor, "fusionreactor" },
+        { BuildingType::ResearchCentre, "researchcentre" },
         } };
-        const std::array<std::pair<ShipType, std::string>, 3>     ships{ {
+        const std::array<std::pair<ShipType, std::string>, 3>      ships{ {
         { ShipType::Scout, "scout" },
         { ShipType::ColonyShip, "colonyship" },
         { ShipType::Warship, "warship" },

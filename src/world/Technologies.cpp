@@ -40,7 +40,9 @@ namespace gm
             { Technology::Mining, "Mining", 300, std::nullopt, "Unlocks the Iron Mine" },
             { Technology::Rocketry, "Rocketry", 900, Technology::Mining, "Unlocks the Rocket Tower" },
             { Technology::Spaceflight, "Spaceflight", 1800, Technology::Rocketry, "Unlocks the Starport" },
+            { Technology::AdvancedScience, "Advanced Science", 1200, std::nullopt, "Unlocks the Research Centre" },
             { Technology::Warships, "Warships", 3000, Technology::Spaceflight, "Unlocks the Warship and the Repair Station" },
+            { Technology::HeavyIndustry, "Heavy Industry", 1500, Technology::Mining, "Unlocks the Refinery and the Fusion Reactor" },
         };
         return definitions;
     }

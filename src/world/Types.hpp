@@ -105,6 +105,9 @@ namespace gm
         Laboratory,
         TradingPost,
         RocketTower,
+        Refinery,
+        FusionReactor,
+        ResearchCentre,
     };
 
     enum class Technology : std::uint8_t
@@ -112,7 +115,9 @@ namespace gm
         Mining,
         Rocketry,
         Spaceflight,
+        AdvancedScience,
         Warships,
+        HeavyIndustry,
     };
 
     struct BuildingInstance : SurfaceBuilding
@@ -149,6 +154,7 @@ namespace gm
         double                    mShotDamage{ 0.0 };
         double                    mReloadSeconds{ 0.0 };
         double                    mRepairRate{ 0.0 }; // Hit points per second, shared by all it repairs.
+        double                    mPrice{ 0.0 };      // Credits, paid with the order.
     };
 
     enum class ShipType : std::uint8_t
@@ -184,6 +190,7 @@ namespace gm
         BuildingInstance mBuilding;
         int              mRequiredIndustry{ 0 };
         double           mAccumulatedIndustry{ 0.0 };
+        double           mPaidCredits{ 0.0 }; // Refunded when the order is cancelled.
     };
 
     // An order in the queue of one Starport.

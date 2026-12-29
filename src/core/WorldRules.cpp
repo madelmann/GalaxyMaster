@@ -155,6 +155,7 @@ namespace gm
             const Faction* faction = world.findFaction( factionId );
             const Planet*  planet  = world.findPlanet( planetId );
             return faction && planet && planet->mOwnerFactionId == factionId && !faction->mResources.isExhausted()
+                   && faction->mResources.mCredits >= WorldRules::orderPrice( *faction, definition.mPrice )
                    && isUnlocked( *faction, definition ) && world.hasBuilding( planetId, BuildingType::CommandCenter )
                    && !WorldRules::isBuildQueueFull( world, planetId )
                    && ( definition.mType != BuildingType::CommandCenter || !world.hasBuilding( planetId, BuildingType::CommandCenter ) );
@@ -403,7 +404,9 @@ namespace gm
         }
 
         // Where the other ships known to this faction wait or are about to stop.
-        void refund( WorldState& world, const ShipOrder& order )
+        // For orders of buildings and ships.
+        template <typename Order>
+        void refund( WorldState& world, const Order& order )
         {
             if( Faction* faction = world.findFaction( order.mFactionId ) )
                 faction->mResources.mCredits += order.mPaidCredits;
@@ -678,12 +681,12 @@ namespace gm
         const BuildingInstance* starport   = world.findBuilding( planetId, starportId );
         if( !definition || !faction || !planet || planet->mOwnerFactionId != factionId || faction->mResources.isExhausted() || !starport
             || starport->mType != BuildingType::Starport || !world.hasBuilding( planetId, BuildingType::CommandCenter )
-            || isShipQueueFull( world, starportId ) || faction->mResources.mCredits < shipPrice( *faction, *definition )
+            || isShipQueueFull( world, starportId ) || faction->mResources.mCredits < orderPrice( *faction, definition->mPrice )
             || ( definition->mRequiredTechnology && !hasTechnology( *faction, *definition->mRequiredTechnology ) ) )
         {
             return false;
         }
-        const double price = shipPrice( *faction, *definition );
+        const double price = orderPrice( *faction, definition->mPrice );
         faction->mResources.mCredits -= price;
         world.mShipQueues[ starportId ].push_back( { world.mNextBuildingId++, planetId, factionId, type, definition->mIndustryRequired,
                                                      startingIndustry( *faction, definition->mIndustryRequired ), price } );
@@ -699,6 +702,11 @@ namespace gm
         for( auto& [ queuePlanetId, queue ] : world.mConstructionQueues )
         {
             (void)queuePlanetId;
+            for( const ConstructionOrder& order : queue )
+            {
+                if( isOrder( order ) )
+                    refund( world, order );
+            }
             removed += std::erase_if( queue, isOrder );
         }
         for( auto& [ starportId, queue ] : world.mShipQueues )
@@ -1033,6 +1041,11 @@ namespace gm
         return moved;
     }
 
+    double WorldRules::orderPrice( const Faction& faction, double listPrice )
+    {
+        return faction.mCompletesInstantly ? 0.0 : listPrice;
+    }
+
     bool WorldRules::placeBuildingAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position, BuildingType type )
     {
         const std::optional<PlacementPreview> preview = previewBuilding( world, factionId, position, type );
@@ -1040,7 +1053,8 @@ namespace gm
             return false;
 
         const BuildingDefinition* definition = buildingDefinition( type );
-        if( !definition )
+        Faction*                  faction    = world.findFaction( factionId );
+        if( !definition || !faction )
             return false;
 
         BuildingInstance building;
@@ -1062,7 +1076,9 @@ namespace gm
         order.mBuildingType        = type;
         order.mBuilding            = building;
         order.mRequiredIndustry    = definition->mIndustryRequired;
-        order.mAccumulatedIndustry = startingIndustry( *world.findFaction( factionId ), definition->mIndustryRequired );
+        order.mAccumulatedIndustry = startingIndustry( *faction, definition->mIndustryRequired );
+        order.mPaidCredits         = orderPrice( *faction, definition->mPrice );
+        faction->mResources.mCredits -= order.mPaidCredits;
         world.mConstructionQueues[ preview->mPlanetId ].push_back( std::move( order ) );
         return true;
     }
@@ -1196,11 +1212,6 @@ namespace gm
             *it = { factionId, seller->mOwnerFactionId, sellerPlanetId, receiverPlanetId, amount };
         }
         return true;
-    }
-
-    double WorldRules::shipPrice( const Faction& faction, const ShipDefinition& definition )
-    {
-        return faction.mCompletesInstantly ? 0.0 : definition.mPrice;
     }
 
     void WorldRules::updateCombat( WorldState& world, double deltaSeconds )

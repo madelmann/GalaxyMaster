@@ -316,7 +316,9 @@ namespace gm
             return;
         // Cancelling stays possible, but missing credits or a full queue blocks new buildings.
         if( mInterface.mBuildingPlacementType != command.mBuildingType
-            && ( mWorld.localFaction().mResources.isExhausted() || WorldRules::isBuildQueueFull( mWorld, mInterface.mSelectedPlanetId ) ) )
+            && ( mWorld.localFaction().mResources.isExhausted()
+                 || mWorld.localFaction().mResources.mCredits < WorldRules::orderPrice( mWorld.localFaction(), definition->mPrice )
+                 || WorldRules::isBuildQueueFull( mWorld, mInterface.mSelectedPlanetId ) ) )
             return;
         if( mInterface.mBuildingPlacementType == command.mBuildingType )
         {

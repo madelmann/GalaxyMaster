@@ -123,6 +123,39 @@ namespace gm::test
             runner.check( !match.order( kPlayer, planetId, BuildingType::Windtrap ), "a full queue takes no more orders" );
         }
 
+        void testPrices( TestRunner& runner )
+        {
+            TestMatch                 match;
+            const std::uint32_t       home     = match.homeworld( kPlayer ).mId;
+            const BuildingDefinition& refinery = *buildingDefinition( BuildingType::Refinery );
+            double&                   credits  = match.faction( kPlayer ).mResources.mCredits;
+            credits                            = refinery.mPrice * 2.0;
+            runner.check( !match.order( kPlayer, home, refinery.mType ) && credits == refinery.mPrice * 2.0,
+                          "a locked building costs nothing" );
+            match.faction( kPlayer ).mTechnologies = { Technology::Mining, Technology::HeavyIndustry };
+            credits                                = refinery.mPrice - 1.0;
+            runner.check( !match.order( kPlayer, home, refinery.mType ), "no building without the credits for its price" );
+            credits = refinery.mPrice;
+            runner.check( match.order( kPlayer, home, refinery.mType ), "the last credits can pay for a building" );
+            runner.checkNear( credits, 0.0, "the price is paid with the order" );
+            runner.check( match.mRules.execute( match.mWorld, CancelConstruction{ kPlayer, home, match.queue( home ).front().mId } ),
+                          "a paid building can be cancelled" );
+            runner.checkNear( credits, refinery.mPrice, "a cancelled building is refunded" );
+            credits = refinery.mPrice;
+
+            match.order( kPlayer, home, refinery.mType );
+            const Vec2 site = match.positionOf( home, match.queue( home ).front().mBuilding );
+            match.mRules.execute( match.mWorld, DemolishBuilding{ kPlayer, site } );
+            runner.checkNear( credits, refinery.mPrice, "demolishing an unfinished building refunds it too" );
+            credits = refinery.mPrice;
+
+            match.faction( kPlayer ).mCompletesInstantly = true;
+            match.order( kPlayer, home, refinery.mType );
+            runner.checkNear( credits, refinery.mPrice, "in debug mode a building is free" );
+            match.mRules.execute( match.mWorld, CancelConstruction{ kPlayer, home, match.queue( home ).front().mId } );
+            runner.checkNear( credits, refinery.mPrice, "and gives no refund" );
+        }
+
         void testDebugMode( TestRunner& runner )
         {
             constexpr double kStep = 1.0 / 60.0;
@@ -168,6 +201,7 @@ namespace gm::test
         testRefusedOrders( runner );
         testCancelling( runner );
         testDebugMode( runner );
+        testPrices( runner );
         testDemolishing( runner );
     }
 

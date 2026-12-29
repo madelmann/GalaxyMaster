@@ -10,15 +10,15 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - One player faction and up to three AI factions, each with a homeworld matching its species' biome.
 - Buildings alone decide what a planet produces: industry, research, credits or energy.
 - Empire-wide credits and research; industry and energy stay on their planet.
-- Buildings cost local industry to build and credits as upkeep. Ships also have a price in credits, paid with the order and refunded if it is cancelled: 100 for a scout, 300 for a colony ship, 400 for a warship; their upkeep is 0.2, 0.2 and 1 credits per second. Each planet has a build queue of up to five orders; only more industry makes construction faster.
+- Buildings cost local industry to build and credits as upkeep. Ships also have a price in credits, paid with the order and refunded if it is cancelled: 100 for a scout, 300 for a colony ship, 400 for a warship; their upkeep is 0.2, 0.2 and 1 credits per second. The large buildings have a price as well: 800 for a Refinery, 1,000 for a Fusion Reactor or a Research Centre. Each planet has a build queue of up to five orders; only more industry makes construction faster.
 - There is no debt. Without credits nothing new can be ordered, and if the income does not cover the upkeep, industry and research drop in proportion.
 - Completed buildings use energy. When a planet runs short, all its output slows down in proportion.
-- Research: one technology at a time. Mining unlocks the Iron Mine; Rocketry unlocks the Rocket Tower and leads to Spaceflight, which unlocks the Starport.
+- Research: one technology at a time. Mining unlocks the Iron Mine; Rocketry unlocks the Rocket Tower and leads to Spaceflight, which unlocks the Starport. Advanced Science unlocks the Research Centre, and Heavy Industry the Refinery and the Fusion Reactor. These three produce far more than the small buildings on the same ground, but the Research Centre and the Refinery use a lot of energy.
 - Buildings can be demolished without a refund, except the Command Centre. In the same mode, a click on an own ship scraps it, which ends its upkeep.
 - Neutral planets (2, 3 or 5, depending on the galaxy size) develop on their own but never expand, build ships or start a fight. They only fight whoever is at war with them, and do not count for victory. Once you are friends, you can buy industry from them.
 - Friendly factions trade industry for credits. Computer opponents sell what they do not need and buy from you, from neutral planets and from each other.
 - Opponents play differently: settlers expand and prefer peace, defenders fortify every planet before founding the next colony and never raid, conquerors start a war with everyone they meet, except neutral planets, and attack with a fleet that grows with their income. The start screen sets their behaviour; by default they are mixed, depending on the seed.
-- Simple rule-based AI that researches, develops its homeworld and colonies with fixed build orders and replaces destroyed buildings.
+- Simple rule-based AI that researches, develops its homeworld and colonies with fixed build orders and replaces destroyed buildings. It buys large buildings with the credits it can spare.
 - Colonization of discovered, unowned planets with colony ships built at a Starport. The ship founds the colony when it arrives and is used up; founding itself costs no credits.
 - Repairs: a Repair Station (unlocked by Warships) restores your damaged ships near its planet and the buildings on it, for 2 credits per hit point. Select it to see its range.
 - When you meet a faction, you choose to be friendly, neutral or hostile. The worse attitude of both sides applies. Once relations are settled, a war has to be declared 30 seconds ahead; it ends when one side accepts the other's peace offer, which can include credits.
@@ -38,7 +38,7 @@ Every generated planet receives a deterministic prototype surface from its biome
 This is a technical prototype, not a complete game. Known gaps:
 
 - Barracks are defined but not offered in the build menu.
-- Only the first four technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
+- Only six technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
 - Ships steer around obstacles as they meet them, without planning a path ahead, and only scouts, colony ships and warships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but builds ships only at its homeworld.
 - Conquest is the only way to win so far; there is no multiplayer and no save system.
 

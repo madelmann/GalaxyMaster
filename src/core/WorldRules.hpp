@@ -57,13 +57,13 @@ namespace gm
         static const ConstructionOrder* findOrderAt( const WorldState& world, std::uint32_t factionId, const Vec2& position );
         static bool                     isBuildQueueFull( const WorldState& world, std::uint32_t planetId );
         static bool                     isShipQueueFull( const WorldState& world, std::uint32_t starportId );
-        bool placeBuildingAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position, BuildingType type );
+        // What the faction pays for a building or ship; nothing in debug mode.
+        static double orderPrice( const Faction& faction, double listPrice );
+        bool          placeBuildingAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position, BuildingType type );
         std::optional<PlacementPreview> previewBuilding( const WorldState& world, std::uint32_t factionId, const Vec2& position,
                                                          BuildingType type ) const;
         // Removes one of the faction's ships without any refund.
         bool scrapShip( WorldState& world, std::uint32_t factionId, std::uint32_t shipId );
-        // What the faction pays for a ship; nothing in debug mode.
-        static double shipPrice( const Faction& faction, const ShipDefinition& definition );
 
         // --- Match ---
         bool initializeMatch( WorldState& world, const MatchSetup& setup, std::string& error );

@@ -370,6 +370,25 @@ namespace gm::test
             }
         }
 
+        void testBuildMenu( TestRunner& runner )
+        {
+            for( const int width : { 800, 1280, 1920 } )
+            {
+                BottomPanel panel;
+                panel.layout( width, 600, { .mConstructionMenu = ConstructionMenu::Buildings } );
+                float       end = 0.0F;
+                std::size_t fit = 0;
+                for( const InterfaceButton& button : panel.buttons() )
+                {
+                    if( button.mAction != InterfaceAction::PlaceBuilding )
+                        continue;
+                    fit += button.mRect.mX >= end && button.mRect.mX + button.mRect.mWidth <= static_cast<float>( width );
+                    end = button.mRect.mX + button.mRect.mWidth;
+                }
+                runner.check( fit == 11, "all building buttons fit beside each other" );
+            }
+        }
+
         void testZoomLevels( TestRunner& runner )
         {
             // Extreme settings must still give three separate levels.
@@ -427,6 +446,7 @@ namespace gm::test
         testShipButtons( runner );
         testTradeWindow( runner );
         testDiplomacyWindow( runner );
+        testBuildMenu( runner );
         testZoomLevels( runner );
     }
 

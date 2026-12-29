@@ -1,6 +1,8 @@
 // library includes
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <utility>
 
 // project includes
 #include "TestMatch.hpp"
@@ -135,6 +137,41 @@ namespace gm::test
             runner.check( expands(), "a fortified defender does" );
         }
 
+        void testLargeBuildings( TestRunner& runner )
+        {
+            const std::array<BuildingType, 3> large{ BuildingType::ResearchCentre, BuildingType::FusionReactor, BuildingType::Refinery };
+            // How many of them a homeworld gets with this many credits.
+            const auto built = [ & ]( double credits, bool researched ) {
+                Rival rival( AIProfile::Settler );
+                rival.mMatch.faction( kOpponent ).mTechnologies = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight,
+                                                                    Technology::AdvancedScience, Technology::HeavyIndustry };
+                if( researched )
+                    rival.mMatch.faction( kOpponent ).mTechnologies.push_back( Technology::Warships );
+                rival.mMatch.faction( kOpponent ).mResources.mCredits = credits;
+                const std::uint32_t home                              = rival.mMatch.homeworld( kOpponent ).mId;
+                for( int i = 0; i < 9; ++i )
+                    rival.mMatch.addBuilding( home, i % 5 == 0 ? BuildingType::Windtrap : BuildingType::TradingPost );
+                bool powered = true;
+                for( int i = 0; i < 600; ++i )
+                {
+                    rival.think();
+                    rival.mMatch.mRules.updateConstruction( rival.mMatch.mWorld, 2.0 );
+                    powered = powered
+                              && economy::colonyOutput( rival.mMatch.mWorld, rival.mMatch.homeworld( kOpponent ) ).mEfficiency == 1.0;
+                }
+                std::array<std::size_t, 3> counts{};
+                for( std::size_t i = 0; i < large.size(); ++i )
+                    counts[ i ] = rival.mMatch.buildingCount( home, large[ i ] );
+                return std::pair{ counts, powered };
+            };
+            using Counts                 = std::array<std::size_t, 3>;
+            const auto [ rich, powered ] = built( 100000.0, false );
+            runner.check( rich[ 0 ] == 1, "the AI builds a Research Centre while there is something to research" );
+            runner.check( powered, "large buildings do not cause a shortage of energy" );
+            runner.check( built( 100000.0, true ).first == Counts{ 0, 1, 1 }, "without research left it only builds what is of use" );
+            runner.check( built( 500.0, true ).first == Counts{}, "without the credits the AI leaves large buildings out" );
+        }
+
         void testNeutral( TestRunner& runner )
         {
             TestMatch           match;
@@ -227,6 +264,7 @@ namespace gm::test
     {
         testConqueror( runner );
         testDefender( runner );
+        testLargeBuildings( runner );
         testNeutral( runner );
         testSettler( runner );
 
@@ -303,7 +341,8 @@ namespace gm::test
         const economy::ColonyOutput colony = economy::colonyOutput( match.mWorld, *match.mWorld.findPlanet( colonyId ) );
         runner.check( match.buildingCount( ai.mHomeworldId, BuildingType::DrillingTower ) == 1
                       && match.buildingCount( ai.mHomeworldId, BuildingType::Starport ) == 1
-                      && colony.mEnergySupply - colony.mEnergyDemand < buildingDefinition( BuildingType::Windtrap )->mEnergySupply,
+                      && colony.mEnergySupply - colony.mEnergyDemand < buildingDefinition( BuildingType::Windtrap )->mEnergySupply
+                                                                       + buildingDefinition( BuildingType::Refinery )->mEnergyDemand,
                       "the AI builds no more than it needs" );
 
         std::erase_if( match.mWorld.mBuildings.at( colonyId ),
