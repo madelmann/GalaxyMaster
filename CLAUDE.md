@@ -81,7 +81,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Central planet:** a planet in or near the middle of the galaxy is the common goal. A strong civilization lives there and is out of reach at first.
 - **Central planet over time:** it must become beatable, so that a match cannot drag on forever.
 - **No formal alliances:** players cooperate through trade routes and research exchange (see "Trade" and "Research exchange"). In the end one player wins alone.
-- **Several ways to win:** conquest is not the only one; research and diplomacy are the others. An economic victory is left out for now.
+- **Several ways to win:** conquest is not the only one; research and diplomacy are the others. There is no trade victory; trade is a strategy, not a goal of its own.
 - **Economy:** it stays with credits, research, industry and energy, as in `GAME_DESIGN.md`. There are no separate raw materials and no food. The main choice is the direction: more research, or more industry and so faster construction of buildings and ships.
 - **Special sites:** places on a planet give a bonus to the matching building, for example a mine on a mountain more industry, a power plant at water more energy. This keeps decisions on the ground and makes planets differ and worth competing for.
 - **Trade:** an automatic trade route is a purchase of industry points between two factions. The seller loses industry and gains credits; the buyer pays these credits and gains the industry. Nothing is created or lost: what one side gives, the other receives.
@@ -120,6 +120,8 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 The user agreed to this direction. Numbers and exact effects are not set.
 
 ### Proposed
+- Ground troops (the user's idea, leaning towards yes but worried that it becomes too much): besides defence towers there are a few types of troops, which the player places freely on the planet. They cannot cross buildings, so paths must be left open and a planet is not simply filled with buildings.
+- Limits for ground troops: about three types, used only to defend and to conquer planets, not as a theatre of war of their own.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
@@ -135,6 +137,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
 ### Open
+- Whether ground troops come at all, which types there are, how they reach a foreign planet, and how a planet is conquered with them.
 - Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
 - Whether energy can be traded too. So far only industry and research can.
 - Between which planets the research line runs when a faction has lost its homeworld.
@@ -160,6 +163,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Section 4: only four biomes there; the alien biome of the central planet is new.
 - Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted. The three tolerance levels there fit the rule that foreign biomes take more effort.
 - Section 8: the central planet and its civilization are missing there.
+- Section 11: Infantry is listed there as ground troops for conquest; defending with them and leaving paths open is new.
 - Section 9: neutral planets are mentioned there, but not how neutral factions and computer opponents behave.
 
 ## Next steps
