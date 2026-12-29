@@ -84,6 +84,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Several ways to win:** conquest is not the only one; research and diplomacy are the others. There is no trade victory; trade is a strategy, not a goal of its own.
 - **Economy:** it stays with credits, research, industry and energy, as in `GAME_DESIGN.md`. There are no separate raw materials and no food. The main choice is the direction: more research, or more industry and so faster construction of buildings and ships.
 - **Special sites:** a building gets a bonus when it stands on a matching site, for example a mine on a mountain more industry, a power plant in water more energy. This keeps decisions on the ground and makes planets differ and worth competing for.
+- **Building without a site:** a mine can also be built without a mountain, but yields less. Otherwise a planet without mountains would have no industry at all.
 - **Trade:** an automatic trade route is a purchase of industry points between two factions. The seller loses industry and gains credits; the buyer pays these credits and gains the industry. Nothing is created or lost: what one side gives, the other receives.
 - **Trade only against credits:** industry and research are never swapped directly. A player who wants industry for research sells the one and buys the other.
 - **Trade terms:** a route connects one planet of each side, because industry belongs to a planet. The seller names the price per point, and the buyer accepts or declines. The route pauses while the buyer has no credits. Bought industry has an upper limit, so that a rich player cannot buy unlimited building speed.
@@ -121,10 +122,10 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 
 | Faction | Strengths (first draft) | Typical sites on its biome |
 |---|---|---|
-| Thea (Earth-like) | All-rounder; trade and diplomacy | Open |
-| Desert (Dune-like) | Frugal; fast, so good scouts and early expansion | Crystals, rare |
-| Vulcanic | Industry and weapons | Mountains, many |
-| Ice | Research and energy | Water, much |
+| Thea (Earth-like) | All-rounder; trade and diplomacy | Some mountains and some water |
+| Desert (Dune-like) | Frugal; fast, so good scouts and early expansion | Rocks for industry, crystal fields for research |
+| Vulcanic | Industry and weapons | Many mountains for industry, lava for energy |
+| Ice | Research and energy | Much frozen water for energy, few mountains |
 
 The user agreed to this direction. Numbers and exact effects are not set.
 
@@ -145,7 +146,6 @@ These three ground troops and three types of warships are decided. Costs, streng
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
 - Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer, paused trade route) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. An attack is reported once per place. Open decisions stay until the player reacts. A list keeps all messages.
 - What a peace offer gives or demands changes hands only when the other side accepts. Computer opponents weigh the offer against their aggression value.
-- Crystal sites give a bonus to research. Thea has some of each kind of site but plenty of none.
 - "Frugal" for the desert faction means that its buildings use less energy (it was first described as using little water).
 - Lines of industry routes have a different color from research exchanges and show the direction.
 - Besides a fixed amount, the seller can choose to sell only the industry that would otherwise be lost.
@@ -154,15 +154,14 @@ These three ground troops and three types of warships are decided. Costs, streng
 - Colonies are set up by hand and then run themselves by simple rules.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
-- Sites per biome: Thea has some mountains and some water; Desert has rocks for industry and crystal fields for research; Vulcanic has many mountains for industry and lava for energy; Ice has much frozen water for energy and few mountains.
-- A mine can also be built without a mountain, with less output. Otherwise a planet without mountains would have no industry at all.
+- Roles of the warships: fighters are fast and cheap and intercept scouts and bombers; bombers attack towers and ground troops; destroyers protect the fleet from fighters but are weak against ground targets; battleships are slow and expensive and strong against destroyers and towers.
 
 ### Open
-- What destroyers are strong and weak against. They are not in the table of ground troops yet.
+- Whether destroyers stay as a fourth type of warship. They are not in the table of ground troops.
 - Which technology unlocks the large spaceport.
 - How long the takeover of a command centre lasts, and whether several ships speed it up.
-- Which activities the player has on the ground, and which special sites exist. The bonus suggests that a mine can also be built elsewhere but works worse there; not confirmed.
-- Mountains and buildable water do not exist in the terrain yet, as of `8396d41`: which terrain types become sites on each biome?
+- Which activities the player has on the ground, and how large the bonus of a site is.
+- Mountains and buildable water do not exist in the terrain yet, as of `8396d41`; water is blocked for buildings. How ground troops cope with buildings in water or lava is open.
 - Whether energy can be traded too. So far only industry and research can.
 - Between which planets the research line runs when a faction has lost its homeworld.
 - How high the limit for bought industry is, for example as a share of the planet's own industry.
