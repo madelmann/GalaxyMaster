@@ -14,9 +14,22 @@
 namespace gm
 {
 
+    // One row of the window: the industry of a planet or the research of a faction.
+    struct TradeRow
+    {
+        std::uint32_t mFactionId{ 0 }; // Who sells it.
+        std::uint32_t mPlanetId{ 0 };  // 0 for research.
+
+        bool operator==( const TradeRow& ) const = default;
+    };
+
     // The order for the next step of what an own planet offers, or none if it would
     // change nothing.
     std::optional<SetTradeOffer> adjustedOffer( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId, int steps );
+    // The same for the research that the faction offers, and for what it buys from a seller.
+    std::optional<SetResearchOffer> adjustedResearchOffer( const WorldState& world, std::uint32_t factionId, int steps );
+    std::optional<SetResearchRoute> adjustedResearchTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerId,
+                                                           int steps );
     // The order for the next step of the amount or the next receiving planet, or none
     // if it would change nothing.
     std::optional<SetTradeRoute> adjustedTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId,
@@ -25,9 +38,13 @@ namespace gm
     // with: no amount yet, and the homeworld as receiver. Its receiver is 0 if the
     // faction has no planet.
     SetTradeRoute currentTrade( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId );
-    // The faction's own planets, by ID. Each has one row on the page for selling.
+    // The rows of the page for selling: the faction's research and its planets.
+    std::vector<TradeRow> offerRows( const WorldState& world, std::uint32_t factionId );
+    // The rows of the page for buying: the research and the planets of its partners.
+    std::vector<TradeRow> purchaseRows( const WorldState& world, std::uint32_t factionId );
+    // The faction's own planets, by ID.
     std::vector<std::uint32_t> tradeOffers( const WorldState& world, std::uint32_t factionId );
-    // The planets that sell to the faction, by ID. Each has one row on the page for buying.
+    // The planets that sell to the faction, by ID.
     std::vector<std::uint32_t> tradePartners( const WorldState& world, std::uint32_t factionId );
 
 } // namespace gm

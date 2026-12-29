@@ -82,8 +82,12 @@ namespace gm
         void drawGalaxyAndPlanets( const GameContext& context );
         void drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity );
         void drawStars( const Camera& camera );
-        // Lines between the partners of the player's trade routes. The ships on them are
-        // only a picture of the trade, not units.
+        // The line of one route, moved sideways by some pixels so that two routes between the
+        // same planets can both be seen. The ship on it is only a picture, not a unit.
+        void drawTradeRoute( const GameContext& context, const Planet& seller, const Planet& receiver, bool isRunning, SDL_FColor color,
+                             double offset );
+        // Lines between the partners of the player's trade routes, and between the homeworlds
+        // for research.
         void drawTradeRoutes( const GameContext& context );
         bool loadPlanetImages();
         bool loadPlanetSurfaceAtlas();
@@ -143,8 +147,9 @@ namespace gm
 
         // --- Interface: trade ---
         void drawTradeButtons( const GameContext& context );
-        // The texts of one row on the page for selling.
-        void drawTradeOffer( const GameContext& context, const Planet& planet, float y );
+        // The texts of a row on the page for selling, and on the page for buying.
+        void drawTradeOffer( const GameContext& context, const TradeRow& row, float y );
+        void drawTradePurchase( const GameContext& context, const TradeRow& row, float y );
         // The tabs and the number of the page.
         void drawTradePages( const GameContext& context );
         void drawTradeWindow( const GameContext& context );

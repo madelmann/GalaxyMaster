@@ -118,6 +118,9 @@ namespace gm
         void updateShips( WorldState& world, double deltaSeconds );
 
         // --- Trade ---
+        // Creates, changes or, with an amount of 0, ends the purchase of research from a
+        // friendly faction.
+        bool setResearchRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerId, double amount );
         // Creates, changes or, with an amount of 0, ends the faction's route from a planet
         // it can buy from. Routes also end when a partner loses its planet or at war.
         bool setTradeRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId, std::uint32_t receiverPlanetId,
@@ -139,6 +142,8 @@ namespace gm
         bool apply( WorldState& world, const ScrapShip& command );
         bool apply( WorldState& world, const SelectResearch& command );
         bool apply( WorldState& world, const SetAttitude& command );
+        bool apply( WorldState& world, const SetResearchOffer& command );
+        bool apply( WorldState& world, const SetResearchRoute& command );
         bool apply( WorldState& world, const SetTradeOffer& command );
         bool apply( WorldState& world, const SetTradeRoute& command );
 

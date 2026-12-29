@@ -11,6 +11,58 @@
 
 namespace gm::trade
 {
+    namespace
+    {
+
+        constexpr double kNegligible = 1e-9; // Rounding errors of sums, per second.
+
+        // One faction's part in the research exchange, per second.
+        struct ResearchPartner
+        {
+            double mOwn{ 0.0 };
+            double mOffer{ 0.0 };
+            double mCredits{ 0.0 }; // What it can still spend.
+            double mBought{ 0.0 };
+            double mSold{ 0.0 };
+            bool   mResearches{ false };
+
+            double available() const
+            {
+                return std::max( std::min( mOffer, mOwn + mBought ) - mSold, 0.0 );
+            }
+        };
+
+        // Cuts the wishes of factions that research nothing down to what others want from
+        // them. This can in turn cut the wishes of the factions that they buy from.
+        void dropUselessPurchases( const std::vector<ResearchRoute>& routes, const std::map<std::uint32_t, ResearchPartner>& partners,
+                                   std::vector<double>& wanted )
+        {
+            bool changed = true;
+            for( std::size_t round = 0; changed && round <= routes.size(); ++round )
+            {
+                changed = false;
+                for( const auto& [ factionId, partner ] : partners )
+                {
+                    if( partner.mResearches )
+                        continue;
+                    double demand = 0.0;
+                    for( std::size_t i = 0; i < routes.size(); ++i )
+                        demand += routes[ i ].mSellerFactionId == factionId ? wanted[ i ] : 0.0;
+                    double useful = std::max( std::min( demand, partner.mOffer ) - partner.mOwn, 0.0 );
+                    for( std::size_t i = 0; i < routes.size(); ++i )
+                    {
+                        if( routes[ i ].mBuyerFactionId != factionId )
+                            continue;
+                        changed     = changed || wanted[ i ] > useful;
+                        wanted[ i ] = std::min( wanted[ i ], useful );
+                        useful -= wanted[ i ];
+                    }
+                }
+            }
+        }
+
+    } // namespace
+
     bool canBuyFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId )
     {
         const Faction* buyer  = world.findFaction( factionId );
@@ -18,6 +70,14 @@ namespace gm::trade
         const Faction* seller = planet ? world.findFaction( planet->mOwnerFactionId ) : nullptr;
         return buyer && seller && seller->mId != factionId && hasDiscovered( *buyer, planetId )
                && diplomacy::standing( world, factionId, seller->mId ) == diplomacy::Standing::Friendly;
+    }
+
+    bool canBuyResearchFrom( const WorldState& world, std::uint32_t factionId, std::uint32_t sellerId )
+    {
+        const Faction* buyer  = world.findFaction( factionId );
+        const Faction* seller = world.findFaction( sellerId );
+        return buyer && seller && factionId != sellerId && !buyer->mIsDefeated && !seller->mIsDefeated
+               && diplomacy::standing( world, factionId, sellerId ) == diplomacy::Standing::Friendly;
     }
 
     double creditBalance( const WorldState& world, std::uint32_t factionId )
@@ -32,7 +92,16 @@ namespace gm::trade
             if( world.mTradeRoutes[ i ].mSellerFactionId == factionId )
                 balance += credits;
         }
-        return balance;
+        // Every point costs the same, so the research tells what it earns or costs.
+        return balance - researchBalance( world, factionId ) * kPricePerPoint;
+    }
+
+    const ResearchRoute* findResearchRoute( const WorldState& world, std::uint32_t buyerFactionId, std::uint32_t sellerFactionId )
+    {
+        const auto it = std::find_if( world.mResearchRoutes.begin(), world.mResearchRoutes.end(), [ & ]( const ResearchRoute& route ) {
+            return route.mBuyerFactionId == buyerFactionId && route.mSellerFactionId == sellerFactionId;
+        } );
+        return it == world.mResearchRoutes.end() ? nullptr : &*it;
     }
 
     const TradeRoute* findRoute( const WorldState& world, std::uint32_t buyerFactionId, std::uint32_t sellerPlanetId )
@@ -65,6 +134,11 @@ namespace gm::trade
                                [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
     }
 
+    bool isValid( const WorldState& world, const ResearchRoute& route )
+    {
+        return canBuyResearchFrom( world, route.mBuyerFactionId, route.mSellerFactionId );
+    }
+
     bool isValid( const WorldState& world, const TradeRoute& route )
     {
         const Planet* receiver = world.findPlanet( route.mReceiverPlanetId );
@@ -76,6 +150,94 @@ namespace gm::trade
     double offeredIndustry( const WorldState& world, const Planet& planet )
     {
         return std::min( planet.mIndustryOffer, economy::colonyOutput( world, planet ).mIndustry );
+    }
+
+    double offeredResearch( const WorldState& world, const Faction& faction )
+    {
+        const std::vector<RouteState> states    = researchRouteStates( world );
+        double                        available = economy::empireOutput( world, faction.mId ).mResearch;
+        for( std::size_t i = 0; i < states.size(); ++i )
+        {
+            if( world.mResearchRoutes[ i ].mBuyerFactionId == faction.mId )
+                available += states[ i ].mAmount;
+        }
+        return std::min( faction.mResearchOffer, available );
+    }
+
+    double researchBalance( const WorldState& world, std::uint32_t factionId )
+    {
+        const std::vector<RouteState> states  = researchRouteStates( world );
+        double                        balance = 0.0;
+        for( std::size_t i = 0; i < states.size(); ++i )
+        {
+            if( world.mResearchRoutes[ i ].mBuyerFactionId == factionId )
+                balance += states[ i ].mAmount;
+            if( world.mResearchRoutes[ i ].mSellerFactionId == factionId )
+                balance -= states[ i ].mAmount;
+        }
+        return balance;
+    }
+
+    std::vector<RouteState> researchRouteStates( const WorldState& world )
+    {
+        const std::vector<ResearchRoute>&        routes = world.mResearchRoutes;
+        std::vector<RouteState>                  states( routes.size() );
+        std::vector<double>                      wanted( routes.size(), 0.0 );
+        std::map<std::uint32_t, ResearchPartner> partners;
+        for( std::size_t i = 0; i < routes.size(); ++i )
+        {
+            if( !isValid( world, routes[ i ] ) )
+                continue;
+            wanted[ i ] = routes[ i ].mAmount;
+            for( const std::uint32_t factionId : { routes[ i ].mBuyerFactionId, routes[ i ].mSellerFactionId } )
+            {
+                if( partners.contains( factionId ) )
+                    continue;
+                const Faction& faction = *world.findFaction( factionId );
+                // At most the whole stock per second, like for industry.
+                partners[ factionId ] = { economy::empireOutput( world, factionId ).mResearch,
+                                          faction.mResearchOffer,
+                                          faction.mResources.mCredits,
+                                          0.0,
+                                          0.0,
+                                          faction.mCurrentResearch.has_value() };
+            }
+        }
+        dropUselessPurchases( routes, partners, wanted );
+
+        // Older routes are served first. What has been bought can be sold on in the next
+        // round, whatever the order of the routes.
+        bool moved = true;
+        for( std::size_t round = 0; moved && round <= routes.size(); ++round )
+        {
+            moved = false;
+            for( std::size_t i = 0; i < routes.size(); ++i )
+            {
+                if( wanted[ i ] <= 0.0 )
+                    continue;
+                ResearchPartner& buyer  = partners.at( routes[ i ].mBuyerFactionId );
+                ResearchPartner& seller = partners.at( routes[ i ].mSellerFactionId );
+                const double     amount = std::min(
+                { wanted[ i ] - states[ i ].mAmount, seller.available(), std::max( buyer.mCredits, 0.0 ) / kPricePerPoint } );
+                if( amount <= kNegligible )
+                    continue;
+                states[ i ].mAmount += amount;
+                buyer.mBought += amount;
+                buyer.mCredits -= amount * kPricePerPoint;
+                seller.mSold += amount;
+                moved = true;
+            }
+        }
+        for( std::size_t i = 0; i < routes.size(); ++i )
+        {
+            if( states[ i ].mAmount >= routes[ i ].mAmount - kNegligible )
+                continue;
+            const auto buyer   = partners.find( routes[ i ].mBuyerFactionId );
+            states[ i ].mLimit = states[ i ].mAmount >= wanted[ i ] - kNegligible                   ? RouteLimit::NoResearch
+                                 : buyer != partners.end() && buyer->second.mCredits <= kNegligible ? RouteLimit::Credits
+                                                                                                    : RouteLimit::Offer;
+        }
+        return states;
     }
 
     std::vector<RouteState> routeStates( const WorldState& world )
@@ -116,6 +278,18 @@ namespace gm::trade
             available -= state.mAmount * kPricePerPoint;
         }
         return states;
+    }
+
+    const Planet* seatOf( const WorldState& world, std::uint32_t factionId )
+    {
+        const Faction* faction   = world.findFaction( factionId );
+        const Planet*  homeworld = faction ? world.findPlanet( faction->mHomeworldId ) : nullptr;
+        if( homeworld && homeworld->mOwnerFactionId == factionId )
+            return homeworld;
+        const std::vector<Planet>& planets = world.mGalaxy.planets();
+        const auto                 it      = std::find_if( planets.begin(), planets.end(),
+                                                           [ & ]( const Planet& planet ) { return faction && planet.mOwnerFactionId == factionId; } );
+        return it == planets.end() ? nullptr : &*it;
     }
 
 } // namespace gm::trade

@@ -58,6 +58,8 @@ namespace gm
         // Chooses an attitude towards everyone it meets, answers peace offers, and ends or
         // starts wars, all depending on its aggression.
         void commandDiplomacy( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
+        // Offers research it can spare and buys from friends as long as its credits last.
+        void commandResearchTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
         // Sends idle ships off and orders new ones: one scout until the galaxy is
         // explored, warships in proportion to its planets, and a colony ship whenever
         // there is a free planet left for it. Scraps warships it can no longer pay.
@@ -75,6 +77,8 @@ namespace gm
         // The best purchase for one of its planets, or none. The budget is in credits per
         // second.
         std::optional<SetTradeRoute> findPurchase( const WorldState& world, const Planet& receiver, double budget ) const;
+        // The best purchase of research, or none. The budget is in credits per second.
+        std::optional<SetResearchRoute> findResearchPurchase( const WorldState& world, double budget ) const;
         // Whether all its planets have the defences of their plans.
         bool isFortified( const WorldState& world, const Faction& faction ) const;
         // Whether its warships should go for this ship. Defenders stay near their planets.

@@ -102,6 +102,21 @@ namespace gm
         double        mAmount{ 0.0 }; // Industry per second.
     };
 
+    // Buys research from a friendly faction, or changes the amount. An amount of 0 ends it.
+    struct SetResearchRoute
+    {
+        std::uint32_t mControllerId{ 0 };
+        std::uint32_t mSellerFactionId{ 0 };
+        double        mAmount{ 0.0 }; // Research per second.
+    };
+
+    // Offers research to all friendly factions.
+    struct SetResearchOffer
+    {
+        std::uint32_t mControllerId{ 0 };
+        double        mAmount{ 0.0 }; // Research per second.
+    };
+
     // Attacks a single building of a rival planet and nothing else there. Unarmed ships
     // among these ignore the order.
     struct AttackBuilding
@@ -132,8 +147,8 @@ namespace gm
         bool          mAccepts{ false };
     };
 
-    using GameCommand =
-    std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet, MoveShips, AttackShip,
-                 AttackPlanet, ScrapShip, SetTradeRoute, AttackBuilding, SetAttitude, OfferPeace, AnswerPeace, SetTradeOffer>;
+    using GameCommand = std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet,
+                                     MoveShips, AttackShip, AttackPlanet, ScrapShip, SetTradeRoute, AttackBuilding, SetAttitude, OfferPeace,
+                                     AnswerPeace, SetTradeOffer, SetResearchRoute, SetResearchOffer>;
 
 } // namespace gm

@@ -105,6 +105,8 @@ namespace gm::test
                 }
             }
             match.mWorld.mTradeRoutes.push_back( { kPlayer, kOpponent, 2, home, 1.5 } );
+            match.mWorld.mResearchRoutes.push_back( { kPlayer, kOpponent, 2.5 } );
+            player.mResearchOffer = 3.5;
             match.setRelation( kPlayer, kOpponent, Attitude::Friendly );
             match.mWorld.mRelations.front().mPeaceOffer = PeaceOffer{ kOpponent, -250.0 };
 
@@ -123,7 +125,8 @@ namespace gm::test
                           && world.mConstructionQueues.at( home ).size() == buildingTypes().size()
                           && world.localFaction().mTechnologies == player.mTechnologies
                           && world.localFaction().mCurrentResearch == player.mCurrentResearch && world.mTradeRoutes.front().mAmount == 1.5
-                          && world.mRelations.front().mPeaceOffer->mCredits == -250.0
+                          && world.mResearchRoutes.size() == 1 && world.mResearchRoutes.front().mAmount == 2.5
+                          && world.localFaction().mResearchOffer == 3.5 && world.mRelations.front().mPeaceOffer->mCredits == -250.0
                           && diplomacy::attitude( world, kPlayer, kOpponent ) == Attitude::Friendly
                           && world.mGalaxy.planets().size() == match.mWorld.mGalaxy.planets().size(),
                           "ships, orders, research, trade and relations are saved" );

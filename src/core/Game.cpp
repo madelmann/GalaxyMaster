@@ -210,6 +210,20 @@ namespace gm
         credits         = steppedPeaceCredits( credits, command.mDirection );
     }
 
+    void Game::executeCommand( const AdjustResearchOffer& command )
+    {
+        if( const std::optional<SetResearchOffer> offer = adjustedResearchOffer( mWorld, mWorld.mLocalFactionId, command.mSteps ) )
+            submit( *offer );
+    }
+
+    void Game::executeCommand( const AdjustResearchTrade& command )
+    {
+        const std::optional<SetResearchRoute> route = adjustedResearchTrade( mWorld, mWorld.mLocalFactionId, command.mSellerFactionId,
+                                                                             command.mSteps );
+        if( route )
+            submit( *route );
+    }
+
     void Game::executeCommand( const AdjustTrade& command )
     {
         const std::optional<SetTradeRoute> route = adjustedTrade( mWorld, mWorld.mLocalFactionId, command.mSellerPlanetId,
@@ -476,14 +490,15 @@ namespace gm
         if( const BuildingInstance* building = mWorld.findBuilding( mInterface.mSelectedPlanetId, mInterface.mSelectedBuildingId );
             building && mInterface.mConstructionMenu == ConstructionMenu::Ships )
             content.mShipTypes = shipsBuiltAt( building->mType );
-        content.mOrderIds       = shownOrderIds();
-        content.mSellsIndustry  = mInterface.mSellsIndustry;
-        content.mTradePage      = mInterface.mTradePage;
-        content.mTradePlanetIds = mInterface.mSellsIndustry ? tradeOffers( mWorld, mWorld.mLocalFactionId )
-                                                            : tradePartners( mWorld, mWorld.mLocalFactionId );
+        content.mOrderIds      = shownOrderIds();
+        content.mSellsIndustry = mInterface.mSellsIndustry;
+        content.mTradePage     = mInterface.mTradePage;
+        content.mTradeRows     = mInterface.mSellsIndustry ? offerRows( mWorld, mWorld.mLocalFactionId )
+                                                           : purchaseRows( mWorld, mWorld.mLocalFactionId );
         // The selected planet comes first, so that it is on the first page.
-        std::stable_partition( content.mTradePlanetIds.begin(), content.mTradePlanetIds.end(),
-                               [ this ]( std::uint32_t planetId ) { return planetId == mInterface.mSelectedPlanetId; } );
+        std::stable_partition( content.mTradeRows.begin(), content.mTradeRows.end(), [ this ]( const TradeRow& row ) {
+            return row.mPlanetId != 0 && row.mPlanetId == mInterface.mSelectedPlanetId;
+        } );
         content.mOffersTrade = mInterface.mSelectedShipIds.empty()
                                && trade::canBuyFrom( mWorld, mWorld.mLocalFactionId, mInterface.mSelectedPlanetId );
         content.mDiplomacyRows   = diplomacyRows( mWorld, mWorld.mLocalFactionId );
@@ -765,7 +780,8 @@ namespace gm
             || std::holds_alternative<CancelConstruction>( command ) || std::holds_alternative<MoveShips>( command )
             || std::holds_alternative<AttackShip>( command ) || std::holds_alternative<AttackPlanet>( command )
             || std::holds_alternative<AttackBuilding>( command ) || std::holds_alternative<SetTradeRoute>( command )
-            || std::holds_alternative<SetTradeOffer>( command ) || std::holds_alternative<SetAttitude>( command )
+            || std::holds_alternative<SetTradeOffer>( command ) || std::holds_alternative<SetResearchRoute>( command )
+            || std::holds_alternative<SetResearchOffer>( command ) || std::holds_alternative<SetAttitude>( command )
             || std::holds_alternative<OfferPeace>( command ) || std::holds_alternative<AnswerPeace>( command ) )
             return;
         executeCommand( CancelAction{} );

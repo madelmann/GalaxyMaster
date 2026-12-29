@@ -37,13 +37,14 @@ namespace gm
         std::vector<Relation>                           mRelations;                  // One per pair that has met.
         double                                          mContactCheckSeconds{ 0.0 }; // Since the last search for contacts.
         std::vector<TradeRoute>                         mTradeRoutes;                // Oldest first.
+        std::vector<ResearchRoute>                      mResearchRoutes;             // Oldest first.
         std::uint32_t                                   mNextBuildingId{ 1 };        // Also numbers all orders.
         std::uint32_t                                   mNextShipId{ 1 };
         // The playable space reaches this far from the centre in both directions.
-        Vec2                                      mHalfExtent{};
-        std::unordered_map<std::uint32_t, double> mEconomyAccumulatorSeconds;
-        double                                    mElapsedSeconds{ 0.0 };
-        std::uint32_t                             mWinnerFactionId{ 0 }; // 0 while the match is undecided.
+        Vec2          mHalfExtent{};
+        double        mEconomySeconds{ 0.0 }; // Since the last step of the economy.
+        double        mElapsedSeconds{ 0.0 };
+        std::uint32_t mWinnerFactionId{ 0 }; // 0 while the match is undecided.
 
         Planet*        findPlanet( std::uint32_t planetId );
         const Planet*  findPlanet( std::uint32_t planetId ) const;

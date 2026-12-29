@@ -244,44 +244,48 @@ namespace gm
 
     void BottomPanel::layoutTradeWindow( const PanelContent& content )
     {
-        const std::vector<std::uint32_t>& planetIds   = content.mTradePlanetIds;
-        const float                       room        = mPanelRect.mY - kWindowTop - kTradeHeader - kTradeFooter - kWindowPadding;
-        const auto                        rowsPerPage = static_cast<std::size_t>( std::max( room / kWindowRowSpacing, 1.0F ) );
-        mTradePageCount                               = std::max<std::size_t>( ( planetIds.size() + rowsPerPage - 1 ) / rowsPerPage, 1 );
-        mTradePage                                    = std::min( content.mTradePage, mTradePageCount - 1 );
-        const std::size_t first                       = mTradePage * rowsPerPage;
-        const std::size_t last                        = std::min( first + rowsPerPage, planetIds.size() );
+        const std::vector<TradeRow>& tradeRows   = content.mTradeRows;
+        const float                  room        = mPanelRect.mY - kWindowTop - kTradeHeader - kTradeFooter - kWindowPadding;
+        const auto                   rowsPerPage = static_cast<std::size_t>( std::max( room / kWindowRowSpacing, 1.0F ) );
+        mTradePageCount                          = std::max<std::size_t>( ( tradeRows.size() + rowsPerPage - 1 ) / rowsPerPage, 1 );
+        mTradePage                               = std::min( content.mTradePage, mTradePageCount - 1 );
+        const std::size_t first                  = mTradePage * rowsPerPage;
+        const std::size_t last                   = std::min( first + rowsPerPage, tradeRows.size() );
         // Without partners, one row tells how to find them. All pages are equally high.
-        const std::size_t rows = std::clamp<std::size_t>( planetIds.size(), 1, rowsPerPage );
+        const std::size_t rows = std::clamp<std::size_t>( tradeRows.size(), 1, rowsPerPage );
         mWindowRect            = { std::round( ( mTopBarRect.mWidth - kTradeWidth ) * 0.5F ), kWindowTop, kTradeWidth,
                                    kTradeHeader + kWindowRowSpacing * static_cast<float>( rows ) + kTradeFooter };
 
         const float titleY = mWindowRect.mY + 6.0F;
         mButtons.push_back( { InterfaceAction::ShowPurchases, { mWindowRect.mX + 64.0F, titleY, 60.0F, kTradeButtonSize } } );
         mButtons.push_back( { InterfaceAction::ShowOffers, { mWindowRect.mX + 128.0F, titleY, 60.0F, kTradeButtonSize } } );
-        const auto addButton = [ & ]( InterfaceAction action, float x, float y, std::uint32_t planetId, int direction ) {
+        const auto addButton = [ & ]( InterfaceAction action, float x, float y, const TradeRow& row, int direction ) {
             InterfaceButton button{ action, { mWindowRect.mX + x, y, kTradeButtonSize, kTradeButtonSize } };
-            button.mPlanetId  = planetId;
+            button.mFactionId = row.mFactionId;
+            button.mPlanetId  = row.mPlanetId;
             button.mDirection = direction;
             mButtons.push_back( button );
         };
         if( mTradePageCount > 1 )
         {
-            addButton( InterfaceAction::TurnTradePage, kTradePageX, titleY, 0, -1 );
-            addButton( InterfaceAction::TurnTradePage, kTradePageX + kTradePageWidth - kTradeButtonSize, titleY, 0, 1 );
+            addButton( InterfaceAction::TurnTradePage, kTradePageX, titleY, {}, -1 );
+            addButton( InterfaceAction::TurnTradePage, kTradePageX + kTradePageWidth - kTradeButtonSize, titleY, {}, 1 );
         }
         float y = mWindowRect.mY + kTradeHeader + 9.0F;
         for( std::size_t i = first; i < last; ++i )
         {
-            const std::uint32_t planetId = planetIds[ i ];
-            if( !content.mSellsIndustry )
+            const TradeRow& row        = tradeRows[ i ];
+            const bool      isResearch = row.mPlanetId == 0;
+            if( !content.mSellsIndustry && !isResearch )
             {
-                addButton( InterfaceAction::ChangeTradeReceiver, kTradeReceiverX, y, planetId, -1 );
-                addButton( InterfaceAction::ChangeTradeReceiver, kTradeReceiverX + kTradeReceiverWidth - kTradeButtonSize, y, planetId, 1 );
+                addButton( InterfaceAction::ChangeTradeReceiver, kTradeReceiverX, y, row, -1 );
+                addButton( InterfaceAction::ChangeTradeReceiver, kTradeReceiverX + kTradeReceiverWidth - kTradeButtonSize, y, row, 1 );
             }
-            const InterfaceAction amount = content.mSellsIndustry ? InterfaceAction::ChangeTradeOffer : InterfaceAction::ChangeTradeAmount;
-            addButton( amount, kTradeAmountX, y, planetId, -1 );
-            addButton( amount, kTradeAmountX + kTradeAmountWidth - kTradeButtonSize, y, planetId, 1 );
+            const InterfaceAction offer  = isResearch ? InterfaceAction::ChangeResearchOffer : InterfaceAction::ChangeTradeOffer;
+            const InterfaceAction wanted = isResearch ? InterfaceAction::ChangeResearchAmount : InterfaceAction::ChangeTradeAmount;
+            const InterfaceAction amount = content.mSellsIndustry ? offer : wanted;
+            addButton( amount, kTradeAmountX, y, row, -1 );
+            addButton( amount, kTradeAmountX + kTradeAmountWidth - kTradeButtonSize, y, row, 1 );
             y += kWindowRowSpacing;
         }
     }

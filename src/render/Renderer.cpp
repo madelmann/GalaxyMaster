@@ -780,55 +780,77 @@ namespace gm
         }
     }
 
-    void Renderer::drawTradeRoutes( const GameContext& context )
+    void Renderer::drawTradeRoute( const GameContext& context, const Planet& seller, const Planet& receiver, bool isRunning,
+                                   SDL_FColor color, double offset )
     {
         constexpr double kShipSpeed = 20.0; // World units per second.
         constexpr double kShipSize  = 6.0;  // Pixels from its centre to the tip.
 
-        const WorldState& world  = context.mWorld;
-        const Camera&     camera = context.mPresentation.mCamera;
-        // Closer up they would only cross the view.
-        if( !camera.showsGalaxy() )
+        // From rim to rim.
+        const Camera& camera   = context.mPresentation.mCamera;
+        const Vec2    between  = receiver.mPosition - seller.mPosition;
+        const double  distance = std::hypot( between.mX, between.mY );
+        const double  length   = distance - seller.mRadius - receiver.mRadius;
+        if( length <= 0.0 )
             return;
+        const Vec2 direction  = between * ( 1.0 / distance );
+        const Vec2 sideways   = Vec2{ -direction.mY, direction.mX } * offset;
+        const Vec2 start      = seller.mPosition + direction * seller.mRadius;
+        const auto toPosition = [ & ]( double travelled ) { return camera.worldToScreen( start + direction * travelled ) + sideways; };
+        const auto toByte     = []( float value ) { return static_cast<Uint8>( std::lround( value * 170.0F ) ); };
+        if( isRunning )
+            SDL_SetRenderDrawColor( mRenderer, toByte( color.r ), toByte( color.g ), toByte( color.b ), 255 );
+        else
+            SDL_SetRenderDrawColor( mRenderer, 70, 72, 90, 255 );
+        drawLine( toPosition( 0.0 ), toPosition( length ) );
+        if( !isRunning )
+            return;
+
+        const double travelled = std::fmod( context.mWorld.mElapsedSeconds * kShipSpeed, 2.0 * length );
+        const bool   returns   = travelled > length;
+        const Vec2   centre    = toPosition( returns ? 2.0 * length - travelled : travelled );
+        const Vec2   ahead     = direction * ( returns ? -kShipSize : kShipSize );
+        const Vec2   aside     = Vec2{ -ahead.mY, ahead.mX } * 0.6;
+        const auto   corner    = [ &color ]( const Vec2& position ) {
+            return SDL_Vertex{ { static_cast<float>( position.mX ), static_cast<float>( position.mY ) }, color, {} };
+        };
+        const std::array<SDL_Vertex, 3> ship{ corner( centre + ahead ), corner( centre - ahead + aside ), corner( centre - ahead - aside ) };
+        SDL_RenderGeometry( mRenderer, nullptr, ship.data(), static_cast<int>( ship.size() ), nullptr, 0 );
+    }
+
+    void Renderer::drawTradeRoutes( const GameContext& context )
+    {
+        constexpr SDL_FColor kIndustryColor{ 1.0F, 0.9F, 0.55F, 1.0F };
+        constexpr SDL_FColor kResearchColor{ 0.5F, 0.85F, 1.0F, 1.0F };
+        constexpr double     kResearchOffset = 5.0; // Pixels.
+
+        const WorldState& world = context.mWorld;
+        // Closer up they would only cross the view.
+        if( !context.mPresentation.mCamera.showsGalaxy() )
+            return;
+        const auto isInvolved = [ &world ]( const auto& route ) {
+            return route.mBuyerFactionId == world.mLocalFactionId || route.mSellerFactionId == world.mLocalFactionId;
+        };
+        // A partner's planet may still be unknown.
+        const auto isKnown = [ &world ]( const Planet* planet ) { return planet && hasDiscovered( world.localFaction(), planet->mId ); };
+
         const std::vector<trade::RouteState> states = trade::routeStates( world );
         for( std::size_t i = 0; i < states.size(); ++i )
         {
             const TradeRoute& route    = world.mTradeRoutes[ i ];
             const Planet*     seller   = world.findPlanet( route.mSellerPlanetId );
             const Planet*     receiver = world.findPlanet( route.mReceiverPlanetId );
-            const bool        involved = route.mBuyerFactionId == world.mLocalFactionId || route.mSellerFactionId == world.mLocalFactionId;
-            // A buyer's planet may still be unknown.
-            if( !involved || !seller || !receiver || !hasDiscovered( world.localFaction(), receiver->mId ) )
-                continue;
-            // From rim to rim.
-            const Vec2   between  = receiver->mPosition - seller->mPosition;
-            const double distance = std::hypot( between.mX, between.mY );
-            const double length   = distance - seller->mRadius - receiver->mRadius;
-            if( length <= 0.0 )
-                continue;
-            const Vec2 direction = between * ( 1.0 / distance );
-            const Vec2 start     = seller->mPosition + direction * seller->mRadius;
-            const bool running   = states[ i ].mAmount > 0.0;
-            if( running )
-                SDL_SetRenderDrawColor( mRenderer, 170, 140, 50, 255 );
-            else
-                SDL_SetRenderDrawColor( mRenderer, 70, 72, 90, 255 );
-            drawLine( camera.worldToScreen( start ), camera.worldToScreen( start + direction * length ) );
-            if( !running )
-                continue;
-
-            const double     travelled = std::fmod( world.mElapsedSeconds * kShipSpeed, 2.0 * length );
-            const bool       returns   = travelled > length;
-            const Vec2       centre    = camera.worldToScreen( start + direction * ( returns ? 2.0 * length - travelled : travelled ) );
-            const Vec2       ahead     = direction * ( returns ? -kShipSize : kShipSize );
-            const Vec2       aside     = Vec2{ -ahead.mY, ahead.mX } * 0.6;
-            const SDL_FColor color{ 1.0F, 0.9F, 0.55F, 1.0F };
-            const auto       corner = [ &color ]( const Vec2& position ) {
-                return SDL_Vertex{ { static_cast<float>( position.mX ), static_cast<float>( position.mY ) }, color, {} };
-            };
-            const std::array<SDL_Vertex, 3> ship{ corner( centre + ahead ), corner( centre - ahead + aside ),
-                                                  corner( centre - ahead - aside ) };
-            SDL_RenderGeometry( mRenderer, nullptr, ship.data(), static_cast<int>( ship.size() ), nullptr, 0 );
+            if( isInvolved( route ) && isKnown( seller ) && isKnown( receiver ) )
+                drawTradeRoute( context, *seller, *receiver, states[ i ].mAmount > 0.0, kIndustryColor, 0.0 );
+        }
+        const std::vector<trade::RouteState> researchStates = trade::researchRouteStates( world );
+        for( std::size_t i = 0; i < researchStates.size(); ++i )
+        {
+            const ResearchRoute& route    = world.mResearchRoutes[ i ];
+            const Planet*        seller   = trade::seatOf( world, route.mSellerFactionId );
+            const Planet*        receiver = trade::seatOf( world, route.mBuyerFactionId );
+            if( isInvolved( route ) && isKnown( seller ) && isKnown( receiver ) )
+                drawTradeRoute( context, *seller, *receiver, researchStates[ i ].mAmount > 0.0, kResearchColor, kResearchOffset );
         }
     }
 

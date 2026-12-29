@@ -8,6 +8,7 @@
 
 // project includes
 #include "ui/DiplomacyWindow.hpp"
+#include "ui/TradeWindow.hpp"
 #include "world/Types.hpp"
 
 namespace gm
@@ -27,6 +28,8 @@ namespace gm
         ShowPurchases,
         ShowOffers,
         ChangeTradeOffer,
+        ChangeResearchAmount,
+        ChangeResearchOffer,
         TurnTradePage,
         ToggleDiplomacy,
         ChooseAttitude,
@@ -96,7 +99,7 @@ namespace gm
         std::optional<ShipType>     mShipType{};
         std::uint32_t               mPlanetId{ 0 };  // Trading partner.
         int                         mDirection{ 0 }; // -1 or 1 for a step back or forth.
-        std::uint32_t               mFactionId{ 0 }; // Whom a diplomatic action concerns.
+        std::uint32_t               mFactionId{ 0 }; // Whom a diplomatic action or a trade concerns.
         Attitude                    mAttitude{ Attitude::Neutral };
         std::uint32_t               mNoticeId{ 0 };
 
@@ -165,9 +168,9 @@ namespace gm
         std::vector<ShipType>      mShipTypes{};            // What the selected Starport builds.
         std::vector<std::uint32_t> mOrderIds{};             // The queue to show, which may be empty.
         bool                       mSellsIndustry{ false }; // The trade window shows offers instead of purchases.
-        std::vector<std::uint32_t> mTradePlanetIds{};       // One row each in the trade window.
-        std::size_t                mTradePage{ 0 };         // Of those that do not fit at once.
-        bool                       mOffersTrade{ false };   // The selected planet is a trading partner.
+        std::vector<TradeRow>      mTradeRows{};
+        std::size_t                mTradePage{ 0 };       // Of those that do not fit at once.
+        bool                       mOffersTrade{ false }; // The selected planet is a trading partner.
         std::vector<DiplomacyRow>  mDiplomacyRows{};
         bool                       mOffersDiplomacy{ false }; // The player has met the selected planet's owner.
         std::vector<Notice>        mNotices{};

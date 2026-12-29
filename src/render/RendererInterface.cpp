@@ -1064,7 +1064,9 @@ namespace gm
 
         const Faction& faction = context.mWorld.localFaction();
         drawText( window.mX + 10.0F, window.mY + 11.0F, "Research", kTextColor );
-        const std::string rate = "+" + decimal( economy::empireOutput( context.mWorld, faction.mId ).mResearch ) + "/s";
+        const std::string rate = signedDecimal( economy::empireOutput( context.mWorld, faction.mId ).mResearch
+                                                + trade::researchBalance( context.mWorld, faction.mId ) )
+                                 + "/s";
         drawText( window.mX + window.mWidth - 10.0F - textWidth( rate ), window.mY + 11.0F, rate, kTextColor );
 
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
@@ -1275,33 +1277,39 @@ namespace gm
         }
     }
 
-    void Renderer::drawTradeOffer( const GameContext& context, const Planet& planet, float y )
+    void Renderer::drawTradeOffer( const GameContext& context, const TradeRow& row, float y )
     {
         const WorldState& world  = context.mWorld;
+        const Planet*     planet = world.findPlanet( row.mPlanetId );
         const float       window = context.mBottomPanel.windowRect().mX;
-        const double      offer  = planet.mIndustryOffer;
+        const double      offer  = planet ? planet->mIndustryOffer : world.localFaction().mResearchOffer;
+        const double      output = planet ? economy::colonyOutput( world, *planet ).mIndustry
+                                          : economy::empireOutput( world, world.mLocalFactionId ).mResearch;
         const auto        centre = [ & ]( float x, float width, const std::string& text ) {
             drawText( std::round( window + x + ( width - textWidth( text ) ) * 0.5F ), y + 5.0F, text,
                       offer > 0.0 ? kTextColor : kLabelColor );
         };
-        drawText( window + 10.0F, y, "Planet " + std::to_string( planet.mId ),
-                  planet.mId == context.mInterface.mSelectedPlanetId ? kNoticeColor : kTextColor );
-        drawText( window + 10.0F, y + 12.0F, "produces " + decimal( economy::colonyOutput( world, planet ).mIndustry ) + "/s", kLabelColor );
+        drawText( window + 10.0F, y, planet ? "Planet " + std::to_string( planet->mId ) : "Research",
+                  planet && planet->mId == context.mInterface.mSelectedPlanetId ? kNoticeColor : kTextColor );
+        drawText( window + 10.0F, y + 12.0F, "produces " + decimal( output ) + "/s", kLabelColor );
         centre( kTradeAmountX, kTradeAmountWidth, decimal( offer ) + "/s" );
 
-        const std::vector<trade::RouteState> states = trade::routeStates( world );
-        std::size_t                          buyers = 0;
-        double                               sold   = 0.0;
-        std::string                          buyer  = "-";
+        std::size_t buyers   = 0;
+        double      sold     = 0.0;
+        std::string buyer    = "-";
+        const auto  addBuyer = [ & ]( std::uint32_t factionId, double amount ) {
+            const Faction* faction = world.findFaction( factionId );
+            ++buyers;
+            sold += amount;
+            buyer = buyers == 1 && faction ? faction->mName : std::to_string( buyers ) + " factions";
+        };
+        const std::vector<trade::RouteState> states = planet ? trade::routeStates( world ) : trade::researchRouteStates( world );
         for( std::size_t i = 0; i < states.size(); ++i )
         {
-            const TradeRoute& route   = world.mTradeRoutes[ i ];
-            const Faction*    faction = world.findFaction( route.mBuyerFactionId );
-            if( route.mSellerPlanetId != planet.mId || !faction )
-                continue;
-            ++buyers;
-            sold += states[ i ].mAmount;
-            buyer = buyers == 1 ? faction->mName : std::to_string( buyers ) + " factions";
+            if( planet && world.mTradeRoutes[ i ].mSellerPlanetId == planet->mId )
+                addBuyer( world.mTradeRoutes[ i ].mBuyerFactionId, states[ i ].mAmount );
+            else if( !planet && world.mResearchRoutes[ i ].mSellerFactionId == row.mFactionId )
+                addBuyer( world.mResearchRoutes[ i ].mBuyerFactionId, states[ i ].mAmount );
         }
         centre( kTradeReceiverX, kTradeReceiverWidth, buyer );
         if( offer <= 0.0 )
@@ -1338,6 +1346,70 @@ namespace gm
                   panel.windowRect().mY + 11.0F, page, kTextColor );
     }
 
+    void Renderer::drawTradePurchase( const GameContext& context, const TradeRow& row, float y )
+    {
+        const WorldState&   world     = context.mWorld;
+        const std::uint32_t factionId = world.mLocalFactionId;
+        const Planet*       planet    = world.findPlanet( row.mPlanetId );
+        const Faction*      seller    = world.findFaction( row.mFactionId );
+        if( !seller )
+            return;
+
+        // What is ordered and offered, where it goes, and what the route does.
+        double                           wanted = 0.0;
+        double                           offer  = 0.0;
+        std::string                      goesTo = "Your empire";
+        std::optional<trade::RouteState> state;
+        if( planet )
+        {
+            const SetTradeRoute current = currentTrade( world, factionId, planet->mId );
+            wanted                      = current.mAmount;
+            offer                       = trade::offeredIndustry( world, *planet );
+            goesTo                      = current.mReceiverPlanetId != 0 ? "Planet " + std::to_string( current.mReceiverPlanetId ) : "-";
+            if( const TradeRoute* route = trade::findRoute( world, factionId, planet->mId ) )
+                state = trade::routeStates( world )[ static_cast<std::size_t>( route - world.mTradeRoutes.data() ) ];
+        }
+        else
+        {
+            offer = trade::offeredResearch( world, *seller );
+            if( const ResearchRoute* route = trade::findResearchRoute( world, factionId, seller->mId ) )
+            {
+                wanted = route->mAmount;
+                state  = trade::researchRouteStates( world )[ static_cast<std::size_t>( route - world.mResearchRoutes.data() ) ];
+            }
+        }
+
+        const float window = context.mBottomPanel.windowRect().mX;
+        const auto  centre = [ & ]( float x, float width, const std::string& text ) {
+            drawText( std::round( window + x + ( width - textWidth( text ) ) * 0.5F ), y + 5.0F, text,
+                      wanted > 0.0 ? kTextColor : kLabelColor );
+        };
+        // Neutral factions of the same biome share their name, so the label has the planet.
+        drawText( window + 10.0F, y, planet ? "Planet " + std::to_string( planet->mId ) + ", " + seller->mName : factionLabel( *seller ),
+                  planet && planet->mId == context.mInterface.mSelectedPlanetId ? kNoticeColor : kTextColor );
+        drawText( window + 10.0F, y + 12.0F, std::string( planet ? "industry " : "research " ) + decimal( offer ) + "/s", kLabelColor );
+        centre( kTradeReceiverX, kTradeReceiverWidth, goesTo );
+        centre( kTradeAmountX, kTradeAmountWidth, decimal( wanted ) + "/s" );
+        if( !state )
+        {
+            drawText( window + kTradeStateX, y + 5.0F, "No route", kLabelColor );
+            return;
+        }
+        const char* reason = "Running";
+        switch( state->mLimit )
+        {
+            case trade::RouteLimit::None: break;
+            case trade::RouteLimit::NoConstruction: reason = "Nothing to build"; break;
+            case trade::RouteLimit::Offer: reason = "Offer used up"; break;
+            case trade::RouteLimit::Receiver: reason = "Planet's limit"; break;
+            case trade::RouteLimit::Credits: reason = "Few credits"; break;
+            case trade::RouteLimit::NoResearch: reason = "No research"; break;
+        }
+        drawText( window + kTradeStateX, y, decimal( state->mAmount ) + "/s for " + decimal( state->mAmount * trade::kPricePerPoint ),
+                  kTextColor );
+        drawText( window + kTradeStateX, y + 12.0F, reason, state->mLimit == trade::RouteLimit::None ? kOwnColor : kNoticeColor );
+    }
+
     void Renderer::drawTradeWindow( const GameContext& context )
     {
         if( context.mInterface.mMode != InterfaceMode::Trade )
@@ -1355,84 +1427,49 @@ namespace gm
         drawText( window.mX + window.mWidth - 10.0F - textWidth( total ), window.mY + 11.0F, total, kTextColor );
         const float bottom = window.mY + window.mHeight;
         drawText( left, bottom - 30.0F,
-                  sells ? "Friendly factions can buy what you offer, for " + decimal( trade::kPricePerPoint ) + " Cr each. It is missing for"
-                        : "Bought industry speeds up construction on the planet it goes to, up to",
+                  sells ? "Friends can buy what you offer, for " + decimal( trade::kPricePerPoint ) + " Cr per point. What you sell is"
+                        : "Industry speeds up construction on one planet, up to twice its own speed.",
                   kLabelColor );
         drawText( left, bottom - 17.0F,
-                  sells ? "construction on that planet, but costs nothing while it builds nothing."
-                        : "twice its own speed. You only pay while that planet builds something.",
+                  sells ? "missing for your own construction or research."
+                        : "Research helps your whole empire. You only pay for what you can use or sell.",
                   kLabelColor );
 
-        const std::vector<trade::RouteState> states = trade::routeStates( world );
-        bool                                 empty  = true;
+        bool empty = true;
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {
-            if( button.mAction == InterfaceAction::ChangeTradeOffer )
-            {
-                empty             = false;
-                const bool usable = adjustedOffer( world, factionId, button.mPlanetId, button.mDirection ).has_value();
-                drawTextButton( button, button.mDirection < 0 ? "-" : "+", usable && isHovered( context.mInterface, button ),
-                                usable ? kTextColor : kDisabledColor );
-                const Planet* planet = world.findPlanet( button.mPlanetId );
-                if( planet && button.mDirection < 0 )
-                    drawTradeOffer( context, *planet, button.mRect.mY );
-                continue;
-            }
-            const bool changesAmount = button.mAction == InterfaceAction::ChangeTradeAmount;
-            if( !changesAmount && button.mAction != InterfaceAction::ChangeTradeReceiver )
-                continue;
-            empty = false;
             // A step that would change nothing is greyed out.
-            const int  steps  = button.mDirection;
-            const bool usable = adjustedTrade( world, factionId, button.mPlanetId, changesAmount ? steps : 0, changesAmount ? 0 : steps )
-                                .has_value();
-            const char* symbol = changesAmount ? ( steps < 0 ? "-" : "+" ) : ( steps < 0 ? "<" : ">" );
+            const int   steps  = button.mDirection;
+            const char* symbol = steps < 0 ? "-" : "+";
+            bool        usable = false;
+            switch( button.mAction )
+            {
+                case InterfaceAction::ChangeResearchAmount:
+                    usable = adjustedResearchTrade( world, factionId, button.mFactionId, steps ).has_value();
+                    break;
+                case InterfaceAction::ChangeResearchOffer: usable = adjustedResearchOffer( world, factionId, steps ).has_value(); break;
+                case InterfaceAction::ChangeTradeAmount:
+                    usable = adjustedTrade( world, factionId, button.mPlanetId, steps, 0 ).has_value();
+                    break;
+                case InterfaceAction::ChangeTradeOffer:
+                    usable = adjustedOffer( world, factionId, button.mPlanetId, steps ).has_value();
+                    break;
+                case InterfaceAction::ChangeTradeReceiver:
+                    usable = adjustedTrade( world, factionId, button.mPlanetId, 0, steps ).has_value();
+                    symbol = steps < 0 ? "<" : ">";
+                    break;
+                default: continue;
+            }
+            empty = false;
             drawTextButton( button, symbol, usable && isHovered( context.mInterface, button ), usable ? kTextColor : kDisabledColor );
-            // The first button of a row draws its texts.
-            if( changesAmount || steps > 0 )
+            // The first button for the amount draws the texts of its row.
+            if( button.mAction == InterfaceAction::ChangeTradeReceiver || steps > 0 )
                 continue;
-
-            const Planet*  planet = world.findPlanet( button.mPlanetId );
-            const Faction* seller = planet ? world.findFaction( planet->mOwnerFactionId ) : nullptr;
-            if( !seller )
-                continue;
-            const SetTradeRoute current   = currentTrade( world, factionId, planet->mId );
-            const bool          active    = current.mAmount > 0.0;
-            const float         y         = button.mRect.mY;
-            const auto          drawValue = [ & ]( float x, float width, const std::string& text ) {
-                drawText( std::round( window.mX + x + ( width - textWidth( text ) ) * 0.5F ), y + 5.0F, text,
-                          active ? kTextColor : kLabelColor );
-            };
-            drawText( left, y, "Planet " + std::to_string( planet->mId ) + ", " + seller->mName,
-                      planet->mId == context.mInterface.mSelectedPlanetId ? kNoticeColor : kTextColor );
-            drawText( left, y + 12.0F,
-                      "sells " + decimal( trade::offeredIndustry( world, *planet ) ) + "/s, " + decimal( trade::kPricePerPoint )
-                      + " Cr each",
-                      kLabelColor );
-            drawValue( kTradeReceiverX, kTradeReceiverWidth,
-                       current.mReceiverPlanetId != 0 ? "Planet " + std::to_string( current.mReceiverPlanetId ) : "-" );
-            drawValue( kTradeAmountX, kTradeAmountWidth, decimal( current.mAmount ) + "/s" );
-
-            const TradeRoute* route = trade::findRoute( world, factionId, planet->mId );
-            const std::size_t index = route ? static_cast<std::size_t>( route - world.mTradeRoutes.data() ) : states.size();
-            if( index >= states.size() )
-            {
-                drawText( window.mX + kTradeStateX, y + 5.0F, "No route", kLabelColor );
-                continue;
-            }
-            const trade::RouteState& state  = states[ index ];
-            const std::string        amount = decimal( state.mAmount ) + "/s for " + decimal( state.mAmount * trade::kPricePerPoint );
-            const char*              reason = "Running";
-            switch( state.mLimit )
-            {
-                case trade::RouteLimit::None: break;
-                case trade::RouteLimit::NoConstruction: reason = "Nothing to build"; break;
-                case trade::RouteLimit::Offer: reason = "Offer used up"; break;
-                case trade::RouteLimit::Receiver: reason = "Planet's limit"; break;
-                case trade::RouteLimit::Credits: reason = "Few credits"; break;
-            }
-            drawText( window.mX + kTradeStateX, y, amount, kTextColor );
-            drawText( window.mX + kTradeStateX, y + 12.0F, reason, state.mLimit == trade::RouteLimit::None ? kOwnColor : kNoticeColor );
+            const TradeRow row{ button.mFactionId, button.mPlanetId };
+            if( sells )
+                drawTradeOffer( context, row, button.mRect.mY );
+            else
+                drawTradePurchase( context, row, button.mRect.mY );
         }
         const float titleY = window.mY + 32.0F;
         if( empty )
@@ -1442,7 +1479,7 @@ namespace gm
                       sells ? "" : "Factions sell once you are friends. Send ships to find them, then press F.", kLabelColor );
             return;
         }
-        drawText( left, titleY, sells ? "Your planet" : "Seller", kLabelColor );
+        drawText( left, titleY, sells ? "Your goods" : "Seller", kLabelColor );
         drawText( window.mX + kTradeReceiverX, titleY, sells ? "Buyer" : "Goes to", kLabelColor );
         drawText( window.mX + kTradeAmountX, titleY, sells ? "Offered" : "Wanted", kLabelColor );
         drawText( window.mX + kTradeStateX, titleY, sells ? "Sold, Cr/s" : "Traded, Cr/s", kLabelColor );

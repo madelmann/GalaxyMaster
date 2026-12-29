@@ -100,6 +100,30 @@ namespace gm
             return definition && ship.mHitPoints < definition->mHitPoints * 0.5;
         }
 
+        // Credits per second that the faction pays at most for its purchases.
+        double industryCosts( const WorldState& world, std::uint32_t factionId )
+        {
+            double costs = 0.0;
+            for( const TradeRoute& route : world.mTradeRoutes )
+                costs += route.mBuyerFactionId == factionId ? route.mAmount * trade::kPricePerPoint : 0.0;
+            return costs;
+        }
+
+        double researchCosts( const WorldState& world, std::uint32_t factionId )
+        {
+            double costs = 0.0;
+            for( const ResearchRoute& route : world.mResearchRoutes )
+                costs += route.mBuyerFactionId == factionId ? route.mAmount * trade::kPricePerPoint : 0.0;
+            return costs;
+        }
+
+        // Down to a whole step, so that small changes of the output need no new orders.
+        double roundedResearch( double amount )
+        {
+            constexpr double kStep = 0.5;
+            return std::max( std::floor( amount / kStep ) * kStep, 0.0 );
+        }
+
     } // namespace
 
     bool NeutralAI::canAfford( const WorldState& world, double credits, double price, double upkeep ) const
@@ -242,6 +266,43 @@ namespace gm
                 commands.emplace_back( SetAttitude{ mFactionId, otherId, Attitude::Friendly } );
             }
         }
+    }
+
+    void NeutralAI::commandResearchTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const
+    {
+        const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
+        const bool                               researches   = faction.mCurrentResearch
+                                || std::any_of( technologies.begin(), technologies.end(),
+                                                [ &faction ]( const TechnologyDefinition& definition ) {
+                                                    return canResearch( faction, definition.mTechnology );
+                                                } );
+        // Unused research would be lost.
+        const double share = !researches ? 1.0 : mProfile == AIProfile::Neutral ? kNeutralOfferShare : kBusyOfferShare;
+        const double offer = roundedResearch( economy::empireOutput( world, mFactionId ).mResearch * share );
+        if( offer != faction.mResearchOffer )
+            commands.emplace_back( SetResearchOffer{ mFactionId, offer } );
+        if( mProfile == AIProfile::Neutral )
+            return;
+
+        const double budget = faction.mResources.mCredits / kReserveSeconds;
+        double       costs  = industryCosts( world, mFactionId );
+        bool         ends   = false;
+        for( const ResearchRoute& route : world.mResearchRoutes )
+        {
+            if( route.mBuyerFactionId != mFactionId || !trade::isValid( world, route ) )
+                continue;
+            costs += route.mAmount * trade::kPricePerPoint;
+            // Twice the budget, so that routes do not end as soon as they have begun.
+            if( researches && costs <= 2.0 * budget )
+                continue;
+            commands.emplace_back( SetResearchRoute{ mFactionId, route.mSellerFactionId, 0.0 } );
+            ends = true;
+        }
+        if( ends || !researches )
+            return;
+        // The next one follows with the next update.
+        if( const std::optional<SetResearchRoute> purchase = findResearchPurchase( world, budget - costs ) )
+            commands.emplace_back( *purchase );
     }
 
     void NeutralAI::commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction, double& credits,
@@ -394,7 +455,7 @@ namespace gm
             return;
 
         const double budget = faction.mResources.mCredits / kReserveSeconds;
-        double       costs  = 0.0;
+        double       costs  = researchCosts( world, mFactionId );
         bool         ends   = false;
         for( const TradeRoute& route : world.mTradeRoutes )
         {
@@ -542,6 +603,33 @@ namespace gm
         return best;
     }
 
+    std::optional<SetResearchRoute> NeutralAI::findResearchPurchase( const WorldState& world, double budget ) const
+    {
+        std::optional<SetResearchRoute> best;
+        for( const auto& [ sellerId, seller ] : world.mFactions )
+        {
+            // Buying from its own customers would only send the research in a circle.
+            if( !trade::canBuyResearchFrom( world, mFactionId, sellerId ) || trade::findResearchRoute( world, mFactionId, sellerId )
+                || trade::findResearchRoute( world, sellerId, mFactionId ) )
+                continue;
+            const double offer = trade::offeredResearch( world, seller );
+            double       left  = offer;
+            for( const ResearchRoute& route : world.mResearchRoutes )
+            {
+                if( route.mSellerFactionId == sellerId )
+                    left -= route.mAmount;
+            }
+            // Neutral factions sell to everyone, so some is left for others.
+            if( seller.mIsNeutral )
+                left = std::min( left, offer * 0.5 );
+            const double amount = roundedResearch( std::min( left, budget / trade::kPricePerPoint ) );
+            // The map has no fixed order; equal offers go to the older faction.
+            if( amount > 0.0 && ( !best || amount > best->mAmount || ( amount == best->mAmount && sellerId < best->mSellerFactionId ) ) )
+                best = SetResearchRoute{ mFactionId, sellerId, amount };
+        }
+        return best;
+    }
+
     bool NeutralAI::isFortified( const WorldState& world, const Faction& faction ) const
     {
         const std::vector<Planet>& planets = world.mGalaxy.planets();
@@ -633,6 +721,7 @@ namespace gm
             commandShips( world, worldRules, *faction, credits, commands );
         commandBuildings( world, worldRules, *faction, credits, commands );
         commandTrade( world, *faction, commands );
+        commandResearchTrade( world, *faction, commands );
         return commands;
     }
 

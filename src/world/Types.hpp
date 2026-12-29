@@ -254,6 +254,15 @@ namespace gm
         double        mAmount{ 0.0 }; // Industry per second that the buyer wants.
     };
 
+    // One faction buys research from another one. Research belongs to the whole empire, so
+    // no planets are involved.
+    struct ResearchRoute
+    {
+        std::uint32_t mBuyerFactionId{ 0 };
+        std::uint32_t mSellerFactionId{ 0 };
+        double        mAmount{ 0.0 }; // Research per second that the buyer wants.
+    };
+
     struct Species
     {
         std::string mName;
@@ -314,6 +323,7 @@ namespace gm
         std::vector<std::uint32_t> mDiscoveredPlanetIds;
         ExploredMap                mExplored;
         ResourceStock              mResources;
+        double                     mResearchOffer{ 0.0 }; // Research per second that it would sell.
         // Progress on the current research, pooled from all owned planets.
         double                    mResearchPoints{ 0.0 };
         std::optional<Technology> mCurrentResearch;

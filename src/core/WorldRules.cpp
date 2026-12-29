@@ -427,6 +427,26 @@ namespace gm
             return places;
         }
 
+        // Ends the research routes that are no longer possible and moves the credits of the
+        // others. Returns the research that each faction gains or gives away in this time.
+        std::map<std::uint32_t, double> settleResearch( WorldState& world, double seconds )
+        {
+            std::erase_if( world.mResearchRoutes, [ &world ]( const ResearchRoute& route ) { return !trade::isValid( world, route ); } );
+            const std::vector<trade::RouteState> states = trade::researchRouteStates( world );
+            std::map<std::uint32_t, double>      research;
+            for( std::size_t i = 0; i < states.size(); ++i )
+            {
+                const ResearchRoute& route  = world.mResearchRoutes[ i ];
+                const double         amount = states[ i ].mAmount * seconds;
+                research[ route.mBuyerFactionId ] += amount;
+                research[ route.mSellerFactionId ] -= amount;
+                const double price = amount * trade::kPricePerPoint;
+                world.findFaction( route.mBuyerFactionId )->mResources.mCredits -= price;
+                world.findFaction( route.mSellerFactionId )->mResources.mCredits += price;
+            }
+            return research;
+        }
+
         // Ends the routes that are no longer possible and moves the credits of the others.
         // Returns the industry that each planet gains or gives away in this step.
         std::map<std::uint32_t, double> settleTrade( WorldState& world, double deltaSeconds )
@@ -595,6 +615,20 @@ namespace gm
     bool WorldRules::apply( WorldState& world, const SetAttitude& command )
     {
         return diplomacy::setAttitude( world, command.mControllerId, command.mFactionId, command.mAttitude );
+    }
+
+    bool WorldRules::apply( WorldState& world, const SetResearchOffer& command )
+    {
+        Faction* faction = world.findFaction( command.mControllerId );
+        if( !faction || !std::isfinite( command.mAmount ) || command.mAmount < 0.0 )
+            return false;
+        faction->mResearchOffer = command.mAmount;
+        return true;
+    }
+
+    bool WorldRules::apply( WorldState& world, const SetResearchRoute& command )
+    {
+        return setResearchRoute( world, command.mControllerId, command.mSellerFactionId, command.mAmount );
     }
 
     bool WorldRules::apply( WorldState& world, const SetTradeOffer& command )
@@ -1189,6 +1223,30 @@ namespace gm
         return true;
     }
 
+    bool WorldRules::setResearchRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerId, double amount )
+    {
+        if( !std::isfinite( amount ) || amount < 0.0 || !trade::canBuyResearchFrom( world, factionId, sellerId ) )
+            return false;
+        const auto it = std::find_if( world.mResearchRoutes.begin(), world.mResearchRoutes.end(), [ & ]( const ResearchRoute& route ) {
+            return route.mBuyerFactionId == factionId && route.mSellerFactionId == sellerId;
+        } );
+        if( it == world.mResearchRoutes.end() )
+        {
+            if( amount == 0.0 )
+                return false;
+            world.mResearchRoutes.push_back( { factionId, sellerId, amount } );
+        }
+        else if( amount == 0.0 )
+        {
+            world.mResearchRoutes.erase( it );
+        }
+        else
+        {
+            it->mAmount = amount;
+        }
+        return true;
+    }
+
     bool WorldRules::setTradeRoute( WorldState& world, std::uint32_t factionId, std::uint32_t sellerPlanetId,
                                     std::uint32_t receiverPlanetId, double amount )
     {
@@ -1372,22 +1430,25 @@ namespace gm
         if( deltaSeconds <= 0.0 )
             return;
 
+        // The economy moves in whole seconds, for all factions at once.
+        world.mEconomySeconds += deltaSeconds;
+        const double wholeSeconds = std::floor( world.mEconomySeconds );
+        if( wholeSeconds < 1.0 )
+            return;
+        world.mEconomySeconds -= wholeSeconds;
+
+        const std::map<std::uint32_t, double> traded = settleResearch( world, wholeSeconds );
         for( auto& [ factionId, faction ] : world.mFactions )
         {
-            double& accumulator = world.mEconomyAccumulatorSeconds[ factionId ];
-            accumulator += deltaSeconds;
-            if( accumulator < 1.0 )
-                continue;
-
-            const int wholeSeconds = static_cast<int>( accumulator );
-            accumulator -= static_cast<double>( wholeSeconds );
-
             const economy::EmpireOutput output = economy::empireOutput( world, factionId );
             // There is no debt; what cannot be paid lowers the output instead.
             faction.mResources.mCredits = std::max( faction.mResources.mCredits + output.mCredits * wholeSeconds, 0.0 );
             // Research cannot be saved up; without a chosen technology it is lost.
             if( faction.mCurrentResearch )
-                faction.mResearchPoints += output.mResearch * wholeSeconds;
+            {
+                const auto gain = traded.find( factionId );
+                faction.mResearchPoints += output.mResearch * wholeSeconds + ( gain != traded.end() ? gain->second : 0.0 );
+            }
             advanceResearch( faction );
         }
     }

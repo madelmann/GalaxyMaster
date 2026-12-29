@@ -136,6 +136,7 @@ namespace gm
         void transfer( SaveStream& stream, PlanetMap& map );
         void transfer( SaveStream& stream, PlanetMapTile& tile );
         void transfer( SaveStream& stream, Relation& relation );
+        void transfer( SaveStream& stream, ResearchRoute& route );
         void transfer( SaveStream& stream, ResourceStock& stock );
         void transfer( SaveStream& stream, SaveSummary& summary );
         void transfer( SaveStream& stream, Ship& ship );
@@ -353,8 +354,8 @@ namespace gm
         void transfer( SaveStream& stream, Faction& faction )
         {
             transferAll( stream, faction.mId, faction.mName, faction.mSpecies, faction.mHomeworldId, faction.mDiscoveredPlanetIds,
-                         faction.mExplored, faction.mResources, faction.mResearchPoints, faction.mCurrentResearch, faction.mTechnologies,
-                         faction.mIsDefeated, faction.mIsNeutral );
+                         faction.mExplored, faction.mResources, faction.mResearchOffer, faction.mResearchPoints, faction.mCurrentResearch,
+                         faction.mTechnologies, faction.mIsDefeated, faction.mIsNeutral );
         }
 
         void transfer( SaveStream& stream, Galaxy& galaxy )
@@ -408,6 +409,11 @@ namespace gm
         {
             transferAll( stream, relation.mFactionIds, relation.mAttitudes, relation.mWarningSeconds, relation.mSeconds,
                          relation.mPeaceOffer );
+        }
+
+        void transfer( SaveStream& stream, ResearchRoute& route )
+        {
+            transferAll( stream, route.mBuyerFactionId, route.mSellerFactionId, route.mAmount );
         }
 
         void transfer( SaveStream& stream, ResourceStock& stock )
@@ -466,7 +472,7 @@ namespace gm
         {
             transferAll( stream, world.mGalaxy, world.mFactions, world.mShips, world.mLocalFactionId, world.mPlanetMaps, world.mBuildings,
                          world.mConstructionQueues, world.mShipQueues, world.mRelations, world.mContactCheckSeconds, world.mTradeRoutes,
-                         world.mNextBuildingId, world.mNextShipId, world.mHalfExtent, world.mEconomyAccumulatorSeconds,
+                         world.mResearchRoutes, world.mNextBuildingId, world.mNextShipId, world.mHalfExtent, world.mEconomySeconds,
                          world.mElapsedSeconds, world.mWinnerFactionId );
         }
 

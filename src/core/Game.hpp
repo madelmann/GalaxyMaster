@@ -110,6 +110,8 @@ namespace gm
         // --- View commands ---
         void executeCommand( const AdjustOffer& );
         void executeCommand( const AdjustPeaceCredits& );
+        void executeCommand( const AdjustResearchOffer& );
+        void executeCommand( const AdjustResearchTrade& );
         void executeCommand( const AdjustTrade& );
         void executeCommand( const CancelAction& );
         void executeCommand( const CenterCamera& );

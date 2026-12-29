@@ -78,6 +78,16 @@ namespace gm
         std::uint32_t mPlanetId{ 0 };
         int           mSteps{ 0 };
     };
+    // The same for the research bought from a faction, and for what the player offers.
+    struct AdjustResearchTrade
+    {
+        std::uint32_t mSellerFactionId{ 0 };
+        int           mSteps{ 0 };
+    };
+    struct AdjustResearchOffer
+    {
+        int mSteps{ 0 };
+    };
     struct ShowTradePage
     {
         bool mSells{ false }; // Selling instead of buying.
@@ -129,7 +139,7 @@ namespace gm
     using ViewCommand =
     std::variant<OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleResearchWindow,
                  ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade,
-                 AdjustOffer, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped,
-                 SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
+                 AdjustOffer, AdjustResearchTrade, AdjustResearchOffer, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera,
+                 ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
 
 } // namespace gm
