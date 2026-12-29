@@ -89,6 +89,10 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Diplomatic path:** diplomacy alone does not win. It weakens the central civilization or wins over part of its fleet, but the planet must still be taken with the player's own ships. Rivals can see the influence grow and act against it.
 - **Neutral factions:** they stay on their home planet, found no colonies and are not hostile by default. They can take part in multiplayer matches too. Each starts on a random planet with a random biome, which may be the same as a player's, but never on the central planet or with its alien biome.
 - **Computer opponents:** they can also take part in multiplayer matches. A random factor decides whether each one is hostile to a player.
+- **First contact:** when a player first meets a faction, a message at the edge of the screen asks for an attitude: friendly, neutral or hostile. The match does not pause, and neutral applies until the player decides. Ships that meet act according to the attitude.
+- **Different attitudes:** the worse one of the two applies. If one side is hostile, they are at war. Trade and research exchange need both sides to be friendly.
+- **Changing the attitude:** possible at any time, but a change to hostile is announced to the other side shortly before it takes effect. Betrayal is possible, a surprise attack without warning is not.
+- **Notifications:** the game needs one system that tells the player about events and lets them jump to the place where an event happened. Details are open.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
 | Faction | Strengths (first draft) | Typical sites on its biome |
@@ -104,8 +108,6 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
-- First contact: when a player first meets a faction, a message at the edge of the screen asks for an attitude (friendly, neutral or hostile). The match does not pause, and neutral applies until the player decides. The idea of choosing an attitude at first contact is the user's; the form is a suggestion.
-- When ships meet later, they act according to that attitude.
 - Only three resources: ore for building, water for energy, crystals for research and weapons. Thea has some of each but plenty of none.
 - 10 to 15 planets per player as the default galaxy size.
 - The central civilization weakens over time, or a technology makes it vulnerable.
@@ -119,7 +121,8 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - What water and crystals are used for. Water was discussed as an energy source, while the desert faction "uses little water".
 - How a player gains influence on the central civilization, and how rivals counter it.
 - Whether the diplomatic path is a victory of its own, now that it ends in a military conquest.
-- What happens when two factions choose different attitudes towards each other, and whether an attitude can be changed later.
+- How long before it takes effect a change to hostile is announced.
+- Notifications: which events are reported, how important ones stand out, how the player jumps there and back, and how long messages stay.
 - How many neutral factions a match has, and whether they have the traits of their biome's faction.
 - Whether the attitude of a computer opponent is fixed at match start or can change, and whether players can see it.
 - Whether eliminating all opponents, or conquering the whole galaxy as in `GAME_DESIGN.md`, still counts as a victory.
@@ -146,7 +149,8 @@ Newest first; keep about the last five entries.
 - Agreed to use this file as the handover between the VS Code plugin and the Claude app.
 - Discussed the goal of the game by voice; result in "Game concept".
 - Clarified: "prototype" only means the first milestone, see "Quality standard".
-- Settled factions, biomes, neutral factions and computer opponents in outline; started on first contact.
+- Settled factions, biomes, neutral factions and computer opponents in outline; first contact and attitudes too.
+- Discarded: a diplomacy pop-up that interrupts the match, and surprise attacks without warning.
 - Discarded: a purely diplomatic victory. Investing only in diplomacy would be too easy.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: a full Anno-style economy, as too large for this project.
