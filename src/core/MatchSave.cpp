@@ -10,6 +10,7 @@
 
 // project includes
 #include "core/MatchSave.hpp"
+#include "world/Ships.hpp"
 
 namespace gm
 {
@@ -536,6 +537,16 @@ namespace gm
         {
             error = "This saved game is damaged.";
             return std::nullopt;
+        }
+        // Ships follow the current balance instead of that of the time they were built.
+        for( auto& [ shipId, ship ] : match.mWorld.mShips )
+        {
+            (void)shipId;
+            if( const ShipDefinition* definition = shipDefinition( ship.mType ) )
+            {
+                ship.mSensorRange = definition->mSensorRange;
+                ship.mSpeed       = definition->mSpeed;
+            }
         }
         return match;
     }

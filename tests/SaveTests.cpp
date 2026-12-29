@@ -262,11 +262,14 @@ namespace gm::test
                 return;
             const auto areSame = []( const Vec2& a, const Vec2& b ) { return a.mX == b.mX && a.mY == b.mY; };
             runner.check( copy->mFactionId == ship.mFactionId && copy->mName == ship.mName && areSame( copy->mPosition, ship.mPosition )
-                          && areSame( copy->mDestination, ship.mDestination ) && copy->mSpeed == ship.mSpeed
-                          && copy->mSensorRange == ship.mSensorRange && copy->mRadius == ship.mRadius
+                          && areSame( copy->mDestination, ship.mDestination ) && copy->mRadius == ship.mRadius
                           && copy->mHasDestination == ship.mHasDestination && copy->mTargetPlanetId == ship.mTargetPlanetId
                           && areSame( copy->mHeading, ship.mHeading ) && copy->mType == ship.mType && copy->mHitPoints == ship.mHitPoints,
                           "ships keep their state" );
+            const ShipDefinition& definition = *shipDefinition( ship.mType );
+            runner.check( ship.mSpeed != definition.mSpeed && copy->mSpeed == definition.mSpeed
+                          && copy->mSensorRange == definition.mSensorRange,
+                          "but get the speed and sensor range that their type has now" );
             runner.check( copy->mTargetShipId == ship.mTargetShipId && copy->mAttackedPlanetId == ship.mAttackedPlanetId
                           && copy->mTargetBuildingId == ship.mTargetBuildingId && copy->mReloadSeconds == ship.mReloadSeconds
                           && areSame( copy->mShotPosition, ship.mShotPosition ) && copy->mDetourSide == ship.mDetourSide
