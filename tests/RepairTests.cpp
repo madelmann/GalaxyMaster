@@ -1,6 +1,9 @@
 // library includes
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <variant>
+#include <vector>
 
 // project includes
 #include "TestMatch.hpp"
@@ -54,6 +57,46 @@ namespace gm::test
                     mMatch.mRules.updateRepairs( mMatch.mWorld, 0.25 );
             }
         };
+
+        void testComputerPlayer( TestRunner& runner )
+        {
+            TestMatch     match;
+            const Planet& home = match.homeworld( kOpponent );
+            match.addBuilding( home.mId, BuildingType::RocketTower );
+            match.addBuilding( home.mId, BuildingType::Laboratory );
+            std::vector<BuildingInstance>& buildings = match.mWorld.mBuildings.at( home.mId );
+            BuildingInstance&              tower     = buildings[ buildings.size() - 2 ];
+            BuildingInstance&              centre    = buildings.front();
+            double&                        credits   = match.faction( kOpponent ).mResources.mCredits;
+            const auto                     think     = [ & ]() {
+                NeutralAI ai;
+                ai.configure( kOpponent, home.mId );
+                std::size_t repairs = 0;
+                for( const GameCommand& command : ai.update( match.mWorld, match.mRules, 2.0 ) )
+                {
+                    if( !std::holds_alternative<RepairBuilding>( command ) )
+                        continue;
+                    ++repairs;
+                    runner.check( match.mRules.execute( match.mWorld, command ), "its repair orders are valid" );
+                }
+                return repairs;
+            };
+            credits = 5000.0;
+            runner.check( think() == 0, "a computer player repairs nothing while all is intact" );
+            tower.mDamage = 50.0;
+            runner.check( think() == 1 && tower.mIsRepaired, "it has damaged buildings repaired" );
+            runner.check( think() == 0, "and orders that only once" );
+
+            // Enough for one of them.
+            tower.mIsRepaired        = false;
+            buildings.back().mDamage = 50.0;
+            credits                  = 50.0 * WorldRules::kRepairCreditsPerHitPoint;
+            std::swap( tower, buildings.back() );
+            runner.check( think() == 1 && buildings.back().mIsRepaired && !tower.mIsRepaired, "short of credits, defences come first" );
+            credits        = 0.0;
+            centre.mDamage = 50.0;
+            runner.check( think() == 0, "without credits it orders nothing" );
+        }
 
         void testCommandCentre( TestRunner& runner )
         {
@@ -251,6 +294,7 @@ namespace gm::test
     void testRepairs( TestRunner& runner )
     {
         testCommandCentre( runner );
+        testComputerPlayer( runner );
         testCosts( runner );
         testOrders( runner );
         testRetreat( runner );

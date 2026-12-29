@@ -26,7 +26,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - When you meet a faction, you choose to be friendly, neutral or hostile. The worse attitude of both sides applies. Once relations are settled, a war has to be declared 30 seconds ahead; it ends when one side accepts the other's peace offer, which can include credits.
 - Destroyed ships and buildings explode. A destroyed building leaves a ruin, which does not block the ground and disappears when something new is placed on it.
 - The Command Centre fires at rival ships that come close, but far more weakly than a Rocket Tower.
-- Every ship and every building that can be destroyed (Command Centre and Rocket Tower) shows its hit points as a bar, green above half and red below.
+- Every ship, and every damaged building, shows its hit points as a bar: green above half, red below, and blue for ships under repair and buildings with a repair order.
 - Victory and defeat: a faction without planets and colony ships is defeated, and the last one left wins. A window announces the result; afterwards you can keep playing or watching. A match without opponents does not end.
 - Exploration: a match starts with only the homeworld visible. Ships lift the fog and discover the planets that come within their sensor range. Every ship can do this; scouts are the fastest and see the farthest.
 - In the galaxy view, ships close to each other are shown as one ship with their number and shared hull. A click selects the whole group; zoomed in, every ship is visible.

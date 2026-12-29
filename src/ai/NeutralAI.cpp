@@ -408,6 +408,44 @@ namespace gm
         }
     }
 
+    void NeutralAI::commandRepairs( const WorldState& world, double& credits, std::vector<GameCommand>& commands ) const
+    {
+        struct Damaged
+        {
+            const Planet*           mPlanet;
+            const BuildingInstance* mBuilding;
+            bool                    mIsArmed;
+        };
+        std::vector<Damaged> damaged;
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            const auto buildingsIt = world.mBuildings.find( planet.mId );
+            if( planet.mOwnerFactionId != mFactionId || buildingsIt == world.mBuildings.end() )
+                continue;
+            for( const BuildingInstance& building : buildingsIt->second )
+            {
+                const BuildingDefinition* definition = buildingDefinition( building.mType );
+                if( definition && building.mDamage > 0.0 )
+                    damaged.push_back( { &planet, &building, definition->mWeaponRange > 0.0 } );
+            }
+        }
+        std::stable_partition( damaged.begin(), damaged.end(), []( const Damaged& entry ) { return entry.mIsArmed; } );
+        for( const auto& [ planet, building, isArmed ] : damaged )
+        {
+            const double hitPoints = std::min( building->mDamage, WorldRules::kOrderedRepairRate * kRepairReserveSeconds );
+            const double price     = hitPoints * WorldRules::kRepairCreditsPerHitPoint;
+            if( !building->mIsRepaired )
+            {
+                if( credits < price )
+                    continue;
+                const Vec2 position = planetMapTileCenter( *planet, world.mPlanetMaps.at( planet->mId ), building->mTileX,
+                                                           building->mTileY );
+                commands.emplace_back( RepairBuilding{ mFactionId, position, true } );
+            }
+            credits -= price;
+        }
+    }
+
     void NeutralAI::commandResearchTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const
     {
         const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
@@ -904,6 +942,7 @@ namespace gm
         commandDiplomacy( world, *faction, commands );
         moveBase( world );
         watchRivals( world );
+        commandRepairs( world, credits, commands );
         if( mProfile != AIProfile::Neutral )
             commandShips( world, worldRules, *faction, credits, commands );
         commandBuildings( world, worldRules, *faction, credits, commands );

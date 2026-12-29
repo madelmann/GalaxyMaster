@@ -58,6 +58,7 @@ namespace gm
         static constexpr std::size_t kMixedFleetSize        = 4; // From here on half of it are larger ships.
         static constexpr std::size_t kPlanetsPerWarship     = 4;
         static constexpr std::size_t kRaidFleetSize         = 3;
+        static constexpr double      kRepairReserveSeconds  = 60.0;  // Set aside for each repair.
         static constexpr double      kReserveSeconds        = 300.0; // Its credits have to last this long.
         static constexpr double      kSpareCredits          = 500.0; // Left for ships after paying for a large building.
         static constexpr double      kBusyOfferShare        = 0.25;  // Of its industry while a planet builds something.
@@ -77,6 +78,9 @@ namespace gm
         // on the easy difficulty only later in the match. With
         // several enemies it seeks peace with all but the main one, even for credits.
         void commandDiplomacy( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;
+        // Has damaged buildings repaired, those with weapons first. Sets aside what the
+        // repairs cost for a while, so that they do not wait for new ships and buildings.
+        void commandRepairs( const WorldState& world, double& credits, std::vector<GameCommand>& commands ) const;
         // Offers research it can spare and buys from its cheapest friends as long as its credits
         // last.
         void commandResearchTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const;

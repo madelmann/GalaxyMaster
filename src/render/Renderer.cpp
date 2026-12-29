@@ -259,8 +259,8 @@ namespace gm
                         // Close above the picture, but inside the building's own area, so that it
                         // is clear whose bar it is.
                         const SDL_FRect area = buildingArea( planet, planetMap, building, context.mPresentation.mCamera );
-                        // Harmless buildings only show it once they are damaged.
-                        if( definition->mWeaponRange > 0.0 || building.mDamage > 0.0 )
+                        // Intact buildings need no bar.
+                        if( building.mDamage > 0.0 )
                         {
                             drawHitPoints( definition->mHitPoints - building.mDamage, definition->mHitPoints, area.x + area.w * 0.1F,
                                            std::max( area.y + 2.0F, upperEdges[ i ] - 8.0F ), area.w * 0.8F, buildingOpacity,
@@ -759,16 +759,18 @@ namespace gm
             const int        turns = static_cast<int>( std::lround( std::atan2( ship.mHeading.mX, -ship.mHeading.mY ) / kEighthTurn ) );
             const SDL_FRect  target{ x - size * 0.5F, y - size * 0.5F, size, size };
             drawSprite( sprite->second, ( turns + kShipHeadings ) % kShipHeadings, target );
-            // A group shows the hull of all its ships together.
-            double hitPoints = 0.0;
-            double maximum   = 0.0;
+            // A group shows the hull of all its ships together, and whether any is under repair.
+            double hitPoints  = 0.0;
+            double maximum    = 0.0;
+            bool   isRepaired = false;
             for( const Ship* member : group.mShips )
             {
                 const ShipDefinition* definition = shipDefinition( member->mType );
                 hitPoints += member->mHitPoints;
                 maximum += definition ? definition->mHitPoints : 0.0;
+                isRepaired = isRepaired || WorldRules::isUnderRepair( context.mWorld, *member );
             }
-            drawHitPoints( hitPoints, maximum, target.x, target.y - 8.0F, target.w, 1.0F );
+            drawHitPoints( hitPoints, maximum, target.x, target.y - 8.0F, target.w, 1.0F, isRepaired );
             if( group.mShips.size() > 1 )
             {
                 drawOutlinedText( std::round( target.x + target.w ), std::round( y ), std::to_string( group.mShips.size() ),
