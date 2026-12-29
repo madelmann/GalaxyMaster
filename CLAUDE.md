@@ -75,7 +75,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Order of work:** a small, playable single-player game is the first milestone. Multiplayer with friends, the heart of the game, is built on the same code.
 - **Not an Anno clone:** a full Anno-style economy is too large for this project. Managing several colonies must not turn into constant micromanagement.
 - **Problem to solve:** the current gameplay is mostly waiting. The ground phase should keep asking for decisions that matter later, for example mine first (into space sooner) or research first (weapons sooner).
-- **Players:** at most four per match.
+- **Players:** at most four per match, including expanding computer opponents. Neutral factions do not count.
 - **Match length:** 120 minutes at most, except when evenly matched players keep pushing each other back.
 - **Galaxy size:** chosen at match start. A galaxy that is too small for its players is allowed on purpose.
 - **Central planet:** a planet in or near the middle of the galaxy is the common goal. A strong civilization lives there and is out of reach at first.
@@ -87,7 +87,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Biomes:** the four existing ones stay. A fifth, alien one is added only for the central civilization.
 - **Typical sites:** each biome has its own typical resource sites. Foreign biomes can be colonized, but with more effort than the home biome. This gives players a reason to trade.
 - **Diplomatic path:** diplomacy alone does not win. It weakens the central civilization or wins over part of its fleet, but the planet must still be taken with the player's own ships. Rivals can see the influence grow and act against it.
-- **Neutral factions:** they stay on their home planet, found no colonies and are not hostile by default. They can take part in multiplayer matches too.
+- **Neutral factions:** they stay on their home planet, found no colonies and are not hostile by default. They can take part in multiplayer matches too. Each starts on a random planet with a random biome, which may be the same as a player's, but never on the central planet or with its alien biome.
 - **Computer opponents:** they can also take part in multiplayer matches. A random factor decides whether each one is hostile to a player.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
@@ -104,6 +104,9 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
+- First contact: when a player first meets a faction, a message at the edge of the screen asks for an attitude (friendly, neutral or hostile). The match does not pause, and neutral applies until the player decides. The idea of choosing an attitude at first contact is the user's; the form is a suggestion.
+- When ships meet later, they act according to that attitude.
+- Only three resources: ore for building, water for energy, crystals for research and weapons. Thea has some of each but plenty of none.
 - 10 to 15 planets per player as the default galaxy size.
 - The central civilization weakens over time, or a technology makes it vulnerable.
 - Colonies are set up by hand and then run themselves through trade routes and simple rules.
@@ -116,8 +119,8 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - What water and crystals are used for. Water was discussed as an energy source, while the desert faction "uses little water".
 - How a player gains influence on the central civilization, and how rivals counter it.
 - Whether the diplomatic path is a victory of its own, now that it ends in a military conquest.
-- Where neutral factions live and which biome they have when four players already use all four.
-- Whether computer opponents count towards the limit of four players.
+- What happens when two factions choose different attitudes towards each other, and whether an attitude can be changed later.
+- How many neutral factions a match has, and whether they have the traits of their biome's faction.
 - Whether the attitude of a computer opponent is fixed at match start or can change, and whether players can see it.
 - Whether eliminating all opponents, or conquering the whole galaxy as in `GAME_DESIGN.md`, still counts as a victory.
 - Whether colony ships also need space weapons first, or only spaceflight.
@@ -143,7 +146,7 @@ Newest first; keep about the last five entries.
 - Agreed to use this file as the handover between the VS Code plugin and the Claude app.
 - Discussed the goal of the game by voice; result in "Game concept".
 - Clarified: "prototype" only means the first milestone, see "Quality standard".
-- Settled factions, biomes, neutral factions and computer opponents in outline.
+- Settled factions, biomes, neutral factions and computer opponents in outline; started on first contact.
 - Discarded: a purely diplomatic victory. Investing only in diplomacy would be too easy.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: a full Anno-style economy, as too large for this project.
