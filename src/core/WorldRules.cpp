@@ -50,7 +50,6 @@ namespace gm
         };
 
         std::optional<Target> attackableBuilding( const WorldState& world, const Planet& planet, const Vec2& position );
-        Vec2                  buildingPosition( const WorldState& world, const Planet& planet, const BuildingInstance& building );
         double                distanceBetween( const Vec2& a, const Vec2& b );
         Vec2 freePosition( const WorldState& world, const Vec2& centre, const Vec2& direction, double radius, double spacing,
                            const std::vector<Place>& taken );
@@ -108,7 +107,8 @@ namespace gm
                 const bool                isCentre   = building.mType == BuildingType::CommandCenter;
                 if( !definition || definition->mHitPoints <= 0.0 || ( !isCentre && definition->mWeaponRange <= 0.0 ) )
                     continue;
-                const Target candidate{ 0, building.mId, buildingPosition( world, planet, building ), !isCentre, planet.mOwnerFactionId };
+                const Target candidate{ 0, building.mId, WorldRules::buildingPosition( world, planet, building ), !isCentre,
+                                        planet.mOwnerFactionId };
                 if( !best || ( candidate.mIsDefence && !best->mIsDefence )
                     || ( candidate.mIsDefence == best->mIsDefence
                          && distanceBetween( candidate.mPosition, position ) < distanceBetween( best->mPosition, position ) ) )
@@ -135,17 +135,6 @@ namespace gm
                 ship.mDestination = freePosition( world, ship.mDestination, { 1.0, 0.0 }, ship.mRadius, 2.0 * ship.mRadius + kShipClearance,
                                                   restingPlaces( world, ship.mFactionId, { ship.mId } ) );
             }
-        }
-
-        // The centre of the building's picture.
-        Vec2 buildingPosition( const WorldState& world, const Planet& planet, const BuildingInstance& building )
-        {
-            const auto mapIt = world.mPlanetMaps.find( planet.mId );
-            if( mapIt == world.mPlanetMaps.end() )
-                return planet.mPosition;
-            const double tileSize = 2.0 * planet.mRadius / mapIt->second.mSize;
-            return planetMapTileCenter( planet, mapIt->second, building.mTileX, building.mTileY )
-                   + Vec2{ building.mVisualPivotOffsetXTiles * tileSize, building.mVisualPivotOffsetYTiles * tileSize };
         }
 
         // Everything about an order except its site.
@@ -341,8 +330,8 @@ namespace gm
             const BuildingInstance* building = world.findBuilding( planet.mId, ship.mTargetBuildingId );
             if( !building )
                 return std::nullopt;
-            return Target{ 0, building->mId, buildingPosition( world, planet, *building ), building->mType != BuildingType::CommandCenter,
-                           planet.mOwnerFactionId };
+            return Target{ 0, building->mId, WorldRules::buildingPosition( world, planet, *building ),
+                           building->mType != BuildingType::CommandCenter, planet.mOwnerFactionId };
         }
 
         // Gives every faction the same starting conditions and its species' biome. Types
@@ -709,6 +698,16 @@ namespace gm
             attacking               = true;
         }
         return attacking;
+    }
+
+    Vec2 WorldRules::buildingPosition( const WorldState& world, const Planet& planet, const BuildingInstance& building )
+    {
+        const auto mapIt = world.mPlanetMaps.find( planet.mId );
+        if( mapIt == world.mPlanetMaps.end() )
+            return planet.mPosition;
+        const double tileSize = 2.0 * planet.mRadius / mapIt->second.mSize;
+        return planetMapTileCenter( planet, mapIt->second, building.mTileX, building.mTileY )
+               + Vec2{ building.mVisualPivotOffsetXTiles * tileSize, building.mVisualPivotOffsetYTiles * tileSize };
     }
 
     bool WorldRules::buildShip( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t starportId, ShipType type )

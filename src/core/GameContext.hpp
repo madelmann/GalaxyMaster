@@ -11,6 +11,7 @@
 #include "render/PresentationState.hpp"
 #include "ui/BottomPanel.hpp"
 #include "ui/DiplomacyWindow.hpp"
+#include "ui/NoticeLog.hpp"
 #include "ui/ResultScreen.hpp"
 #include "world/Galaxy.hpp"
 #include "world/PlacementPreview.hpp"

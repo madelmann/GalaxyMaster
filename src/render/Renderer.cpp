@@ -609,6 +609,39 @@ namespace gm
         SDL_SetTextureColorModFloat( mPlanetSurfaceAtlas, 1.0F, 1.0F, 1.0F );
     }
 
+    void Renderer::drawRange( const Vec2& centre, double radius, const SDL_Color& color )
+    {
+        constexpr int   kSegments      = 96;
+        constexpr float kFillOpacity   = 0.14F;
+        constexpr float kLineOpacity   = 0.9F;
+        constexpr float kLineThickness = 2.0F;
+        const float     x              = static_cast<float>( centre.mX );
+        const float     y              = static_cast<float>( centre.mY );
+        const float     outer          = static_cast<float>( radius );
+        const float     inner          = std::max( outer - kLineThickness, 0.0F );
+        const auto      tinted         = [ &color ]( float opacity ) {
+            return SDL_FColor{ color.r / 255.0F, color.g / 255.0F, color.b / 255.0F, opacity };
+        };
+        const auto rim = [ x, y ]( int segment, float distance ) {
+            const float angle = static_cast<float>( segment ) * 6.28318530718F / static_cast<float>( kSegments );
+            return SDL_FPoint{ x + std::cos( angle ) * distance, y + std::sin( angle ) * distance };
+        };
+
+        std::vector<SDL_Vertex> triangles;
+        triangles.reserve( kSegments * 9 );
+        for( int i = 0; i < kSegments; ++i )
+        {
+            for( const SDL_FPoint& corner : { SDL_FPoint{ x, y }, rim( i, inner ), rim( i + 1, inner ) } )
+                triangles.push_back( { corner, tinted( kFillOpacity ), {} } );
+            for( const SDL_FPoint& corner :
+                 { rim( i, inner ), rim( i, outer ), rim( i + 1, outer ), rim( i, inner ), rim( i + 1, outer ), rim( i + 1, inner ) } )
+                triangles.push_back( { corner, tinted( kLineOpacity ), {} } );
+        }
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
+        SDL_RenderGeometry( mRenderer, nullptr, triangles.data(), static_cast<int>( triangles.size() ), nullptr, 0 );
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+    }
+
     void Renderer::drawSelectionBox( const GameContext& context )
     {
         const std::optional<SelectionBox>& box    = context.mInterface.mSelectionBox;

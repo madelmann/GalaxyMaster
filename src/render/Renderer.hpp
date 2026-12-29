@@ -160,6 +160,8 @@ namespace gm
         // --- Shapes ---
         void drawCircle( float x, float y, float radius );
         void drawLine( const Vec2& a, const Vec2& b );
+        // A tinted circle that stays visible on every ground.
+        void drawRange( const Vec2& centre, double radius, const SDL_Color& color );
 
         // --- Ships ---
         void drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity );

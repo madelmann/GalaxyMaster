@@ -38,6 +38,8 @@ namespace gm
         bool execute( WorldState& world, const GameCommand& command );
 
         // --- Construction ---
+        // The centre of the building, from which its weapon range counts.
+        static Vec2 buildingPosition( const WorldState& world, const Planet& planet, const BuildingInstance& building );
         // Adds a ship to the queue of a completed Starport and takes its price.
         bool buildShip( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t starportId, ShipType type );
         // Removes an unfinished building or ship from its queue; its progress is lost,

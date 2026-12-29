@@ -7,6 +7,7 @@
 #include "ai/NeutralAI.hpp"
 #include "core/Diplomacy.hpp"
 #include "ui/DiplomacyWindow.hpp"
+#include "ui/NoticeLog.hpp"
 
 namespace gm::test
 {

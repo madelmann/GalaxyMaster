@@ -47,6 +47,7 @@ add_library(galaxy-logic STATIC
     src/ui/SaveScreen.cpp
     src/ui/StartScreen.cpp
     src/ui/DiplomacyWindow.cpp
+    src/ui/NoticeLog.cpp
     src/ui/TradeWindow.cpp
 )
 target_include_directories(galaxy-logic PUBLIC src)

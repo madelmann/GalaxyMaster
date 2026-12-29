@@ -8,6 +8,7 @@
 
 // project includes
 #include "ui/DiplomacyWindow.hpp"
+#include "ui/NoticeLog.hpp"
 #include "ui/TradeWindow.hpp"
 #include "world/Types.hpp"
 
@@ -162,6 +163,7 @@ namespace gm
         std::unordered_map<std::uint32_t, double> mPeaceCredits;           // For the next offer, by faction.
         bool                                      mSellsIndustry{ false }; // The page of the trade window.
         std::size_t                               mTradePage{ 0 };
+        std::optional<TradeRow>                   mFirstTradeRow; // Shown before all others.
     };
 
     // What the panel has to make room for.

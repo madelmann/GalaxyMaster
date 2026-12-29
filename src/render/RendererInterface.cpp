@@ -399,17 +399,13 @@ namespace gm
         const BuildingDefinition* definition = buildingDefinition( building->mType );
         if( definition && definition->mWeaponRange > 0.0 )
         {
-            const Vec2 centre = camera.worldToScreen( planetMapTileCenter( *planet, mapIt->second, building->mTileX, building->mTileY ) );
-            SDL_SetRenderDrawColor( mRenderer, 150, 70, 60, 255 );
-            drawCircle( static_cast<float>( centre.mX ), static_cast<float>( centre.mY ),
-                        static_cast<float>( definition->mWeaponRange * camera.mZoom ) );
+            const Vec2 centre = camera.worldToScreen( WorldRules::buildingPosition( context.mWorld, *planet, *building ) );
+            drawRange( centre, definition->mWeaponRange * camera.mZoom, { 255, 110, 90, 255 } );
         }
         if( definition && definition->mRepairRate > 0.0 )
         {
-            const Vec2 centre = camera.worldToScreen( planet->mPosition );
-            SDL_SetRenderDrawColor( mRenderer, 60, 140, 90, 255 );
-            drawCircle( static_cast<float>( centre.mX ), static_cast<float>( centre.mY ),
-                        static_cast<float>( ( planet->mRadius + WorldRules::kRepairRange ) * camera.mZoom ) );
+            drawRange( camera.worldToScreen( planet->mPosition ), ( planet->mRadius + WorldRules::kRepairRange ) * camera.mZoom,
+                       { 90, 220, 140, 255 } );
         }
         // Around the picture, which can be larger or smaller than the footprint.
         constexpr float kMargin  = 3.0F;
@@ -892,14 +888,17 @@ namespace gm
         for( std::size_t i = 0; i < std::min( rects.size(), context.mNotices.size() ); ++i )
         {
             const Notice&  notice = context.mNotices[ i ];
-            const Faction* other  = context.mWorld.findFaction( notice.mFactionId );
+            const Faction* other  = context.mWorld.findFaction( notice.mSubject.mFactionId );
             drawWindowFrame( rects[ i ] );
             const SDL_Color color = notice.mType == NoticeType::Urgent ? kWarningColor
                                     : notice.mType == NoticeType::Info ? kTextColor
                                                                        : kNoticeColor;
             drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 7.0F, notice.mText, color );
-            if( other )
-                drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 20.0F, factionLabel( *other ), kTextColor );
+            if( !other )
+                continue;
+            const std::uint32_t planetId = notice.mSubject.mPlanetId;
+            drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 20.0F,
+                      planetId != 0 ? "Planet " + std::to_string( planetId ) + ", " + other->mName : factionLabel( *other ), kTextColor );
         }
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {

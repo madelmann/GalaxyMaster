@@ -192,7 +192,7 @@ namespace gm
                 break;
             const auto addButton = [ & ]( InterfaceAction action, const UiRect& rect, Attitude attitude = Attitude::Neutral ) {
                 InterfaceButton button{ action, rect };
-                button.mFactionId = notice.mFactionId;
+                button.mFactionId = notice.mSubject.mFactionId;
                 button.mAttitude  = attitude;
                 button.mNoticeId  = notice.mId;
                 mButtons.push_back( button );

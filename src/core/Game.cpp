@@ -13,6 +13,7 @@
 #include "core/Trade.hpp"
 #include "ui/BuildMenu.hpp"
 #include "ui/DiplomacyWindow.hpp"
+#include "ui/NoticeLog.hpp"
 #include "ui/TradeWindow.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
@@ -299,7 +300,21 @@ namespace gm
 
     void Game::executeCommand( const DismissNotice& command )
     {
+        const std::vector<Notice>& notices = mNoticeLog.notices();
+        const auto                 it      = std::find_if( notices.begin(), notices.end(),
+                                                           [ &command ]( const Notice& notice ) { return notice.mId == command.mNoticeId; } );
+        if( it == notices.end() )
+            return;
+        const NoticeSubject subject = it->mSubject;
         mNoticeLog.dismiss( command.mNoticeId );
+        if( subject.mTopic == NoticeTopic::Diplomacy )
+            return;
+        // Straight to the place where the player can react.
+        executeCommand( ShowTradePage{ subject.mTopic != NoticeTopic::Purchase } );
+        if( subject.mTopic == NoticeTopic::Purchase )
+            mInterface.mFirstTradeRow = TradeRow{ subject.mFactionId, subject.mPlanetId };
+        if( mInterface.mMode != InterfaceMode::Trade )
+            toggleMode( InterfaceMode::Trade );
     }
 
     void Game::executeCommand( const DragSelectionBox& command )
@@ -375,6 +390,7 @@ namespace gm
 
     void Game::executeCommand( const ShowTradePage& command )
     {
+        mInterface.mFirstTradeRow = std::nullopt;
         mInterface.mSellsIndustry = command.mSells;
         mInterface.mTradePage     = 0;
     }
@@ -419,8 +435,7 @@ namespace gm
 
     void Game::executeCommand( const ToggleTradeWindow& )
     {
-        mInterface.mSellsIndustry = false;
-        mInterface.mTradePage     = 0;
+        executeCommand( ShowTradePage{ false } );
         toggleMode( InterfaceMode::Trade );
     }
 
@@ -510,9 +525,9 @@ namespace gm
         content.mTradePage     = mInterface.mTradePage;
         content.mTradeRows     = mInterface.mSellsIndustry ? offerRows( mWorld, mWorld.mLocalFactionId )
                                                            : purchaseRows( mWorld, mWorld.mLocalFactionId );
-        // The selected planet comes first, so that it is on the first page.
+        // The row of a clicked message and the selected planet are on the first page.
         std::stable_partition( content.mTradeRows.begin(), content.mTradeRows.end(), [ this ]( const TradeRow& row ) {
-            return row.mPlanetId != 0 && row.mPlanetId == mInterface.mSelectedPlanetId;
+            return row == mInterface.mFirstTradeRow || ( row.mPlanetId != 0 && row.mPlanetId == mInterface.mSelectedPlanetId );
         } );
         content.mOffersTrade = mInterface.mSelectedShipIds.empty()
                                && trade::canBuyFrom( mWorld, mWorld.mLocalFactionId, mInterface.mSelectedPlanetId );

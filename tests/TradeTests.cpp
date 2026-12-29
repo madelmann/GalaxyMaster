@@ -9,6 +9,7 @@
 #include "core/Diplomacy.hpp"
 #include "core/Economy.hpp"
 #include "core/Trade.hpp"
+#include "ui/NoticeLog.hpp"
 #include "ui/TradeWindow.hpp"
 #include "world/Buildings.hpp"
 #include "world/Technologies.hpp"
@@ -149,6 +150,96 @@ namespace gm::test
             runner.check( buyer.mResources.mCredits > 0.0, "trade alone never uses up the last credits" );
             buyer.mResources.mCredits = 0.0;
             runner.checkNear( poor.state().mAmount, 0.0, "without credits the route pauses" );
+        }
+
+        void testNotices( TestRunner& runner )
+        {
+            Market      market;
+            WorldState& world = market.mMatch.mWorld;
+            NoticeLog   log;
+            log.catchUp( world, kPlayer );
+            const auto update = [ & ]( double seconds = 0.0 ) -> const std::vector<Notice>& {
+                log.update( world, kPlayer, seconds );
+                return log.notices();
+            };
+            const NoticeSubject purchase{ NoticeTopic::Purchase, market.mNeutralId, market.mSellerId };
+            const double        amount = std::floor( market.offer() );
+            const auto          ask    = [ & ]( double price ) { market.sell( market.mNeutralId, market.mSellerId, amount, price ); };
+            const auto          shows  = [ & ]( NoticeType type, const NoticeSubject& subject ) {
+                return log.notices().size() == 1 && log.notices()[ 0 ].mType == type && log.notices()[ 0 ].mSubject == subject;
+            };
+
+            market.set( amount );
+            runner.check( update().empty(), "a running purchase needs no message" );
+            ask( 2.0 );
+            update();
+            runner.check( shows( NoticeType::Important, purchase ), "a risen price is reported with its planet" );
+            update( 1000.0 );
+            runner.check( shows( NoticeType::Important, purchase ), "and stays" );
+            log.dismiss( log.notices().empty() ? 0 : log.notices()[ 0 ].mId );
+            runner.check( update( 1000.0 ).empty(), "a dismissed message does not come back" );
+            ask( 3.0 );
+            runner.check( update().size() == 1, "unless the price changes again" );
+            market.set( amount, 0, 3.0 );
+            runner.check( update().empty(), "it disappears when the price is accepted" );
+
+            NoticeLog loaded;
+            ask( 4.0 );
+            loaded.catchUp( world, kPlayer );
+            loaded.update( world, kPlayer, 1.0 );
+            runner.check( loaded.notices().empty(), "a loaded match does not repeat what is known" );
+            market.set( amount, 0, 4.0 );
+            update();
+
+            // Credits around zero.
+            Faction& player            = market.mMatch.faction( kPlayer );
+            player.mResources.mCredits = 0.0;
+            update();
+            runner.check( shows( NoticeType::Important, { NoticeTopic::Purchase } ), "missing credits are reported" );
+            log.dismiss( log.notices().empty() ? 0 : log.notices()[ 0 ].mId );
+            for( int i = 0; i < 10; ++i )
+            {
+                player.mResources.mCredits = i % 2 == 0 ? 10000.0 : 0.0;
+                update( 5.0 );
+            }
+            runner.check( log.notices().empty(), "but not again and again" );
+            player.mResources.mCredits = 10000.0;
+            update( 1000.0 );
+            player.mResources.mCredits = 0.0;
+            runner.check( update().size() == 1, "a later shortage is new" );
+            player.mResources.mCredits = 10000.0;
+            runner.check( update( 1000.0 ).empty(), "its message disappears with it" );
+
+            // The player as seller.
+            const std::uint32_t rivalId = market.mMatch.homeworld( kOpponent ).mId;
+            market.mMatch.setRelation( kPlayer, kOpponent, Attitude::Friendly );
+            update();
+            update( 1000.0 );
+            market.sell( kPlayer, market.mHomeId, 2.0 );
+            const auto buy = [ & ]( double wanted ) {
+                market.mMatch.mRules.execute( world, SetTradeRoute{ kOpponent, market.mHomeId, rivalId, wanted } );
+            };
+            buy( 1.0 );
+            update();
+            runner.check( shows( NoticeType::Info, { NoticeTopic::IndustrySale, kOpponent } ), "a new buyer is reported" );
+            runner.check( update( 10.0 ).empty(), "for a while" );
+            buy( 0.0 );
+            update( 10.0 );
+            buy( 1.0 );
+            runner.check( update().empty(), "a buyer who pauses is not new" );
+            buy( 0.0 );
+            update( 1000.0 );
+            buy( 1.0 );
+            runner.check( update().size() == 1, "after a long time it is" );
+            market.mMatch.mRules.execute( world, SetResearchOffer{ kPlayer, 1.0, 1.0 } );
+            market.mMatch.mRules.execute( world, SetResearchRoute{ kOpponent, kPlayer, 1.0, 1.0 } );
+            runner.check( update().size() == 2, "research has its own message" );
+
+            ask( 5.0 );
+            update();
+            market.mMatch.setRelation( kPlayer, kOpponent, Attitude::Hostile );
+            update();
+            runner.check( !log.notices().empty() && log.notices()[ 0 ].mType == NoticeType::Urgent, "urgent messages come first" );
         }
 
         void testOffers( TestRunner& runner )
@@ -619,6 +710,7 @@ namespace gm::test
         testEnd( runner );
         testExchange( runner );
         testLimits( runner );
+        testNotices( runner );
         testOffers( runner );
         testOpponents( runner );
         testPartners( runner );
