@@ -13,6 +13,14 @@
 namespace gm
 {
 
+    // How the match stands for one faction.
+    enum class MatchResult
+    {
+        Open,
+        Victory,
+        Defeat,
+    };
+
     struct WorldState
     {
         Galaxy                                                           mGalaxy;
@@ -31,6 +39,8 @@ namespace gm
         // The playable space reaches this far from the centre in both directions.
         Vec2                                      mHalfExtent{};
         std::unordered_map<std::uint32_t, double> mEconomyAccumulatorSeconds;
+        double                                    mElapsedSeconds{ 0.0 };
+        std::uint32_t                             mWinnerFactionId{ 0 }; // 0 while the match is undecided.
 
         Planet*        findPlanet( std::uint32_t planetId );
         const Planet*  findPlanet( std::uint32_t planetId ) const;
@@ -45,6 +55,7 @@ namespace gm
         bool                     hasBuilding( std::uint32_t planetId, BuildingType type ) const;
         Faction&                 localFaction();
         const Faction&           localFaction() const;
+        MatchResult              resultFor( std::uint32_t factionId ) const;
     };
 
 } // namespace gm

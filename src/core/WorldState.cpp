@@ -87,4 +87,12 @@ namespace gm
         return mFactions.at( mLocalFactionId );
     }
 
+    MatchResult WorldState::resultFor( std::uint32_t factionId ) const
+    {
+        const Faction* faction = findFaction( factionId );
+        if( faction && faction->mIsDefeated )
+            return MatchResult::Defeat;
+        return factionId != 0 && factionId == mWinnerFactionId ? MatchResult::Victory : MatchResult::Open;
+    }
+
 } // namespace gm

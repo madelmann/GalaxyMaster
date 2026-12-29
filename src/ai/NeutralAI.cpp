@@ -1,28 +1,108 @@
 // library includes
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <optional>
 
 // project includes
 #include "ai/NeutralAI.hpp"
+#include "core/Economy.hpp"
+#include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
+#include "world/Ships.hpp"
 #include "world/Technologies.hpp"
 
 namespace gm
 {
 
-    const std::array<BuildingType, 10> NeutralAI::kBuildingPlan{ {
-    BuildingType::DrillingTower,
-    BuildingType::Laboratory,
-    BuildingType::TradingPost,
-    BuildingType::Laboratory,
-    BuildingType::Windtrap,
-    BuildingType::Laboratory,
-    BuildingType::IronMine,
-    BuildingType::Starport,
-    BuildingType::RocketTower,
-    BuildingType::RocketTower,
-    } };
+    namespace
+    {
+
+        // What the AI wants on a planet, in this order.
+        using BuildingPlan = std::vector<BuildingType>;
+
+        const BuildingPlan kHomeworldPlan{
+            BuildingType::DrillingTower, BuildingType::Laboratory,  BuildingType::TradingPost, BuildingType::Laboratory,
+            BuildingType::Windtrap,      BuildingType::Laboratory,  BuildingType::IronMine,    BuildingType::Starport,
+            BuildingType::RocketTower,   BuildingType::RocketTower, BuildingType::Repair,
+        };
+        const BuildingPlan kScienceColonyPlan{
+            BuildingType::TradingPost,
+            BuildingType::Laboratory,
+            BuildingType::RocketTower,
+            BuildingType::Laboratory,
+        };
+        const BuildingPlan kWealthColonyPlan{
+            BuildingType::TradingPost,
+            BuildingType::RocketTower,
+            BuildingType::DrillingTower,
+            BuildingType::TradingPost,
+        };
+
+        // Colonies rich in research get laboratories, as long as there is something to
+        // research.
+        const BuildingPlan& colonyPlan( const Faction& faction, const Planet& planet )
+        {
+            const bool researchLeft = faction.mTechnologies.size() < technologyDefinitions().size();
+            return researchLeft && planet.mResearchRichness > 1.0 ? kScienceColonyPlan : kWealthColonyPlan;
+        }
+
+        // A warship in this state gives up its fight for a repair.
+        bool isBadlyDamaged( const Ship& ship )
+        {
+            const ShipDefinition* definition = shipDefinition( ship.mType );
+            return definition && ship.mHitPoints < definition->mHitPoints * 0.5;
+        }
+
+    } // namespace
+
+    void NeutralAI::commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
+                                      std::vector<GameCommand>& commands ) const
+    {
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            if( planet.mOwnerFactionId != mFactionId || !world.hasBuilding( planet.mId, BuildingType::CommandCenter )
+                || WorldRules::isBuildQueueFull( world, planet.mId ) )
+            {
+                continue;
+            }
+
+            // Ordered buildings count as well.
+            const economy::ColonyOutput output      = economy::colonyOutput( world, planet );
+            int                         spareEnergy = output.mEnergySupply - output.mEnergyDemand;
+            std::map<BuildingType, int> missing;
+            for( const BuildingInstance& building : world.mBuildings.at( planet.mId ) )
+                --missing[ building.mType ];
+            if( const auto queueIt = world.mConstructionQueues.find( planet.mId ); queueIt != world.mConstructionQueues.end() )
+            {
+                for( const ConstructionOrder& queued : queueIt->second )
+                {
+                    --missing[ queued.mBuildingType ];
+                    if( const BuildingDefinition* definition = buildingDefinition( queued.mBuildingType ) )
+                        spareEnergy += definition->mEnergySupply - definition->mEnergyDemand;
+                }
+            }
+
+            const auto order = [ & ]( BuildingType type ) {
+                const std::optional<Vec2> site = worldRules.findBuildingSite( world, mFactionId, planet.mId, type );
+                if( site )
+                    commands.emplace_back( PlaceBuilding{ mFactionId, planet.mId, *site, type } );
+                return site.has_value();
+            };
+            // Energy comes first, because a shortage slows everything down.
+            if( spareEnergy < 0 && order( BuildingType::Windtrap ) )
+                continue;
+            for( const BuildingType planned : planet.mId == mHomeworldId ? kHomeworldPlan : colonyPlan( faction, planet ) )
+            {
+                if( ++missing[ planned ] <= 0 )
+                    continue;
+                const BuildingDefinition* definition = buildingDefinition( planned );
+                // The plan waits for its technologies, but skips what finds no room.
+                if( !definition || !isUnlocked( faction, *definition ) || order( planned ) )
+                    break;
+            }
+        }
+    }
 
     void NeutralAI::commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
                                   std::vector<GameCommand>& commands ) const
@@ -49,8 +129,8 @@ namespace gm
                 freePlanets.push_back( &planet );
         }
 
-        const auto          fleetSize      = std::count_if( ships.begin(), ships.end(),
-                                                            []( const Ship* ship ) { return ship->mType == ShipType::Warship; } );
+        const auto fleetSize = std::count_if(
+        ships.begin(), ships.end(), []( const Ship* ship ) { return ship->mType == ShipType::Warship && !isBadlyDamaged( *ship ); } );
         const std::uint32_t raidedPlanetId = fleetSize >= kRaidFleetSize ? nearestRivalPlanet( world, faction ) : 0;
 
         bool        hasScout = false;
@@ -117,11 +197,33 @@ namespace gm
     void NeutralAI::commandWarship( const WorldState& world, const Ship& warship, std::uint32_t raidedPlanetId,
                                     std::vector<GameCommand>& commands ) const
     {
-        if( warship.mTargetShipId != 0 )
-            return;
         const auto distance = [ &warship ]( const Vec2& position ) {
             return std::hypot( position.mX - warship.mPosition.mX, position.mY - warship.mPosition.mY );
         };
+        const Planet* homeworld  = world.findPlanet( mHomeworldId );
+        const auto    returnHome = [ & ]() {
+            const double gap = distance( homeworld->mPosition );
+            if( gap <= 0.0 )
+                return;
+            const Vec2 outwards = ( warship.mPosition - homeworld->mPosition ) * ( 1.0 / gap );
+            commands.emplace_back(
+            MoveShips{ mFactionId, { warship.mId }, homeworld->mPosition + outwards * ( homeworld->mRadius + kGuardDistance ) } );
+        };
+
+        const Faction* faction   = world.findFaction( mFactionId );
+        const bool     canRepair = homeworld && faction && faction->mResources.mCredits > 0.0 && homeworld->mOwnerFactionId == mFactionId
+                               && world.hasBuilding( mHomeworldId, BuildingType::Repair );
+        const bool isFighting = warship.mTargetShipId != 0 || warship.mAttackedPlanetId != 0;
+        const bool isHome     = homeworld && WorldRules::isInRepairRange( *homeworld, warship.mPosition );
+        if( canRepair && isBadlyDamaged( warship ) )
+        {
+            // At home it keeps firing at whatever comes close.
+            if( isFighting || ( !isHome && !warship.mHasDestination ) )
+                returnHome();
+            return;
+        }
+        if( warship.mTargetShipId != 0 )
+            return;
         const Ship* target = nullptr;
         for( const auto& [ shipId, ship ] : world.mShips )
         {
@@ -141,6 +243,13 @@ namespace gm
 
         if( warship.mAttackedPlanetId != 0 )
             return;
+        // Between two fights all damage is repaired.
+        if( canRepair && warship.mHitPoints < shipDefinition( warship.mType )->mHitPoints )
+        {
+            if( !isHome && !warship.mHasDestination )
+                returnHome();
+            return;
+        }
         if( raidedPlanetId != 0 )
         {
             commands.emplace_back( AttackPlanet{ mFactionId, { warship.mId }, raidedPlanetId } );
@@ -148,15 +257,9 @@ namespace gm
         }
 
         // Without a target it returns to guard the homeworld.
-        const Planet* homeworld = world.findPlanet( mHomeworldId );
-        if( warship.mHasDestination || !homeworld )
+        if( warship.mHasDestination || !homeworld || distance( homeworld->mPosition ) <= homeworld->mRadius + 4.0 * kGuardDistance )
             return;
-        const double gap = distance( homeworld->mPosition );
-        if( gap <= homeworld->mRadius + 4.0 * kGuardDistance )
-            return;
-        const Vec2 outwards = ( warship.mPosition - homeworld->mPosition ) * ( 1.0 / gap );
-        commands.emplace_back(
-        MoveShips{ mFactionId, { warship.mId }, homeworld->mPosition + outwards * ( homeworld->mRadius + kGuardDistance ) } );
+        returnHome();
     }
 
     void NeutralAI::configure( std::uint32_t factionIdValue, std::uint32_t homeworldIdValue )
@@ -164,7 +267,6 @@ namespace gm
         mFactionId                = factionIdValue;
         mHomeworldId              = homeworldIdValue;
         mUpdateAccumulatorSeconds = 0.0;
-        mNextBuildingIndex        = 0;
     }
 
     void NeutralAI::moveBase( const WorldState& world )
@@ -176,8 +278,7 @@ namespace gm
         {
             if( planet.mOwnerFactionId != mFactionId )
                 continue;
-            mHomeworldId       = planet.mId;
-            mNextBuildingIndex = 0;
+            mHomeworldId = planet.mId;
             return;
         }
     }
@@ -199,17 +300,6 @@ namespace gm
             }
         }
         return nearest;
-    }
-
-    void NeutralAI::onPlacementResult( std::uint32_t factionIdValue, BuildingType buildingType, bool succeeded )
-    {
-        if( !succeeded || factionIdValue != mFactionId || mNextBuildingIndex >= kBuildingPlan.size() )
-        {
-            return;
-        }
-        if( kBuildingPlan[ mNextBuildingIndex ] != buildingType )
-            return;
-        ++mNextBuildingIndex;
     }
 
     std::vector<GameCommand> NeutralAI::update( const WorldState& world, const WorldRules& worldRules, double deltaSeconds )
@@ -237,14 +327,7 @@ namespace gm
         moveBase( world );
         commandShips( world, worldRules, *faction, commands );
 
-        if( mNextBuildingIndex >= kBuildingPlan.size() )
-            return commands;
-        const BuildingType        buildingType = kBuildingPlan[ mNextBuildingIndex ];
-        const std::optional<Vec2> site         = worldRules.findBuildingSite( world, mFactionId, mHomeworldId, buildingType );
-        if( site )
-        {
-            commands.emplace_back( PlaceBuilding{ mFactionId, mHomeworldId, *site, buildingType } );
-        }
+        commandBuildings( world, worldRules, *faction, commands );
         return commands;
     }
 

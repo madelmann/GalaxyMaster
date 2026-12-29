@@ -59,6 +59,7 @@ namespace gm::test
             mRules.updateConstruction( mWorld, stepSeconds );
             mRules.updateShips( mWorld, stepSeconds );
             mRules.updateCombat( mWorld, stepSeconds );
+            mRules.updateOutcome( mWorld, stepSeconds );
         }
     }
 

@@ -27,10 +27,10 @@ namespace gm
         constexpr float kMinimapWidth       = 208.0F;
         constexpr float kMinimapMargin      = 10.0F;
 
-        // Barracks and repair facility return once ground units and ships exist.
-        constexpr std::array<BuildingType, 7> kBuildMenu{
+        // Barracks return if there are ever ground units.
+        constexpr std::array<BuildingType, 8> kBuildMenu{
             BuildingType::Windtrap,    BuildingType::DrillingTower, BuildingType::IronMine,    BuildingType::Laboratory,
-            BuildingType::TradingPost, BuildingType::Starport,      BuildingType::RocketTower,
+            BuildingType::TradingPost, BuildingType::Starport,      BuildingType::RocketTower, BuildingType::Repair,
         };
 
         bool contains( const UiRect& rect, float x, float y )

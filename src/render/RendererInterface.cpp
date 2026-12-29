@@ -121,6 +121,9 @@ namespace gm
                 add( decimal( definition.mShotDamage / definition.mReloadSeconds ) + " damage/s, range "
                      + decimal( definition.mWeaponRange ) );
             }
+            if( definition.mRepairRate > 0.0 )
+                add( "repairs " + decimal( definition.mRepairRate ) + " hull/s for " + decimal( WorldRules::kRepairCreditsPerHitPoint )
+                     + " Cr each" );
             if( definition.mEnergyDemand > 0 )
             {
                 add( "uses " + std::to_string( definition.mEnergyDemand ) + " energy" );
@@ -290,6 +293,11 @@ namespace gm
             info.valueLine( "Damage", decimal( definition->mShotDamage / definition->mReloadSeconds ) + "/s" );
             info.valueLine( "Range", decimal( definition->mWeaponRange ) );
         }
+        if( definition->mRepairRate > 0.0 )
+        {
+            info.valueLine( "Repairs",
+                            decimal( definition->mRepairRate * economy::colonyOutput( context.mWorld, planet ).mEfficiency ) + "/s" );
+        }
     }
 
     void Renderer::drawBuildingSelection( const GameContext& context )
@@ -313,6 +321,13 @@ namespace gm
             SDL_SetRenderDrawColor( mRenderer, 150, 70, 60, 255 );
             drawCircle( static_cast<float>( centre.mX ), static_cast<float>( centre.mY ),
                         static_cast<float>( definition->mWeaponRange * camera.mZoom ) );
+        }
+        if( definition && definition->mRepairRate > 0.0 )
+        {
+            const Vec2 centre = camera.worldToScreen( planet->mPosition );
+            SDL_SetRenderDrawColor( mRenderer, 60, 140, 90, 255 );
+            drawCircle( static_cast<float>( centre.mX ), static_cast<float>( centre.mY ),
+                        static_cast<float>( ( planet->mRadius + WorldRules::kRepairRange ) * camera.mZoom ) );
         }
         drawBuildingInstance( *planet, mapIt->second, *building, camera, tileSize, 1.0F, mInterface.mBuildingSelection, std::nullopt );
     }
@@ -574,6 +589,7 @@ namespace gm
         drawBuildMenu( context );
         drawActionHint( context );
         drawResearchWindow( context );
+        drawResultWindow( context );
     }
 
     void Renderer::drawMinimap( const GameContext& context )
@@ -841,14 +857,55 @@ namespace gm
         }
     }
 
+    void Renderer::drawResultWindow( const GameContext& context )
+    {
+        if( !context.mResult )
+            return;
+        const WorldState& world   = context.mWorld;
+        const bool        victory = world.resultFor( world.mLocalFactionId ) == MatchResult::Victory;
+        const UiRect&     window  = context.mResult->mScreen.windowRect();
+        const SDL_FRect   frame{ window.mX, window.mY, window.mWidth, window.mHeight };
+        SDL_SetRenderDrawColor( mRenderer, 12, 14, 34, 255 );
+        SDL_RenderFillRect( mRenderer, &frame );
+        SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
+        SDL_RenderRect( mRenderer, &frame );
+
+        const Faction* winner = world.findFaction( world.mWinnerFactionId );
+        std::string    text   = "You are the master of the galaxy.";
+        if( !victory )
+            text = winner ? winner->mName + " has conquered the galaxy." : "You have lost your last planet and colony ship.";
+        const float centerX = window.mX + window.mWidth * 0.5F;
+        drawScaledText( centerX, window.mY + 24.0F, 5, victory ? "VICTORY" : "DEFEAT", victory ? kOwnColor : kWarningColor );
+        drawScaledText( centerX, window.mY + 84.0F, 1, text, kTextColor );
+        const int         seconds = static_cast<int>( world.mElapsedSeconds );
+        const std::string rest    = std::to_string( seconds % 60 );
+        drawScaledText( centerX, window.mY + 104.0F, 1,
+                        "Match time " + std::to_string( seconds / 60 ) + ":" + ( rest.size() < 2 ? "0" : "" ) + rest, kLabelColor );
+
+        for( const ResultButton& button : context.mResult->mScreen.buttons() )
+        {
+            const SDL_FRect rect{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
+            if( context.mResult->mHoveredAction == button.mAction )
+                SDL_SetRenderDrawColor( mRenderer, 60, 75, 150, 255 );
+            else
+                SDL_SetRenderDrawColor( mRenderer, 30, 36, 72, 255 );
+            SDL_RenderFillRect( mRenderer, &rect );
+            SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
+            SDL_RenderRect( mRenderer, &rect );
+            const std::string name = button.mAction == ResultAction::MainMenu ? "Main menu" : victory ? "Keep playing" : "Keep watching";
+            drawScaledText( rect.x + rect.w * 0.5F, rect.y + ( rect.h - 2.0F * kGlyphSize ) * 0.5F, 2, name, kTextColor );
+        }
+    }
+
     void Renderer::drawShipInfo( const GameContext& context, const Ship& ship )
     {
         InfoLines info( mRenderer, context.mBottomPanel.panelRect() );
         info.line( ship.mName, kOwnColor );
-        info.line( ship.mTargetShipId != 0 || ship.mAttackedPlanetId != 0 ? "Attacking"
-                   : ship.mTargetPlanetId != 0                            ? "To planet " + std::to_string( ship.mTargetPlanetId )
-                     : ship.mHasDestination                               ? "Under way"
-                                                                          : "Waiting",
+        info.line( ship.mTargetShipId != 0 || ship.mAttackedPlanetId != 0  ? "Attacking"
+                   : ship.mTargetPlanetId != 0                             ? "To planet " + std::to_string( ship.mTargetPlanetId )
+                     : ship.mHasDestination                                ? "Under way"
+                       : WorldRules::isUnderRepair( context.mWorld, ship ) ? "Under repair"
+                                                                           : "Waiting",
                    ship.mHasDestination || ship.mTargetShipId != 0 || ship.mAttackedPlanetId != 0 ? kNoticeColor : kLabelColor );
         info.gap();
         if( const ShipDefinition* definition = shipDefinition( ship.mType ) )

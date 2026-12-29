@@ -101,6 +101,9 @@ namespace gm
         void drawResearchButton( const GameContext& context );
         void drawResearchWindow( const GameContext& context );
 
+        // --- Interface: result ---
+        void drawResultWindow( const GameContext& context );
+
         // --- Interface: text ---
         void drawOutlinedText( float x, float y, const std::string& text, SDL_Color color );
         void drawSmallText( float x, float y, const std::string& text, SDL_Color color );

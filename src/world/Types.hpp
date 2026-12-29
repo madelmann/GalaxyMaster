@@ -148,6 +148,7 @@ namespace gm
         double                    mWeaponRange{ 0.0 }; // Unarmed if 0.
         double                    mShotDamage{ 0.0 };
         double                    mReloadSeconds{ 0.0 };
+        double                    mRepairRate{ 0.0 }; // Hit points per second, shared by all it repairs.
     };
 
     enum class ShipType : std::uint8_t
@@ -247,6 +248,8 @@ namespace gm
         double                    mResearchPoints{ 0.0 };
         std::optional<Technology> mCurrentResearch;
         std::vector<Technology>   mTechnologies;
+        bool                      mIsDefeated{ false };
+        bool                      mCompletesInstantly{ false }; // Debug mode; to be removed later.
     };
 
     inline const char* planetTypeName( PlanetType type )

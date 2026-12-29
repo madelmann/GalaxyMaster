@@ -6,6 +6,7 @@
 #include "TestRunner.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
+#include "world/Technologies.hpp"
 
 namespace gm::test
 {
@@ -122,6 +123,43 @@ namespace gm::test
             runner.check( !match.order( kPlayer, planetId, BuildingType::Windtrap ), "a full queue takes no more orders" );
         }
 
+        void testDebugMode( TestRunner& runner )
+        {
+            constexpr double kStep = 1.0 / 60.0;
+            TestMatch        match;
+            match.faction( kPlayer ).mCompletesInstantly = true;
+            for( const std::uint32_t factionId : { kPlayer, kOpponent } )
+            {
+                const bool          instant              = factionId == kPlayer;
+                const std::uint32_t planetId             = match.homeworld( factionId ).mId;
+                const std::uint32_t starportId           = match.addBuilding( planetId, BuildingType::Starport ).mId;
+                match.faction( factionId ).mTechnologies = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
+                runner.check( match.order( factionId, planetId, BuildingType::Windtrap )
+                              && match.mRules.execute( match.mWorld, BuildShip{ factionId, planetId, starportId, ShipType::Scout } ),
+                              "orders are given as usual in debug mode" );
+                match.advance( kStep, kStep );
+                runner.check( ( match.buildingCount( planetId, BuildingType::Windtrap ) == 1 ) == instant,
+                              "debug mode completes only the player's buildings at once" );
+                runner.check( match.mWorld.mShipQueues.contains( starportId ) != instant,
+                              "debug mode completes only the player's ships at once" );
+            }
+            runner.check( !match.order( kPlayer, match.homeworld( kPlayer ).mId, BuildingType::CommandCenter ),
+                          "all other rules still apply" );
+
+            for( const std::uint32_t factionId : { kPlayer, kOpponent } )
+            {
+                Faction& faction      = match.faction( factionId );
+                faction.mTechnologies = {};
+                runner.check( !match.mRules.execute( match.mWorld, SelectResearch{ factionId, Technology::Rocketry } ),
+                              "debug mode does not skip required technologies" );
+                match.mRules.execute( match.mWorld, SelectResearch{ factionId, Technology::Mining } );
+                runner.check( hasTechnology( faction, Technology::Mining ) == ( factionId == kPlayer ),
+                              "debug mode completes only the player's research at once" );
+                runner.check( faction.mCurrentResearch.has_value() != ( factionId == kPlayer ) && faction.mResearchPoints == 0.0,
+                              "and leaves no points over" );
+            }
+        }
+
     } // namespace
 
     void testConstruction( TestRunner& runner )
@@ -129,6 +167,7 @@ namespace gm::test
         testProgress( runner );
         testRefusedOrders( runner );
         testCancelling( runner );
+        testDebugMode( runner );
         testDemolishing( runner );
     }
 

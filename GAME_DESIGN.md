@@ -132,7 +132,11 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Prototype behaviour:** Warships fire at Rocket Towers in range by themselves, but at a command centre only when ordered to attack that planet, and only after its last tower has fallen. Other buildings are never damaged. A planet without a command centre cannot build; its towers hold it until they are destroyed as well, and its owner can send a colony ship to restore it. One Rocket Tower beats one warship, two warships beat one tower.
 
-**Open:** Further weapons, defenses and ship roles; precise victory/defeat conditions, including what counts as a diplomatic victory.
+**Decided:** A faction is defeated once it has neither planets nor colony ships. The last faction left wins the match.
+
+**Prototype behaviour:** A defeated faction loses its other ships at once, because it could never settle again. The player may keep playing after a victory and keep watching after a defeat. A match without opponents does not end.
+
+**Open:** Further weapons, defenses and ship roles; the precise research and diplomatic victory conditions.
 
 ## 9. AI and multiplayer
 **Decided:**

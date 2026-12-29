@@ -28,7 +28,7 @@ namespace gm::test
         const std::vector<ConstructionOrder>& queue( std::uint32_t planetId ) const;
         std::size_t                           buildingCount( std::uint32_t planetId, BuildingType type ) const;
 
-        // Runs economy and construction like the game does.
+        // Runs the simulation like the game does.
         void advance( double seconds, double stepSeconds = 0.25 );
         // Places a finished building on a free site, whatever the rules say.
         BuildingInstance addBuilding( std::uint32_t planetId, BuildingType type );

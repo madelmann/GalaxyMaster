@@ -91,7 +91,7 @@ int main( int, char** )
     camera.mZoomLevels = gm::cameraZoomLevels(
     configNumber( "zoom_level2_tile_pixels", static_cast<int>( gm::kDefaultLevel2TilePixels ) ),
     configNumber( "zoom_level3_planet_pixels", static_cast<int>( gm::kDefaultLevel3PlanetPixels ) ) );
-    if( !game.initialize( camera, configValue( "fullscreen" ) == "yes" ) )
+    if( !game.initialize( camera, configValue( "fullscreen" ) == "yes", configValue( "debug_mode" ) == "yes" ) )
     {
         game.shutdown();
         return 1;

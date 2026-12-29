@@ -6,6 +6,8 @@
 #include "TestMatch.hpp"
 #include "TestRunner.hpp"
 #include "ai/NeutralAI.hpp"
+#include "core/Economy.hpp"
+#include "world/Buildings.hpp"
 
 namespace gm::test
 {
@@ -23,13 +25,15 @@ namespace gm::test
         const auto       play         = [ & ]() {
             for( const GameCommand& command : ai.update( match.mWorld, match.mRules, kStepSeconds ) )
             {
-                const bool accepted = match.mRules.execute( match.mWorld, command );
-                allAccepted         = allAccepted && accepted;
-                if( const auto* placement = std::get_if<PlaceBuilding>( &command ) )
-                    ai.onPlacementResult( kOpponent, placement->mType, accepted );
+                allAccepted = match.mRules.execute( match.mWorld, command ) && allAccepted;
             }
             match.advance( kStepSeconds, kStepSeconds );
             seconds += kStepSeconds;
+        };
+        const auto playFor = [ & ]( double duration ) {
+            const double end = seconds + duration;
+            while( seconds < end )
+                play();
         };
         while( seconds < kLimit && match.buildingCount( match.homeworld( kOpponent ).mId, BuildingType::Starport ) == 0 )
             play();
@@ -51,10 +55,45 @@ namespace gm::test
             play();
         runner.check( match.faction( kOpponent ).mDiscoveredPlanetIds.size() > 3, "the AI explores with its ships" );
         runner.check( colonies() >= 3, "the AI founds colonies within 10 minutes of its starport" );
-        // A rival ship in the open attracts the AI's warships.
         while( seconds < expansionStart + 20.0 * 60.0 && warships() == 0 )
             play();
         runner.check( warships() > 0, "the AI builds warships" );
+
+        // Every colony is developed and defended. One of them has hardly any energy.
+        std::vector<std::uint32_t> colonyIds;
+        for( const Planet& planet : match.mWorld.mGalaxy.planets() )
+        {
+            if( planet.mOwnerFactionId == kOpponent && planet.mId != ai.mHomeworldId )
+                colonyIds.push_back( planet.mId );
+        }
+        if( colonyIds.empty() )
+            return;
+        const std::uint32_t colonyId                     = colonyIds.front();
+        match.mWorld.findPlanet( colonyId )->mBaseEnergy = 1;
+        playFor( 5.0 * 60.0 );
+        bool developed = true;
+        bool powered   = true;
+        for( const std::uint32_t id : colonyIds )
+        {
+            developed = developed && match.buildingCount( id, BuildingType::RocketTower ) > 0
+                        && match.buildingCount( id, BuildingType::TradingPost ) > 0;
+            powered = powered && economy::colonyOutput( match.mWorld, *match.mWorld.findPlanet( id ) ).mEfficiency == 1.0;
+        }
+        runner.check( developed, "the AI builds on its colonies and defends them" );
+        runner.check( powered, "its colonies do not run short of energy" );
+        runner.check( !match.faction( kOpponent ).mResources.inDebt(), "its colonies do not ruin it" );
+        const economy::ColonyOutput colony = economy::colonyOutput( match.mWorld, *match.mWorld.findPlanet( colonyId ) );
+        runner.check( match.buildingCount( ai.mHomeworldId, BuildingType::DrillingTower ) == 1
+                      && match.buildingCount( ai.mHomeworldId, BuildingType::Starport ) == 1
+                      && colony.mEnergySupply - colony.mEnergyDemand < buildingDefinition( BuildingType::Windtrap )->mEnergySupply,
+                      "the AI builds no more than it needs" );
+
+        std::erase_if( match.mWorld.mBuildings.at( colonyId ),
+                       []( const BuildingInstance& building ) { return building.mType == BuildingType::RocketTower; } );
+        playFor( 3.0 * 60.0 );
+        runner.check( match.buildingCount( colonyId, BuildingType::RocketTower ) == 1, "the AI replaces destroyed defences" );
+
+        // A rival ship in the open attracts the AI's warships.
         const Planet&       home   = match.homeworld( kOpponent );
         const std::uint32_t target = match.addShip(
         kPlayer, ShipType::ColonyShip,

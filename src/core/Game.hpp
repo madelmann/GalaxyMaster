@@ -16,6 +16,7 @@
 #include "render/PresentationState.hpp"
 #include "render/Renderer.hpp"
 #include "ui/BottomPanel.hpp"
+#include "ui/ResultScreen.hpp"
 #include "ui/StartScreen.hpp"
 #include "world/Galaxy.hpp"
 #include "world/Placement.hpp"
@@ -27,7 +28,9 @@ namespace gm
     class Game
     {
      public:
-        bool initialize( const Camera& cameraSettings, bool fullscreen );
+        // In debug mode the local player's buildings, ships and research are completed
+        // at once.
+        bool initialize( const Camera& cameraSettings, bool fullscreen, bool debugMode );
         int  run();
         void shutdown();
 
@@ -35,7 +38,8 @@ namespace gm
         enum class Screen
         {
             Start,
-            Match, // The simulation only runs on this screen.
+            Match,  // The simulation only runs on this screen.
+            Result, // The end of the match, shown on top of the paused map.
         };
 
         // --- Camera ---
@@ -50,11 +54,14 @@ namespace gm
         void        toggleMode( InterfaceMode mode );
 
         // --- Match ---
+        void drawMatch( const PlacementPreview* placementPreview, const ResultView* result );
+        void layoutPanel();
         void startMatch();
         // Hands a command to the rules and updates the interface if it was the local
         // player's. Every change to the match goes through here.
         void submit( const GameCommand& command );
         void updateMatch( const InputState& inputState, double deltaSeconds );
+        void updateResultScreen( const InputState& inputState );
 
         // --- Selection ---
         // The order that sends selected warships after the rival ship or planet at this
@@ -97,6 +104,7 @@ namespace gm
         void executeCommand( const ZoomCameraStepped& );
 
         BottomPanel mBottomPanel;
+        bool        mDebugMode{ false };
         // Where the pointer was, and the screen size, when the window last changed.
         Vec2                   mEdgeScrollPointer;
         bool                   mEdgeScrollReady{ false };
@@ -106,8 +114,10 @@ namespace gm
         Platform               mPlatform;
         PresentationState      mPresentation;
         Renderer               mRenderer;
+        ResultScreen           mResultScreen;
         bool                   mRunning{ false };
         Screen                 mScreen{ Screen::Start };
+        MatchResult            mShownResult{ MatchResult::Open }; // The result the player has already seen.
         double                 mSimulationAccumulator{ 0.0 };
         StartScreen            mStartScreen;
         StartScreenState       mStartState;

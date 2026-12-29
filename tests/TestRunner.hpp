@@ -35,6 +35,7 @@ namespace gm::test
     void testEconomy( TestRunner& runner );
     void testInput( TestRunner& runner );
     void testMatchSetup( TestRunner& runner );
+    void testOutcome( TestRunner& runner );
     void testResearch( TestRunner& runner );
     void testShips( TestRunner& runner );
     void testTerrain( TestRunner& runner );

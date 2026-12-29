@@ -19,7 +19,9 @@ namespace gm
     class WorldRules
     {
      public:
-        static constexpr std::size_t kMaxBuildQueueLength = 5;
+        static constexpr std::size_t kMaxBuildQueueLength      = 5;
+        static constexpr double      kRepairCreditsPerHitPoint = 2.0;
+        static constexpr double      kRepairRange              = 30.0; // From the planet's rim.
 
         // --- Colonies ---
         // Whether the faction has discovered the planet and could place a command centre
@@ -61,6 +63,10 @@ namespace gm
         bool initializeMatch( WorldState& world, const MatchSetup& setup, std::string& error );
         void updateConstruction( WorldState& world, double deltaSeconds );
         void updateEconomy( WorldState& world, double deltaSeconds );
+        // Advances the match clock. A faction without planets and colony ships is
+        // defeated and loses its other ships; the last one left wins. A match without
+        // opponents never ends.
+        void updateOutcome( WorldState& world, double deltaSeconds );
 
         // --- Research ---
         // Research flows into one technology at a time; switching keeps the
@@ -74,8 +80,11 @@ namespace gm
         bool attackPlanet( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, std::uint32_t planetId );
         // Sends the faction's armed ships among these after a rival ship in sight.
         bool attackShip( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, std::uint32_t targetShipId );
+        static bool isInRepairRange( const Planet& planet, const Vec2& position );
         // Whether one of the faction's ships or planets currently sees this position.
         static bool isInSight( const WorldState& world, std::uint32_t factionId, const Vec2& position );
+        // Whether a Repair Station is working on this ship now.
+        static bool isUnderRepair( const WorldState& world, const Ship& ship );
         // Sends the faction's own ships among these to the destination. Each gets a free
         // place of its own there, the nearest one if the destination is taken.
         bool moveShips( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds, const Vec2& destination );
@@ -84,6 +93,10 @@ namespace gm
         // were sent to attack. Defences fire at the nearest rival ship. All shots of a
         // step hit at the same time.
         void updateCombat( WorldState& world, double deltaSeconds );
+        // Repair Stations restore the owner's ships near their planet and the buildings
+        // on it. They share their rate evenly among all that are damaged, suffer from
+        // energy shortages and stop when the owner has no credits left.
+        void updateRepairs( WorldState& world, double deltaSeconds );
         // Moves all ships, uncovers what they see on the way and founds the colonies
         // of colony ships that have arrived.
         void updateShips( WorldState& world, double deltaSeconds );

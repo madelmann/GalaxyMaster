@@ -31,7 +31,9 @@ namespace gm
     void Game::activate( const StartButton& button )
     {
         mStartState.mError.clear();
-        const bool endsMatch = button.mAction == StartAction::NewMatch || button.mAction == StartAction::Quit;
+        // A match that has already been won or lost can be left without asking.
+        const bool endsMatch = ( button.mAction == StartAction::NewMatch || button.mAction == StartAction::Quit )
+                               && mShownResult == MatchResult::Open;
         if( mStartState.mMatchRunning && endsMatch && mStartState.mConfirming != button.mAction )
         {
             mStartState.mConfirming = button.mAction;
@@ -140,6 +142,11 @@ namespace gm
                                   || WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, world )
                                 : selectablePlanetAt( world ) != nullptr;
         return selectable ? CursorShape::Active : CursorShape::Arrow;
+    }
+
+    void Game::drawMatch( const PlacementPreview* placementPreview, const ResultView* result )
+    {
+        mRenderer.draw( { mWorld, mPresentation, mBottomPanel, mInterface, placementPreview, result } );
     }
 
     void Game::executeCommand( const CancelAction& )
@@ -314,8 +321,9 @@ namespace gm
         mPresentation.mCamera.mTargetZoomLevel       = nextLevel;
     }
 
-    bool Game::initialize( const Camera& cameraSettings, bool fullscreen )
+    bool Game::initialize( const Camera& cameraSettings, bool fullscreen, bool debugMode )
     {
+        mDebugMode            = debugMode;
         mPresentation.mCamera = cameraSettings;
         if( !mPlatform.initialize( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, fullscreen ) )
         {
@@ -334,6 +342,13 @@ namespace gm
     {
         const double hitRadius = mPresentation.mCamera.shipScreenSize( ship ) * 0.5 / mPresentation.mCamera.mZoom;
         return std::hypot( worldPosition.mX - ship.mPosition.mX, worldPosition.mY - ship.mPosition.mY ) < hitRadius;
+    }
+
+    void Game::layoutPanel()
+    {
+        mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, shownOrderIds(),
+                             mInterface.mMode == InterfaceMode::Research, mInterface.mConstructionMenu,
+                             mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY );
     }
 
     void Game::panCamera( const Vec2& direction, double deltaSeconds )
@@ -364,6 +379,8 @@ namespace gm
                 mPlatform.toggleFullscreen();
             if( mScreen == Screen::Start )
                 updateStartScreen( inputState );
+            else if( mScreen == Screen::Result )
+                updateResultScreen( inputState );
             else
                 updateMatch( inputState, deltaSeconds );
         }
@@ -472,7 +489,8 @@ namespace gm
             mStartState.mError = error;
             return;
         }
-        mWorld = std::move( world );
+        mWorld                                    = std::move( world );
+        mWorld.localFaction().mCompletesInstantly = mDebugMode;
 
         mNeutralAIs.clear();
         for( const auto& [ factionId, faction ] : mWorld.mFactions )
@@ -492,6 +510,7 @@ namespace gm
         camera.mZoom              = camera.mZoomLevels.front();
         mPresentation             = {};
         mPresentation.mCamera     = camera;
+        mShownResult              = MatchResult::Open;
         mSimulationAccumulator    = 0.0;
         mStartState.mMatchRunning = true;
         mScreen                   = Screen::Match;
@@ -501,14 +520,6 @@ namespace gm
     {
         if( !mWorldRules.execute( mWorld, command ) )
             return;
-
-        if( const auto* placed = std::get_if<PlaceBuilding>( &command ) )
-        {
-            for( NeutralAI& ai : mNeutralAIs )
-            {
-                ai.onPlacementResult( placed->mControllerId, placed->mType, true );
-            }
-        }
 
         const std::uint32_t controllerId = std::visit( []( const auto& value ) { return value.mControllerId; }, command );
         if( controllerId != mWorld.mLocalFactionId )
@@ -578,9 +589,7 @@ namespace gm
     {
         mPresentation.mPendingPan = {};
         updateSelection();
-        mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, shownOrderIds(),
-                             mInterface.mMode == InterfaceMode::Research, mInterface.mConstructionMenu,
-                             mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY );
+        layoutPanel();
 
         std::vector<std::uint32_t> factionIds;
         factionIds.reserve( mWorld.mFactions.size() );
@@ -616,6 +625,8 @@ namespace gm
             }
             mWorldRules.updateShips( mWorld, kFixedSimulationStep );
             mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
+            mWorldRules.updateRepairs( mWorld, kFixedSimulationStep );
+            mWorldRules.updateOutcome( mWorld, kFixedSimulationStep );
             mSimulationAccumulator -= kFixedSimulationStep;
         }
 
@@ -661,9 +672,50 @@ namespace gm
             if( order )
                 mInterface.mCancellableBuilding = order->mBuildingType;
         }
-        const GameContext context{ mWorld, mPresentation, mBottomPanel, mInterface, placementPreview ? &*placementPreview : nullptr };
-        mPlatform.setCursor( cursorFor( inputState, context.mPlacementPreview ) );
-        mRenderer.draw( context );
+        const PlacementPreview* preview = placementPreview ? &*placementPreview : nullptr;
+        mPlatform.setCursor( cursorFor( inputState, preview ) );
+        drawMatch( preview, nullptr );
+
+        // Each result is announced once; the player may go on afterwards.
+        const MatchResult result = mWorld.resultFor( mWorld.mLocalFactionId );
+        if( result == mShownResult )
+            return;
+        mShownResult = result;
+        executeCommand( CancelAction{} );
+        mInterface.mSelectionBox = std::nullopt;
+        mScreen                  = Screen::Result;
+    }
+
+    void Game::updateResultScreen( const InputState& inputState )
+    {
+        const Camera& camera = mPresentation.mCamera;
+        updateSelection();
+        layoutPanel();
+        mResultScreen.layout( camera.mScreenWidth, camera.mScreenHeight );
+
+        std::optional<ResultAction> chosen;
+        for( const NeutralKeyEvent& keyEvent : inputState.mKeyEvents )
+        {
+            if( keyEvent.mKey == NeutralKey::Escape && !keyEvent.mRepeat )
+                chosen = ResultAction::Continue;
+        }
+        for( const NeutralMouseButtonEvent& click : inputState.mMouseButtonDown )
+        {
+            if( click.mButton == NeutralMouseButton::Left && !chosen )
+                chosen = mResultScreen.hitTest( click.mX, click.mY );
+        }
+        if( chosen == ResultAction::MainMenu )
+            executeCommand( OpenStartScreen{} );
+        else if( chosen )
+            mScreen = Screen::Match;
+
+        const Vec2&      mouse = inputState.mMousePosition;
+        const ResultView view{ mResultScreen, mResultScreen.hitTest( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) };
+        mInterface.mHoveredButton       = std::nullopt;
+        mInterface.mCancellableBuilding = std::nullopt;
+        mInterface.mDemolitionTarget    = std::nullopt;
+        mPlatform.setCursor( view.mHoveredAction ? CursorShape::Active : CursorShape::Arrow );
+        drawMatch( nullptr, &view );
     }
 
     void Game::updateSelection()

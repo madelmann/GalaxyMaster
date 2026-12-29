@@ -19,7 +19,8 @@ namespace gm
             // Type, name, industry to build, {industry, research, credits} per second,
             // energy supplied, energy used, upkeep in credits per second, geometry,
             // technology needed (none if left out), hit points if it can be attacked, and
-            // the weapon's range, damage per shot and seconds between shots.
+            // the weapon's range, damage per shot and seconds between shots, and hit
+            // points repaired per second.
             static const std::array<BuildingDefinition, 10> definitions{ {
             { BuildingType::CommandCenter,
               "Command Centre",
@@ -58,13 +59,19 @@ namespace gm
               0.5,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ) },
             { BuildingType::Repair,
-              "Repair Facility",
+              "Repair Station",
               180,
               {},
               0,
               2,
               0.5,
-              smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } } ) },
+              smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } } ),
+              Technology::Warships,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              4.0 },
             { BuildingType::Starport,
               "Starport",
               1500,

@@ -14,8 +14,9 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Completed buildings use energy. When a planet runs short, all its output slows down in proportion.
 - Research: one technology at a time. Mining unlocks the Iron Mine; Rocketry unlocks the Rocket Tower and leads to Spaceflight, which unlocks the Starport.
 - Buildings can be demolished without a refund, except the Command Centre.
-- Simple rule-based AI that researches and develops its homeworld with a fixed build order.
+- Simple rule-based AI that researches, develops its homeworld and colonies with fixed build orders and replaces destroyed buildings.
 - Colonization of discovered, unowned planets with colony ships built at a Starport. The ship founds the colony when it arrives and is used up; it costs industry but no credits.
+- Victory and defeat: a faction without planets and colony ships is defeated, and the last one left wins. A window announces the result; afterwards you can keep playing or watching. A match without opponents does not end.
 - Exploration: a match starts with only the homeworld visible. Ships lift the fog and discover the planets that come within their sensor range. Every ship can do this; scouts are the fastest and see the farthest.
 - A minimap of the explored galaxy, shown at every zoom level.
 - Camera panning and zooming.
@@ -29,8 +30,8 @@ This is a technical prototype, not a complete game. Known gaps:
 
 - Barracks and repair facility are defined but not offered in the build menu.
 - Only the first four technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
-- Ships steer around obstacles as they meet them, without planning a path ahead, and only scouts, colony ships and warships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but does not build on its colonies yet.
-- There are no victory conditions, no repairs, no multiplayer and no save system.
+- Ships steer around obstacles as they meet them, without planning a path ahead, and only scouts, colony ships and warships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but builds ships only at its homeworld.
+- Conquest is the only way to win so far; there are no repairs, no multiplayer and no save system.
 
 The initial galaxy setup is chosen on the start screen and turned into a match by `createMatchSetup` (`src/core/MatchSetup.cpp`): small (17 planets), medium (33) or large (57), the player's home biome, zero to three opponents, starting credits and the seed. The same settings always create the same galaxy. Opponents have other home biomes and start as far apart as possible, and every homeworld has at least 60% land. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 
@@ -108,6 +109,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
 - WASD, arrow keys, or the pointer at a window edge: move the camera, up to the outermost planets. After the window changes size, edge scrolling starts once the pointer has been away from the edges
 - The mouse cursor shows what a click would do: gold over anything clickable, plus building, colonizing, attacking, demolishing, blocked, ship orders, and scrolling. Its images are in `data/Images/Cursors` (32×32, magenta is transparent) and can be replaced; `python3 tools/generate_cursors.py` restores the originals (requires Pillow)
+- For testing, set `debug_mode=yes` in `data/config.ini` and restart: your buildings, ships and research are then completed immediately. The AI researches and builds as usual. This will be removed later
 - F11 or Alt+Enter, or the button at the top right of the start screen: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match

@@ -414,6 +414,12 @@ namespace gm
             return nearest;
         }
 
+        // In debug mode orders start fully paid and are completed in the next step.
+        double startingIndustry( const Faction& faction, double required )
+        {
+            return faction.mCompletesInstantly ? required : 0.0;
+        }
+
         // What an armed ship fires at now, if anything is in range.
         std::optional<Target> targetInRange( const WorldState& world, const Ship& shooter, double range )
         {
@@ -555,8 +561,8 @@ namespace gm
         {
             return false;
         }
-        world.mShipQueues[ starportId ].push_back(
-        { world.mNextBuildingId++, planetId, factionId, type, definition->mIndustryRequired, 0.0 } );
+        world.mShipQueues[ starportId ].push_back( { world.mNextBuildingId++, planetId, factionId, type, definition->mIndustryRequired,
+                                                     startingIndustry( *faction, definition->mIndustryRequired ) } );
         return true;
     }
 
@@ -801,6 +807,11 @@ namespace gm
         return it != world.mConstructionQueues.end() && it->second.size() >= kMaxBuildQueueLength;
     }
 
+    bool WorldRules::isInRepairRange( const Planet& planet, const Vec2& position )
+    {
+        return distanceBetween( planet.mPosition, position ) <= planet.mRadius + kRepairRange;
+    }
+
     bool WorldRules::isInSight( const WorldState& world, std::uint32_t factionId, const Vec2& position )
     {
         const auto isNear = [ & ]( const Vec2& from, double range ) {
@@ -820,6 +831,19 @@ namespace gm
     {
         const auto it = world.mShipQueues.find( starportId );
         return it != world.mShipQueues.end() && it->second.size() >= kMaxBuildQueueLength;
+    }
+
+    bool WorldRules::isUnderRepair( const WorldState& world, const Ship& ship )
+    {
+        const ShipDefinition* definition = shipDefinition( ship.mType );
+        const Faction*        faction    = world.findFaction( ship.mFactionId );
+        if( !definition || !faction || ship.mHitPoints >= definition->mHitPoints || faction->mResources.mCredits <= 0.0 )
+            return false;
+        const std::vector<Planet>& planets = world.mGalaxy.planets();
+        return std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
+            return planet.mOwnerFactionId == ship.mFactionId && isInRepairRange( planet, ship.mPosition )
+                   && world.hasBuilding( planet.mId, BuildingType::Repair );
+        } );
     }
 
     bool WorldRules::moveShips( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds,
@@ -888,7 +912,7 @@ namespace gm
         order.mBuildingType        = type;
         order.mBuilding            = building;
         order.mRequiredIndustry    = definition->mIndustryRequired;
-        order.mAccumulatedIndustry = 0;
+        order.mAccumulatedIndustry = startingIndustry( *world.findFaction( factionId ), definition->mIndustryRequired );
         world.mConstructionQueues[ preview->mPlanetId ].push_back( std::move( order ) );
         return true;
     }
@@ -964,6 +988,11 @@ namespace gm
         if( !faction || !canResearch( *faction, technology ) )
             return false;
         faction->mCurrentResearch = technology;
+        if( faction->mCompletesInstantly )
+        {
+            faction->mResearchPoints = technologyDefinition( technology )->mResearchRequired;
+            advanceResearch( *faction );
+        }
         return true;
     }
 
@@ -1126,6 +1155,96 @@ namespace gm
             if( faction.mCurrentResearch )
                 faction.mResearchPoints += output.mResearch * wholeSeconds;
             advanceResearch( faction );
+        }
+    }
+
+    void WorldRules::updateOutcome( WorldState& world, double deltaSeconds )
+    {
+        world.mElapsedSeconds += deltaSeconds;
+        if( world.mWinnerFactionId != 0 || world.mFactions.size() < 2 )
+            return;
+
+        std::uint32_t survivorId = 0;
+        std::size_t   survivors  = 0;
+        for( auto& [ factionId, faction ] : world.mFactions )
+        {
+            if( faction.mIsDefeated )
+                continue;
+            const std::uint32_t        id      = factionId;
+            const std::vector<Planet>& planets = world.mGalaxy.planets();
+            const bool                 canGoOn = std::any_of( planets.begin(), planets.end(),
+                                                              [ id ]( const Planet& planet ) { return planet.mOwnerFactionId == id; } )
+                                 || std::any_of( world.mShips.begin(), world.mShips.end(), [ id ]( const auto& entry ) {
+                                        return entry.second.mFactionId == id && entry.second.mType == ShipType::ColonyShip;
+                                    } );
+            if( canGoOn )
+            {
+                survivorId = id;
+                ++survivors;
+                continue;
+            }
+            faction.mIsDefeated = true;
+            std::erase_if( world.mShips, [ id ]( const auto& entry ) { return entry.second.mFactionId == id; } );
+        }
+        if( survivors == 1 )
+            world.mWinnerFactionId = survivorId;
+    }
+
+    void WorldRules::updateRepairs( WorldState& world, double deltaSeconds )
+    {
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            Faction*   owner       = world.findFaction( planet.mOwnerFactionId );
+            const auto buildingsIt = world.mBuildings.find( planet.mId );
+            if( !owner || owner->mResources.mCredits <= 0.0 || buildingsIt == world.mBuildings.end() )
+                continue;
+            double rate = 0.0;
+            for( const BuildingInstance& building : buildingsIt->second )
+            {
+                if( const BuildingDefinition* definition = buildingDefinition( building.mType ) )
+                    rate += definition->mRepairRate;
+            }
+            if( rate <= 0.0 )
+                continue;
+
+            std::vector<Ship*>             ships;
+            std::vector<BuildingInstance*> buildings;
+            for( auto& [ shipId, ship ] : world.mShips )
+            {
+                (void)shipId;
+                const ShipDefinition* definition = shipDefinition( ship.mType );
+                if( definition && ship.mFactionId == owner->mId && ship.mHitPoints < definition->mHitPoints
+                    && isInRepairRange( planet, ship.mPosition ) )
+                    ships.push_back( &ship );
+            }
+            for( BuildingInstance& building : buildingsIt->second )
+            {
+                if( building.mDamage > 0.0 )
+                    buildings.push_back( &building );
+            }
+            if( ships.empty() && buildings.empty() )
+                continue;
+
+            const double available = std::min( rate * economy::colonyOutput( world, planet ).mEfficiency * deltaSeconds,
+                                               owner->mResources.mCredits / kRepairCreditsPerHitPoint );
+            const double share     = available / static_cast<double>( ships.size() + buildings.size() );
+            double       repaired  = 0.0;
+            // The map has no fixed order, but the sum should not depend on that.
+            std::sort( ships.begin(), ships.end(), []( const Ship* a, const Ship* b ) { return a->mId < b->mId; } );
+            for( Ship* ship : ships )
+            {
+                const double amount = std::min( share, shipDefinition( ship->mType )->mHitPoints - ship->mHitPoints );
+                ship->mHitPoints += amount;
+                repaired += amount;
+            }
+            for( BuildingInstance* building : buildings )
+            {
+                const double amount = std::min( share, building->mDamage );
+                building->mDamage -= amount;
+                repaired += amount;
+            }
+            // Rounding must not turn the last credit into a debt.
+            owner->mResources.mCredits = std::max( owner->mResources.mCredits - repaired * kRepairCreditsPerHitPoint, 0.0 );
         }
     }
 
