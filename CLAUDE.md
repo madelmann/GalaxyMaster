@@ -138,9 +138,11 @@ The user agreed to this direction. Numbers and exact effects are not set.
 | Warship | Task | Weak point |
 |---|---|---|
 | Fighter | Fast and cheap; intercepts scouts and bombers | Destroyers |
-| Bomber | Attacks towers and ground troops | Fighters |
+| Bomber | Attacks towers, ground troops and battleships | Fighters |
 | Destroyer | Escort; protects the fleet from fighters | Ground targets, battleships |
-| Battleship | Slow and expensive; strong against towers and destroyers | Open |
+| Battleship | Slow and expensive; strong against towers and destroyers | Bombers |
+
+In space this closes the circle: fighters beat bombers, bombers beat battleships, battleships beat destroyers, and destroyers beat fighters. A good fleet has to be mixed.
 
 These three ground troops and four types of warships are decided. Costs, strengths and names can still change.
 
@@ -150,6 +152,7 @@ These three ground troops and four types of warships are decided. Costs, strengt
 - After a click on a planet without a specific target, ships attack the defence first and the command centre last.
 - All victory types run through the central planet, for example with a research wonder built there.
 - Each path weakens the central civilization in its own way: military by the strongest fleet alone; diplomacy by gifts of credits, so that part of its fleet stays neutral; research by a late technology that switches off its shield, only for the player who has it.
+- The central civilization sleeps at first and awakens late in the match. It then attacks the players and forces a decision. Models: the Guardian of Orion and the Antarans in Master of Orion, the fallen empires in Stellaris. This is an alternative to it simply growing weaker.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
 - Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer, paused trade route) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. An attack is reported once per place. Open decisions stay until the player reacts. A list keeps all messages.
@@ -163,7 +166,7 @@ These three ground troops and four types of warships are decided. Costs, strengt
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
 ### Open
-- Which ship is strong against battleships (suggested: bombers), and how destroyers fare against the three ground troops beyond being weak against ground targets.
+- How destroyers fare against the three ground troops beyond being weak against ground targets.
 - Which technology unlocks the large spaceport.
 - How long the takeover of a command centre lasts, and whether several ships speed it up.
 - Which activities the player has on the ground, and how large the bonus of a site is.
