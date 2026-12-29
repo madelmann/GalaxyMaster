@@ -52,7 +52,7 @@ Decided by the user on 2026-12-29. Where `AGENTS.md`, `README.md`, `GAME_DESIGN.
 
 As of commit `8396d41` (2026-12-29), taken from the documentation and commit history. Not checked by building or playing.
 
-**Outdated:** The user reports that newer work is not pushed yet: building ships, attacking other ships and planets, and taking over planets. Update this section from the real code once that work is on `feature/master`.
+**Outdated:** The user reports that newer work is not pushed yet: building ships, attacking other ships and planets, and taking over planets. As the user remembers it, a click anywhere on a planet starts the attack, ships then attack the command centre automatically, and defence towers cannot be attacked. Update this section from the real code once that work is on `feature/master`.
 
 **Working**
 - Start screen, generated galaxy, continuous zoom from galaxy to planet surface
@@ -111,6 +111,8 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Home planet:** rather small and fully visible from the start.
 - **Ground troops:** a few types, only for defence. They stay on the planet where they were built and are placed freely there. They cost somewhat less than defence towers. They cannot cross buildings, so paths must be left open and a planet is not simply filled with buildings.
 - **Attacks on planets:** only by spaceships. There are no attacking ground troops and no troop transports, because moving troops around would be too complex.
+- **Conquering a planet:** the ships first defeat the defence. Then one of them must stay above the command centre for a while until it is taken over. During this time the defender can still send help.
+- **Choosing the target:** the player chooses what ships attack on a planet: a single building, a defence tower or a ground troop, not only the planet as a whole.
 - **Strengths and weaknesses:** units follow the rock-paper-scissors principle, each strong against some and weak against others.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
@@ -126,7 +128,9 @@ The user agreed to this direction. Numbers and exact effects are not set.
 ### Proposed
 - The rock-paper-scissors principle applies between ground troops and types of ships, because ground troops never meet each other (see "Open").
 - About three types of ground troops. They defend their area by themselves; the player only steps in when wanted.
-- A planet is conquered when ships have defeated its defence and destroyed or taken over its command centre.
+- Draft of three ground troops: rocket squad, strong against heavy battleships and weak against fighters; anti-aircraft tank, strong against fighters and weak against bombers; mobile laser gun, strong against bombers and weak against heavy battleships.
+- Against waiting on the home planet: space is so tight that not everything fits; similar buildings next to each other strengthen each other; early buildings are replaced later; the spaceport stands after 4 to 6 minutes instead of 5 to 10. The user said yes in general, but not to each point.
+- After a click on a planet without a specific target, ships attack the defence first and the command centre last.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
@@ -143,7 +147,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 
 ### Open
 - Against what the ground troops' strengths and weaknesses apply. The user spoke of other troops, but defenders never meet other troops, so ship types are the likely answer.
-- Which types of ground troops and ships there are, and how exactly ships conquer a planet.
+- Which types of ground troops and ships there are, how long the takeover of a command centre lasts, and whether several ships speed it up.
 - Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
 - Whether energy can be traded too. So far only industry and research can.
 - Between which planets the research line runs when a faction has lost its homeworld.
@@ -175,8 +179,9 @@ The user agreed to this direction. Numbers and exact effects are not set.
 ## Next steps
 
 1. Push the unpushed work on ships and combat, then correct "Current state".
-2. The user transfers the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md`.
-3. Settle with the user what the player does on the ground in the first ten minutes, and the open points on trade.
+2. Extend the attack on planets: selectable targets, attackable defence towers, takeover of the command centre. Check the unpushed code first.
+3. The user transfers the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md`.
+4. Settle with the user what the player does on the ground in the first ten minutes, and the open points on trade.
 
 ## Session log
 
