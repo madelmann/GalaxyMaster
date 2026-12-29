@@ -162,10 +162,17 @@ namespace gm
             {
                 case ShipType::Scout: text += ":  explores space"; break;
                 case ShipType::ColonyShip: text += ":  founds a colony"; break;
-                case ShipType::Warship:
+                case ShipType::Fighter:
+                case ShipType::Bomber:
+                case ShipType::Destroyer:
                 case ShipType::Battleship:
-                    text += ":  " + decimal( definition.mShotDamage / definition.mReloadSeconds ) + " damage/s, range "
-                            + decimal( definition.mWeaponRange );
+                    text += ":  " + decimal( definition.mShotDamage / definition.mReloadSeconds ) + " damage/s";
+                    if( definition.mStrongAgainst )
+                        text += " (x" + decimal( kCounterFactor ) + " against a " + shipDefinition( *definition.mStrongAgainst )->mName
+                                + ")";
+                    if( definition.mBuildingFactor != 1.0 )
+                        text += " (x" + decimal( definition.mBuildingFactor ) + " against buildings)";
+                    text += ", range " + decimal( definition.mWeaponRange );
                     break;
             }
             return text + ", hull " + decimal( definition.mHitPoints ) + ", sensors " + decimal( definition.mSensorRange ) + ", speed "
@@ -414,14 +421,15 @@ namespace gm
         const UiRect&         panel     = context.mBottomPanel.panelRect();
         if( !interface.mSelectedShipIds.empty() )
         {
-            const auto includes = [ & ]( ShipType type ) {
+            const auto includes = [ & ]( const auto& matches ) {
                 return std::any_of( interface.mSelectedShipIds.begin(), interface.mSelectedShipIds.end(), [ & ]( std::uint32_t shipId ) {
-                    const Ship* ship = context.mWorld.findShip( shipId );
-                    return ship && ship->mType == type;
+                    const Ship*           ship       = context.mWorld.findShip( shipId );
+                    const ShipDefinition* definition = ship ? shipDefinition( ship->mType ) : nullptr;
+                    return definition && matches( *definition );
                 } );
             };
-            const bool  colonizes = includes( ShipType::ColonyShip );
-            const bool  fights    = includes( ShipType::Warship ) || includes( ShipType::Battleship );
+            const bool  colonizes = includes( []( const ShipDefinition& ship ) { return ship.mType == ShipType::ColonyShip; } );
+            const bool  fights    = includes( []( const ShipDefinition& ship ) { return ship.isArmed(); } );
             const char* order = interface.mSelectedShipIds.size() > 1 ? "Right-click to send the ships. They discover planets on their way."
                                                                       : "Right-click to send the ship. It discovers planets on its way.";
             drawText( panel.mX + 172.0F, panel.mY + 64.0F, order, kLabelColor );
@@ -444,10 +452,11 @@ namespace gm
         {
             const BuildingInstance* starport = context.mWorld.findBuilding( interface.mSelectedPlanetId, interface.mSelectedBuildingId );
             const bool              isLarge  = starport && starport->mType == BuildingType::LargeStarport;
-            const float             x        = panel.mX + ( isLarge ? 260.0F : 436.0F );
-            drawText( x, panel.mY + 64.0F, isLarge ? "Battleships are slow, but break" : "Scouts discover planets, colony ships",
+            const float             x        = panel.mX + 436.0F;
+            drawText( x, panel.mY + 64.0F, isLarge ? "Bombers break towers and battleships," : "Scouts discover planets, colony ships",
                       kLabelColor );
-            drawText( x, panel.mY + 80.0F, isLarge ? "strong defences." : "settle them, warships fight rival ships.", kLabelColor );
+            drawText( x, panel.mY + 80.0F, isLarge ? "destroyers keep fighters away." : "settle them, fighters fight rival ships.",
+                      kLabelColor );
         }
         const ResourceStock& resources = context.mWorld.localFaction().mResources;
         const bool           queueFull = interface.mConstructionMenu == ConstructionMenu::Ships
@@ -1152,6 +1161,8 @@ namespace gm
             {
                 info.valueLine( "Damage", decimal( definition->mShotDamage / definition->mReloadSeconds ) + "/s" );
                 info.valueLine( "Range", decimal( definition->mWeaponRange ) );
+                if( definition->mStrongAgainst )
+                    info.valueLine( "Beats", shipDefinition( *definition->mStrongAgainst )->mName );
             }
         }
         info.valueLine( "Speed", decimal( ship.mSpeed ) );

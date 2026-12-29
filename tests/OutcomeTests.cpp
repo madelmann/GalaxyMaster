@@ -37,7 +37,7 @@ namespace gm::test
             runner.checkNear( world.mElapsedSeconds, 60.0, "the match time is counted" );
 
             const std::uint32_t settler = match.addShip( kPlayer, ShipType::ColonyShip, { 0.0, 0.0 } );
-            match.addShip( kPlayer, ShipType::Warship, { 60.0, 0.0 } );
+            match.addShip( kPlayer, ShipType::Fighter, { 60.0, 0.0 } );
             removePlanets( match, kPlayer );
             match.advance( 1.0 );
             runner.check( world.resultFor( kPlayer ) == MatchResult::Open, "a colony ship keeps a faction without planets in the match" );

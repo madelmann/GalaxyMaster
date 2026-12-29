@@ -447,9 +447,10 @@ namespace gm
             return industry;
         }
 
-        // The rival ship to fire at, or null if none is in range.
+        // The rival ship to fire at, or null if none is in range: the ordered one, then the
+        // nearest of the preferred type, then the nearest.
         const Ship* shipInRange( const WorldState& world, std::uint32_t factionId, const Vec2& position, double range,
-                                 std::uint32_t preferredId = 0 )
+                                 std::uint32_t preferredId = 0, std::optional<ShipType> preferredType = std::nullopt )
         {
             const Ship* nearest         = nullptr;
             double      nearestDistance = range;
@@ -463,7 +464,11 @@ namespace gm
                 if( !diplomacy::isAtWar( world, factionId, ship.mFactionId ) )
                     continue;
                 // The map has no fixed order; equal distances go to the older ship.
-                if( !nearest || distance < nearestDistance || ( distance == nearestDistance && shipId < nearest->mId ) )
+                const bool isPreferred  = ship.mType == preferredType;
+                const bool hasPreferred = nearest && nearest->mType == preferredType;
+                if( !nearest || ( isPreferred && !hasPreferred )
+                    || ( isPreferred == hasPreferred
+                         && ( distance < nearestDistance || ( distance == nearestDistance && shipId < nearest->mId ) ) ) )
                 {
                     nearest         = &ship;
                     nearestDistance = distance;
@@ -481,7 +486,8 @@ namespace gm
         // What an armed ship fires at now, if anything is in range.
         std::optional<Target> targetInRange( const WorldState& world, const Ship& shooter, double range )
         {
-            const Ship* ship = shipInRange( world, shooter.mFactionId, shooter.mPosition, range, shooter.mTargetShipId );
+            const Ship* ship = shipInRange( world, shooter.mFactionId, shooter.mPosition, range, shooter.mTargetShipId,
+                                            shipDefinition( shooter.mType )->mStrongAgainst );
             if( ship && ship->mId == shooter.mTargetShipId )
                 return Target{ ship->mId, 0, ship->mPosition, false, ship->mFactionId };
 
@@ -1251,9 +1257,9 @@ namespace gm
             if( !diplomacy::isAtWar( world, ship.mFactionId, target->mFactionId ) )
                 diplomacy::startWar( world, ship.mFactionId, target->mFactionId );
             if( target->mShipId != 0 )
-                shipDamage[ target->mShipId ] += definition->mShotDamage;
+                shipDamage[ target->mShipId ] += shotDamage( *definition, world.findShip( target->mShipId )->mType );
             else
-                buildingDamage[ target->mBuildingId ] += definition->mShotDamage;
+                buildingDamage[ target->mBuildingId ] += definition->mShotDamage * definition->mBuildingFactor;
             ship.mReloadSeconds   = definition->mReloadSeconds;
             ship.mShotPosition    = target->mPosition;
             const double distance = distanceBetween( ship.mPosition, target->mPosition );

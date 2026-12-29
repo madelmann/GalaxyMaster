@@ -38,7 +38,7 @@ namespace gm::test
                 for( int i = 0; i < count; ++i )
                 {
                     const Vec2 position = planet().mPosition + Vec2{ planet().mRadius + 60.0, 20.0 * i };
-                    ids.push_back( mMatch.addShip( kPlayer, ShipType::Warship, position ) );
+                    ids.push_back( mMatch.addShip( kPlayer, ShipType::Fighter, position ) );
                 }
                 return ids;
             }
@@ -94,7 +94,7 @@ namespace gm::test
             BuildingInstance&      moved   = match.mWorld.mBuildings.at( siege.mPlanetId ).back();
             const Vec2             centre  = match.positionOf( siege.mPlanetId, match.mWorld.mBuildings.at( siege.mPlanetId ).front() );
             const auto             offset  = [ & ]() { return match.positionOf( siege.mPlanetId, moved ) - centre; };
-            const double           range   = shipDefinition( ShipType::Warship )->mWeaponRange;
+            const double           range   = shipDefinition( ShipType::Fighter )->mWeaponRange;
             while( moved.mTileX > 0 && std::hypot( offset().mX, offset().mY ) <= range )
                 --moved.mTileX;
             runner.check( std::hypot( offset().mX, offset().mY ) > range, "the test puts the target out of reach" );
@@ -122,7 +122,7 @@ namespace gm::test
         {
             const BuildingDefinition centre  = *buildingDefinition( BuildingType::CommandCenter );
             const BuildingDefinition tower   = *buildingDefinition( BuildingType::RocketTower );
-            const ShipDefinition     warship = *shipDefinition( ShipType::Warship );
+            const ShipDefinition     warship = *shipDefinition( ShipType::Fighter );
             runner.check( centre.mWeaponRange > 0.0
                           && centre.mShotDamage / centre.mReloadSeconds < 0.5 * tower.mShotDamage / tower.mReloadSeconds,
                           "a command centre is armed, but far weaker than a tower" );
@@ -156,7 +156,29 @@ namespace gm::test
             };
             runner.check( wins( ShipType::Battleship, BuildingType::RocketTower ), "a battleship beats a rocket tower" );
             runner.check( wins( ShipType::Battleship, BuildingType::CannonTower ), "and a cannon tower" );
-            runner.check( !wins( ShipType::Warship, BuildingType::CannonTower ), "but a warship does not" );
+            runner.check( !wins( ShipType::Fighter, BuildingType::CannonTower ), "but a fighter does not" );
+            runner.check( wins( ShipType::Bomber, BuildingType::RocketTower ), "a bomber beats a rocket tower" );
+            runner.check( !wins( ShipType::Destroyer, BuildingType::CannonTower ), "a destroyer is weak against defences" );
+            // The damage of the first shot at a lone command centre.
+            const auto firstShot = []( ShipType attacker ) {
+                Siege               siege;
+                TestMatch&          match  = siege.mMatch;
+                const Planet&       planet = siege.planet();
+                const std::uint32_t id     = match.addShip( kPlayer, attacker, planet.mPosition );
+                siege.attack( kPlayer, { id } );
+                match.mWorld.findShip( id )->mPosition = planet.mPosition;
+                match.mRules.updateCombat( match.mWorld, 0.01 );
+                double damage = 0.0;
+                for( const BuildingInstance& building : match.mWorld.mBuildings.at( siege.mPlanetId ) )
+                    damage += building.mDamage;
+                return damage;
+            };
+            for( const ShipType type : { ShipType::Fighter, ShipType::Bomber, ShipType::Destroyer, ShipType::Battleship } )
+            {
+                const ShipDefinition& ship = *shipDefinition( type );
+                runner.check( std::abs( firstShot( type ) - ship.mShotDamage * ship.mBuildingFactor ) < 1e-6,
+                              "the shot of a " + ship.mName + " has its own strength against buildings" );
+            }
             const BuildingDefinition& cannon = *buildingDefinition( BuildingType::CannonTower );
             const BuildingDefinition& rocket = *buildingDefinition( BuildingType::RocketTower );
             runner.check( cannon.mShotDamage / cannon.mReloadSeconds > rocket.mShotDamage / rocket.mReloadSeconds
@@ -166,13 +188,13 @@ namespace gm::test
 
         void testShield( TestRunner& runner )
         {
-            const ShipDefinition warship = *shipDefinition( ShipType::Warship );
+            const ShipDefinition warship = *shipDefinition( ShipType::Fighter );
             const double         shield  = buildingDefinition( BuildingType::ShieldGenerator )->mShield;
             Siege                siege;
             TestMatch&           match       = siege.mMatch;
             siege.planet().mBaseEnergy       = 100;
             const std::uint32_t laboratoryId = match.addBuilding( siege.mPlanetId, BuildingType::Laboratory ).mId;
-            const std::uint32_t shipId       = match.addShip( kPlayer, ShipType::Warship, {} );
+            const std::uint32_t shipId       = match.addShip( kPlayer, ShipType::Fighter, {} );
             // The damage of a single shot at the laboratory.
             const auto damage = [ & ]() {
                 BuildingInstance& target                        = *std::find_if( match.mWorld.mBuildings.at( siege.mPlanetId ).begin(),
@@ -290,8 +312,8 @@ namespace gm::test
                 }
                 match.mRules.updateCombat( match.mWorld, buildingDefinition( BuildingType::CommandCenter )->mReloadSeconds );
             };
-            const double        hull      = shipDefinition( ShipType::Warship )->mHitPoints;
-            const std::uint32_t visitor   = match.addShip( kPlayer, ShipType::Warship, site );
+            const double        hull      = shipDefinition( ShipType::Fighter )->mHitPoints;
+            const std::uint32_t visitor   = match.addShip( kPlayer, ShipType::Fighter, site );
             const std::uint32_t bystander = match.addShip( kOpponent, ShipType::Scout, site + Vec2{ 1000.0, 0.0 } );
             const auto          damage    = [ & ]() { return match.mWorld.mBuildings.at( planet.mId ).back().mDamage; };
             fireOnce();
@@ -317,7 +339,7 @@ namespace gm::test
             Siege      siege;
             TestMatch& match  = siege.mMatch;
             const Vec2 centre = match.positionOf( siege.mPlanetId, match.mWorld.mBuildings.at( siege.mPlanetId ).front() );
-            const std::vector<std::uint32_t> ship{ match.addShip( kPlayer, ShipType::Warship, centre ) };
+            const std::vector<std::uint32_t> ship{ match.addShip( kPlayer, ShipType::Fighter, centre ) };
             const std::vector<std::uint32_t> scout{ match.addShip( kPlayer, ShipType::Scout, { 0.0, 0.0 } ) };
             match.mRules.updateCombat( match.mWorld, 0.25 );
             runner.checkNear( match.mWorld.mBuildings.at( siege.mPlanetId ).front().mDamage, 0.0,

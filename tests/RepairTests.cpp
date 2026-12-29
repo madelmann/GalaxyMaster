@@ -15,7 +15,7 @@ namespace gm::test
     {
 
         const double kRate = buildingDefinition( BuildingType::Repair )->mRepairRate;
-        const double kHull = shipDefinition( ShipType::Warship )->mHitPoints;
+        const double kHull = shipDefinition( ShipType::Fighter )->mHitPoints;
 
         // The player's homeworld with a Repair Station.
         struct Yard
@@ -32,7 +32,7 @@ namespace gm::test
             std::uint32_t addDamagedShip( std::uint32_t factionId, double distanceFromRim )
             {
                 const Planet&       planet                   = mMatch.homeworld( kPlayer );
-                const std::uint32_t shipId                   = mMatch.addShip( factionId, ShipType::Warship,
+                const std::uint32_t shipId                   = mMatch.addShip( factionId, ShipType::Fighter,
                                                                                planet.mPosition + Vec2{ planet.mRadius + distanceFromRim, 0.0 } );
                 mMatch.mWorld.findShip( shipId )->mHitPoints = 1.0;
                 return shipId;
@@ -90,7 +90,7 @@ namespace gm::test
             const Planet& home = match.homeworld( kOpponent );
             const Planet& prey = match.homeworld( kPlayer );
             // Out of reach of the command centre, which would destroy it.
-            const std::uint32_t shipId = match.addShip( kOpponent, ShipType::Warship, prey.mPosition + Vec2{ prey.mRadius, 0.0 } );
+            const std::uint32_t shipId = match.addShip( kOpponent, ShipType::Fighter, prey.mPosition + Vec2{ prey.mRadius, 0.0 } );
             const Ship&         ship   = *match.mWorld.findShip( shipId );
             const auto          think  = [ & ]() {
                 for( const GameCommand& command : ai.update( match.mWorld, match.mRules, 2.0 ) )

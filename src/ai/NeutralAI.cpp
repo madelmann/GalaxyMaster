@@ -65,7 +65,7 @@ namespace gm
         {
             const ShipDefinition* definition = shipDefinition( type );
             return definition && definition->isArmed()
-                   ? static_cast<std::size_t>( std::lround( definition->mUpkeep / shipDefinition( ShipType::Warship )->mUpkeep ) )
+                   ? static_cast<std::size_t>( std::lround( definition->mUpkeep / shipDefinition( ShipType::Fighter )->mUpkeep ) )
                    : 0;
         }
 
@@ -276,16 +276,16 @@ namespace gm
                                              ? nearestRivalPlanet( world, faction )
                                              : 0;
 
-        bool        hasScout      = false;
-        std::size_t warships      = 0; // Counted by their strength.
-        std::size_t lightWarships = 0;
+        bool                            hasScout = false;
+        std::size_t                     warships = 0; // Counted by their strength.
+        std::map<ShipType, std::size_t> fleet;        // The same by type.
         for( const Ship* ship : ships )
         {
             hasScout = hasScout || ship->mType == ShipType::Scout;
             if( isArmed( *ship ) )
             {
                 warships += fleetStrength( ship->mType );
-                lightWarships += ship->mType == ShipType::Warship ? 1 : 0;
+                fleet[ ship->mType ] += fleetStrength( ship->mType );
                 commandWarship( world, *ship, raidedPlanetId, commands );
                 continue;
             }
@@ -335,11 +335,11 @@ namespace gm
             credits -= price;
             return true;
         };
-        const std::size_t wanted     = wantedWarships( world, warships, !freePlanets.empty() );
-        const std::size_t battleship = fleetStrength( ShipType::Battleship );
-        // Once it can have battleships, half of a larger fleet is left to them.
-        const std::size_t wantedLight     = hasTechnology( faction, Technology::HeavyWeapons ) && wanted > battleship ? ( wanted + 1 ) / 2
-                                                                                                                      : wanted;
+        const std::size_t wanted = wantedWarships( world, warships, !freePlanets.empty() );
+        // Once it can have larger ships, half of a fleet that has room for them is theirs.
+        std::vector<ShipType> largeShips = shipsBuiltAt( BuildingType::LargeStarport );
+        const std::size_t wantedLight = hasTechnology( faction, Technology::HeavyWeapons ) && wanted >= kMixedFleetSize ? ( wanted + 1 ) / 2
+                                                                                                                        : wanted;
         std::uint32_t     largeStarportId = 0; // Without any orders.
         for( const BuildingInstance& building : buildingsIt->second )
         {
@@ -355,20 +355,25 @@ namespace gm
             {
                 hasScout = order( building.mId, ShipType::Scout );
             }
-            else if( hasTechnology( faction, Technology::Warships ) && warships < wanted && lightWarships < wantedLight
-                     && order( building.mId, ShipType::Warship ) )
+            else if( hasTechnology( faction, Technology::Warships ) && warships < wanted && fleet[ ShipType::Fighter ] < wantedLight
+                     && order( building.mId, ShipType::Fighter ) )
             {
                 ++warships;
-                ++lightWarships;
+                ++fleet[ ShipType::Fighter ];
             }
             else if( !freePlanets.empty() && order( building.mId, ShipType::ColonyShip ) )
             {
                 freePlanets.pop_back();
             }
         }
-        // It saves for a battleship before it buys more large buildings.
-        if( largeStarportId != 0 && warships + battleship <= wanted && !order( largeStarportId, ShipType::Battleship ) )
-            credits -= shipDefinition( ShipType::Battleship )->mPrice;
+        // The type of which it has least keeps the fleet mixed, the stronger one if equal.
+        // It saves for that ship before it buys more large buildings.
+        std::erase_if( largeShips, [ & ]( ShipType type ) { return warships + fleetStrength( type ) > wanted; } );
+        const auto rarest = std::min_element( largeShips.begin(), largeShips.end(), [ &fleet ]( ShipType a, ShipType b ) {
+            return fleet[ a ] != fleet[ b ] ? fleet[ a ] < fleet[ b ] : fleetStrength( a ) > fleetStrength( b );
+        } );
+        if( largeStarportId != 0 && rarest != largeShips.end() && !order( largeStarportId, *rarest ) )
+            credits -= shipDefinition( *rarest )->mPrice;
     }
 
     void NeutralAI::commandTrade( const WorldState& world, const Faction& faction, std::vector<GameCommand>& commands ) const
@@ -451,13 +456,19 @@ namespace gm
                 returnHome();
             return;
         }
-        const Ship* target = nullptr;
+        // Rather what it is strong against, then the nearest.
+        const std::optional<ShipType> prey   = shipDefinition( warship.mType )->mStrongAgainst;
+        const Ship*                   target = nullptr;
         for( const auto& [ shipId, ship ] : world.mShips )
         {
             if( !WorldRules::isInSight( world, mFactionId, ship.mPosition ) || !isWorthAttacking( world, ship ) )
                 continue;
-            if( !target || distance( ship.mPosition ) < distance( target->mPosition )
-                || ( distance( ship.mPosition ) == distance( target->mPosition ) && shipId < target->mId ) )
+            const bool isPrey  = ship.mType == prey;
+            const bool hasPrey = target && target->mType == prey;
+            if( !target || ( isPrey && !hasPrey )
+                || ( isPrey == hasPrey
+                     && ( distance( ship.mPosition ) < distance( target->mPosition )
+                          || ( distance( ship.mPosition ) == distance( target->mPosition ) && shipId < target->mId ) ) ) )
             {
                 target = &ship;
             }
@@ -636,7 +647,7 @@ namespace gm
         if( mProfile != AIProfile::Conqueror && ( mProfile != AIProfile::Settler || !isInWar ) )
             return guards;
         // What the income pays for, but no more than its colonies while it still expands.
-        const double upkeep     = shipDefinition( ShipType::Warship )->mUpkeep;
+        const double upkeep     = shipDefinition( ShipType::Fighter )->mUpkeep;
         const double income     = economy::empireOutput( world, mFactionId ).mCredits + static_cast<double>( warships ) * upkeep;
         const auto   affordable = static_cast<std::size_t>( std::max( income, 0.0 ) * kFleetIncomeShare / upkeep );
         return std::max( guards, expands ? std::min( affordable, colonies ) : affordable );

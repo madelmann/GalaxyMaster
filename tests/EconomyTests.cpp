@@ -63,15 +63,15 @@ namespace gm::test
             TestMatch           match;
             double&             credits = match.faction( kPlayer ).mResources.mCredits;
             const Planet&       home    = match.homeworld( kPlayer );
-            const double        upkeep  = shipDefinition( ShipType::Warship )->mUpkeep;
+            const double        upkeep  = shipDefinition( ShipType::Fighter )->mUpkeep;
             const double        income  = economy::empireOutput( match.mWorld, kPlayer ).mCredits;
-            const std::uint32_t shipId  = match.addShip( kPlayer, ShipType::Warship, home.mPosition );
+            const std::uint32_t shipId  = match.addShip( kPlayer, ShipType::Fighter, home.mPosition );
             runner.checkNear( economy::empireOutput( match.mWorld, kPlayer ).mCredits, income - upkeep, "ships cost upkeep" );
             runner.checkNear( economy::empireOutput( match.mWorld, kOpponent ).mCredits, income, "rival ships do not" );
 
             // More ships than the income can pay for.
             while( economy::empireOutput( match.mWorld, kPlayer ).mCredits >= -income )
-                match.addShip( kPlayer, ShipType::Warship, home.mPosition );
+                match.addShip( kPlayer, ShipType::Fighter, home.mPosition );
             const double                costs    = income - economy::empireOutput( match.mWorld, kPlayer ).mCredits;
             const economy::ColonyOutput full     = economy::colonyOutput( match.mWorld, home );
             const double                research = economy::empireOutput( match.mWorld, kPlayer ).mResearch;

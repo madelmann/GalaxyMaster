@@ -17,11 +17,13 @@ namespace gm
             switch( ship.mType )
             {
                 case ShipType::Battleship: return 0;
-                case ShipType::Warship: return 1;
-                case ShipType::ColonyShip: return 2;
-                case ShipType::Scout: return 3;
+                case ShipType::Destroyer: return 1;
+                case ShipType::Bomber: return 2;
+                case ShipType::Fighter: return 3;
+                case ShipType::ColonyShip: return 4;
+                case ShipType::Scout: return 5;
             }
-            return 4;
+            return 6;
         }
 
     } // namespace

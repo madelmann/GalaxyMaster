@@ -64,7 +64,7 @@ namespace gm::test
         {
             Camera camera;
             Ship   ship;
-            ship.mRadius      = shipDefinition( ShipType::Warship )->mRadius;
+            ship.mRadius      = shipDefinition( ShipType::Fighter )->mRadius;
             const auto sizeAt = [ & ]( double zoom ) {
                 camera.mZoom = zoom;
                 return camera.shipScreenSize( ship );

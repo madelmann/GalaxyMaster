@@ -99,7 +99,7 @@ namespace gm::test
             meeting.choose( kPlayer, Attitude::Neutral );
             meeting.choose( kOpponent, Attitude::Neutral );
             const std::uint32_t target = meeting.mMatch.faction( kOpponent ).mHomeworldId;
-            const std::uint32_t shipId = meeting.mMatch.addShip( kPlayer, ShipType::Warship, { 0.0, 0.0 } );
+            const std::uint32_t shipId = meeting.mMatch.addShip( kPlayer, ShipType::Fighter, { 0.0, 0.0 } );
             const AttackPlanet  attack{ kPlayer, { shipId }, target };
             runner.check( !meeting.mMatch.mRules.execute( meeting.mMatch.mWorld, attack ), "no attack in peace" );
             runner.check( meeting.choose( kPlayer, Attitude::Hostile ), "a war can be declared" );

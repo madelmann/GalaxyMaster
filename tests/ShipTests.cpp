@@ -1,6 +1,10 @@
 // library includes
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
 
 // project includes
 #include "TestMatch.hpp"
@@ -145,13 +149,13 @@ namespace gm::test
             const auto allStopped = [ & ]( const TestMatch& match ) {
                 return std::none_of( match.mWorld.mShips.begin(), match.mWorld.mShips.end(), isMoving );
             };
-            const double reach = 2.0 * shipDefinition( ShipType::Warship )->mRadius;
+            const double reach = 2.0 * shipDefinition( ShipType::Fighter )->mRadius;
 
             {
                 TestMatch                  match;
                 std::vector<std::uint32_t> fleet;
                 for( int i = 0; i < 19; ++i )
-                    fleet.push_back( match.addShip( kPlayer, ShipType::Warship, { -190.0 + 20.0 * i, 0.0 } ) );
+                    fleet.push_back( match.addShip( kPlayer, ShipType::Fighter, { -190.0 + 20.0 * i, 0.0 } ) );
                 match.mRules.execute( match.mWorld, MoveShips{ kPlayer, fleet, { 0.0, 120.0 } } );
                 double goalGap = 1.0e9;
                 for( const std::uint32_t a : fleet )
@@ -182,7 +186,7 @@ namespace gm::test
                 TestMatch                  match;
                 std::vector<std::uint32_t> column;
                 for( int i = 0; i < 4; ++i )
-                    column.push_back( match.addShip( kPlayer, ShipType::Warship, { -2.0 * reach * i, 0.0 } ) );
+                    column.push_back( match.addShip( kPlayer, ShipType::Fighter, { -2.0 * reach * i, 0.0 } ) );
                 match.mRules.execute( match.mWorld, MoveShips{ kPlayer, column, { 80.0, 0.0 } } );
                 std::vector<Vec2> places;
                 for( const std::uint32_t id : column )
@@ -195,8 +199,8 @@ namespace gm::test
             }
             {
                 TestMatch           match;
-                const std::uint32_t first  = match.addShip( kPlayer, ShipType::Warship, {} );
-                const std::uint32_t second = match.addShip( kPlayer, ShipType::Warship, { 100.0, 0.0 } );
+                const std::uint32_t first  = match.addShip( kPlayer, ShipType::Fighter, {} );
+                const std::uint32_t second = match.addShip( kPlayer, ShipType::Fighter, { 100.0, 0.0 } );
                 match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { second }, {} } );
                 runner.check( distance( match.mWorld.findShip( second )->mDestination, {} ) >= reach, "a taken place is not used twice" );
                 sail( match, 60.0 );
@@ -218,13 +222,13 @@ namespace gm::test
                 // A pocket that is open only on the side the ship comes from.
                 TestMatch match;
                 for( int i = -2; i <= 2; ++i )
-                    match.addShip( kOpponent, ShipType::Warship, { 30.0, 19.0 * i } );
+                    match.addShip( kOpponent, ShipType::Fighter, { 30.0, 19.0 * i } );
                 for( const double x : { 11.0, -8.0, -27.0 } )
                 {
-                    match.addShip( kOpponent, ShipType::Warship, { x, 38.0 } );
-                    match.addShip( kOpponent, ShipType::Warship, { x, -38.0 } );
+                    match.addShip( kOpponent, ShipType::Fighter, { x, 38.0 } );
+                    match.addShip( kOpponent, ShipType::Fighter, { x, -38.0 } );
                 }
-                const std::uint32_t ship = match.addShip( kPlayer, ShipType::Warship, { -60.0, 0.0 } );
+                const std::uint32_t ship = match.addShip( kPlayer, ShipType::Fighter, { -60.0, 0.0 } );
                 match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { ship }, { 90.0, 0.0 } } );
                 sail( match, 60.0 );
                 runner.checkNear( match.mWorld.findShip( ship )->mPosition.mX, 90.0, "a ship finds its way out of a pocket" );
@@ -232,8 +236,8 @@ namespace gm::test
             {
                 // A rival stops at the destination while the ship is still on its way.
                 TestMatch           match;
-                const std::uint32_t ship  = match.addShip( kPlayer, ShipType::Warship, { -100.0, 0.0 } );
-                const std::uint32_t rival = match.addShip( kOpponent, ShipType::Warship, { 30.0, 0.0 } );
+                const std::uint32_t ship  = match.addShip( kPlayer, ShipType::Fighter, { -100.0, 0.0 } );
+                const std::uint32_t rival = match.addShip( kOpponent, ShipType::Fighter, { 30.0, 0.0 } );
                 match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { ship }, {} } );
                 match.mRules.execute( match.mWorld, MoveShips{ kOpponent, { rival }, {} } );
                 sail( match, 15.0 );
@@ -254,7 +258,7 @@ namespace gm::test
                 TestMatch                  match;
                 std::vector<std::uint32_t> ids;
                 for( int i = 0; i < 24; ++i )
-                    ids.push_back( match.addShip( i % 2 == 0 ? kPlayer : kOpponent, ShipType::Warship,
+                    ids.push_back( match.addShip( i % 2 == 0 ? kPlayer : kOpponent, ShipType::Fighter,
                                                   { -100.0 + 40.0 * ( i % 6 ), -60.0 + 40.0 * ( i / 6 ) } ) );
                 double gap = 1.0e9;
                 for( int round = 0; round < 3; ++round )
@@ -292,7 +296,7 @@ namespace gm::test
 
         void testCombat( TestRunner& runner )
         {
-            const ShipDefinition warship = *shipDefinition( ShipType::Warship );
+            const ShipDefinition warship = *shipDefinition( ShipType::Fighter );
             const ShipDefinition scout   = *shipDefinition( ShipType::Scout );
             const auto           shots   = []( const ShipDefinition& target, const ShipDefinition& shooter ) {
                 return std::ceil( target.mHitPoints / shooter.mShotDamage );
@@ -305,7 +309,7 @@ namespace gm::test
 
             {
                 TestMatch           match;
-                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Warship, space );
+                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Fighter, space );
                 const std::uint32_t friendId = match.addShip( kPlayer, ShipType::Scout, space + Vec2{ 5.0, 0.0 } );
                 const std::uint32_t near     = match.addShip( kOpponent, ShipType::Scout, space + Vec2{ 0.0, warship.mWeaponRange * 0.5 } );
                 const std::uint32_t outside  = match.addShip( kOpponent, ShipType::Scout, space + Vec2{ 0.0, warship.mWeaponRange + 1.0 } );
@@ -324,14 +328,14 @@ namespace gm::test
             {
                 // Neither side may win only because it comes first in memory.
                 TestMatch match;
-                match.addShip( kPlayer, ShipType::Warship, space );
-                match.addShip( kOpponent, ShipType::Warship, space + Vec2{ warship.mWeaponRange * 0.5, 0.0 } );
+                match.addShip( kPlayer, ShipType::Fighter, space );
+                match.addShip( kOpponent, ShipType::Fighter, space + Vec2{ warship.mWeaponRange * 0.5, 0.0 } );
                 match.advance( ( shots( warship, warship ) + 1.0 ) * warship.mReloadSeconds );
                 runner.check( match.mWorld.mShips.empty(), "equal warships destroy each other" );
             }
             {
                 TestMatch           match;
-                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Warship, space );
+                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Fighter, space );
                 const std::uint32_t ownScout = match.addShip( kPlayer, ShipType::Scout, space );
                 const std::uint32_t near     = match.addShip( kOpponent, ShipType::Scout, space + Vec2{ 5.0, 0.0 } );
                 const std::uint32_t target   = match.addShip( kOpponent, ShipType::ColonyShip,
@@ -480,10 +484,10 @@ namespace gm::test
                 camera.mZoom = zoom;
                 return shipGroups( match.mWorld, camera );
             };
-            const double        gap     = 2.0 * shipDefinition( ShipType::Warship )->mRadius;
+            const double        gap     = 2.0 * shipDefinition( ShipType::Fighter )->mRadius;
             const std::uint32_t scout   = match.addShip( kPlayer, ShipType::Scout, {} );
-            const std::uint32_t warship = match.addShip( kPlayer, ShipType::Warship, { gap, 0.0 } );
-            const std::uint32_t rival   = match.addShip( kOpponent, ShipType::Warship, { 0.0, gap } );
+            const std::uint32_t warship = match.addShip( kPlayer, ShipType::Fighter, { gap, 0.0 } );
+            const std::uint32_t rival   = match.addShip( kOpponent, ShipType::Fighter, { 0.0, gap } );
             const std::uint32_t distant = match.addShip( kPlayer, ShipType::Scout, { 200.0, 0.0 } );
             match.addShip( kOpponent, ShipType::Scout, { -400.0, 0.0 } );
 
@@ -501,10 +505,84 @@ namespace gm::test
                           "every ship is visible after zooming in" );
         }
 
+        // Two fleets of one type each with the same upkeep fight until one is gone. Returns
+        // whether the first one wins.
+        bool winsFight( ShipType first, ShipType second )
+        {
+            constexpr double kUpkeep = 6.0;
+            TestMatch        match;
+            match.revealGalaxy();
+            const std::array<ShipType, 2>      types{ first, second };
+            const std::array<std::uint32_t, 2> owners{ kPlayer, kOpponent };
+            // Far from all planets, so that nothing else takes part.
+            const Vec2 corner = match.mWorld.mHalfExtent * -1.0 + Vec2{ 40.0, 40.0 };
+            match.mWorld.mBuildings.clear();
+            for( std::size_t side = 0; side < types.size(); ++side )
+            {
+                const int count = static_cast<int>( std::lround( kUpkeep / shipDefinition( types[ side ] )->mUpkeep ) );
+                for( int i = 0; i < count; ++i )
+                    match.addShip( owners[ side ], types[ side ], corner + Vec2{ 15.0 * static_cast<double>( side ), 5.0 * i } );
+            }
+            const auto count = [ & ]( std::uint32_t factionId ) {
+                return std::count_if( match.mWorld.mShips.begin(), match.mWorld.mShips.end(),
+                                      [ factionId ]( const auto& entry ) { return entry.second.mFactionId == factionId; } );
+            };
+            for( int step = 0; step < 4 * 300 && count( kPlayer ) > 0 && count( kOpponent ) > 0; ++step )
+            {
+                std::vector<std::pair<std::uint32_t, std::uint32_t>> orders;
+                for( const auto& [ shipId, ship ] : match.mWorld.mShips )
+                {
+                    if( ship.mTargetShipId != 0 )
+                        continue;
+                    const Ship* target = nullptr;
+                    for( const auto& [ otherId, other ] : match.mWorld.mShips )
+                    {
+                        if( other.mFactionId != ship.mFactionId
+                            && ( !target || distance( other.mPosition, ship.mPosition ) < distance( target->mPosition, ship.mPosition ) ) )
+                            target = &other;
+                    }
+                    orders.emplace_back( shipId, target->mId );
+                }
+                for( const auto& [ shipId, targetId ] : orders )
+                    match.mRules.execute( match.mWorld, AttackShip{ match.mWorld.findShip( shipId )->mFactionId, { shipId }, targetId } );
+                match.mRules.updateShips( match.mWorld, 0.25 );
+                match.mRules.updateCombat( match.mWorld, 0.25 );
+            }
+            return count( kPlayer ) > 0 && count( kOpponent ) == 0;
+        }
+
+        void testCounters( TestRunner& runner )
+        {
+            const std::array<std::pair<ShipType, ShipType>, 4> circle{ { { ShipType::Fighter, ShipType::Bomber },
+                                                                         { ShipType::Bomber, ShipType::Battleship },
+                                                                         { ShipType::Battleship, ShipType::Destroyer },
+                                                                         { ShipType::Destroyer, ShipType::Fighter } } };
+            for( const auto& [ winner, loser ] : circle )
+            {
+                const std::string names = shipDefinition( winner )->mName + " beats " + shipDefinition( loser )->mName;
+                runner.check( winsFight( winner, loser ), names + " at the same upkeep" );
+                runner.check( !winsFight( loser, winner ), names + " also when it is attacked" );
+            }
+
+            // A fighter fires at the bomber first, although a scout is nearer.
+            TestMatch match;
+            match.mWorld.mBuildings.clear();
+            const std::uint32_t fighter = match.addShip( kPlayer, ShipType::Fighter, {} );
+            const std::uint32_t bomber  = match.addShip( kOpponent, ShipType::Bomber, { 0.0, 7.0 } );
+            const std::uint32_t scout   = match.addShip( kOpponent, ShipType::Scout, { 4.0, 0.0 } );
+            match.mRules.updateCombat( match.mWorld, 0.01 );
+            const Ship& shooter = *match.mWorld.findShip( fighter );
+            runner.check( match.mWorld.findShip( scout )->mHitPoints == shipDefinition( ShipType::Scout )->mHitPoints
+                          && match.mWorld.findShip( bomber )->mHitPoints < shipDefinition( ShipType::Bomber )->mHitPoints
+                          && shooter.mReloadSeconds > 0.0,
+                          "a ship fires first at what it is strong against" );
+        }
+
     } // namespace
 
     void testShips( TestRunner& runner )
     {
+        testCounters( runner );
         testShipConstruction( runner );
         testDiscovery( runner );
         testMovement( runner );

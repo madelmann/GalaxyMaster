@@ -944,10 +944,12 @@ namespace gm
         { BuildingType::CannonTower, "cannontower" },
         { BuildingType::ShieldGenerator, "shieldgenerator" },
         } };
-        const std::array<std::pair<ShipType, std::string>, 4>      ships{ {
+        const std::array<std::pair<ShipType, std::string>, 6>      ships{ {
         { ShipType::Scout, "scout" },
         { ShipType::ColonyShip, "colonyship" },
-        { ShipType::Warship, "warship" },
+        { ShipType::Fighter, "fighter" },
+        { ShipType::Bomber, "bomber" },
+        { ShipType::Destroyer, "destroyer" },
         { ShipType::Battleship, "battleship" },
         } };
         // In the order of PlanetType, the home biome of the species.

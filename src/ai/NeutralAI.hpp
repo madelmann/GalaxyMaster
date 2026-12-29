@@ -38,6 +38,7 @@ namespace gm
         static constexpr double      kFleetIncomeShare      = 0.5;    // What a conqueror spends on warships.
         static constexpr double      kGuardDistance         = 15.0;
         static constexpr std::size_t kMaxGuards             = 6; // Warships in peace.
+        static constexpr std::size_t kMixedFleetSize        = 4; // From here on half of it are larger ships.
         static constexpr std::size_t kPlanetsPerWarship     = 4;
         static constexpr std::size_t kRaidFleetSize         = 3;
         static constexpr double      kReserveSeconds        = 300.0; // Its credits have to last this long.
@@ -82,7 +83,7 @@ namespace gm
         // The closest enemy planet it has discovered; 0 for none.
         std::uint32_t nearestRivalPlanet( const WorldState& world, const Faction& faction ) const;
 
-        // The number of warships it wants to have, or battleships worth as much, given those it has and whether there
+        // The number of warships it wants to have, or larger ships worth as much, given those it has and whether there
         // is still room to expand.
         std::size_t wantedWarships( const WorldState& world, std::size_t warships, bool expands ) const;
 

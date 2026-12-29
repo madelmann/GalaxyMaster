@@ -4,7 +4,7 @@
 The original packs are not part of the repository. Copy them into data/ to run
 this script again:
   data/Pixel_Worlds_SciFi_Space_Props    buildings
-  data/Ships/FireBird                    warship
+  data/Ships/FireBird                    fighter
   data/Ships/Interstellar Spaceship      colony ship
 
 A sprite is a 32-bit BMP with transparency. Its first row holds the pictures side
@@ -157,16 +157,16 @@ def same_size(images):
     return [centred(image, size) for image in images]
 
 
-def battleship(core, flank, scale, offset, setback):
-    """Join a hull with two smaller ones at its sides, because the packs have no
-    larger ship that can be seen from all directions."""
+def joined(core, flank, scale, offset, setback):
+    """Join two hulls, around a third one if there is a core, because the packs have too
+    few ships that can be seen from all directions."""
     width = round(SHIP_SIZE * scale)
     pictures = []
     for index in range(HEADINGS):
         angle = math.radians(index * 360 / HEADINGS)
         forward_x, forward_y = math.sin(angle), -math.cos(angle)
         side = flank[index].resize((width, width), Image.Resampling.LANCZOS)
-        hulls = [(0, 0, core[index])]
+        hulls = [(0, 0, core[index])] if core else []
         for sign in (-1, 1):
             x = -sign * offset * forward_y - setback * forward_x
             y = sign * offset * forward_x - setback * forward_y
@@ -273,15 +273,16 @@ def main():
     def unchanged(*hsv):
         return hsv
 
-    warship = ship("FireBird/512/Isometric/Firebird_Isometric_dir{}.png", 4)
+    firebird = ship("FireBird/512/Isometric/Firebird_Isometric_dir{}.png", 4)
     interstellar = ship("Interstellar Spaceship/512/Isometric/interstellar_Isometric_dir{}.png", 8)
     interstellar = [brightened(image) for image in interstellar]
-    trident = battleship(warship, warship, 0.7, 40, 16)
-    carrier = battleship(warship, interstellar, 0.75, 36, 12)
-    # Folder: buildings and their colour, warship, battleship, colony ship, colour of the ships.
+    trident = joined(firebird, firebird, 0.7, 40, 16)
+    carrier = joined(firebird, interstellar, 0.75, 36, 12)
+    bomber = joined(interstellar, firebird, 0.7, 38, 14)
+    # Folder: buildings and their colour, fighter, battleship, colony ship, colour of the ships.
     species = {
-        "Thea": (BUILDINGS, unchanged, warship, trident, interstellar, unchanged),
-        "Vulcanic": (BUILDINGS, vulcanic_building_colour, warship, trident, interstellar, vulcanic_ship_colour),
+        "Thea": (BUILDINGS, unchanged, firebird, trident, interstellar, unchanged),
+        "Vulcanic": (BUILDINGS, vulcanic_building_colour, firebird, trident, interstellar, vulcanic_ship_colour),
         "Desert": (ALIEN_BUILDINGS, unchanged, interstellar, carrier, freighter(), desert_ship_colour),
         "Ice": (ALIEN_BUILDINGS, ice_building_colour, interstellar, carrier, freighter(), ice_ship_colour),
     }
@@ -290,7 +291,10 @@ def main():
             save([recoloured(building(source), building_colour)], OUTPUT / folder / f"{name}.bmp")
         scout_colour = unchanged if ship_colour is unchanged else green_scout_as(ship_colour)
         save([recoloured(image, scout_colour) for image in scout()], OUTPUT / folder / "scout.bmp")
-        save([recoloured(image, ship_colour) for image in fighter], OUTPUT / folder / "warship.bmp")
+        save([recoloured(image, ship_colour) for image in fighter], OUTPUT / folder / "fighter.bmp")
+        destroyer = joined(None, fighter, 0.85, 24, 0)
+        save([recoloured(image, ship_colour) for image in destroyer], OUTPUT / folder / "destroyer.bmp")
+        save([recoloured(image, ship_colour) for image in bomber], OUTPUT / folder / "bomber.bmp")
         save([recoloured(image, ship_colour) for image in large], OUTPUT / folder / "battleship.bmp")
         save([recoloured(image, ship_colour) for image in settler], OUTPUT / folder / "colonyship.bmp")
 

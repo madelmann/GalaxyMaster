@@ -41,7 +41,7 @@ namespace gm::test
             void addFleet( const Vec2& position )
             {
                 for( int i = 0; i < 4; ++i )
-                    mMatch.addShip( kOpponent, ShipType::Warship, position + Vec2{ 0.0, 20.0 * i } );
+                    mMatch.addShip( kOpponent, ShipType::Fighter, position + Vec2{ 0.0, 20.0 * i } );
             }
             std::size_t count( ShipType type ) const
             {
@@ -93,7 +93,7 @@ namespace gm::test
                     rich.think();
                     rich.mMatch.mRules.updateConstruction( rich.mMatch.mWorld, 0.25 );
                 }
-                return rich.count( ShipType::Warship );
+                return rich.count( ShipType::Fighter );
             };
             const std::size_t guards = fleetOf( AIProfile::Settler );
             runner.check( guards > 0 && fleetOf( AIProfile::Conqueror ) > 2 * guards, "a conqueror's fleet grows with its income" );
@@ -110,7 +110,7 @@ namespace gm::test
             match.faction( kOpponent ).mCompletesInstantly = true;
             for( const BuildingType type : { BuildingType::Starport, BuildingType::LargeStarport } )
                 match.addBuilding( home, type );
-            for( int i = 0; i < 15; ++i )
+            for( int i = 0; i < 60; ++i )
                 match.addBuilding( home, i % 4 == 0 ? BuildingType::Windtrap : BuildingType::TradingPost );
             // Without room to expand, the whole income goes into the fleet.
             for( const Planet& planet : match.mWorld.mGalaxy.planets() )
@@ -125,7 +125,8 @@ namespace gm::test
                     accepted = match.mRules.execute( match.mWorld, command ) && accepted;
                 match.mRules.updateConstruction( match.mWorld, 0.25 );
             }
-            runner.check( rival.count( ShipType::Battleship ) > 0 && rival.count( ShipType::Warship ) > 0,
+            runner.check( rival.count( ShipType::Battleship ) > 0 && rival.count( ShipType::Bomber ) > 0
+                          && rival.count( ShipType::Destroyer ) > 0 && rival.count( ShipType::Fighter ) > 0,
                           "an AI with a Large Starport builds a mixed fleet" );
             runner.check( accepted, "and only orders what its Starports can build" );
         }
@@ -253,7 +254,7 @@ namespace gm::test
             // Within sight, but out of weapon range.
             const Vec2 meeting{ 150.0, 150.0 };
             rival.addFleet( meeting );
-            const std::uint32_t visitor = match.addShip( kPlayer, ShipType::Warship, meeting + Vec2{ 30.0, 0.0 } );
+            const std::uint32_t visitor = match.addShip( kPlayer, ShipType::Fighter, meeting + Vec2{ 30.0, 0.0 } );
             rival.think();
             runner.check( !rival.isAttacking(), "a settler leaves others in peace" );
 
@@ -286,7 +287,7 @@ namespace gm::test
             Rival               other( AIProfile::Settler );
             TestMatch&          siege  = other.mMatch;
             const Planet&       home   = siege.homeworld( kOpponent );
-            const std::uint32_t raider = siege.addShip( kPlayer, ShipType::Warship, home.mPosition );
+            const std::uint32_t raider = siege.addShip( kPlayer, ShipType::Fighter, home.mPosition );
             siege.mRules.execute( siege.mWorld, AttackPlanet{ kPlayer, { raider }, home.mId } );
             siege.mRules.updateCombat( siege.mWorld, 0.25 );
             runner.check( diplomacy::isAtWar( siege.mWorld, kPlayer, kOpponent ), "an attack on a planet does so as well" );
@@ -338,7 +339,7 @@ namespace gm::test
         };
         const auto warships = [ & ]() {
             return std::count_if( match.mWorld.mShips.begin(), match.mWorld.mShips.end(), []( const auto& entry ) {
-                return entry.second.mFactionId == kOpponent && entry.second.mType == ShipType::Warship;
+                return entry.second.mFactionId == kOpponent && entry.second.mType == ShipType::Fighter;
             } );
         };
         const double expansionStart = seconds;
@@ -399,7 +400,7 @@ namespace gm::test
         Planet& prey = *match.mWorld.findPlanet( match.homeworld( kPlayer ).mId );
         match.revealGalaxy();
         for( int i = 0; i < 4; ++i )
-            match.addShip( kOpponent, ShipType::Warship, prey.mPosition + Vec2{ 60.0, 20.0 * i } );
+            match.addShip( kOpponent, ShipType::Fighter, prey.mPosition + Vec2{ 60.0, 20.0 * i } );
         for( const double end = seconds + 180.0; seconds < end && prey.mOwnerFactionId == kPlayer; )
             play();
         runner.check( prey.mOwnerFactionId != kPlayer, "the AI conquers with its warships" );

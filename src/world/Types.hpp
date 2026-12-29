@@ -166,8 +166,10 @@ namespace gm
     {
         Scout,
         ColonyShip, // Founds a colony and is used up.
-        Warship,
+        Fighter,
         Battleship,
+        Bomber,
+        Destroyer,
     };
 
     struct ShipDefinition
@@ -186,6 +188,8 @@ namespace gm
         double                    mShotDamage{ 0.0 };
         double                    mReloadSeconds{ 0.0 };
         BuildingType              mBuiltAt{ BuildingType::Starport };
+        std::optional<ShipType>   mStrongAgainst{};       // Hits these ships kCounterFactor times as hard.
+        double                    mBuildingFactor{ 1.0 }; // Of its damage, against buildings.
 
         bool isArmed() const
         {
