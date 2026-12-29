@@ -21,7 +21,7 @@ namespace gm
     {
 
         // Free space between ships that wait next to each other.
-        constexpr double kShipClearance = 1.0;
+        constexpr double kShipClearance = 0.3;
 
         // Distance that new ships keep from buildings, and between the places tried.
         constexpr double kBuildingGap   = 4.0;
@@ -102,7 +102,8 @@ namespace gm
                 const BuildingDefinition* definition = buildingDefinition( building.mType );
                 if( !definition || definition->mHitPoints <= 0.0 )
                     continue;
-                const Target candidate{ 0, building.mId, buildingPosition( world, planet, building ), definition->mWeaponRange > 0.0 };
+                const Target candidate{ 0, building.mId, buildingPosition( world, planet, building ),
+                                        building.mType != BuildingType::CommandCenter };
                 if( !best || ( candidate.mIsDefence && !best->mIsDefence )
                     || ( candidate.mIsDefence == best->mIsDefence
                          && distanceBetween( candidate.mPosition, position ) < distanceBetween( best->mPosition, position ) ) )
@@ -148,7 +149,7 @@ namespace gm
         {
             const Faction* faction = world.findFaction( factionId );
             const Planet*  planet  = world.findPlanet( planetId );
-            return faction && planet && planet->mOwnerFactionId == factionId && !faction->mResources.inDebt()
+            return faction && planet && planet->mOwnerFactionId == factionId && !faction->mResources.isExhausted()
                    && isUnlocked( *faction, definition ) && world.hasBuilding( planetId, BuildingType::CommandCenter )
                    && !WorldRules::isBuildQueueFull( world, planetId )
                    && ( definition.mType != BuildingType::CommandCenter || !world.hasBuilding( planetId, BuildingType::CommandCenter ) );
@@ -212,7 +213,8 @@ namespace gm
             std::erase_if( world.mShipQueues, [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
             if( attackableBuilding( world, *planet, planet->mPosition ) )
                 return;
-            planet->mOwnerFactionId = 0;
+            planet->mLastOwnerFactionId = planet->mOwnerFactionId;
+            planet->mOwnerFactionId     = 0;
             for( BuildingInstance& building : world.mBuildings[ planetId ] )
                 building.mFactionId = 0;
         }
@@ -376,6 +378,12 @@ namespace gm
         }
 
         // Where the other ships known to this faction wait or are about to stop.
+        void refund( WorldState& world, const ShipOrder& order )
+        {
+            if( Faction* faction = world.findFaction( order.mFactionId ) )
+                faction->mResources.mCredits += order.mPaidCredits;
+        }
+
         std::vector<Place> restingPlaces( const WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& ignoredIds )
         {
             std::vector<Place> places;
@@ -499,6 +507,11 @@ namespace gm
                && placeBuildingAtWorldPosition( world, command.mControllerId, command.mWorldPosition, command.mType );
     }
 
+    bool WorldRules::apply( WorldState& world, const ScrapShip& command )
+    {
+        return scrapShip( world, command.mControllerId, command.mShipId );
+    }
+
     bool WorldRules::apply( WorldState& world, const SelectResearch& command )
     {
         return selectResearch( world, command.mControllerId, command.mTechnology );
@@ -551,18 +564,20 @@ namespace gm
     bool WorldRules::buildShip( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t starportId, ShipType type )
     {
         const ShipDefinition*   definition = shipDefinition( type );
-        const Faction*          faction    = world.findFaction( factionId );
+        Faction*                faction    = world.findFaction( factionId );
         const Planet*           planet     = world.findPlanet( planetId );
         const BuildingInstance* starport   = world.findBuilding( planetId, starportId );
-        if( !definition || !faction || !planet || planet->mOwnerFactionId != factionId || faction->mResources.inDebt() || !starport
+        if( !definition || !faction || !planet || planet->mOwnerFactionId != factionId || faction->mResources.isExhausted() || !starport
             || starport->mType != BuildingType::Starport || !world.hasBuilding( planetId, BuildingType::CommandCenter )
-            || isShipQueueFull( world, starportId )
+            || isShipQueueFull( world, starportId ) || faction->mResources.mCredits < shipPrice( *faction, *definition )
             || ( definition->mRequiredTechnology && !hasTechnology( *faction, *definition->mRequiredTechnology ) ) )
         {
             return false;
         }
+        const double price = shipPrice( *faction, *definition );
+        faction->mResources.mCredits -= price;
         world.mShipQueues[ starportId ].push_back( { world.mNextBuildingId++, planetId, factionId, type, definition->mIndustryRequired,
-                                                     startingIndustry( *faction, definition->mIndustryRequired ) } );
+                                                     startingIndustry( *faction, definition->mIndustryRequired ), price } );
         return true;
     }
 
@@ -580,6 +595,11 @@ namespace gm
         for( auto& [ starportId, queue ] : world.mShipQueues )
         {
             (void)starportId;
+            for( const ShipOrder& order : queue )
+            {
+                if( isOrder( order ) )
+                    refund( world, order );
+            }
             removed += std::erase_if( queue, isOrder );
         }
         // An empty queue has no entry in its map.
@@ -653,7 +673,12 @@ namespace gm
             if( std::erase_if( buildings, [ buildingId ]( const BuildingInstance& candidate ) { return candidate.mId == buildingId; } ) == 0 )
                 continue;
             // The orders of a Starport go with it.
-            world.mShipQueues.erase( buildingId );
+            if( const auto queueIt = world.mShipQueues.find( buildingId ); queueIt != world.mShipQueues.end() )
+            {
+                for( const ShipOrder& order : queueIt->second )
+                    refund( world, order );
+                world.mShipQueues.erase( queueIt );
+            }
             dropUnheldPlanet( world, planetId );
             return true;
         }
@@ -863,22 +888,33 @@ namespace gm
                            std::clamp( destination.mY, -world.mHalfExtent.mY, world.mHalfExtent.mY ) };
         std::vector<Place> taken = restingPlaces( world, factionId, shipIds );
         const bool         moved = !ships.empty();
-        while( !ships.empty() )
+        std::vector<Vec2>  places;
+        Vec2               middle{};
+        for( const Ship* ship : ships )
         {
-            // Every place goes to the nearest ship left, so that few paths cross.
-            const Vec2 place       = freePosition( world, centre, { 1.0, 0.0 }, radius, 2.0 * radius + kShipClearance, taken );
-            const auto nearest     = std::min_element( ships.begin(), ships.end(), [ &place ]( const Ship* a, const Ship* b ) {
-                return distanceBetween( a->mPosition, place ) < distanceBetween( b->mPosition, place );
+            places.push_back( freePosition( world, centre, { 1.0, 0.0 }, radius, 2.0 * radius + kShipClearance, taken ) );
+            taken.push_back( { places.back(), radius } );
+            middle = middle + ship->mPosition * ( 1.0 / static_cast<double>( ships.size() ) );
+        }
+        // The first ships to arrive take the far places, so that later ones need not
+        // push through them.
+        const Vec2 course = centre - middle;
+        std::stable_sort( places.begin(), places.end(), [ &course ]( const Vec2& a, const Vec2& b ) {
+            return a.mX * course.mX + a.mY * course.mY > b.mX * course.mX + b.mY * course.mY;
+        } );
+        for( const Vec2& place : places )
+        {
+            const auto first       = std::min_element( ships.begin(), ships.end(), [ &place ]( const Ship* a, const Ship* b ) {
+                return distanceBetween( a->mPosition, place ) * b->mSpeed < distanceBetween( b->mPosition, place ) * a->mSpeed;
             } );
-            Ship&      ship        = **nearest;
+            Ship&      ship        = **first;
             ship.mDestination      = place;
             ship.mHasDestination   = true;
             ship.mTargetPlanetId   = 0;
             ship.mTargetShipId     = 0;
             ship.mAttackedPlanetId = 0;
             ship.mDetourSide       = 0.0;
-            taken.push_back( { place, radius } );
-            ships.erase( nearest );
+            ships.erase( first );
         }
         return moved;
     }
@@ -982,6 +1018,15 @@ namespace gm
         return std::nullopt;
     }
 
+    bool WorldRules::scrapShip( WorldState& world, std::uint32_t factionId, std::uint32_t shipId )
+    {
+        const Ship* ship = world.findShip( shipId );
+        if( !ship || ship->mFactionId != factionId )
+            return false;
+        world.mShips.erase( shipId );
+        return true;
+    }
+
     bool WorldRules::selectResearch( WorldState& world, std::uint32_t factionId, Technology technology )
     {
         Faction* faction = world.findFaction( factionId );
@@ -1009,6 +1054,11 @@ namespace gm
         colonyShip.mDestination    = world.findPlanet( planetId )->mPosition;
         colonyShip.mTargetPlanetId = planetId;
         return true;
+    }
+
+    double WorldRules::shipPrice( const Faction& faction, const ShipDefinition& definition )
+    {
+        return faction.mCompletesInstantly ? 0.0 : definition.mPrice;
     }
 
     void WorldRules::updateCombat( WorldState& world, double deltaSeconds )
@@ -1150,7 +1200,8 @@ namespace gm
             accumulator -= static_cast<double>( wholeSeconds );
 
             const economy::EmpireOutput output = economy::empireOutput( world, factionId );
-            faction.mResources.add( { output.mCredits * wholeSeconds } );
+            // There is no debt; what cannot be paid lowers the output instead.
+            faction.mResources.mCredits = std::max( faction.mResources.mCredits + output.mCredits * wholeSeconds, 0.0 );
             // Research cannot be saved up; without a chosen technology it is lost.
             if( faction.mCurrentResearch )
                 faction.mResearchPoints += output.mResearch * wholeSeconds;
@@ -1243,7 +1294,7 @@ namespace gm
                 building->mDamage -= amount;
                 repaired += amount;
             }
-            // Rounding must not turn the last credit into a debt.
+            // Rounding must not take more than the last credit.
             owner->mResources.mCredits = std::max( owner->mResources.mCredits - repaired * kRepairCreditsPerHitPoint, 0.0 );
         }
     }

@@ -52,6 +52,24 @@ namespace gm::test
             }
         };
 
+        void testCommandCentreDefence( TestRunner& runner )
+        {
+            const BuildingDefinition centre  = *buildingDefinition( BuildingType::CommandCenter );
+            const BuildingDefinition tower   = *buildingDefinition( BuildingType::RocketTower );
+            const ShipDefinition     warship = *shipDefinition( ShipType::Warship );
+            runner.check( centre.mWeaponRange > 0.0
+                          && centre.mShotDamage / centre.mReloadSeconds < 0.5 * tower.mShotDamage / tower.mReloadSeconds,
+                          "a command centre is armed, but far weaker than a tower" );
+
+            Siege                            siege;
+            const std::vector<std::uint32_t> ship = siege.addWarships( 1 );
+            siege.attack( kPlayer, ship );
+            siege.mMatch.advance( 180.0 );
+            const Ship* attacker = siege.mMatch.mWorld.findShip( ship.front() );
+            runner.check( siege.planet().mOwnerFactionId == 0 && attacker, "a single warship beats a lone command centre" );
+            runner.check( attacker && attacker->mHitPoints < warship.mHitPoints * 0.5, "but pays with most of its hull" );
+        }
+
         void testConqueredPlanet( TestRunner& runner )
         {
             Siege      siege;
@@ -76,6 +94,7 @@ namespace gm::test
                                    && match.buildingCount( siege.mPlanetId, BuildingType::RocketTower ) > 0 );
             }
             runner.check( siege.planet().mOwnerFactionId == 0, "a planet without centre and defences belongs to nobody" );
+            runner.check( siege.planet().mLastOwnerFactionId == kOpponent, "a fallen planet remembers its last owner" );
             runner.check( !centreFirst, "warships destroy the defences first" );
             runner.check( match.buildingCount( siege.mPlanetId, BuildingType::Laboratory ) == 1
                           && match.buildingCount( siege.mPlanetId, BuildingType::Starport ) == 1,
@@ -118,11 +137,11 @@ namespace gm::test
                     runner.check( !stands && !siege.mMatch.mWorld.mShips.empty(), "two warships beat a tower" );
             }
 
-            Siege      siege;
-            TestMatch& match = siege.mMatch;
-            match.addBuilding( siege.mPlanetId, BuildingType::RocketTower );
-            const std::uint32_t own   = match.addShip( kOpponent, ShipType::Scout, siege.planet().mPosition );
-            const std::uint32_t rival = match.addShip( kPlayer, ShipType::Scout, siege.planet().mPosition + Vec2{ 0.0, 16.0 } );
+            Siege               siege;
+            TestMatch&          match = siege.mMatch;
+            const Vec2          site = match.positionOf( siege.mPlanetId, match.addBuilding( siege.mPlanetId, BuildingType::RocketTower ) );
+            const std::uint32_t own  = match.addShip( kOpponent, ShipType::Scout, site );
+            const std::uint32_t rival = match.addShip( kPlayer, ShipType::Scout, site + Vec2{ 0.0, tower.mWeaponRange * 0.5 } );
             match.mRules.updateCombat( match.mWorld, 0.25 );
             runner.checkNear( match.mWorld.findShip( rival )->mHitPoints, shipDefinition( ShipType::Scout )->mHitPoints - tower.mShotDamage,
                               "a tower fires at rival ships" );
@@ -132,9 +151,10 @@ namespace gm::test
 
         void testOrders( TestRunner& runner )
         {
-            Siege                            siege;
-            TestMatch&                       match = siege.mMatch;
-            const std::vector<std::uint32_t> ship{ match.addShip( kPlayer, ShipType::Warship, siege.planet().mPosition ) };
+            Siege      siege;
+            TestMatch& match  = siege.mMatch;
+            const Vec2 centre = match.positionOf( siege.mPlanetId, match.mWorld.mBuildings.at( siege.mPlanetId ).front() );
+            const std::vector<std::uint32_t> ship{ match.addShip( kPlayer, ShipType::Warship, centre ) };
             const std::vector<std::uint32_t> scout{ match.addShip( kPlayer, ShipType::Scout, { 0.0, 0.0 } ) };
             match.mRules.updateCombat( match.mWorld, 0.25 );
             runner.checkNear( match.mWorld.mBuildings.at( siege.mPlanetId ).front().mDamage, 0.0,
@@ -180,6 +200,7 @@ namespace gm::test
 
     void testConquest( TestRunner& runner )
     {
+        testCommandCentreDefence( runner );
         testConqueredPlanet( runner );
         testDefence( runner );
         testOrders( runner );

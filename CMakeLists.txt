@@ -36,6 +36,7 @@ add_library(galaxy-logic STATIC
     src/world/Placement.cpp
     src/navigation/Movement.cpp
     src/input/Input.cpp
+    src/render/ShipGroups.cpp
     src/ui/BottomPanel.cpp
     src/ui/ResultScreen.cpp
     src/ui/StartScreen.cpp

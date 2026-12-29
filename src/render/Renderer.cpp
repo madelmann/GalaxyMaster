@@ -13,6 +13,7 @@
 // project includes
 #include "core/WorldRules.hpp"
 #include "render/Renderer.hpp"
+#include "render/ShipGroups.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -127,12 +128,12 @@ namespace gm
         SDL_RenderPresent( mRenderer );
     }
 
-    float Renderer::drawBuilding( BuildingType type, const SDL_FRect& area, float tileScreenSize, float opacity,
-                                  std::optional<std::array<float, 3>> colorMod )
+    float Renderer::drawBuilding( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize,
+                                  float opacity, std::optional<std::array<float, 3>> colorMod )
     {
         constexpr float kExtraHeightTiles = 0.75F;
-        const auto      it                = mBuildingSprites.find( type );
-        if( it == mBuildingSprites.end() )
+        const auto      it                = sprites.mBuildings.find( type );
+        if( it == sprites.mBuildings.end() )
             return area.y;
         const Sprite&   sprite = it->second;
         const float     scale  = std::min( area.w / sprite.mWidth, ( area.h + kExtraHeightTiles * tileScreenSize ) / sprite.mHeight );
@@ -193,10 +194,12 @@ namespace gm
                 };
                 std::stable_sort( buildings.begin(), buildings.end(),
                                   [ & ]( const BuildingInstance* a, const BuildingInstance* b ) { return bottom( a ) < bottom( b ); } );
-                std::vector<float> upperEdges;
+                const SpeciesSprites& sprites = spritesOf( context.mWorld, planet.mOwnerFactionId != 0 ? planet.mOwnerFactionId
+                                                                                                       : planet.mLastOwnerFactionId );
+                std::vector<float>    upperEdges;
                 for( const BuildingInstance* building : buildings )
                 {
-                    upperEdges.push_back( drawBuilding( building->mType,
+                    upperEdges.push_back( drawBuilding( sprites, building->mType,
                                                         buildingArea( planet, planetMap, *building, context.mPresentation.mCamera ),
                                                         buildingScreenSize, buildingOpacity, demolitionTint( *building ) ) );
                 }
@@ -254,8 +257,9 @@ namespace gm
                         // Waiting orders are fainter than the one being built.
                         const bool  inProgress = &order == &constructionIt->second.front();
                         const float opacity    = inProgress ? 0.72F : 0.45F;
-                        drawBuilding( building.mType, buildingArea( planet, planetMap, building, context.mPresentation.mCamera ),
-                                      buildingScreenSize, buildingOpacity * opacity,
+                        drawBuilding( spritesOf( context.mWorld, order.mFactionId ), building.mType,
+                                      buildingArea( planet, planetMap, building, context.mPresentation.mCamera ), buildingScreenSize,
+                                      buildingOpacity * opacity,
                                       demolitionTint( building ).value_or( std::array<float, 3>{ 0.55F, 0.55F, 0.55F } ) );
                         if( inProgress )
                         {
@@ -267,7 +271,7 @@ namespace gm
             }
             if( context.mPlacementPreview && context.mPlacementPreview->mCanPlace && context.mPlacementPreview->mPlanetId == planet.mId )
             {
-                drawBuilding( context.mPlacementPreview->mType,
+                drawBuilding( spritesOf( context.mWorld, context.mWorld.mLocalFactionId ), context.mPlacementPreview->mType,
                               buildingArea( planet, planetMap, context.mPlacementPreview->mBuilding, context.mPresentation.mCamera ),
                               buildingScreenSize, buildingOpacity, std::nullopt );
             }
@@ -600,13 +604,13 @@ namespace gm
         const Camera&                     camera   = context.mPresentation.mCamera;
         const WorldState&                 world    = context.mWorld;
         const std::vector<std::uint32_t>& selected = context.mInterface.mSelectedShipIds;
-        for( const auto& [ shipId, ship ] : world.mShips )
+        for( const ShipGroup& group : shipGroups( world, camera ) )
         {
-            const bool own = ship.mFactionId == world.mLocalFactionId;
-            if( !own && !WorldRules::isInSight( world, world.mLocalFactionId, ship.mPosition ) )
-                continue;
-            const auto sprite = mShipSprites.find( ship.mType );
-            if( sprite == mShipSprites.end() )
+            const Ship&           ship    = *group.mShips.front();
+            const bool            own     = ship.mFactionId == world.mLocalFactionId;
+            const SpeciesSprites& sprites = spritesOf( world, ship.mFactionId );
+            const auto            sprite  = sprites.mShips.find( ship.mType );
+            if( sprite == sprites.mShips.end() )
                 continue;
             const Vec2  screen = camera.worldToScreen( ship.mPosition );
             const float x      = static_cast<float>( screen.mX );
@@ -617,15 +621,21 @@ namespace gm
                 SDL_SetRenderDrawColor( mRenderer, 255, 95, 80, 255 );
                 drawCircle( x, y, size * 0.6F );
             }
-            if( std::find( selected.begin(), selected.end(), shipId ) != selected.end() )
+            bool isSelected = false;
+            for( const Ship* member : group.mShips )
             {
-                if( ship.mHasDestination )
-                {
-                    const Vec2 destination = camera.worldToScreen( ship.mDestination );
-                    SDL_SetRenderDrawColor( mRenderer, 100, 190, 240, 255 );
-                    drawLine( screen, destination );
-                    drawCircle( static_cast<float>( destination.mX ), static_cast<float>( destination.mY ), 5.0F );
-                }
+                if( std::find( selected.begin(), selected.end(), member->mId ) == selected.end() )
+                    continue;
+                isSelected = true;
+                if( !member->mHasDestination )
+                    continue;
+                const Vec2 destination = camera.worldToScreen( member->mDestination );
+                SDL_SetRenderDrawColor( mRenderer, 100, 190, 240, 255 );
+                drawLine( camera.worldToScreen( member->mPosition ), destination );
+                drawCircle( static_cast<float>( destination.mX ), static_cast<float>( destination.mY ), 5.0F );
+            }
+            if( isSelected )
+            {
                 SDL_SetRenderDrawColor( mRenderer, 60, 90, 130, 255 );
                 drawCircle( x, y, static_cast<float>( ship.mSensorRange * camera.mZoom ) );
                 const ShipDefinition* definition = shipDefinition( ship.mType );
@@ -642,8 +652,21 @@ namespace gm
             const int        turns = static_cast<int>( std::lround( std::atan2( ship.mHeading.mX, -ship.mHeading.mY ) / kEighthTurn ) );
             const SDL_FRect  target{ x - size * 0.5F, y - size * 0.5F, size, size };
             drawSprite( sprite->second, ( turns + kShipHeadings ) % kShipHeadings, target );
-            if( const ShipDefinition* definition = shipDefinition( ship.mType ) )
-                drawHitPoints( ship.mHitPoints, definition->mHitPoints, target.x, target.y - 8.0F, target.w, 1.0F );
+            // A group shows the hull of all its ships together.
+            double hitPoints = 0.0;
+            double maximum   = 0.0;
+            for( const Ship* member : group.mShips )
+            {
+                const ShipDefinition* definition = shipDefinition( member->mType );
+                hitPoints += member->mHitPoints;
+                maximum += definition ? definition->mHitPoints : 0.0;
+            }
+            drawHitPoints( hitPoints, maximum, target.x, target.y - 8.0F, target.w, 1.0F );
+            if( group.mShips.size() > 1 )
+            {
+                drawOutlinedText( std::round( target.x + target.w ), std::round( y ), std::to_string( group.mShips.size() ),
+                                  { 235, 240, 255, 255 } );
+            }
         }
     }
 
@@ -831,20 +854,26 @@ namespace gm
         { BuildingType::TradingPost, "tradingpost" },
         { BuildingType::RocketTower, "rockettower" },
         } };
-        for( const auto& [ type, name ] : buildings )
-        {
-            if( !loadSprite( "data/Sprites/Buildings/" + name + ".bmp", 1, mBuildingSprites[ type ] ) )
-                return false;
-        }
-        const std::array<std::pair<ShipType, std::string>, 3> ships{ {
+        const std::array<std::pair<ShipType, std::string>, 3>     ships{ {
         { ShipType::Scout, "scout" },
         { ShipType::ColonyShip, "colonyship" },
         { ShipType::Warship, "warship" },
         } };
-        for( const auto& [ type, name ] : ships )
+        // In the order of PlanetType, the home biome of the species.
+        const std::array<std::string, 4> folders{ "Thea", "Desert", "Vulcanic", "Ice" };
+        for( std::size_t i = 0; i < folders.size(); ++i )
         {
-            if( !loadSprite( "data/Sprites/Ships/" + name + ".bmp", kShipHeadings, mShipSprites[ type ] ) )
-                return false;
+            const std::string folder = "data/Sprites/" + folders[ i ] + "/";
+            for( const auto& [ type, name ] : buildings )
+            {
+                if( !loadSprite( folder + name + ".bmp", 1, mSpeciesSprites[ i ].mBuildings[ type ] ) )
+                    return false;
+            }
+            for( const auto& [ type, name ] : ships )
+            {
+                if( !loadSprite( folder + name + ".bmp", kShipHeadings, mSpeciesSprites[ i ].mShips[ type ] ) )
+                    return false;
+            }
         }
         return true;
     }
@@ -865,18 +894,20 @@ namespace gm
                 SDL_DestroyTexture( image );
             image = nullptr;
         }
-        for( const auto& [ type, sprite ] : mBuildingSprites )
+        for( SpeciesSprites& sprites : mSpeciesSprites )
         {
-            (void)type;
-            SDL_DestroyTexture( sprite.mTexture );
+            for( const auto& [ type, sprite ] : sprites.mBuildings )
+            {
+                (void)type;
+                SDL_DestroyTexture( sprite.mTexture );
+            }
+            for( const auto& [ type, sprite ] : sprites.mShips )
+            {
+                (void)type;
+                SDL_DestroyTexture( sprite.mTexture );
+            }
+            sprites = {};
         }
-        mBuildingSprites.clear();
-        for( const auto& [ type, sprite ] : mShipSprites )
-        {
-            (void)type;
-            SDL_DestroyTexture( sprite.mTexture );
-        }
-        mShipSprites.clear();
         if( mFog )
             SDL_DestroyTexture( mFog );
         mFog = nullptr;
@@ -884,6 +915,12 @@ namespace gm
         if( mRenderer )
             SDL_DestroyRenderer( mRenderer );
         mRenderer = nullptr;
+    }
+
+    const Renderer::SpeciesSprites& Renderer::spritesOf( const WorldState& world, std::uint32_t factionId ) const
+    {
+        const Faction* faction = world.findFaction( factionId );
+        return mSpeciesSprites[ static_cast<std::size_t>( faction ? faction->mSpecies.mHomeworldType : PlanetType::Thea ) ];
     }
 
     void Renderer::updateFog( const ExploredMap& explored )

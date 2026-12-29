@@ -108,10 +108,10 @@ namespace gm::test
             runner.check( !place( kPlayer, planetId, site, BuildingType::Windtrap ), "water blocks a building" );
             map = dry;
 
-            match.faction( kPlayer ).mResources.mCredits = -1.0;
-            runner.check( !place( kPlayer, planetId, site, BuildingType::Windtrap ), "a player in debt cannot build" );
             match.faction( kPlayer ).mResources.mCredits = 0.0;
-            runner.check( place( kPlayer, planetId, site, BuildingType::Windtrap ), "without debt the same order is accepted" );
+            runner.check( !place( kPlayer, planetId, site, BuildingType::Windtrap ), "a player without credits cannot build" );
+            match.faction( kPlayer ).mResources.mCredits = 1.0;
+            runner.check( place( kPlayer, planetId, site, BuildingType::Windtrap ), "with credits the same order is accepted" );
             runner.check( !place( kPlayer, planetId, site, BuildingType::Windtrap ), "a queued order already occupies its site" );
 
             while( match.queue( planetId ).size() < WorldRules::kMaxBuildQueueLength )

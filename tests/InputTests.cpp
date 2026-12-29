@@ -5,6 +5,7 @@
 // project includes
 #include "TestRunner.hpp"
 #include "input/Input.hpp"
+#include "world/Ships.hpp"
 
 namespace gm::test
 {
@@ -61,8 +62,9 @@ namespace gm::test
 
         void testShipSize( TestRunner& runner )
         {
-            Camera     camera;
-            const Ship ship;
+            Camera camera;
+            Ship   ship;
+            ship.mRadius      = shipDefinition( ShipType::Warship )->mRadius;
             const auto sizeAt = [ & ]( double zoom ) {
                 camera.mZoom = zoom;
                 return camera.shipScreenSize( ship );
@@ -71,7 +73,20 @@ namespace gm::test
             const double near = camera.mZoomLevels[ 1 ];
             runner.check( sizeAt( far ) < sizeAt( near ), "ships are smaller in the galaxy view" );
             runner.checkNear( sizeAt( ( far + near ) * 0.5 ), ( sizeAt( far ) + sizeAt( near ) ) * 0.5, "ships grow evenly while zooming" );
-            runner.checkNear( sizeAt( camera.mZoomLevels[ 2 ] ), sizeAt( near ), "ships do not dwarf buildings" );
+            const double closest = sizeAt( camera.mZoomLevels[ 2 ] );
+            runner.check( closest > sizeAt( near ), "ships grow with the surface up close" );
+            runner.check( closest < 2.0 * kPlanetTileGraphicSize, "ships do not dwarf buildings" );
+        }
+
+        void testScrapping( TestRunner& runner )
+        {
+            Scene scene;
+            scene.mInterface.mMode             = InterfaceMode::Demolish;
+            scene.mInterface.mScrappableShipId = 7;
+            scene.mInput.mMouseButtonDown.push_back( { NeutralMouseButton::Left, 640.0F, 300.0F } );
+            const InputResult result = scene.process();
+            const ScrapShip*  scrap  = result.mGameCommands.size() == 1 ? std::get_if<ScrapShip>( &result.mGameCommands[ 0 ] ) : nullptr;
+            runner.check( scrap && scrap->mShipId == 7, "a click in demolish mode scraps the ship under the pointer" );
         }
 
         void testClicks( TestRunner& runner )
@@ -264,6 +279,7 @@ namespace gm::test
         testCameraLimits( runner );
         testShipSize( runner );
         testClicks( runner );
+        testScrapping( runner );
         testEdgeScrolling( runner );
         testEscape( runner );
         testMinimap( runner );

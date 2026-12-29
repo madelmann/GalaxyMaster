@@ -76,6 +76,7 @@ namespace gm
         std::optional<BuildingType> mCancellableBuilding;
         // Building under the pointer while demolishing.
         std::optional<DemolitionTarget> mDemolitionTarget;
+        std::uint32_t                   mScrappableShipId{ 0 }; // Own ship under the pointer meanwhile; 0 for none.
         std::uint32_t                   mSelectedPlanetId{ 0 }; // 0 means no selection.
         // Own building on the selected planet; 0 means the planet itself.
         std::uint32_t              mSelectedBuildingId{ 0 };

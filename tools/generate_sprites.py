@@ -12,7 +12,14 @@ by side: one for a building, eight for a ship, clockwise and starting with the b
 up. Three more rows below repeat them at half, a quarter and an eighth of the size,
 because the game would lose too much detail by shrinking them itself. The number of
 rows must match kSpriteLevels in src/render/Renderer.cpp. Requires Pillow.
+
+Every species has a folder with the same file names. Thea and Vulcanic share one set of
+buildings in different colours, and so do Desert and Ice.
+
+Everything in data/Sprites/Prepared is proposed artwork that the game does not load
+yet. To use a picture, move its entry to the sprites the game loads.
 """
+import colorsys
 from pathlib import Path
 
 from PIL import Image
@@ -36,6 +43,41 @@ BUILDINGS = {
     "starport": "Buildings/landing_pad_hexagon_platform",
     "tradingpost": "Buildings/cargo_container_stack_yard",
     "windtrap": "Planet_Base/wind_turbine",
+}
+
+ALIEN_BUILDINGS = {
+    "commandcentre": "Buildings/alien_queen_chamber",
+    "drillingtower": "Buildings/alien_hive_tower",
+    "ironmine": "Buildings/alien_mushroom_house",
+    "laboratory": "Buildings/alien_crystal_shrine",
+    "repairstation": "Buildings/alien_nest_giant_eggs",
+    "rockettower": "Buildings/alien_watchtower_stilts",
+    "starport": "Buildings/alien_portal_gate_arch",
+    "tradingpost": "Buildings/alien_market_stall_organic",
+    "windtrap": "Buildings/alien_energy_pylon",
+}
+
+# Proposed, not loaded by the game yet.
+PREPARED = {
+    "Buildings": {
+        "cannontower": "Military_Base/anti_air_turret",
+        "fusionreactor": "Buildings/fusion_reactor_building_glowing",
+        "greenhouse": "Buildings/greenhouse_dome_plants_inside",
+        "habitat": "Buildings/modular_habitat_block_stacked",
+        "markethall": "Buildings/market_hall_glass_roof",
+        "monument": "Buildings/monument_floating_ring",
+        "radarstation": "Buildings/radar_station_rotating_dish",
+        "refinery": "Buildings/mining_refinery_pipes_tanks",
+        "researchcentre": "Buildings/research_laboratory_building_antennas",
+        "shieldgenerator": "Buildings/shield_generator_tower_energy",
+        "shipyard": "Buildings/hangar_building_large_open",
+    },
+    "Objects": {
+        "alienruins": "Buildings/alien_ruins_broken_columns",
+        "crashedship": "Buildings/crashed_spaceship_wreck_half",
+        "dockingring": "Buildings/orbital_docking_ring_segment",
+        "spacestation": "Buildings/space_station_module_solar",
+    },
 }
 
 
@@ -110,6 +152,67 @@ def brightened(image):
     return Image.merge("RGBA", (red.point(curve), green.point(curve), blue.point(curve), alpha))
 
 
+def recoloured(image, colour):
+    """Pass every visible pixel's hue, saturation and value through `colour`."""
+    result = image.copy()
+    pixels = result.load()
+    for y in range(result.height):
+        for x in range(result.width):
+            red, green, blue, alpha = pixels[x, y]
+            if alpha == 0:
+                continue
+            hsv = colour(*colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255))
+            pixels[x, y] = tuple(round(min(channel, 1.0) * 255) for channel in colorsys.hsv_to_rgb(*hsv)) + (alpha,)
+    return result
+
+
+def vulcanic_building_colour(hue, saturation, value):
+    """Dark grey walls, red stripes and yellow windows."""
+    if 0.4 < hue < 0.75 and saturation > 0.4 and value > 0.6:
+        return 0.11, min(saturation * 1.2, 1.0), value
+    if saturation < 0.3 or 0.4 < hue < 0.75:
+        return 0.03, 0.12, value * 0.6
+    return 0.0, min(saturation * 1.1, 1.0), value * 0.85
+
+
+def vulcanic_ship_colour(hue, saturation, value):
+    """Gold hull with red lights; dark grey or red would vanish in space or over the
+    species' own planets."""
+    if value > 0.75 and saturation > 0.3:
+        return 0.0, 0.85, 1.0
+    return 0.12, 0.6, min(value * 1.2, 1.0)
+
+
+def desert_ship_colour(hue, saturation, value):
+    """Teal hull with orange lights, like the buildings."""
+    if value > 0.75 and saturation > 0.3:
+        return 0.08, 0.85, 1.0
+    return 0.49, 0.7, value * 1.05
+
+
+def ice_building_colour(hue, saturation, value):
+    """Blue walls with cyan lights instead of teal and orange."""
+    if hue < 0.2 or hue > 0.9:
+        return 0.5, saturation * 0.75, min(value * 1.1, 1.0)
+    return 0.62, saturation * 0.8, min(value * 1.15, 1.0)
+
+
+def ice_ship_colour(hue, saturation, value):
+    if value > 0.75 and saturation > 0.3:
+        return 0.5, 0.6, 1.0
+    return 0.61, 0.6, min(value * 1.2, 1.0)
+
+
+def freighter():
+    """The pack shows it from one side only. It looks much the same from the front
+    and the back, so this picture and its mirror image stand in for all directions."""
+    image = Image.open(PROPS / "Buildings/cargo_freighter_spaceship_parked_1x.png").convert("RGBA")
+    size = max(image.getbbox()[2] - image.getbbox()[0], image.getbbox()[3] - image.getbbox()[1]) + 8
+    rising = centred(image, size)
+    falling = rising.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    return [rising, rising, rising, falling, falling, rising, falling, falling]
+
+
 def scout():
     """The original scout: eight 64 pixel pictures on magenta."""
     strip = Image.open(DATA / "Ships" / "scout.bmp").convert("RGBA")
@@ -127,13 +230,38 @@ def scout():
     return pictures
 
 
+def green_scout_as(colour):
+    """The scout is green all over; its lights are the bright, saturated parts."""
+    return lambda hue, saturation, value: colour(hue, saturation if value > 0.75 else 0.2, min(value * 1.3, 1.0))
+
+
 def main():
-    for name, source in BUILDINGS.items():
-        save([building(source)], OUTPUT / "Buildings" / f"{name}.bmp")
-    save(scout(), OUTPUT / "Ships" / "scout.bmp")
-    save(ship("FireBird/512/Isometric/Firebird_Isometric_dir{}.png", 4), OUTPUT / "Ships" / "warship.bmp")
-    colony = ship("Interstellar Spaceship/512/Isometric/interstellar_Isometric_dir{}.png", 8)
-    save([brightened(image) for image in colony], OUTPUT / "Ships" / "colonyship.bmp")
+    def unchanged(*hsv):
+        return hsv
+
+    warship = ship("FireBird/512/Isometric/Firebird_Isometric_dir{}.png", 4)
+    interstellar = ship("Interstellar Spaceship/512/Isometric/interstellar_Isometric_dir{}.png", 8)
+    interstellar = [brightened(image) for image in interstellar]
+    # Folder: buildings and their colour, warship, colony ship, colour of the ships.
+    species = {
+        "Thea": (BUILDINGS, unchanged, warship, interstellar, unchanged),
+        "Vulcanic": (BUILDINGS, vulcanic_building_colour, warship, interstellar, vulcanic_ship_colour),
+        "Desert": (ALIEN_BUILDINGS, unchanged, interstellar, freighter(), desert_ship_colour),
+        "Ice": (ALIEN_BUILDINGS, ice_building_colour, interstellar, freighter(), ice_ship_colour),
+    }
+    for folder, (buildings, building_colour, fighter, settler, ship_colour) in species.items():
+        for name, source in buildings.items():
+            save([recoloured(building(source), building_colour)], OUTPUT / folder / f"{name}.bmp")
+        scout_colour = unchanged if ship_colour is unchanged else green_scout_as(ship_colour)
+        save([recoloured(image, scout_colour) for image in scout()], OUTPUT / folder / "scout.bmp")
+        save([recoloured(image, ship_colour) for image in fighter], OUTPUT / folder / "warship.bmp")
+        save([recoloured(image, ship_colour) for image in settler], OUTPUT / folder / "colonyship.bmp")
+
+    prepared = OUTPUT / "Prepared"
+    for group, sprites in PREPARED.items():
+        for name, source in sprites.items():
+            save([building(source)], prepared / group / f"{name}.bmp")
+    save(freighter(), prepared / "Ships" / "freighter.bmp")
 
 
 if __name__ == "__main__":

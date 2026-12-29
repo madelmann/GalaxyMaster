@@ -3,6 +3,7 @@
 #include "TestRunner.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
+#include "world/Ships.hpp"
 
 namespace gm::test
 {
@@ -57,6 +58,42 @@ namespace gm::test
                               "income does not depend on the step length" );
         }
 
+        void testShipUpkeep( TestRunner& runner )
+        {
+            TestMatch           match;
+            double&             credits = match.faction( kPlayer ).mResources.mCredits;
+            const Planet&       home    = match.homeworld( kPlayer );
+            const double        upkeep  = shipDefinition( ShipType::Warship )->mUpkeep;
+            const double        income  = economy::empireOutput( match.mWorld, kPlayer ).mCredits;
+            const std::uint32_t shipId  = match.addShip( kPlayer, ShipType::Warship, home.mPosition );
+            runner.checkNear( economy::empireOutput( match.mWorld, kPlayer ).mCredits, income - upkeep, "ships cost upkeep" );
+            runner.checkNear( economy::empireOutput( match.mWorld, kOpponent ).mCredits, income, "rival ships do not" );
+
+            // More ships than the income can pay for.
+            while( economy::empireOutput( match.mWorld, kPlayer ).mCredits >= -income )
+                match.addShip( kPlayer, ShipType::Warship, home.mPosition );
+            const double                costs    = income - economy::empireOutput( match.mWorld, kPlayer ).mCredits;
+            const economy::ColonyOutput full     = economy::colonyOutput( match.mWorld, home );
+            const double                research = economy::empireOutput( match.mWorld, kPlayer ).mResearch;
+            credits                              = 1.0;
+            runner.checkNear( economy::colonyOutput( match.mWorld, home ).mIndustry, full.mIndustry,
+                              "output is not reduced while there are credits" );
+            match.advance( 5.0 );
+            runner.checkNear( credits, 0.0, "credits never become negative" );
+            const economy::ColonyOutput reduced = economy::colonyOutput( match.mWorld, home );
+            runner.checkNear( reduced.mIndustry, full.mIndustry * income / costs, "without credits industry drops in proportion" );
+            runner.checkNear( economy::empireOutput( match.mWorld, kPlayer ).mResearch, research * income / costs, "and research too" );
+            runner.checkNear( reduced.mCredits, full.mCredits, "but not the income" );
+            runner.check( !match.order( kPlayer, home.mId, BuildingType::TradingPost ), "nothing new can be ordered" );
+
+            runner.check( !match.mRules.execute( match.mWorld, ScrapShip{ kOpponent, shipId } ), "nobody can scrap a rival's ship" );
+            while( !match.mWorld.mShips.empty() )
+                match.mRules.execute( match.mWorld, ScrapShip{ kPlayer, match.mWorld.mShips.begin()->first } );
+            runner.checkNear( economy::colonyOutput( match.mWorld, home ).mIndustry, full.mIndustry, "scrapping ships restores the output" );
+            match.advance( 5.0 );
+            runner.check( credits > 0.0 && match.order( kPlayer, home.mId, BuildingType::TradingPost ), "and lets the empire recover" );
+        }
+
         void testYield( TestRunner& runner )
         {
             const Species thea{ "Thea", PlanetType::Thea };
@@ -92,6 +129,7 @@ namespace gm::test
     {
         testIncome( runner );
         testEnergy( runner );
+        testShipUpkeep( runner );
         testYield( runner );
     }
 

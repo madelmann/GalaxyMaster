@@ -150,7 +150,7 @@ namespace gm
                     break;
             }
             return text + ", hull " + decimal( definition.mHitPoints ) + ", sensors " + decimal( definition.mSensorRange ) + ", speed "
-                   + decimal( definition.mSpeed );
+                   + decimal( definition.mSpeed ) + ", costs " + decimal( definition.mUpkeep ) + " Cr/s";
         }
 
         bool isHovered( const InterfaceState& interface, const InterfaceButton& button )
@@ -210,11 +210,15 @@ namespace gm
         {
             if( !context.mPresentation.mCamera.allowsBuildingPlacement() )
             {
-                drawDetails( context, "Zoom in to demolish a building" );
+                drawDetails( context, "Zoom in to demolish a building or scrap a ship" );
+            }
+            else if( const Ship* ship = context.mWorld.findShip( interface.mScrappableShipId ) )
+            {
+                drawDetails( context, "Click to scrap " + ship->mName + " (no refund)" );
             }
             else if( !interface.mDemolitionTarget )
             {
-                drawDetails( context, "Click one of your buildings to demolish it" );
+                drawDetails( context, "Click one of your buildings to demolish it, or a ship to scrap it" );
             }
             else if( interface.mDemolitionTarget->mType == BuildingType::CommandCenter )
             {
@@ -232,6 +236,11 @@ namespace gm
             {
                 drawDetails( context, "Right-click to cancel " + definition->mName + " (progress is lost)" );
             }
+        }
+        else if( const std::uint32_t factionId = context.mWorld.mLocalFactionId;
+                 context.mWorld.localFaction().mResources.isExhausted() && economy::empireOutput( context.mWorld, factionId ).mCredits < 0.0 )
+        {
+            drawDetails( context, "Out of credits: industry and research are reduced, and nothing new can be ordered" );
         }
     }
 
@@ -370,7 +379,8 @@ namespace gm
                                          ? WorldRules::isShipQueueFull( context.mWorld, interface.mSelectedBuildingId )
                                          : WorldRules::isBuildQueueFull( context.mWorld, interface.mSelectedPlanetId );
 
-        const bool tooFarAway = !context.mPresentation.mCamera.allowsBuildingPlacement();
+        const bool            tooFarAway = !context.mPresentation.mCamera.allowsBuildingPlacement();
+        const SpeciesSprites& sprites    = spritesOf( context.mWorld, context.mWorld.mLocalFactionId );
 
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {
@@ -386,19 +396,21 @@ namespace gm
                                                          : ship     ? ship->mRequiredTechnology
                                                                     : std::nullopt;
             const bool                      locked     = required && !hasTechnology( context.mWorld.localFaction(), *required );
-            const bool                      disabled   = locked || queueFull || resources.inDebt() || ( tooFarAway && !buildsShip );
+            const double                    price      = ship ? WorldRules::shipPrice( context.mWorld.localFaction(), *ship ) : 0.0;
+            const bool                      affordable = resources.mCredits >= price;
+            const bool disabled = locked || queueFull || resources.isExhausted() || !affordable || ( tooFarAway && !buildsShip );
             SDL_RenderTexture( mRenderer, mInterface.mButtonFrame, nullptr, &frame );
 
             const float brightness = disabled ? 0.35F : 1.0F;
             if( button.mBuildingType )
             {
-                if( const auto sprite = mBuildingSprites.find( *button.mBuildingType ); sprite != mBuildingSprites.end() )
+                if( const auto sprite = sprites.mBuildings.find( *button.mBuildingType ); sprite != sprites.mBuildings.end() )
                     drawSpriteIcon( sprite->second, 0, frame, brightness );
             }
             if( button.mShipType )
             {
                 constexpr int kShipIconHeading = 3; // Towards the lower right, seen from the front.
-                if( const auto sprite = mShipSprites.find( *button.mShipType ); sprite != mShipSprites.end() )
+                if( const auto sprite = sprites.mShips.find( *button.mShipType ); sprite != sprites.mShips.end() )
                     drawSpriteIcon( sprite->second, kShipIconHeading, frame, brightness );
             }
             if( active || hovered )
@@ -411,21 +423,25 @@ namespace gm
                 SDL_RenderRect( mRenderer, &outline );
             }
 
-            std::string     price;
+            std::string     cost;
             const SDL_Color priceColor = disabled ? kLabelColor : kTextColor;
             if( locked )
             {
-                price = "locked";
+                cost = "locked";
             }
             else if( ship )
             {
-                price = std::to_string( ship->mIndustryRequired ) + " ind";
+                cost                        = std::to_string( ship->mIndustryRequired ) + " ind";
+                const std::string priceText = decimal( price ) + " Cr";
+                drawText( std::round( frame.x + ( frame.w - textWidth( priceText ) ) * 0.5F ), frame.y + frame.h + 13.0F, priceText,
+                          affordable ? priceColor : kWarningColor );
             }
             else if( definition )
             {
-                price = std::to_string( definition->mIndustryRequired ) + " ind";
+                cost = std::to_string( definition->mIndustryRequired ) + " ind";
             }
-            drawText( std::round( frame.x + ( frame.w - textWidth( price ) ) * 0.5F ), frame.y + frame.h + 5.0F, price, priceColor );
+            drawText( std::round( frame.x + ( frame.w - textWidth( cost ) ) * 0.5F ), frame.y + frame.h + ( ship && !locked ? 2.0F : 5.0F ),
+                      cost, priceColor );
 
             if( !hovered )
                 continue;
@@ -440,9 +456,13 @@ namespace gm
                 drawDetails( context, buildsShip ? std::string( "The queue of this Starport is full" )
                                                  : "Build queue of planet " + std::to_string( interface.mSelectedPlanetId ) + " is full" );
             }
-            else if( resources.inDebt() )
+            else if( resources.isExhausted() )
             {
-                drawDetails( context, "Nothing new can be built while you are in debt" );
+                drawDetails( context, "Nothing new can be ordered without credits" );
+            }
+            else if( !affordable )
+            {
+                drawDetails( context, ship->mName + ": not enough credits, the price is " + decimal( price ) + " Cr" );
             }
             else if( ship )
             {
@@ -688,13 +708,14 @@ namespace gm
         }
         const economy::ColonyOutput output = economy::colonyOutput( world, planet );
         info.valueLine( "Credits", signedDecimal( output.mCredits - output.mUpkeep ) + "/s",
-                        output.mEfficiency < 1.0 ? kWarningColor : kTextColor );
+                        output.mEnergyShare < 1.0 ? kWarningColor : kTextColor );
 
         info.gap();
-        // An energy shortage slows all output, so mark every line.
+        // Missing energy or credits slow the output, so mark what they reduce.
         const SDL_Color color = output.mEfficiency < 1.0 ? kWarningColor : kTextColor;
         info.valueLine( "Industry", decimal( output.mIndustry ) + "/s", color );
-        info.valueLine( "Energy", std::to_string( output.mEnergyDemand ) + "/" + std::to_string( output.mEnergySupply ), color );
+        info.valueLine( "Energy", std::to_string( output.mEnergyDemand ) + "/" + std::to_string( output.mEnergySupply ),
+                        output.mEnergyShare < 1.0 ? kWarningColor : kTextColor );
         info.valueLine( "Research", decimal( output.mResearch ) + "/s", color );
     }
 
@@ -905,6 +926,8 @@ namespace gm
         }
         info.valueLine( "Speed", decimal( ship.mSpeed ) );
         info.valueLine( "Sensors", decimal( ship.mSensorRange ) );
+        if( const ShipDefinition* definition = shipDefinition( ship.mType ) )
+            info.valueLine( "Credits", signedDecimal( -definition->mUpkeep ) + "/s" );
     }
 
     void Renderer::drawShipsInfo( const GameContext& context )
@@ -913,6 +936,7 @@ namespace gm
         double                  hitPoints = 0.0;
         double                  maximum   = 0.0;
         double                  speed     = 0.0;
+        double                  upkeep    = 0.0;
         int                     total     = 0;
         for( const std::uint32_t shipId : context.mInterface.mSelectedShipIds )
         {
@@ -923,6 +947,7 @@ namespace gm
             ++counts[ ship->mType ];
             hitPoints += ship->mHitPoints;
             maximum += definition->mHitPoints;
+            upkeep += definition->mUpkeep;
             speed = total == 0 ? ship->mSpeed : std::min( speed, ship->mSpeed );
             ++total;
         }
@@ -934,6 +959,7 @@ namespace gm
         info.gap();
         info.valueLine( "Hull", decimal( hitPoints ) + "/" + decimal( maximum ) );
         info.valueLine( "Slowest", decimal( speed ) );
+        info.valueLine( "Credits", signedDecimal( -upkeep ) + "/s" );
     }
 
     void Renderer::drawSmallText( float x, float y, const std::string& text, SDL_Color color )
@@ -989,7 +1015,7 @@ namespace gm
             drawOutlinedText( std::round( bar.mX + kTopSlotX[ slot ] + ( kTopSlotWidth - textWidth( text ) ) * 0.5F ), bar.mY + 6.0F, text,
                                                  color );
         };
-        drawSlot( 0, credits( faction.mResources.mCredits ), valueColor( faction.mResources.mCredits ) );
+        drawSlot( 0, credits( faction.mResources.mCredits ), faction.mResources.isExhausted() ? kWarningColor : kTextColor );
         drawSlot( 1, signedDecimal( output.mCredits ) + "/s", valueColor( output.mCredits ) );
         drawSlot( 2, std::to_string( static_cast<long>( faction.mResearchPoints ) ) + " RP", kTextColor );
         drawResearchButton( context );

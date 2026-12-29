@@ -43,7 +43,9 @@ The project deliberately starts with a low complexity target. The first objectiv
 - **Industry** is used by the planet that produces it, for its own buildings and, later, ships or units. Buildings cost industry only.
 - Each planet has a build queue of up to five orders. They reserve their tiles and are built one after another with the planet's full industry. Any unfinished building can be cancelled; its progress is lost.
 - Players can demolish their own completed buildings, without a refund. The command centre cannot be demolished because it holds the colony.
-- **Credits** come from command centres and trading posts and pay building upkeep. A faction in debt cannot order buildings or ships. Founding a colony costs no credits, only the industry for the colony ship.
+- **Credits** come from command centres and trading posts and pay building upkeep. They also pay for ships: a price with the order, refunded if it is cancelled, and upkeep. Industry decides how fast a fleet is built, credits how large it can be. Founding a colony costs nothing beyond its colony ship.
+- **There is no debt.** Without credits nothing new can be ordered. If the income then does not cover the upkeep, industry and research of all planets drop to the share that it covers; the income itself does not, so that the empire can recover. Ships can be scrapped without a refund.
+- **Prototype values:** scout 100 credits and 0.2 per second, colony ship 300 and 0.2, warship 400 and 1.
 - **Queues share the industry.** A planet's building queue and the queue of each of its Starports progress at the same time and split the planet's industry evenly. More Starports therefore build more ships in parallel, but not more in total.
 - **Time is a resource.** Construction of buildings and, later, ships cannot be sped up with credits; only more industry on the planet makes it faster.
 - **Energy** is managed locally on each planet. Power buildings add energy and completed buildings use it. If demand exceeds supply, all output of the planet slows down in proportion (supply ÷ demand), but not its upkeep; no building is disabled, and a shortage does not prevent construction.
@@ -100,6 +102,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Each species is a playable faction.
 - Each player controls a species; AI can control a species too.
 - Each species has a characteristic home-planet type.
+- Each species has its own look for buildings and ships.
 - Initially, species differ mainly in their tolerance/adaptation to planet types.
 - Other bonuses (production, shipbuilding, combat, special abilities) are deferred.
 
@@ -133,6 +136,8 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 **Decided:** Planets are conquered by warships and a colony ship, without ground troops. The warships destroy the command centre and all defences; the planet then belongs to nobody. Whoever lands a colony ship first founds a new command centre and takes over the remaining buildings.
 
 **Prototype behaviour:** Warships fire at Rocket Towers in range by themselves, but at a command centre only when ordered to attack that planet, and only after its last tower has fallen. Other buildings are never damaged. A planet without a command centre cannot build; its towers hold it until they are destroyed as well, and its owner can send a colony ship to restore it. One Rocket Tower beats one warship, two warships beat one tower.
+
+**Decided:** The command centre defends itself with a weak gun, without any technology. **Prototype behaviour:** A lone command centre falls to a single warship, which loses most of its hull.
 
 **Decided:** A faction is defeated once it has neither planets nor colony ships. The last faction left wins the match.
 

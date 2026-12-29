@@ -87,9 +87,10 @@ namespace gm::test
             NeutralAI ai;
             ai.configure( kOpponent, match.faction( kOpponent ).mHomeworldId );
             match.revealGalaxy();
-            const Planet&       home   = match.homeworld( kOpponent );
-            const Planet&       prey   = match.homeworld( kPlayer );
-            const std::uint32_t shipId = match.addShip( kOpponent, ShipType::Warship, prey.mPosition );
+            const Planet& home = match.homeworld( kOpponent );
+            const Planet& prey = match.homeworld( kPlayer );
+            // Out of reach of the command centre, which would destroy it.
+            const std::uint32_t shipId = match.addShip( kOpponent, ShipType::Warship, prey.mPosition + Vec2{ prey.mRadius, 0.0 } );
             const Ship&         ship   = *match.mWorld.findShip( shipId );
             const auto          think  = [ & ]() {
                 for( const GameCommand& command : ai.update( match.mWorld, match.mRules, 2.0 ) )

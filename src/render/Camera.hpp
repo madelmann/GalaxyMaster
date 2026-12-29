@@ -68,13 +68,16 @@ namespace gm
             constexpr double kMinimumPixels = 6.0;
             return std::hypot( to.mX - from.mX, to.mY - from.mY ) * mZoom >= kMinimumPixels;
         }
-        // Ships keep a readable size when zoomed out and never dwarf buildings. Between
-        // the two farthest levels they grow evenly with the planets.
+        // Ships are drawn about as wide as the space they take up, but keep a readable
+        // size when zoomed out, where the pictures of a group overlap. Between the two
+        // farthest levels they grow evenly with the planets.
         double shipScreenSize( const Ship& ship ) const
         {
-            const auto   sizeAt = [ &ship ]( double zoom ) { return std::clamp( 2.0 * ship.mRadius * zoom, 24.0, 64.0 ); };
-            const double range  = mZoomLevels[ 1 ] - mZoomLevels[ 0 ];
-            const double share  = range > 0.0 ? std::clamp( ( mZoom - mZoomLevels[ 0 ] ) / range, 0.0, 1.0 ) : 1.0;
+            const auto sizeAt = [ &ship ]( double zoom ) { return std::clamp( 2.0 * ship.mRadius * zoom, 24.0, 96.0 ); };
+            if( mZoom >= mZoomLevels[ 1 ] )
+                return sizeAt( mZoom );
+            const double range = mZoomLevels[ 1 ] - mZoomLevels[ 0 ];
+            const double share = range > 0.0 ? std::clamp( ( mZoom - mZoomLevels[ 0 ] ) / range, 0.0, 1.0 ) : 1.0;
             return std::lerp( sizeAt( mZoomLevels[ 0 ] ), sizeAt( mZoomLevels[ 1 ] ), share );
         }
 

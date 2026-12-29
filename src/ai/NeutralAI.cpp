@@ -56,6 +56,16 @@ namespace gm
 
     } // namespace
 
+    bool NeutralAI::canAfford( const WorldState& world, const Faction& faction, ShipType type ) const
+    {
+        const ShipDefinition* definition = shipDefinition( type );
+        if( !definition )
+            return false;
+        const double left   = faction.mResources.mCredits - definition->mPrice;
+        const double income = economy::empireOutput( world, mFactionId ).mCredits - definition->mUpkeep;
+        return left > 0.0 && left + income * kReserveSeconds >= 0.0;
+    }
+
     void NeutralAI::commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
                                       std::vector<GameCommand>& commands ) const
     {
@@ -164,8 +174,16 @@ namespace gm
             }
         }
 
+        if( faction.mResources.isExhausted() )
+        {
+            const auto warship = std::find_if( ships.begin(), ships.end(),
+                                               []( const Ship* ship ) { return ship->mType == ShipType::Warship; } );
+            if( warship != ships.end() && economy::empireOutput( world, mFactionId ).mCredits < 0.0 )
+                commands.emplace_back( ScrapShip{ mFactionId, ( *warship )->mId } );
+            return;
+        }
         const auto buildingsIt = world.mBuildings.find( mHomeworldId );
-        if( buildingsIt == world.mBuildings.end() || faction.mResources.inDebt() )
+        if( buildingsIt == world.mBuildings.end() )
             return;
         const std::vector<Planet>& planets        = world.mGalaxy.planets();
         const auto                 colonies       = std::count_if( planets.begin(), planets.end(),
@@ -178,15 +196,18 @@ namespace gm
                 continue;
             if( !hasScout && nearestUnexplored( faction.mExplored, {} ) )
             {
+                if( !canAfford( world, faction, ShipType::Scout ) )
+                    continue;
                 commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, building.mId, ShipType::Scout } );
                 hasScout = true;
             }
-            else if( hasTechnology( faction, Technology::Warships ) && warships < wantedWarships )
+            else if( hasTechnology( faction, Technology::Warships ) && warships < wantedWarships
+                     && canAfford( world, faction, ShipType::Warship ) )
             {
                 commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, building.mId, ShipType::Warship } );
                 ++warships;
             }
-            else if( !freePlanets.empty() )
+            else if( !freePlanets.empty() && canAfford( world, faction, ShipType::ColonyShip ) )
             {
                 commands.emplace_back( BuildShip{ mFactionId, mHomeworldId, building.mId, ShipType::ColonyShip } );
                 freePlanets.pop_back();

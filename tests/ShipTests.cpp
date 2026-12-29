@@ -7,6 +7,7 @@
 #include "TestRunner.hpp"
 #include "core/Economy.hpp"
 #include "navigation/Movement.hpp"
+#include "render/ShipGroups.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
 
@@ -42,17 +43,20 @@ namespace gm::test
             runner.check( !order( kPlayer, port ), "a ship needs its technology" );
             match.faction( kPlayer ).mTechnologies = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
             runner.check( !order( kOpponent, port ), "an opponent cannot use the player's Starport" );
-            match.faction( kPlayer ).mResources.mCredits = -1.0;
-            runner.check( !order( kPlayer, port ), "no ships while in debt" );
-            match.faction( kPlayer ).mResources.mCredits = 1000.0;
+            double& credits = match.faction( kPlayer ).mResources.mCredits;
+            credits         = scout.mPrice - 1.0;
+            runner.check( !order( kPlayer, port ) && credits == scout.mPrice - 1.0, "no ship without the credits for its price" );
+            credits = 10000.0;
 
             runner.check( order( kPlayer, port ), "a Starport takes orders for scouts" );
             runner.check( shipQueue( port ) == 1 && match.queue( home ).empty(), "a ship waits in the queue of its Starport" );
+            runner.checkNear( credits, 10000.0 - scout.mPrice, "the price is paid with the order" );
             const std::uint32_t orderId = match.mWorld.mShipQueues.at( port ).front().mId;
             runner.check( !match.mRules.execute( match.mWorld, CancelConstruction{ kOpponent, home, orderId } ),
                           "an opponent cannot cancel a ship" );
             runner.check( match.mRules.execute( match.mWorld, CancelConstruction{ kPlayer, home, orderId } ) && shipQueue( port ) == 0,
                           "a ship order can be cancelled" );
+            runner.checkNear( credits, 10000.0, "a cancelled ship is refunded" );
 
             const std::size_t buildings = match.mWorld.mBuildings.at( home ).size();
             order( kPlayer, port );
@@ -89,7 +93,10 @@ namespace gm::test
             runner.checkNear( progress( port ) + progress( otherPort ) + match.queue( home ).front().mAccumulatedIndustry, industry,
                               "several queues do not create industry" );
 
+            const double before = credits;
             match.mRules.execute( match.mWorld, DemolishBuilding{ kPlayer, match.positionOf( home, starport ) } );
+            runner.checkNear( credits - before, static_cast<double>( WorldRules::kMaxBuildQueueLength ) * scout.mPrice,
+                              "ships on order are refunded with their Starport" );
             runner.check( shipQueue( port ) == 0 && shipQueue( otherPort ) == 1, "demolishing a Starport ends only its own orders" );
         }
 
@@ -157,6 +164,22 @@ namespace gm::test
                 match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { *middle }, { 0.0, -120.0 } } );
                 runner.check( sail( match, 60.0 ) >= -kTolerance && allStopped( match ), "ships make way for one from their midst" );
                 runner.checkNear( match.mWorld.findShip( *middle )->mPosition.mY, -120.0, "it gets out" );
+            }
+            {
+                // One behind the other: the first has to leave room for the others.
+                TestMatch                  match;
+                std::vector<std::uint32_t> column;
+                for( int i = 0; i < 4; ++i )
+                    column.push_back( match.addShip( kPlayer, ShipType::Warship, { -2.0 * reach * i, 0.0 } ) );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, column, { 80.0, 0.0 } } );
+                std::vector<Vec2> places;
+                for( const std::uint32_t id : column )
+                    places.push_back( match.mWorld.findShip( id )->mDestination );
+                sail( match, 60.0 );
+                bool inPlace = true;
+                for( std::size_t i = 0; i < column.size(); ++i )
+                    inPlace = inPlace && distance( match.mWorld.findShip( column[ i ] )->mPosition, places[ i ] ) < kTolerance;
+                runner.check( inPlace, "late arrivals do not push the others off their places" );
             }
             {
                 TestMatch           match;
@@ -262,16 +285,18 @@ namespace gm::test
             const auto           shots   = []( const ShipDefinition& target, const ShipDefinition& shooter ) {
                 return std::ceil( target.mHitPoints / shooter.mShotDamage );
             };
+            // Out of reach of the homeworld's own weapons.
+            const Vec2 space{ 0.0, 2.0 * kHomeworldRadius };
             runner.check( scout.mWeaponRange == 0.0 && shipDefinition( ShipType::ColonyShip )->mWeaponRange == 0.0,
                           "scouts and colony ships are unarmed" );
             runner.check( warship.mWeaponRange < warship.mSensorRange, "a warship sees what it can hit" );
 
             {
                 TestMatch           match;
-                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Warship, {} );
-                const std::uint32_t friendId = match.addShip( kPlayer, ShipType::Scout, { 5.0, 0.0 } );
-                const std::uint32_t near     = match.addShip( kOpponent, ShipType::Scout, { 0.0, 10.0 } );
-                const std::uint32_t outside  = match.addShip( kOpponent, ShipType::Scout, { 0.0, warship.mWeaponRange + 1.0 } );
+                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Warship, space );
+                const std::uint32_t friendId = match.addShip( kPlayer, ShipType::Scout, space + Vec2{ 5.0, 0.0 } );
+                const std::uint32_t near     = match.addShip( kOpponent, ShipType::Scout, space + Vec2{ 0.0, warship.mWeaponRange * 0.5 } );
+                const std::uint32_t outside  = match.addShip( kOpponent, ShipType::Scout, space + Vec2{ 0.0, warship.mWeaponRange + 1.0 } );
                 match.mRules.updateCombat( match.mWorld, 0.25 );
                 runner.checkNear( hitPoints( match, near ), scout.mHitPoints - warship.mShotDamage,
                                   "a warship fires at a rival ship in range by itself" );
@@ -287,18 +312,19 @@ namespace gm::test
             {
                 // Neither side may win only because it comes first in memory.
                 TestMatch match;
-                match.addShip( kPlayer, ShipType::Warship, {} );
-                match.addShip( kOpponent, ShipType::Warship, { 10.0, 0.0 } );
+                match.addShip( kPlayer, ShipType::Warship, space );
+                match.addShip( kOpponent, ShipType::Warship, space + Vec2{ warship.mWeaponRange * 0.5, 0.0 } );
                 match.advance( ( shots( warship, warship ) + 1.0 ) * warship.mReloadSeconds );
                 runner.check( match.mWorld.mShips.empty(), "equal warships destroy each other" );
             }
             {
                 TestMatch           match;
-                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Warship, {} );
-                const std::uint32_t ownScout = match.addShip( kPlayer, ShipType::Scout, {} );
-                const std::uint32_t near     = match.addShip( kOpponent, ShipType::Scout, { 5.0, 0.0 } );
-                const std::uint32_t target   = match.addShip( kOpponent, ShipType::ColonyShip, { warship.mSensorRange - 5.0, 0.0 } );
-                const std::uint32_t hidden   = match.addShip( kOpponent, ShipType::Scout, { 0.0, warship.mSensorRange * 1.5 } );
+                const std::uint32_t own      = match.addShip( kPlayer, ShipType::Warship, space );
+                const std::uint32_t ownScout = match.addShip( kPlayer, ShipType::Scout, space );
+                const std::uint32_t near     = match.addShip( kOpponent, ShipType::Scout, space + Vec2{ 5.0, 0.0 } );
+                const std::uint32_t target   = match.addShip( kOpponent, ShipType::ColonyShip,
+                                                              space + Vec2{ warship.mSensorRange - 5.0, 0.0 } );
+                const std::uint32_t hidden   = match.addShip( kOpponent, ShipType::Scout, space + Vec2{ 0.0, warship.mSensorRange * 1.5 } );
                 const auto          attack   = [ & ]( std::uint32_t factionId, std::uint32_t shipId, std::uint32_t targetId ) {
                     return match.mRules.execute( match.mWorld, AttackShip{ factionId, { shipId }, targetId } );
                 };
@@ -310,18 +336,18 @@ namespace gm::test
 
                 match.mRules.updateShips( match.mWorld, 0.25 );
                 runner.check( match.mWorld.findShip( own )->mPosition.mX > 0.0, "an attacking warship pursues its target" );
-                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { own }, {} } );
+                match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { own }, space } );
                 runner.check( match.mWorld.findShip( own )->mTargetShipId == 0, "a new destination ends the attack" );
 
                 // With both in range, only the chosen one is hit.
                 match.mWorld.findShip( own )->mReloadSeconds = 0.0;
-                match.mWorld.findShip( target )->mPosition   = { warship.mWeaponRange * 0.5, 0.0 };
+                match.mWorld.findShip( target )->mPosition   = space + Vec2{ warship.mWeaponRange * 0.5, 0.0 };
                 attack( kPlayer, own, target );
                 match.mRules.updateCombat( match.mWorld, 0.25 );
                 runner.checkNear( hitPoints( match, near ), scout.mHitPoints, "the chosen target comes before a nearer ship" );
                 runner.check( hitPoints( match, target ) < shipDefinition( ShipType::ColonyShip )->mHitPoints, "the chosen target is hit" );
 
-                match.mWorld.findShip( target )->mPosition = { warship.mSensorRange * 3.0, 0.0 };
+                match.mWorld.findShip( target )->mPosition = space + Vec2{ warship.mSensorRange * 3.0, 0.0 };
                 match.mRules.updateShips( match.mWorld, 0.25 );
                 const Ship& hunter = *match.mWorld.findShip( own );
                 runner.check( hunter.mTargetShipId == 0 && !hunter.mHasDestination, "the attack ends when the target escapes" );
@@ -434,6 +460,35 @@ namespace gm::test
             runner.checkNear( own.mDestination.mY, -match.mWorld.mHalfExtent.mY, "ships cannot leave the galaxy (y)" );
         }
 
+        void testShipGroups( TestRunner& runner )
+        {
+            TestMatch  match;
+            Camera     camera;
+            const auto groupsAt = [ & ]( double zoom ) {
+                camera.mZoom = zoom;
+                return shipGroups( match.mWorld, camera );
+            };
+            const double        gap     = 2.0 * shipDefinition( ShipType::Warship )->mRadius;
+            const std::uint32_t scout   = match.addShip( kPlayer, ShipType::Scout, {} );
+            const std::uint32_t warship = match.addShip( kPlayer, ShipType::Warship, { gap, 0.0 } );
+            const std::uint32_t rival   = match.addShip( kOpponent, ShipType::Warship, { 0.0, gap } );
+            const std::uint32_t distant = match.addShip( kPlayer, ShipType::Scout, { 200.0, 0.0 } );
+            match.addShip( kOpponent, ShipType::Scout, { -400.0, 0.0 } );
+
+            const std::vector<ShipGroup> far     = groupsAt( camera.mZoomLevels[ 0 ] );
+            const auto                   shownBy = [ &far ]( std::uint32_t shipId ) {
+                const auto group = std::find_if( far.begin(), far.end(),
+                                                                   [ shipId ]( const ShipGroup& it ) { return it.mShips.front()->mId == shipId; } );
+                return group == far.end() ? std::size_t{ 0 } : group->mShips.size();
+            };
+            runner.check( shownBy( warship ) == 2 && shownBy( scout ) == 0, "a warship stands for its group in the galaxy view" );
+            runner.check( shownBy( rival ) == 1, "rival ships form groups of their own" );
+            runner.check( shownBy( distant ) == 1, "distant ships are not grouped" );
+            runner.check( far.size() == 3, "ships out of sight are not shown" );
+            runner.check( groupsAt( camera.mZoomLevels[ 1 ] ).size() == 4 && groupsAt( camera.mZoomLevels[ 2 ] ).size() == 4,
+                          "every ship is visible after zooming in" );
+        }
+
     } // namespace
 
     void testShips( TestRunner& runner )
@@ -443,6 +498,7 @@ namespace gm::test
         testMovement( runner );
         testCombat( runner );
         testCollisions( runner );
+        testShipGroups( runner );
     }
 
 } // namespace gm::test

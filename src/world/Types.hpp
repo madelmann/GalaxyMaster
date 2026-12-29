@@ -44,16 +44,12 @@ namespace gm
 
     struct ResourceStock
     {
-        double mCredits{ 0.0 }; // Negative while in debt.
+        double mCredits{ 0.0 }; // Never negative; there is no debt.
 
-        bool inDebt() const
+        // Without credits nothing new can be ordered.
+        bool isExhausted() const
         {
-            return mCredits < 0.0;
-        }
-
-        void add( const ResourceStock& amount )
-        {
-            mCredits += amount.mCredits;
+            return mCredits <= 0.0;
         }
     };
 
@@ -69,6 +65,7 @@ namespace gm
         double        mRadius{ 20.0 };
         bool          mIsHomeworld{ false };
         std::uint32_t mOwnerFactionId{ 0 };
+        std::uint32_t mLastOwnerFactionId{ 0 }; // Set when the owner loses the planet.
 
         // Natural richness; 1.0 is the homeworld's level.
         double mIndustryRichness{ 1.0 };
@@ -163,7 +160,9 @@ namespace gm
         ShipType                  mType{ ShipType::Scout };
         std::string               mName;
         int                       mIndustryRequired{ 0 };
-        double                    mSpeed{ 0.0 }; // World units per second.
+        double                    mPrice{ 0.0 };  // Credits, paid with the order.
+        double                    mUpkeep{ 0.0 }; // Credits per second once completed.
+        double                    mSpeed{ 0.0 };  // World units per second.
         double                    mSensorRange{ 0.0 };
         double                    mRadius{ 0.0 };
         std::optional<Technology> mRequiredTechnology{};
@@ -193,6 +192,7 @@ namespace gm
         ShipType      mType{ ShipType::Scout };
         int           mRequiredIndustry{ 0 };
         double        mAccumulatedIndustry{ 0.0 };
+        double        mPaidCredits{ 0.0 }; // Refunded when the order is cancelled.
     };
 
     struct Species

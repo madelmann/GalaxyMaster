@@ -41,6 +41,12 @@ namespace gm
         std::uint32_t mControllerId{ 0 };
         Vec2          mWorldPosition;
     };
+    // Removes one of the faction's own ships, which ends its upkeep.
+    struct ScrapShip
+    {
+        std::uint32_t mControllerId{ 0 };
+        std::uint32_t mShipId{ 0 };
+    };
     struct SelectResearch
     {
         std::uint32_t mControllerId{ 0 };
@@ -79,6 +85,6 @@ namespace gm
     };
 
     using GameCommand = std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet,
-                                     MoveShips, AttackShip, AttackPlanet>;
+                                     MoveShips, AttackShip, AttackPlanet, ScrapShip>;
 
 } // namespace gm

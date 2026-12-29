@@ -11,13 +11,13 @@ namespace gm
 
         const std::array<ShipDefinition, 3>& shipDefinitions()
         {
-            // Type, name, industry to build, speed and sensor range in world units,
-            // radius, technology needed, hit points. Armed ships also have a weapon
+            // Type, name, industry to build, price in credits, upkeep in credits per
+            // second, speed and sensor range in world units, radius, technology needed, hit points. Armed ships also have a weapon
             // range, damage per shot and seconds between shots.
             static const std::array<ShipDefinition, 3> definitions{ {
-            { ShipType::Scout, "Scout", 400, 25.0, 67.0, 4.0, Technology::Spaceflight, 40.0 },
-            { ShipType::ColonyShip, "Colony Ship", 800, 12.0, 60.0, 5.0, Technology::Spaceflight, 80.0 },
-            { ShipType::Warship, "Warship", 1000, 18.0, 60.0, 4.5, Technology::Warships, 120.0, 18.0, 10.0, 1.0 },
+            { ShipType::Scout, "Scout", 400, 100.0, 0.2, 25.0, 67.0, 1.3, Technology::Spaceflight, 40.0 },
+            { ShipType::ColonyShip, "Colony Ship", 800, 300.0, 0.2, 12.0, 60.0, 1.6, Technology::Spaceflight, 80.0 },
+            { ShipType::Warship, "Warship", 1000, 400.0, 1.0, 18.0, 60.0, 1.5, Technology::Warships, 120.0, 8.0, 10.0, 1.0 },
             } };
             return definitions;
         }

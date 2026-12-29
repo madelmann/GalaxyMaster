@@ -177,7 +177,11 @@ namespace gm
             {
                 if( interface.mMode == InterfaceMode::Demolish )
                 {
-                    if( camera.allowsBuildingPlacement() )
+                    if( camera.allowsBuildingPlacement() && interface.mScrappableShipId != 0 )
+                    {
+                        result.mGameCommands.emplace_back( ScrapShip{ controllerId, interface.mScrappableShipId } );
+                    }
+                    else if( camera.allowsBuildingPlacement() )
                     {
                         result.mGameCommands.emplace_back( DemolishBuilding{ controllerId, world } );
                     }

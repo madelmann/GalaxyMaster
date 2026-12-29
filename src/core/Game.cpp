@@ -62,14 +62,9 @@ namespace gm
         } );
         if( !armed )
             return std::nullopt;
-        for( const auto& [ shipId, ship ] : mWorld.mShips )
-        {
-            if( ship.mFactionId != mWorld.mLocalFactionId && isShipAt( ship, worldPosition )
-                && WorldRules::isInSight( mWorld, mWorld.mLocalFactionId, ship.mPosition ) )
-            {
-                return AttackShip{ mWorld.mLocalFactionId, selected, shipId };
-            }
-        }
+        const ShipGroup rivals = shipGroupAt( worldPosition, false );
+        if( !rivals.mShips.empty() )
+            return AttackShip{ mWorld.mLocalFactionId, selected, rivals.mShips.front()->mId };
         const Planet* planet = selectablePlanetAt( worldPosition );
         if( planet && planet->mOwnerFactionId != 0 && planet->mOwnerFactionId != mWorld.mLocalFactionId )
             return AttackPlanet{ mWorld.mLocalFactionId, selected, planet->mId };
@@ -124,13 +119,13 @@ namespace gm
         if( mInterface.mMode == InterfaceMode::Demolish )
         {
             const bool canDemolish = mInterface.mDemolitionTarget && mInterface.mDemolitionTarget->mType != BuildingType::CommandCenter;
-            return canDemolish ? CursorShape::Demolish : CursorShape::Blocked;
+            return canDemolish || mInterface.mScrappableShipId != 0 ? CursorShape::Demolish : CursorShape::Blocked;
         }
 
         if( mInterface.mSelectionBox && mPresentation.mCamera.isDragged( mInterface.mSelectionBox->mStart, mInterface.mSelectionBox->mEnd ) )
             return CursorShape::Arrow;
         const Vec2 world = mPresentation.mCamera.screenToWorld( mouse );
-        if( selectableShipAt( world ) )
+        if( !shipGroupAt( world, true ).mShips.empty() )
             return CursorShape::Active;
         if( attackAt( world ) )
             return CursorShape::Attack;
@@ -260,9 +255,9 @@ namespace gm
         const BuildingDefinition* definition = buildingDefinition( command.mBuildingType );
         if( !definition || !isUnlocked( mWorld.localFaction(), *definition ) || !mPresentation.mCamera.allowsBuildingPlacement() )
             return;
-        // Cancelling stays possible, but debt or a full queue blocks new buildings.
+        // Cancelling stays possible, but missing credits or a full queue blocks new buildings.
         if( mInterface.mBuildingPlacementType != command.mBuildingType
-            && ( mWorld.localFaction().mResources.inDebt() || WorldRules::isBuildQueueFull( mWorld, mInterface.mSelectedPlanetId ) ) )
+            && ( mWorld.localFaction().mResources.isExhausted() || WorldRules::isBuildQueueFull( mWorld, mInterface.mSelectedPlanetId ) ) )
             return;
         if( mInterface.mBuildingPlacementType == command.mBuildingType )
         {
@@ -338,12 +333,6 @@ namespace gm
         return true;
     }
 
-    bool Game::isShipAt( const Ship& ship, const Vec2& worldPosition ) const
-    {
-        const double hitRadius = mPresentation.mCamera.shipScreenSize( ship ) * 0.5 / mPresentation.mCamera.mZoom;
-        return std::hypot( worldPosition.mX - ship.mPosition.mX, worldPosition.mY - ship.mPosition.mY ) < hitRadius;
-    }
-
     void Game::layoutPanel()
     {
         mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, shownOrderIds(),
@@ -398,19 +387,6 @@ namespace gm
         return nullptr;
     }
 
-    const Ship* Game::selectableShipAt( const Vec2& worldPosition ) const
-    {
-        for( const auto& [ shipId, ship ] : mWorld.mShips )
-        {
-            (void)shipId;
-            if( ship.mFactionId == mWorld.mLocalFactionId && isShipAt( ship, worldPosition ) )
-            {
-                return &ship;
-            }
-        }
-        return nullptr;
-    }
-
     void Game::selectPlanetAt( const Vec2& worldPosition )
     {
         // A click on empty space ends the selection.
@@ -422,13 +398,13 @@ namespace gm
     bool Game::selectShipAt( const Vec2& worldPosition )
     {
         mInterface.mSelectedShipIds.clear();
-        const Ship* ship = selectableShipAt( worldPosition );
-        if( ship )
-        {
+        for( const Ship* ship : shipGroupAt( worldPosition, true ).mShips )
             mInterface.mSelectedShipIds.push_back( ship->mId );
-            mInterface.mSelectedBuildingId = 0;
-        }
-        return ship != nullptr;
+        if( mInterface.mSelectedShipIds.empty() )
+            return false;
+        std::sort( mInterface.mSelectedShipIds.begin(), mInterface.mSelectedShipIds.end() );
+        mInterface.mSelectedBuildingId = 0;
+        return true;
     }
 
     void Game::selectShipsIn( const SelectionBox& box )
@@ -449,6 +425,22 @@ namespace gm
         std::sort( shipIds.begin(), shipIds.end() );
         mInterface.mSelectedShipIds    = std::move( shipIds );
         mInterface.mSelectedBuildingId = 0;
+    }
+
+    ShipGroup Game::shipGroupAt( const Vec2& worldPosition, bool own ) const
+    {
+        const Camera& camera = mPresentation.mCamera;
+        for( ShipGroup& group : shipGroups( mWorld, camera ) )
+        {
+            const Ship&  shown     = *group.mShips.front();
+            const double hitRadius = camera.shipScreenSize( shown ) * 0.5 / camera.mZoom;
+            if( ( shown.mFactionId == mWorld.mLocalFactionId ) == own
+                && std::hypot( worldPosition.mX - shown.mPosition.mX, worldPosition.mY - shown.mPosition.mY ) < hitRadius )
+            {
+                return std::move( group );
+            }
+        }
+        return {};
     }
 
     std::vector<std::uint32_t> Game::shownOrderIds() const
@@ -524,7 +516,7 @@ namespace gm
         if( controllerId != mWorld.mLocalFactionId )
             return;
 
-        // Placing, demolishing and picking research are one-off actions.
+        // Placing, demolishing, scrapping and picking research are one-off actions.
         // Ordering a ship, cancelling an order or sending ships leaves the current
         // action alone.
         if( std::holds_alternative<ColonizePlanet>( command ) || std::holds_alternative<BuildShip>( command )
@@ -638,6 +630,7 @@ namespace gm
         mInterface.mHoveredButton             = mBottomPanel.hitTest( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) );
         mInterface.mCancellableBuilding       = std::nullopt;
         mInterface.mDemolitionTarget          = std::nullopt;
+        mInterface.mScrappableShipId          = 0;
         if( mBottomPanel.containsPoint( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) )
         {
             // The pointer is on the interface, not on the world behind it.
@@ -654,11 +647,15 @@ namespace gm
         {
             if( mPresentation.mCamera.allowsBuildingPlacement() )
             {
+                // Ships are above the buildings.
+                const ShipGroup ships = shipGroupAt( world, true );
+                if( !ships.mShips.empty() )
+                    mInterface.mScrappableShipId = ships.mShips.front()->mId;
                 const BuildingInstance*  building = WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, world );
                 const ConstructionOrder* order    = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, world );
                 if( !building && order )
                     building = &order->mBuilding;
-                if( building )
+                if( building && ships.mShips.empty() )
                 {
                     mInterface.mDemolitionTarget = DemolitionTarget{ building->mId, building->mType };
                 }

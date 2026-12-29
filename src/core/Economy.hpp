@@ -28,7 +28,9 @@ namespace gm::economy
         double mCredits{ 1.0 };
     };
 
-    // All values are per second and include the effect of an energy shortage.
+    // All values are per second and include the effect of an energy shortage. Without
+    // credits left, industry and research also drop to the share of the running costs
+    // that the income covers. The income itself does not, or it could never recover.
     struct ColonyOutput
     {
         double mIndustry{ 0.0 };
@@ -37,12 +39,13 @@ namespace gm::economy
         double mUpkeep{ 0.0 }; // Credits; not reduced by a shortage.
         int    mEnergySupply{ 0 };
         int    mEnergyDemand{ 0 };
-        double mEfficiency{ 1.0 }; // Share of output the available energy allows.
+        double mEnergyShare{ 1.0 }; // Share of output the available energy allows.
+        double mEfficiency{ 1.0 };  // The same, after the effect of missing credits.
     };
 
     struct EmpireOutput
     {
-        double mCredits{ 0.0 }; // After upkeep.
+        double mCredits{ 0.0 }; // After the upkeep of buildings and ships.
         double mResearch{ 0.0 };
     };
 

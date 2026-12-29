@@ -15,6 +15,7 @@
 #include "input/ViewCommand.hpp"
 #include "render/PresentationState.hpp"
 #include "render/Renderer.hpp"
+#include "render/ShipGroups.hpp"
 #include "ui/BottomPanel.hpp"
 #include "ui/ResultScreen.hpp"
 #include "ui/StartScreen.hpp"
@@ -70,13 +71,13 @@ namespace gm
         // The order that sends a selected colony ship to the planet at this position,
         // if it can be colonized.
         std::optional<ColonizePlanet> colonizationAt( const Vec2& worldPosition ) const;
-        bool                          isShipAt( const Ship& ship, const Vec2& worldPosition ) const;
         // What a click at this position would select, or null.
         const Planet* selectablePlanetAt( const Vec2& worldPosition ) const;
-        const Ship*   selectableShipAt( const Vec2& worldPosition ) const;
         void          selectPlanetAt( const Vec2& worldPosition );
         bool          selectShipAt( const Vec2& worldPosition );
         void          selectShipsIn( const SelectionBox& box );
+        // The visible own or rival ships shown at this position; empty if there are none.
+        ShipGroup shipGroupAt( const Vec2& worldPosition, bool own ) const;
         // The orders in the info box: a planet's buildings, or a Starport's ships.
         std::vector<std::uint32_t> shownOrderIds() const;
         // Drops a selected building that is gone and derives the construction menu.

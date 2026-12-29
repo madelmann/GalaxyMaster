@@ -52,13 +52,20 @@ namespace gm
             float        mHeight{ 0.0F };
         };
 
+        // How the buildings and ships of a species look.
+        struct SpeciesSprites
+        {
+            std::unordered_map<BuildingType, Sprite> mBuildings;
+            std::unordered_map<ShipType, Sprite>     mShips;
+        };
+
         // --- Buildings ---
         // The part of the screen that the building's footprint covers.
         static SDL_FRect buildingArea( const Planet& planet, const PlanetMap& planetMap, const SurfaceBuilding& building,
                                        const Camera& camera );
         // Buildings stand on the lower edge of their area and may be taller. Returns the
         // upper edge of the picture on the screen.
-        float drawBuilding( BuildingType type, const SDL_FRect& area, float tileScreenSize, float opacity,
+        float drawBuilding( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize, float opacity,
                             std::optional<std::array<float, 3>> colorMod );
         void  drawBuildings( const GameContext& context );
         void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
@@ -131,19 +138,21 @@ namespace gm
         void drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness );
         bool loadSprite( const std::string& path, int pictures, Sprite& sprite );
         bool loadSprites();
+        // The look of the faction's species. Abandoned buildings belong to no faction and
+        // keep the look of the planet's last owner.
+        const SpeciesSprites& spritesOf( const WorldState& world, std::uint32_t factionId ) const;
 
         // --- Start screen ---
         void drawScaledText( float centerX, float y, int scale, const std::string& text, SDL_Color color );
 
-        std::unordered_map<BuildingType, Sprite> mBuildingSprites;
-        SDL_Texture*                             mFog{ nullptr }; // One pixel per explored cell.
-        InterfaceTextures                        mInterface;
-        std::array<float, 4>                     mPlanetImageAspect{};
-        std::array<SDL_Texture*, 4>              mPlanetImages{};
-        SDL_Texture*                             mPlanetSurfaceAtlas{ nullptr };
-        SDL_Renderer*                            mRenderer{ nullptr };
-        float                                    mScale{ 1.0F };
-        std::unordered_map<ShipType, Sprite>     mShipSprites;
+        SDL_Texture*                  mFog{ nullptr }; // One pixel per explored cell.
+        InterfaceTextures             mInterface;
+        std::array<float, 4>          mPlanetImageAspect{};
+        std::array<SDL_Texture*, 4>   mPlanetImages{};
+        SDL_Texture*                  mPlanetSurfaceAtlas{ nullptr };
+        SDL_Renderer*                 mRenderer{ nullptr };
+        float                         mScale{ 1.0F };
+        std::array<SpeciesSprites, 4> mSpeciesSprites; // By home biome.
     };
 
 } // namespace gm

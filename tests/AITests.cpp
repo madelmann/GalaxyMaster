@@ -81,7 +81,7 @@ namespace gm::test
         }
         runner.check( developed, "the AI builds on its colonies and defends them" );
         runner.check( powered, "its colonies do not run short of energy" );
-        runner.check( !match.faction( kOpponent ).mResources.inDebt(), "its colonies do not ruin it" );
+        runner.check( !match.faction( kOpponent ).mResources.isExhausted(), "its colonies do not ruin it" );
         const economy::ColonyOutput colony = economy::colonyOutput( match.mWorld, *match.mWorld.findPlanet( colonyId ) );
         runner.check( match.buildingCount( ai.mHomeworldId, BuildingType::DrillingTower ) == 1
                       && match.buildingCount( ai.mHomeworldId, BuildingType::Starport ) == 1

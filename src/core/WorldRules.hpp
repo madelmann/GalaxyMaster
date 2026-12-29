@@ -38,12 +38,14 @@ namespace gm
         bool execute( WorldState& world, const GameCommand& command );
 
         // --- Construction ---
-        // Adds a ship to the queue of a completed Starport.
+        // Adds a ship to the queue of a completed Starport and takes its price.
         bool buildShip( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t starportId, ShipType type );
-        // Removes an unfinished building or ship from its queue; its progress is lost.
+        // Removes an unfinished building or ship from its queue; its progress is lost,
+        // but the price of a ship is refunded.
         bool cancelOrder( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t orderId );
         bool cancelOrderAt( WorldState& world, std::uint32_t factionId, const Vec2& position );
-        // Removes a completed or unfinished building without any refund. The command
+        // Removes a completed or unfinished building without any refund, except for the
+        // ships that a Starport has not completed. The command
         // centre holds the colony and cannot be demolished.
         bool                           demolishAt( WorldState& world, std::uint32_t factionId, const Vec2& position );
         static const BuildingInstance* findBuildingAt( const WorldState& world, std::uint32_t factionId, const Vec2& position );
@@ -58,6 +60,10 @@ namespace gm
         bool placeBuildingAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position, BuildingType type );
         std::optional<PlacementPreview> previewBuilding( const WorldState& world, std::uint32_t factionId, const Vec2& position,
                                                          BuildingType type ) const;
+        // Removes one of the faction's ships without any refund.
+        bool scrapShip( WorldState& world, std::uint32_t factionId, std::uint32_t shipId );
+        // What the faction pays for a ship; nothing in debug mode.
+        static double shipPrice( const Faction& faction, const ShipDefinition& definition );
 
         // --- Match ---
         bool initializeMatch( WorldState& world, const MatchSetup& setup, std::string& error );
@@ -111,6 +117,7 @@ namespace gm
         bool apply( WorldState& world, const DemolishBuilding& command );
         bool apply( WorldState& world, const MoveShips& command );
         bool apply( WorldState& world, const PlaceBuilding& command );
+        bool apply( WorldState& world, const ScrapShip& command );
         bool apply( WorldState& world, const SelectResearch& command );
 
         PlacementService mPlacementService;

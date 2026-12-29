@@ -10,16 +10,19 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - One player faction and up to three AI factions, each with a homeworld matching its species' biome.
 - Buildings alone decide what a planet produces: industry, research, credits or energy.
 - Empire-wide credits and research; industry and energy stay on their planet.
-- Buildings cost local industry to build and credits as upkeep. Each planet has a build queue of up to five orders; only more industry makes construction faster.
+- Buildings cost local industry to build and credits as upkeep. Ships also have a price in credits, paid with the order and refunded if it is cancelled: 100 for a scout, 300 for a colony ship, 400 for a warship; their upkeep is 0.2, 0.2 and 1 credits per second. Each planet has a build queue of up to five orders; only more industry makes construction faster.
+- There is no debt. Without credits nothing new can be ordered, and if the income does not cover the upkeep, industry and research drop in proportion.
 - Completed buildings use energy. When a planet runs short, all its output slows down in proportion.
 - Research: one technology at a time. Mining unlocks the Iron Mine; Rocketry unlocks the Rocket Tower and leads to Spaceflight, which unlocks the Starport.
-- Buildings can be demolished without a refund, except the Command Centre.
+- Buildings can be demolished without a refund, except the Command Centre. In the same mode, a click on an own ship scraps it, which ends its upkeep.
 - Simple rule-based AI that researches, develops its homeworld and colonies with fixed build orders and replaces destroyed buildings.
-- Colonization of discovered, unowned planets with colony ships built at a Starport. The ship founds the colony when it arrives and is used up; it costs industry but no credits.
+- Colonization of discovered, unowned planets with colony ships built at a Starport. The ship founds the colony when it arrives and is used up; founding itself costs no credits.
 - Repairs: a Repair Station (unlocked by Warships) restores your damaged ships near its planet and the buildings on it, for 2 credits per hit point. Select it to see its range.
+- The Command Centre fires at rival ships that come close, but far more weakly than a Rocket Tower.
 - Every ship and every building that can be destroyed (Command Centre and Rocket Tower) shows its hit points as a bar, green above half and red below.
 - Victory and defeat: a faction without planets and colony ships is defeated, and the last one left wins. A window announces the result; afterwards you can keep playing or watching. A match without opponents does not end.
 - Exploration: a match starts with only the homeworld visible. Ships lift the fog and discover the planets that come within their sensor range. Every ship can do this; scouts are the fastest and see the farthest.
+- In the galaxy view, ships close to each other are shown as one ship with their number and shared hull. A click selects the whole group; zoomed in, every ship is visible.
 - A minimap of the explored galaxy, shown at every zoom level.
 - Camera panning and zooming.
 - The Command Centre is placed automatically near the centre of the homeworld at game start.
@@ -105,7 +108,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - Right click: cancel building placement; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)
 - Select a Starport and click a button to build a scout, a colony ship or, once researched, a warship. Each Starport has its own queue of up to five ships, shown in the info box with **x** buttons to cancel; all queues of a planet share its industry evenly. New ships appear beside their Starport. Left click a ship to select it, or drag a box with the left button to select several, and right click to send them; this works at every zoom level. Each ship of a group gets its own place around the destination
 - With a colony ship selected, right click a discovered free planet to found a colony there. Buildings left on a conquered planet then become yours
-- Warships fire at rival ships in range by themselves. With one selected, right click a rival ship to pursue and attack it; the inner circle shows its weapon range. Right click a rival planet to attack it: the warships destroy its Rocket Towers first, then its Command Centre, after which nobody owns the planet. A bar above a ship or building shows its remaining hull once it is damaged
+- Warships fire at rival ships in range by themselves. With one selected, right click a rival ship to pursue and attack it; the inner circle shows its weapon range. Right click a rival planet to attack it: the warships destroy its Rocket Towers first, then its Command Centre, after which nobody owns the planet. They have to fly close to a building to hit it. A bar above ships, Command Centres and Rocket Towers shows their remaining hull
 - Left click on the minimap, or hold and drag: move the camera there
 - `R`: open or close the research window
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
@@ -134,9 +137,11 @@ tests/         Checks of everything that works without a window
 
 The game loads the sprites in `data/Sprites`. `python3 tools/generate_sprites.py` (requires Pillow) makes them from the original artwork packs, which are not part of the repository; the script lists where to put them. To give a building or ship another picture, change its source there and run the script again.
 
-- Buildings come from the Pixel Worlds pack. Its licence is in `data/Sprites/Buildings/LICENSE.txt`: use in games is allowed, passing on the image files on their own is not.
+- Buildings come from the Pixel Worlds pack. Its licence is in `data/Sprites/LICENSE.txt`: use in games is allowed, passing on the image files on their own is not.
 - The warship (Firebird) and colony ship (Interstellar) came without a licence file. Clarify their licences before publishing the game.
 - The scout is the original Galaxy Master sprite.
+- Every species has its own look in a folder named after its home biome: Thea white and orange, Vulcanic the same buildings in dark grey and red with gold ships, Desert alien in teal and orange, Ice alien in blue and cyan. All factions of a match have different species, so they always look different.
+- `data/Sprites/Prepared` holds proposed graphics that the game does not use yet.
 
 ## Design notes
 

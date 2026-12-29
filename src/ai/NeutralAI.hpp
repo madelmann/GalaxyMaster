@@ -26,15 +26,18 @@ namespace gm
         static constexpr std::size_t    kMaxWarships           = 6;
         static constexpr std::size_t    kPlanetsPerWarship     = 4;
         static constexpr std::ptrdiff_t kRaidFleetSize         = 3;
+        static constexpr double         kReserveSeconds        = 300.0; // Its credits have to last this long.
         static constexpr double         kUpdateIntervalSeconds = 2.0;
 
+        // Whether it can pay for the ship and then keep it for a while.
+        bool canAfford( const WorldState& world, const Faction& faction, ShipType type ) const;
         // Orders the next missing building of each planet's plan, but a Windtrap first
         // where energy runs short. Destroyed buildings are replaced that way too.
         void commandBuildings( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
                                std::vector<GameCommand>& commands ) const;
         // Sends idle ships off and orders new ones: one scout until the galaxy is
         // explored, warships in proportion to its planets, and a colony ship whenever
-        // there is a free planet left for it.
+        // there is a free planet left for it. Scraps warships it can no longer pay.
         void commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
                            std::vector<GameCommand>& commands ) const;
         // Attacks the nearest rival ship in sight, otherwise the raided planet, if there
