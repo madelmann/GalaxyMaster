@@ -93,8 +93,8 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Unsettled relations:** as long as two factions have had no contact, or have not yet settled on neutral or better, either may attack the other at once, without announcement. Neutral is therefore not in force automatically.
 - **Computer opponents at first contact:** the aggression value rolled for each one decides whether it attacks or stays neutral. The same rule applies to them as to players.
 - **Different attitudes:** the worse one of the two applies. If one side is hostile, they are at war. Trade and research exchange need both sides to be friendly.
-- **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is announced to the other side shortly before it takes effect. Betrayal is possible, but not without warning.
-- **Notifications:** the game needs one system that tells the player about events and lets them jump to the place where an event happened. Details are open.
+- **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is a declaration of war with a warning period. The other side is told at once ("This player has declared war on you"), and until the period ends neither side can attack the other. It applies equally to players and computer opponents. The length is a setting, about 30 seconds by default. It gives time to prepare ships and defences.
+- **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
 | Faction | Strengths (first draft) | Typical sites on its biome |
@@ -110,6 +110,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
+- Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. Similar messages are grouped, and an attack is reported once per place. Info disappears after a few seconds; urgent messages and open decisions stay until the player reacts. A list keeps all messages.
 - Only three resources: ore for building, water for energy, crystals for research and weapons. Thea has some of each but plenty of none.
 - 10 to 15 planets per player as the default galaxy size.
 - The central civilization weakens over time, or a technology makes it vulnerable.
@@ -126,8 +127,8 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - When relations count as settled: only when both sides have chosen neutral or better (suggested), or as soon as one has.
 - What ships do on their own while relations are unsettled (suggested: they do not open fire, but defend themselves).
 - Whether the game shows a warning at an attack on first contact, and to whom. The user was undecided.
-- How long before it takes effect a change to hostile is announced.
-- Notifications: which events are reported, how important ones stand out, how the player jumps there and back, and how long messages stay.
+- Whether the warning period is set per match on the start screen or in a configuration file, and whether 30 seconds are enough to prepare a defence.
+- Whether a declaration of war can be withdrawn during the warning period, and how a war ends.
 - How many neutral factions a match has, and whether they have the traits of their biome's faction.
 - Whether the attitude of a computer opponent is fixed at match start or can change, and whether players can see it.
 - Whether eliminating all opponents, or conquering the whole galaxy as in `GAME_DESIGN.md`, still counts as a victory.
