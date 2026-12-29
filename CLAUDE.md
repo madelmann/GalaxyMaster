@@ -88,6 +88,8 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Trade only against credits:** industry and research are never swapped directly. A player who wants industry for research sells the one and buys the other.
 - **Trade terms:** a route connects one planet of each side, because industry belongs to a planet. The seller names the price per point, and the buyer accepts or declines. The route pauses while the buyer has no credits. Bought industry has an upper limit, so that a rich player cannot buy unlimited building speed.
 - **Research exchange:** it works like trade. The seller gives up research points that are not needed, and the buyer pays credits for them. It is not tied to planets, because research belongs to the whole empire.
+- **Showing connections:** a research exchange appears as a line between the two homeworlds, only on the galaxy map and not at the closer zoom levels. An industry route is a direct connection between the two trading planets, not between the factions.
+- **Unused output:** industry and energy exist only on the planet that produces them and are lost there when not used. Research is collected for the whole empire.
 - **Factions:** one per biome, differing in traits as well as graphics; see the table below.
 - **Biomes:** the four existing ones stay. A fifth, alien one is added only for the central civilization.
 - **Typical sites:** each biome has its own typical special sites. Foreign biomes can be colonized, but with more effort than the home biome.
@@ -120,7 +122,8 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - What a peace offer gives or demands changes hands only when the other side accepts. Computer opponents weigh the offer against their aggression value.
 - Crystal sites give a bonus to research. Thea has some of each kind of site but plenty of none.
 - "Frugal" for the desert faction means that its buildings use less energy (it was first described as using little water).
-- The player sets for each route how much of the industry is diverted, for example 10, 20 or 30 percent.
+- Industry routes are drawn on the galaxy map like research exchanges, in a different color, with the direction visible.
+- For each route the player can choose to sell only the industry that would otherwise be lost, or a fixed share.
 - 10 to 15 planets per player as the default galaxy size.
 - The central civilization weakens over time, or a technology makes it vulnerable.
 - Colonies are set up by hand and then run themselves by simple rules.
@@ -128,6 +131,8 @@ The user agreed to this direction. Numbers and exact effects are not set.
 
 ### Open
 - Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
+- Whether energy can be traded too. So far only industry and research can.
+- Between which planets the research line runs when a faction has lost its homeworld.
 - How high the limit for bought industry is, for example as a share of the planet's own industry.
 - Whether a running route can be ended or its price changed at any time, and what happens to it when the attitude changes.
 - Whether trade routes are flown by real ships that can be attacked, or are only an agreement.
