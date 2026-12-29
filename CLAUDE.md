@@ -89,9 +89,11 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Diplomatic path:** diplomacy alone does not win. It weakens the central civilization or wins over part of its fleet, but the planet must still be taken with the player's own ships. Rivals can see the influence grow and act against it.
 - **Neutral factions:** they stay on their home planet, found no colonies and are not hostile by default. They can take part in multiplayer matches too. Each starts on a random planet with a random biome, which may be the same as a player's, but never on the central planet or with its alien biome.
 - **Computer opponents:** they can also take part in multiplayer matches. A random factor decides whether each one is hostile to a player.
-- **First contact:** when a player first meets a faction, a message at the edge of the screen asks for an attitude: friendly, neutral or hostile. The match does not pause, and neutral applies until the player decides. Ships that meet act according to the attitude.
+- **First contact:** when a player first meets a faction, a message at the edge of the screen asks for an attitude: friendly, neutral or hostile. The match does not pause. Ships that meet act according to the attitude.
+- **Unsettled relations:** as long as two factions have had no contact, or have not yet settled on neutral or better, either may attack the other at once, without announcement. Neutral is therefore not in force automatically.
+- **Computer opponents at first contact:** the aggression value rolled for each one decides whether it attacks or stays neutral. The same rule applies to them as to players.
 - **Different attitudes:** the worse one of the two applies. If one side is hostile, they are at war. Trade and research exchange need both sides to be friendly.
-- **Changing the attitude:** possible at any time, but a change to hostile is announced to the other side shortly before it takes effect. Betrayal is possible, a surprise attack without warning is not.
+- **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is announced to the other side shortly before it takes effect. Betrayal is possible, but not without warning.
 - **Notifications:** the game needs one system that tells the player about events and lets them jump to the place where an event happened. Details are open.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
@@ -121,6 +123,9 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - What water and crystals are used for. Water was discussed as an energy source, while the desert faction "uses little water".
 - How a player gains influence on the central civilization, and how rivals counter it.
 - Whether the diplomatic path is a victory of its own, now that it ends in a military conquest.
+- When relations count as settled: only when both sides have chosen neutral or better (suggested), or as soon as one has.
+- What ships do on their own while relations are unsettled (suggested: they do not open fire, but defend themselves).
+- Whether the game shows a warning at an attack on first contact, and to whom. The user was undecided.
 - How long before it takes effect a change to hostile is announced.
 - Notifications: which events are reported, how important ones stand out, how the player jumps there and back, and how long messages stay.
 - How many neutral factions a match has, and whether they have the traits of their biome's faction.
@@ -150,7 +155,7 @@ Newest first; keep about the last five entries.
 - Discussed the goal of the game by voice; result in "Game concept".
 - Clarified: "prototype" only means the first milestone, see "Quality standard".
 - Settled factions, biomes, neutral factions and computer opponents in outline; first contact and attitudes too.
-- Discarded: a diplomacy pop-up that interrupts the match, and surprise attacks without warning.
+- Discarded: a diplomacy pop-up that interrupts the match, and surprise attacks without warning once relations are settled.
 - Discarded: a purely diplomatic victory. Investing only in diplomacy would be too easy.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: a full Anno-style economy, as too large for this project.
