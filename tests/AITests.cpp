@@ -87,7 +87,7 @@ namespace gm::test
                         rich.mMatch.mWorld.findPlanet( planet.mId )->mOwnerFactionId = kPlayer;
                 }
                 // Completes every order at once, but leaves the ships at home.
-                rich.mMatch.faction( kOpponent ).mCompletesInstantly = true;
+                rich.mMatch.faction( kOpponent ).mShortcuts = { true, true, true, true };
                 for( int i = 0; i < 100; ++i )
                 {
                     rich.think();
@@ -107,7 +107,7 @@ namespace gm::test
             match.faction( kOpponent ).mTechnologies       = { Technology::Mining,   Technology::Rocketry,      Technology::Spaceflight,
                                                                Technology::Warships, Technology::HeavyIndustry, Technology::HeavyWeapons };
             match.faction( kOpponent ).mResources.mCredits = 100000.0;
-            match.faction( kOpponent ).mCompletesInstantly = true;
+            match.faction( kOpponent ).mShortcuts          = { true, true, true, true };
             for( const BuildingType type : { BuildingType::Starport, BuildingType::LargeStarport } )
                 match.addBuilding( home, type );
             for( int i = 0; i < 60; ++i )
@@ -152,7 +152,7 @@ namespace gm::test
             // Free planets are known, but the homeworld is not safe yet.
             match.mWorld.mShips.clear();
             match.faction( kOpponent ).mTechnologies       = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
-            match.faction( kOpponent ).mCompletesInstantly = true;
+            match.faction( kOpponent ).mShortcuts          = { true, true, true, true };
             match.faction( kOpponent ).mResources.mCredits = 10000.0;
             match.addBuilding( home.mId, BuildingType::Starport );
             const auto expands = [ & ]() {

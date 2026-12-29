@@ -31,9 +31,8 @@ namespace gm
     class Game
     {
      public:
-        // In debug mode the local player's buildings, ships and research are completed
-        // at once.
-        bool initialize( const Camera& cameraSettings, bool fullscreen, bool debugMode );
+        // The debug shortcuts only apply to the local player.
+        bool initialize( const Camera& cameraSettings, bool fullscreen, const DebugShortcuts& debugShortcuts );
         int  run();
         void shutdown();
 
@@ -135,9 +134,9 @@ namespace gm
         void executeCommand( const ZoomCameraContinuous& );
         void executeCommand( const ZoomCameraStepped& );
 
-        double      mAutosaveSeconds{ 0.0 }; // Since the last autosave.
-        BottomPanel mBottomPanel;
-        bool        mDebugMode{ false };
+        double         mAutosaveSeconds{ 0.0 }; // Since the last autosave.
+        BottomPanel    mBottomPanel;
+        DebugShortcuts mDebugShortcuts;
         // Where the pointer was, and the screen size, when the window last changed.
         Vec2                   mEdgeScrollPointer;
         bool                   mEdgeScrollReady{ false };

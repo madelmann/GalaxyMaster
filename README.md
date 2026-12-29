@@ -126,7 +126,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
 - WASD, arrow keys, or the pointer at a window edge: move the camera, up to the outermost planets. After the window changes size, edge scrolling starts once the pointer has been away from the edges
 - The mouse cursor shows what a click would do: gold over anything clickable, plus building, colonizing, attacking, demolishing, blocked, ship orders, and scrolling. Its images are in `data/Images/Cursors` (32×32, magenta is transparent) and can be replaced; `python3 tools/generate_cursors.py` restores the originals (requires Pillow)
-- For testing, set `debug_mode=yes` in `data/config.ini` and restart: your buildings, ships and research are then completed immediately. The AI researches and builds as usual. This will be removed later
+- For testing, set `debug_mode=yes` in `data/config.ini`. This alone changes nothing; it only allows the shortcuts below it, each with its own setting: `debug_instant_buildings`, `debug_instant_ships`, `debug_instant_research` and `debug_free_orders`. They only help you, not the AI, and need a restart. This will be removed later
 - F11 or Alt+Enter, or the button at the top right of the start screen: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match

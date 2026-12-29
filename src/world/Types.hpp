@@ -295,6 +295,16 @@ namespace gm
         std::vector<std::uint8_t> mCells; // 1 once explored.
     };
 
+    // What debug mode makes easier for testing, each on its own; to be removed later. They
+    // come from data/config.ini and are not part of a saved game.
+    struct DebugShortcuts
+    {
+        bool mInstantBuildings{ false };
+        bool mInstantShips{ false };
+        bool mInstantResearch{ false };
+        bool mFreeOrders{ false }; // Buildings and ships cost no credits; their upkeep stays.
+    };
+
     struct Faction
     {
         std::uint32_t              mId{ 0 };
@@ -309,8 +319,8 @@ namespace gm
         std::optional<Technology> mCurrentResearch;
         std::vector<Technology>   mTechnologies;
         bool                      mIsDefeated{ false };
-        bool                      mIsNeutral{ false };          // Takes no part in the contest for victory.
-        bool                      mCompletesInstantly{ false }; // Debug mode; to be removed later.
+        bool                      mIsNeutral{ false }; // Takes no part in the contest for victory.
+        DebugShortcuts            mShortcuts;
     };
 
     inline const char* planetTypeName( PlanetType type )

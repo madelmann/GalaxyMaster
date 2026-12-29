@@ -31,6 +31,19 @@ namespace
         return {};
     }
 
+    // Debug mode alone changes nothing; it only allows the separate shortcuts.
+    gm::DebugShortcuts debugShortcuts()
+    {
+        if( configValue( "debug_mode" ) != "yes" )
+            return {};
+        gm::DebugShortcuts shortcuts;
+        shortcuts.mInstantBuildings = configValue( "debug_instant_buildings" ) == "yes";
+        shortcuts.mInstantShips     = configValue( "debug_instant_ships" ) == "yes";
+        shortcuts.mInstantResearch  = configValue( "debug_instant_research" ) == "yes";
+        shortcuts.mFreeOrders       = configValue( "debug_free_orders" ) == "yes";
+        return shortcuts;
+    }
+
     // Assets are opened relative to the folder that contains data/. It is searched
     // next to the program and then upwards, so a build in build/ uses the
     // repository's data and a released copy uses the one beside it.
@@ -91,7 +104,7 @@ int main( int, char** )
     camera.mZoomLevels = gm::cameraZoomLevels(
     configNumber( "zoom_level2_tile_pixels", static_cast<int>( gm::kDefaultLevel2TilePixels ) ),
     configNumber( "zoom_level3_planet_pixels", static_cast<int>( gm::kDefaultLevel3PlanetPixels ) ) );
-    if( !game.initialize( camera, configValue( "fullscreen" ) == "yes", configValue( "debug_mode" ) == "yes" ) )
+    if( !game.initialize( camera, configValue( "fullscreen" ) == "yes", debugShortcuts() ) )
     {
         game.shutdown();
         return 1;

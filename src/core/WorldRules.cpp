@@ -477,12 +477,6 @@ namespace gm
             return nearest;
         }
 
-        // In debug mode orders start fully paid and are completed in the next step.
-        double startingIndustry( const Faction& faction, double required )
-        {
-            return faction.mCompletesInstantly ? required : 0.0;
-        }
-
         // What an armed ship fires at now, if anything is in range.
         std::optional<Target> targetInRange( const WorldState& world, const Ship& shooter, double range )
         {
@@ -693,9 +687,11 @@ namespace gm
             return false;
         }
         const double price = orderPrice( *faction, definition->mPrice );
+        // With the debug shortcut it is completed in the next step.
+        const double industry = faction->mShortcuts.mInstantShips ? definition->mIndustryRequired : 0.0;
         faction->mResources.mCredits -= price;
-        world.mShipQueues[ starportId ].push_back( { world.mNextBuildingId++, planetId, factionId, type, definition->mIndustryRequired,
-                                                     startingIndustry( *faction, definition->mIndustryRequired ), price } );
+        world.mShipQueues[ starportId ].push_back(
+        { world.mNextBuildingId++, planetId, factionId, type, definition->mIndustryRequired, industry, price } );
         return true;
     }
 
@@ -1049,7 +1045,7 @@ namespace gm
 
     double WorldRules::orderPrice( const Faction& faction, double listPrice )
     {
-        return faction.mCompletesInstantly ? 0.0 : listPrice;
+        return faction.mShortcuts.mFreeOrders ? 0.0 : listPrice;
     }
 
     bool WorldRules::placeBuildingAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position, BuildingType type )
@@ -1076,13 +1072,14 @@ namespace gm
         building.mType                    = type;
 
         ConstructionOrder order;
-        order.mId                  = building.mId;
-        order.mPlanetId            = preview->mPlanetId;
-        order.mFactionId           = factionId;
-        order.mBuildingType        = type;
-        order.mBuilding            = building;
-        order.mRequiredIndustry    = definition->mIndustryRequired;
-        order.mAccumulatedIndustry = startingIndustry( *faction, definition->mIndustryRequired );
+        order.mId               = building.mId;
+        order.mPlanetId         = preview->mPlanetId;
+        order.mFactionId        = factionId;
+        order.mBuildingType     = type;
+        order.mBuilding         = building;
+        order.mRequiredIndustry = definition->mIndustryRequired;
+        // With the debug shortcut it is completed in the next step.
+        order.mAccumulatedIndustry = faction->mShortcuts.mInstantBuildings ? definition->mIndustryRequired : 0.0;
         order.mPaidCredits         = orderPrice( *faction, definition->mPrice );
         faction->mResources.mCredits -= order.mPaidCredits;
         world.mConstructionQueues[ preview->mPlanetId ].push_back( std::move( order ) );
@@ -1169,7 +1166,7 @@ namespace gm
         if( !faction || !canResearch( *faction, technology ) )
             return false;
         faction->mCurrentResearch = technology;
-        if( faction->mCompletesInstantly )
+        if( faction->mShortcuts.mInstantResearch )
         {
             faction->mResearchPoints = technologyDefinition( technology )->mResearchRequired;
             advanceResearch( *faction );

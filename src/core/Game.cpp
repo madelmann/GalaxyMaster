@@ -450,9 +450,9 @@ namespace gm
         } );
     }
 
-    bool Game::initialize( const Camera& cameraSettings, bool fullscreen, bool debugMode )
+    bool Game::initialize( const Camera& cameraSettings, bool fullscreen, const DebugShortcuts& debugShortcuts )
     {
-        mDebugMode            = debugMode;
+        mDebugShortcuts       = debugShortcuts;
         mPresentation.mCamera = cameraSettings;
         if( !mPlatform.initialize( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, fullscreen ) )
         {
@@ -504,9 +504,9 @@ namespace gm
         std::optional<SavedMatch> match = mSaveFolder.load( slot, error );
         if( !match )
             return false;
-        mWorld                                    = std::move( match->mWorld );
-        mWorld.localFaction().mCompletesInstantly = mDebugMode;
-        mNeutralAIs                               = std::move( match->mNeutralAIs );
+        mWorld                           = std::move( match->mWorld );
+        mWorld.localFaction().mShortcuts = mDebugShortcuts;
+        mNeutralAIs                      = std::move( match->mNeutralAIs );
         showMatch();
         Camera& camera          = mPresentation.mCamera;
         camera.mCenter          = match->mCameraCenter;
@@ -732,8 +732,8 @@ namespace gm
             mStartState.mError = error;
             return;
         }
-        mWorld                                    = std::move( world );
-        mWorld.localFaction().mCompletesInstantly = mDebugMode;
+        mWorld                           = std::move( world );
+        mWorld.localFaction().mShortcuts = mDebugShortcuts;
 
         mNeutralAIs.clear();
         for( const MatchFactionSetup& factionSetup : setup.mFactions )

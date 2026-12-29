@@ -149,47 +149,50 @@ namespace gm::test
             runner.checkNear( credits, refinery.mPrice, "demolishing an unfinished building refunds it too" );
             credits = refinery.mPrice;
 
-            match.faction( kPlayer ).mCompletesInstantly = true;
+            match.faction( kPlayer ).mShortcuts.mFreeOrders = true;
             match.order( kPlayer, home, refinery.mType );
-            runner.checkNear( credits, refinery.mPrice, "in debug mode a building is free" );
+            runner.checkNear( credits, refinery.mPrice, "with the debug shortcut a building is free" );
             match.mRules.execute( match.mWorld, CancelConstruction{ kPlayer, home, match.queue( home ).front().mId } );
             runner.checkNear( credits, refinery.mPrice, "and gives no refund" );
         }
 
-        void testDebugMode( TestRunner& runner )
+        // Each shortcut works for its owner alone and does not bring another one along.
+        void testDebugShortcuts( TestRunner& runner )
         {
             constexpr double kStep = 1.0 / 60.0;
-            TestMatch        match;
-            match.faction( kPlayer ).mCompletesInstantly = true;
-            for( const std::uint32_t factionId : { kPlayer, kOpponent } )
+            for( int shortcut = 0; shortcut < 5; ++shortcut )
             {
-                const bool          instant              = factionId == kPlayer;
-                const std::uint32_t planetId             = match.homeworld( factionId ).mId;
-                const std::uint32_t starportId           = match.addBuilding( planetId, BuildingType::Starport ).mId;
-                match.faction( factionId ).mTechnologies = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
-                runner.check( match.order( factionId, planetId, BuildingType::Windtrap )
-                              && match.mRules.execute( match.mWorld, BuildShip{ factionId, planetId, starportId, ShipType::Scout } ),
-                              "orders are given as usual in debug mode" );
-                match.advance( kStep, kStep );
-                runner.check( ( match.buildingCount( planetId, BuildingType::Windtrap ) == 1 ) == instant,
-                              "debug mode completes only the player's buildings at once" );
-                runner.check( match.mWorld.mShipQueues.contains( starportId ) != instant,
-                              "debug mode completes only the player's ships at once" );
-            }
-            runner.check( !match.order( kPlayer, match.homeworld( kPlayer ).mId, BuildingType::CommandCenter ),
-                          "all other rules still apply" );
+                TestMatch match;
+                Faction&  player  = match.faction( kPlayer );
+                player.mShortcuts = { shortcut == 1, shortcut == 2, shortcut == 3, shortcut == 4 };
+                const auto isOn = [ shortcut ]( int number, std::uint32_t factionId ) { return shortcut == number && factionId == kPlayer; };
+                for( const std::uint32_t factionId : { kPlayer, kOpponent } )
+                {
+                    Faction&            faction    = match.faction( factionId );
+                    const std::uint32_t planetId   = match.homeworld( factionId ).mId;
+                    const std::uint32_t starportId = match.addBuilding( planetId, BuildingType::Starport ).mId;
+                    faction.mTechnologies          = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
+                    const double before            = faction.mResources.mCredits;
+                    runner.check( match.order( factionId, planetId, BuildingType::Windtrap )
+                                  && match.mRules.execute( match.mWorld, BuildShip{ factionId, planetId, starportId, ShipType::Scout } ),
+                                  "orders are given as usual" );
+                    runner.check( ( faction.mResources.mCredits == before ) == isOn( 4, factionId ), "only free orders cost nothing" );
+                    match.advance( kStep, kStep );
+                    runner.check( ( match.buildingCount( planetId, BuildingType::Windtrap ) == 1 ) == isOn( 1, factionId ),
+                                  "only instant buildings are completed at once" );
+                    runner.check( match.mWorld.mShipQueues.contains( starportId ) != isOn( 2, factionId ),
+                                  "only instant ships are completed at once" );
 
-            for( const std::uint32_t factionId : { kPlayer, kOpponent } )
-            {
-                Faction& faction      = match.faction( factionId );
-                faction.mTechnologies = {};
-                runner.check( !match.mRules.execute( match.mWorld, SelectResearch{ factionId, Technology::Rocketry } ),
-                              "debug mode does not skip required technologies" );
-                match.mRules.execute( match.mWorld, SelectResearch{ factionId, Technology::Mining } );
-                runner.check( hasTechnology( faction, Technology::Mining ) == ( factionId == kPlayer ),
-                              "debug mode completes only the player's research at once" );
-                runner.check( faction.mCurrentResearch.has_value() != ( factionId == kPlayer ) && faction.mResearchPoints == 0.0,
-                              "and leaves no points over" );
+                    faction.mTechnologies = {};
+                    runner.check( !match.mRules.execute( match.mWorld, SelectResearch{ factionId, Technology::Rocketry } ),
+                                  "no shortcut skips required technologies" );
+                    match.mRules.execute( match.mWorld, SelectResearch{ factionId, Technology::Mining } );
+                    runner.check( hasTechnology( faction, Technology::Mining ) == isOn( 3, factionId )
+                                  && faction.mCurrentResearch.has_value() != isOn( 3, factionId ) && faction.mResearchPoints == 0.0,
+                                  "only instant research is completed at once" );
+                }
+                runner.check( !match.order( kPlayer, match.homeworld( kPlayer ).mId, BuildingType::CommandCenter ),
+                              "all other rules still apply" );
             }
         }
 
@@ -200,7 +203,7 @@ namespace gm::test
         testProgress( runner );
         testRefusedOrders( runner );
         testCancelling( runner );
-        testDebugMode( runner );
+        testDebugShortcuts( runner );
         testPrices( runner );
         testDemolishing( runner );
     }

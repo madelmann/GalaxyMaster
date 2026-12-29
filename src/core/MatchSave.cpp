@@ -354,7 +354,7 @@ namespace gm
         {
             transferAll( stream, faction.mId, faction.mName, faction.mSpecies, faction.mHomeworldId, faction.mDiscoveredPlanetIds,
                          faction.mExplored, faction.mResources, faction.mResearchPoints, faction.mCurrentResearch, faction.mTechnologies,
-                         faction.mIsDefeated, faction.mIsNeutral, faction.mCompletesInstantly );
+                         faction.mIsDefeated, faction.mIsNeutral );
         }
 
         void transfer( SaveStream& stream, Galaxy& galaxy )
