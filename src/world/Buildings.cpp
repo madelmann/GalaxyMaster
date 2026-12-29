@@ -18,8 +18,8 @@ namespace gm
         {
             // Type, name, industry to build, {industry, research, credits} per second,
             // energy supplied, energy used, upkeep in credits per second, geometry,
-            // technology needed (none if left out), hit points, and
-            // the weapon's range, damage per shot and seconds between shots, hit points
+            // size of the picture in the technical and the alien style, technology needed
+            // (none if left out), hit points, and the weapon's range, damage per shot and seconds between shots, hit points
             // repaired per second, the price in credits, and the share of the damage
             // that a shield keeps off.
             static const std::array<BuildingDefinition, 16> definitions{ {
@@ -32,6 +32,7 @@ namespace gm
               0.0,
               smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
                              { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              { 1.0F, 1.0F },
               std::nullopt,
               600.0,
               8.0,
@@ -45,6 +46,7 @@ namespace gm
               1,
               0.1,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              { 1.0F, 1.0F },
               std::nullopt,
               100.0 },
             { BuildingType::IronMine,
@@ -55,6 +57,7 @@ namespace gm
               2,
               0.25,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              { 1.35F, 1.0F },
               Technology::Mining,
               150.0 },
             { BuildingType::Barracks,
@@ -65,6 +68,7 @@ namespace gm
               1,
               0.5,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              { 1.0F, 1.0F },
               std::nullopt,
               200.0 },
             { BuildingType::Repair,
@@ -75,6 +79,7 @@ namespace gm
               2,
               0.5,
               smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } } ),
+              { 1.0F, 1.0F },
               Technology::Warships,
               200.0,
               0.0,
@@ -90,6 +95,7 @@ namespace gm
               1.0,
               smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
                              { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              { 1.0F, 1.0F },
               Technology::Spaceflight,
               400.0 },
             { BuildingType::Windtrap,
@@ -100,6 +106,7 @@ namespace gm
               0,
               0.1,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              { 1.0F, 1.0F },
               std::nullopt,
               100.0 },
             { BuildingType::Laboratory,
@@ -110,6 +117,7 @@ namespace gm
               2,
               0.5,
               smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } } ),
+              { 1.0F, 1.0F },
               std::nullopt,
               150.0 },
             { BuildingType::TradingPost,
@@ -120,6 +128,7 @@ namespace gm
               1,
               0.0,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              { 1.0F, 1.0F },
               std::nullopt,
               150.0 },
             { BuildingType::RocketTower,
@@ -130,6 +139,7 @@ namespace gm
               1,
               0.5,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              { 0.75F, 0.85F },
               Technology::Rocketry,
               200.0,
               9.5,
@@ -143,6 +153,7 @@ namespace gm
               6,
               1.0,
               smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } } ),
+              { 1.0F, 1.0F },
               Technology::HeavyIndustry,
               300.0,
               0.0,
@@ -159,6 +170,7 @@ namespace gm
               1.0,
               smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
                              { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              { 1.0F, 1.0F },
               Technology::HeavyIndustry,
               300.0,
               0.0,
@@ -175,6 +187,7 @@ namespace gm
               2.0,
               smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
                              { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              { 1.0F, 1.0F },
               Technology::AdvancedScience,
               300.0,
               0.0,
@@ -191,6 +204,7 @@ namespace gm
               1.5,
               smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
                              { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              { 1.0F, 1.0F },
               Technology::HeavyWeapons,
               500.0,
               0.0,
@@ -206,6 +220,7 @@ namespace gm
               3,
               1.0,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              { 1.0F, 1.0F },
               Technology::HeavyWeapons,
               400.0,
               7.5,
@@ -221,6 +236,7 @@ namespace gm
               8,
               1.5,
               smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              { 1.0F, 1.0F },
               Technology::HeavyWeapons,
               300.0,
               0.0,
@@ -254,6 +270,12 @@ namespace gm
                 return &definition;
         }
         return nullptr;
+    }
+
+    float pictureScale( const BuildingDefinition& building, PlanetType species )
+    {
+        const bool isAlien = species == PlanetType::Desert || species == PlanetType::Ice;
+        return isAlien ? building.mPictureScale.mAlien : building.mPictureScale.mTechnical;
     }
 
 } // namespace gm

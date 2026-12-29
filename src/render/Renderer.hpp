@@ -58,6 +58,7 @@ namespace gm
         // How the buildings and ships of a species look.
         struct SpeciesSprites
         {
+            PlanetType                               mSpecies{ PlanetType::Thea };
             std::unordered_map<BuildingType, Sprite> mBuildings;
             std::unordered_map<ShipType, Sprite>     mShips;
         };
@@ -76,6 +77,8 @@ namespace gm
         void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
                                         const Camera& camera, float tileScreenSize, float opacity );
         void  drawPlacementPreview( const GameContext& context );
+        // The part of the screen that the building's picture covers, given its footprint's.
+        static SDL_FRect pictureArea( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize );
 
         // --- Galaxy and planets ---
         void drawFog( const GameContext& context );
@@ -170,8 +173,9 @@ namespace gm
         void drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness );
         bool loadSprite( const std::string& path, int pictures, Sprite& sprite );
         bool loadSprites();
-        // The look of the faction's species. Abandoned buildings belong to no faction and
-        // keep the look of the planet's last owner.
+        // The look of the faction's species, or of the planet's buildings. Abandoned ones
+        // belong to no faction and keep the look of the last owner.
+        const SpeciesSprites& spritesOf( const WorldState& world, const Planet& planet ) const;
         const SpeciesSprites& spritesOf( const WorldState& world, std::uint32_t factionId ) const;
 
         // --- Start screen ---

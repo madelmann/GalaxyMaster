@@ -7,6 +7,7 @@
 
 // project includes
 #include "world/PlanetMap.hpp"
+#include "world/Ships.hpp"
 #include "world/Types.hpp"
 
 namespace gm
@@ -73,11 +74,13 @@ namespace gm
         // farthest levels they grow evenly with the planets.
         double shipScreenSize( const Ship& ship ) const
         {
-            constexpr double kRegularRadius = 1.6;
+            constexpr double      kRegularRadius = 1.6;
+            const ShipDefinition* definition     = shipDefinition( ship.mType );
+            const double          picture        = definition ? definition->mPictureScale : 1.0;
             // Large ships stay larger than the others at every zoom.
             const double scale  = std::max( ship.mRadius / kRegularRadius, 1.0 );
-            const auto   sizeAt = [ &ship, scale ]( double zoom ) {
-                return std::clamp( 2.0 * ship.mRadius * zoom, 24.0 * scale, 96.0 * scale );
+            const auto   sizeAt = [ &ship, picture, scale ]( double zoom ) {
+                return picture * std::clamp( 2.0 * ship.mRadius * zoom, 24.0 * scale, 96.0 * scale );
             };
             if( mZoom >= mZoomLevels[ 1 ] )
                 return sizeAt( mZoom );

@@ -146,6 +146,14 @@ namespace gm
         double mCredits{ 0.0 };
     };
 
+    // Resizes the picture of a building, which otherwise fills the width of its footprint.
+    // The two styles have pictures of different shapes, so each needs its own factor.
+    struct PictureScale
+    {
+        float mTechnical{ 1.0F }; // Thea and Vulcanic.
+        float mAlien{ 1.0F };     // Desert and Ice.
+    };
+
     struct BuildingDefinition
     {
         BuildingType              mType{ BuildingType::CommandCenter };
@@ -156,6 +164,7 @@ namespace gm
         int                       mEnergyDemand{ 0 }; // Used continuously once completed.
         double                    mUpkeep{ 0.0 };     // Credits per second once completed.
         SurfaceBuilding           mSurface;
+        PictureScale              mPictureScale; // Has no effect on the rules.
         std::optional<Technology> mRequiredTechnology{};
         double                    mHitPoints{ 0.0 };   // Cannot be attacked if 0.
         double                    mWeaponRange{ 0.0 }; // Unarmed if 0.
@@ -186,6 +195,7 @@ namespace gm
         double                    mSpeed{ 0.0 };  // World units per second.
         double                    mSensorRange{ 0.0 };
         double                    mRadius{ 0.0 };
+        double                    mPictureScale{ 1.0 }; // Resizes the picture and the area to click, not the space it needs.
         std::optional<Technology> mRequiredTechnology{};
         double                    mHitPoints{ 1.0 };
         double                    mWeaponRange{ 0.0 }; // Unarmed if 0.

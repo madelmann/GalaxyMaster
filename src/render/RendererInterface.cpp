@@ -411,8 +411,17 @@ namespace gm
             drawCircle( static_cast<float>( centre.mX ), static_cast<float>( centre.mY ),
                         static_cast<float>( ( planet->mRadius + WorldRules::kRepairRange ) * camera.mZoom ) );
         }
-        const SDL_FRect area = buildingArea( *planet, mapIt->second, *building, camera );
-        SDL_RenderTexture( mRenderer, mInterface.mBuildingSelection, nullptr, &area );
+        // Around the picture, which can be larger or smaller than the footprint.
+        constexpr float kMargin  = 3.0F;
+        const float     tileSize = static_cast<float>( planet->mRadius * 2.0 / mapIt->second.mSize * camera.mZoom );
+        const SDL_FRect picture  = pictureArea( spritesOf( context.mWorld, *planet ), building->mType,
+                                                buildingArea( *planet, mapIt->second, *building, camera ), tileSize );
+        const SDL_FRect marker{ picture.x - kMargin, picture.y - kMargin, picture.w + 2.0F * kMargin, picture.h + 2.0F * kMargin };
+        // Only its lines get longer, so that the corners keep their shape.
+        constexpr float kMarkerSize   = 48.0F;
+        constexpr float kMarkerCorner = 8.0F;
+        SDL_RenderTexture9Grid( mRenderer, mInterface.mBuildingSelection, nullptr, kMarkerCorner, kMarkerCorner, kMarkerCorner,
+                                kMarkerCorner, std::min( marker.w, marker.h ) / kMarkerSize, &marker );
     }
 
     void Renderer::drawBuildMenu( const GameContext& context )

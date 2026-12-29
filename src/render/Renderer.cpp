@@ -145,7 +145,9 @@ namespace gm
             const auto              mapIt    = planet ? world.mPlanetMaps.find( planet->mId ) : world.mPlanetMaps.end();
             if( !building || mapIt == world.mPlanetMaps.end() )
                 continue;
-            const SDL_FRect area = buildingArea( *planet, mapIt->second, *building, camera );
+            const float     tileSize = static_cast<float>( planet->mRadius * 2.0 / mapIt->second.mSize * camera.mZoom );
+            const SDL_FRect area     = pictureArea( spritesOf( world, *planet ), building->mType,
+                                                    buildingArea( *planet, mapIt->second, *building, camera ), tileSize );
             SDL_SetRenderDrawColor( mRenderer, 255, 95, 80, 255 );
             for( const float distance : { 1.0F, 2.0F } )
             {
@@ -158,15 +160,11 @@ namespace gm
     float Renderer::drawBuilding( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize,
                                   float opacity, std::optional<std::array<float, 3>> colorMod )
     {
-        constexpr float kExtraHeightTiles = 0.75F;
-        const auto      it                = sprites.mBuildings.find( type );
+        const auto it = sprites.mBuildings.find( type );
         if( it == sprites.mBuildings.end() )
             return area.y;
         const Sprite&   sprite = it->second;
-        const float     scale  = std::min( area.w / sprite.mWidth, ( area.h + kExtraHeightTiles * tileScreenSize ) / sprite.mHeight );
-        const float     width  = sprite.mWidth * scale;
-        const float     height = sprite.mHeight * scale;
-        const SDL_FRect target{ area.x + ( area.w - width ) * 0.5F, area.y + area.h - height, width, height };
+        const SDL_FRect target = pictureArea( sprites, type, area, tileScreenSize );
         if( colorMod )
             SDL_SetTextureColorModFloat( sprite.mTexture, ( *colorMod )[ 0 ], ( *colorMod )[ 1 ], ( *colorMod )[ 2 ] );
         SDL_SetTextureAlphaModFloat( sprite.mTexture, opacity );
@@ -221,8 +219,7 @@ namespace gm
                 };
                 std::stable_sort( buildings.begin(), buildings.end(),
                                   [ & ]( const BuildingInstance* a, const BuildingInstance* b ) { return bottom( a ) < bottom( b ); } );
-                const SpeciesSprites& sprites = spritesOf( context.mWorld, planet.mOwnerFactionId != 0 ? planet.mOwnerFactionId
-                                                                                                       : planet.mLastOwnerFactionId );
+                const SpeciesSprites& sprites = spritesOf( context.mWorld, planet );
                 std::vector<float>    upperEdges;
                 for( const BuildingInstance* building : buildings )
                 {
@@ -978,7 +975,8 @@ namespace gm
         const std::array<std::string, 4> folders{ "Thea", "Desert", "Vulcanic", "Ice" };
         for( std::size_t i = 0; i < folders.size(); ++i )
         {
-            const std::string folder = "data/Sprites/" + folders[ i ] + "/";
+            const std::string folder      = "data/Sprites/" + folders[ i ] + "/";
+            mSpeciesSprites[ i ].mSpecies = static_cast<PlanetType>( i );
             for( const auto& [ type, name ] : buildings )
             {
                 if( !loadSprite( folder + name + ".bmp", 1, mSpeciesSprites[ i ].mBuildings[ type ] ) )
@@ -991,6 +989,21 @@ namespace gm
             }
         }
         return true;
+    }
+
+    SDL_FRect Renderer::pictureArea( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize )
+    {
+        constexpr float           kExtraHeightTiles = 0.75F;
+        const auto                it                = sprites.mBuildings.find( type );
+        const BuildingDefinition* definition        = buildingDefinition( type );
+        if( it == sprites.mBuildings.end() || !definition )
+            return area;
+        const Sprite& sprite = it->second;
+        const float   fitted = std::min( area.w / sprite.mWidth, ( area.h + kExtraHeightTiles * tileScreenSize ) / sprite.mHeight );
+        const float   scale  = fitted * pictureScale( *definition, sprites.mSpecies );
+        const float   width  = sprite.mWidth * scale;
+        const float   height = sprite.mHeight * scale;
+        return { area.x + ( area.w - width ) * 0.5F, area.y + area.h - height, width, height };
     }
 
     void Renderer::setScale( int scale )
@@ -1030,6 +1043,11 @@ namespace gm
         if( mRenderer )
             SDL_DestroyRenderer( mRenderer );
         mRenderer = nullptr;
+    }
+
+    const Renderer::SpeciesSprites& Renderer::spritesOf( const WorldState& world, const Planet& planet ) const
+    {
+        return spritesOf( world, planet.mOwnerFactionId != 0 ? planet.mOwnerFactionId : planet.mLastOwnerFactionId );
     }
 
     const Renderer::SpeciesSprites& Renderer::spritesOf( const WorldState& world, std::uint32_t factionId ) const
