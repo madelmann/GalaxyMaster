@@ -24,6 +24,11 @@ namespace gm
         return !building.mRequiredTechnology || hasTechnology( faction, *building.mRequiredTechnology );
     }
 
+    bool isUnlocked( const Faction& faction, const ShipDefinition& ship )
+    {
+        return !ship.mRequiredTechnology || hasTechnology( faction, *ship.mRequiredTechnology );
+    }
+
     const TechnologyDefinition* technologyDefinition( Technology technology )
     {
         for( const TechnologyDefinition& definition : technologyDefinitions() )
@@ -41,9 +46,9 @@ namespace gm
             { Technology::Rocketry, "Rocketry", 900, Technology::Mining, "Unlocks the Rocket Tower" },
             { Technology::Spaceflight, "Spaceflight", 1800, Technology::Rocketry, "Unlocks the Starport" },
             { Technology::AdvancedScience, "Advanced Science", 1200, std::nullopt, "Unlocks the Research Centre" },
-            { Technology::Warships, "Warships", 3000, Technology::Spaceflight, "Unlocks the Warship and the Repair Station" },
+            { Technology::Warships, "Warships", 3000, Technology::Spaceflight, "Unlocks the Fighter and the Repair Station" },
             { Technology::HeavyIndustry, "Heavy Industry", 1500, Technology::Mining, "Unlocks the Refinery and the Fusion Reactor" },
-            { Technology::HeavyWeapons, "Heavy Weapons", 5000, Technology::Warships, "Large Starport, Battleship, Cannon Tower, Shield" },
+            { Technology::HeavyWeapons, "Heavy Weapons", 5000, Technology::Warships, "Large Starport and ships, Cannon Tower, Shield" },
         };
         return definitions;
     }

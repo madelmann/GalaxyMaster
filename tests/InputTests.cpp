@@ -5,7 +5,9 @@
 // project includes
 #include "TestRunner.hpp"
 #include "input/Input.hpp"
+#include "ui/BuildMenu.hpp"
 #include "world/Ships.hpp"
+#include "world/Technologies.hpp"
 
 namespace gm::test
 {
@@ -25,7 +27,8 @@ namespace gm::test
                 mCamera.mZoom                  = mCamera.mZoomLevels[ 1 ];
                 mInterface.mSelectedPlanetId   = 7;
                 mInterface.mSelectedBuildingId = 8;
-                mPanel.layout( mCamera.mScreenWidth, mCamera.mScreenHeight, { .mConstructionMenu = ConstructionMenu::Buildings } );
+                mPanel.layout( mCamera.mScreenWidth, mCamera.mScreenHeight,
+                               { .mConstructionMenu = ConstructionMenu::Buildings, .mBuildingTypes = { BuildingType::Windtrap } } );
                 mInput.mMousePosition   = { 640.0, 300.0 };
                 mInput.mPointerInWindow = true;
             }
@@ -396,10 +399,31 @@ namespace gm::test
 
         void testBuildMenu( TestRunner& runner )
         {
+            using enum BuildingType;
+            Faction faction;
+            runner.check( availableBuildings( faction ) == std::vector{ Windtrap, DrillingTower, TradingPost, Laboratory },
+                          "without research only the basic buildings are offered, in their order" );
+            runner.check( availableShips( faction, Starport ).empty() && availableShips( faction, LargeStarport ).empty(), "and no ships" );
+            faction.mTechnologies = { Technology::Mining };
+            runner.check( availableBuildings( faction ) == std::vector{ Windtrap, DrillingTower, IronMine, TradingPost, Laboratory },
+                          "an improved building appears next to its basic version" );
+            faction.mTechnologies = { Technology::Spaceflight };
+            runner.check( availableShips( faction, Starport ) == std::vector{ ShipType::Scout, ShipType::ColonyShip },
+                          "ships that need another technology stay hidden" );
+            for( const TechnologyDefinition& technology : technologyDefinitions() )
+                faction.mTechnologies.push_back( technology.mTechnology );
+            const std::vector<BuildingType> all = availableBuildings( faction );
+            runner.check( all
+                          == std::vector{ Windtrap, FusionReactor, DrillingTower, IronMine, Refinery, TradingPost, Laboratory,
+                                          ResearchCentre, Starport, LargeStarport, Repair, ShieldGenerator, CannonTower, RocketTower },
+                          "with all technologies every building is offered in its order" );
+            runner.check( availableShips( faction, Starport ) == shipsBuiltAt( Starport )
+                          && availableShips( faction, LargeStarport ) == shipsBuiltAt( LargeStarport ),
+                          "and every ship" );
             for( const int width : { 800, 1280, 1920 } )
             {
                 BottomPanel panel;
-                panel.layout( width, 600, { .mConstructionMenu = ConstructionMenu::Buildings } );
+                panel.layout( width, 600, { .mConstructionMenu = ConstructionMenu::Buildings, .mBuildingTypes = all } );
                 float       end = 0.0F;
                 std::size_t fit = 0;
                 for( const InterfaceButton& button : panel.buttons() )
@@ -409,7 +433,7 @@ namespace gm::test
                     fit += button.mRect.mX >= end && button.mRect.mX + button.mRect.mWidth <= static_cast<float>( width );
                     end = button.mRect.mX + button.mRect.mWidth;
                 }
-                runner.check( fit == 14, "all building buttons fit beside each other" );
+                runner.check( fit == all.size(), "all building buttons fit beside each other" );
             }
         }
 

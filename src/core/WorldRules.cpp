@@ -716,7 +716,7 @@ namespace gm
         if( !definition || !faction || !planet || planet->mOwnerFactionId != factionId || faction->mResources.isExhausted() || !starport
             || starport->mType != definition->mBuiltAt || !world.hasBuilding( planetId, BuildingType::CommandCenter )
             || isShipQueueFull( world, starportId ) || faction->mResources.mCredits < orderPrice( *faction, definition->mPrice )
-            || ( definition->mRequiredTechnology && !hasTechnology( *faction, *definition->mRequiredTechnology ) ) )
+            || !isUnlocked( *faction, *definition ) )
         {
             return false;
         }

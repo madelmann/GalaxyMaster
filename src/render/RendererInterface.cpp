@@ -451,12 +451,29 @@ namespace gm
         else if( interface.mConstructionMenu == ConstructionMenu::Ships )
         {
             const BuildingInstance* starport = context.mWorld.findBuilding( interface.mSelectedPlanetId, interface.mSelectedBuildingId );
-            const bool              isLarge  = starport && starport->mType == BuildingType::LargeStarport;
-            const float             x        = panel.mX + 436.0F;
-            drawText( x, panel.mY + 64.0F, isLarge ? "Bombers break towers and battleships," : "Scouts discover planets, colony ships",
-                      kLabelColor );
-            drawText( x, panel.mY + 80.0F, isLarge ? "destroyers keep fighters away." : "settle them, fighters fight rival ships.",
-                      kLabelColor );
+            const std::vector<InterfaceButton>& buttons = context.mBottomPanel.buttons();
+            const auto                          offers  = [ &buttons ]( ShipType type ) {
+                return std::any_of( buttons.begin(), buttons.end(),
+                                                              [ type ]( const InterfaceButton& button ) { return button.mShipType == type; } );
+            };
+            const auto shipButtons = std::count_if(
+            buttons.begin(), buttons.end(), []( const InterfaceButton& button ) { return button.mAction == InterfaceAction::BuildShip; } );
+            const char* first  = "Scouts discover planets, colony ships";
+            const char* second = offers( ShipType::Fighter ) ? "settle them, fighters fight rival ships." : "settle them.";
+            if( shipButtons == 0 )
+            {
+                // A conquered Starport may be ahead of the player's own technology.
+                first  = "You cannot build ships here yet.";
+                second = "Research the technology for them first.";
+            }
+            else if( starport && starport->mType == BuildingType::LargeStarport )
+            {
+                first  = "Bombers break towers and battleships,";
+                second = "destroyers keep fighters away.";
+            }
+            const float x = panel.mX + 172.0F + 88.0F * static_cast<float>( shipButtons );
+            drawText( x, panel.mY + 64.0F, first, kLabelColor );
+            drawText( x, panel.mY + 80.0F, second, kLabelColor );
         }
         const ResourceStock& resources = context.mWorld.localFaction().mResources;
         const bool           queueFull = interface.mConstructionMenu == ConstructionMenu::Ships
@@ -471,20 +488,16 @@ namespace gm
             const bool buildsShip = button.mAction == InterfaceAction::BuildShip;
             if( !buildsShip && button.mAction != InterfaceAction::PlaceBuilding )
                 continue;
-            const bool                      active  = button.mBuildingType && interface.mBuildingPlacementType == button.mBuildingType;
-            const bool                      hovered = isHovered( interface, button );
-            const SDL_FRect                 frame{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
-            const BuildingDefinition*       definition = button.mBuildingType ? buildingDefinition( *button.mBuildingType ) : nullptr;
-            const ShipDefinition*           ship       = button.mShipType ? shipDefinition( *button.mShipType ) : nullptr;
-            const std::optional<Technology> required   = definition ? definition->mRequiredTechnology
-                                                         : ship     ? ship->mRequiredTechnology
-                                                                    : std::nullopt;
-            const bool                      locked     = required && !hasTechnology( context.mWorld.localFaction(), *required );
-            const double                    price      = WorldRules::orderPrice( context.mWorld.localFaction(), ship ? ship->mPrice
-                                                                                                                : definition ? definition->mPrice
-                                                                                                                             : 0.0 );
-            const bool                      affordable = resources.mCredits >= price;
-            const bool disabled = locked || queueFull || resources.isExhausted() || !affordable || ( tooFarAway && !buildsShip );
+            const bool                active  = button.mBuildingType && interface.mBuildingPlacementType == button.mBuildingType;
+            const bool                hovered = isHovered( interface, button );
+            const SDL_FRect           frame{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
+            const BuildingDefinition* definition = button.mBuildingType ? buildingDefinition( *button.mBuildingType ) : nullptr;
+            const ShipDefinition*     ship       = button.mShipType ? shipDefinition( *button.mShipType ) : nullptr;
+            const double              price      = WorldRules::orderPrice( context.mWorld.localFaction(), ship         ? ship->mPrice
+                                                                                                          : definition ? definition->mPrice
+                                                                                                                       : 0.0 );
+            const bool                affordable = resources.mCredits >= price;
+            const bool                disabled   = queueFull || resources.isExhausted() || !affordable || ( tooFarAway && !buildsShip );
             SDL_RenderTexture( mRenderer, mInterface.mButtonFrame, nullptr, &frame );
 
             const float brightness = disabled ? 0.35F : 1.0F;
@@ -510,14 +523,10 @@ namespace gm
             }
 
             // Small buttons have no room for the units.
-            const bool      isNarrow = frame.w < 56.0F;
-            std::string     cost;
+            const bool      isNarrow   = frame.w < 56.0F;
             const SDL_Color priceColor = disabled ? kLabelColor : kTextColor;
-            if( locked )
-            {
-                cost = isNarrow ? "" : "locked";
-            }
-            else if( ship || definition )
+            std::string     cost;
+            if( ship || definition )
             {
                 cost = std::to_string( ship ? ship->mIndustryRequired : definition->mIndustryRequired ) + ( isNarrow ? "" : " ind" );
                 if( price > 0.0 )
@@ -527,18 +536,12 @@ namespace gm
                               affordable ? priceColor : kWarningColor );
                 }
             }
-            drawText( std::round( frame.x + ( frame.w - textWidth( cost ) ) * 0.5F ),
-                      frame.y + frame.h + ( price > 0.0 && !locked ? 2.0F : 5.0F ), cost, priceColor );
+            drawText( std::round( frame.x + ( frame.w - textWidth( cost ) ) * 0.5F ), frame.y + frame.h + ( price > 0.0 ? 2.0F : 5.0F ),
+                      cost, priceColor );
 
             if( !hovered )
                 continue;
-            if( locked )
-            {
-                const TechnologyDefinition* needed = technologyDefinition( *required );
-                drawDetails( context, ( ship ? ship->mName : definition->mName ) + ": requires the technology "
-                                      + ( needed ? needed->mName : "unknown" ) );
-            }
-            else if( queueFull )
+            if( queueFull )
             {
                 drawDetails( context, buildsShip ? std::string( "The queue of this Starport is full" )
                                                  : "Build queue of planet " + std::to_string( interface.mSelectedPlanetId ) + " is full" );

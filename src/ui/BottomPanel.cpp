@@ -36,14 +36,6 @@ namespace gm
         constexpr float kAttitudeWidth   = 86.0F;
         constexpr float kMinimapMargin   = 10.0F;
 
-        // Barracks return if there are ever ground units.
-        constexpr std::array<BuildingType, 14> kBuildMenu{
-            BuildingType::Windtrap,        BuildingType::FusionReactor, BuildingType::DrillingTower,  BuildingType::IronMine,
-            BuildingType::Refinery,        BuildingType::Laboratory,    BuildingType::ResearchCentre, BuildingType::TradingPost,
-            BuildingType::Starport,        BuildingType::LargeStarport, BuildingType::RocketTower,    BuildingType::CannonTower,
-            BuildingType::ShieldGenerator, BuildingType::Repair,
-        };
-
         constexpr std::array<Attitude, 3> kAttitudes{ Attitude::Friendly, Attitude::Neutral, Attitude::Hostile };
 
         bool contains( const UiRect& rect, float x, float y )
@@ -119,14 +111,14 @@ namespace gm
 
         float x = kFirstButtonX;
         // On a narrow screen the building buttons shrink until all of them fit.
-        const float room    = ( right - kFirstButtonX ) / static_cast<float>( kBuildMenu.size() );
+        const float room    = ( right - kFirstButtonX ) / static_cast<float>( std::max<std::size_t>( content.mBuildingTypes.size(), 1 ) );
         const float spacing = std::min( kButtonSpacing, std::floor( room ) );
         const float size    = spacing - ( kButtonSpacing - kButtonSize );
         switch( content.mConstructionMenu )
         {
             case ConstructionMenu::None: break;
             case ConstructionMenu::Buildings:
-                for( BuildingType type : kBuildMenu )
+                for( BuildingType type : content.mBuildingTypes )
                 {
                     mButtons.push_back( { InterfaceAction::PlaceBuilding, { x, panelY + kButtonOffsetY, size, size }, type } );
                     x += spacing;

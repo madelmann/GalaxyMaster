@@ -11,6 +11,7 @@
 #include "core/Diplomacy.hpp"
 #include "core/Game.hpp"
 #include "core/Trade.hpp"
+#include "ui/BuildMenu.hpp"
 #include "ui/DiplomacyWindow.hpp"
 #include "ui/TradeWindow.hpp"
 #include "world/Buildings.hpp"
@@ -489,7 +490,9 @@ namespace gm
         content.mConstructionMenu = mInterface.mConstructionMenu;
         if( const BuildingInstance* building = mWorld.findBuilding( mInterface.mSelectedPlanetId, mInterface.mSelectedBuildingId );
             building && mInterface.mConstructionMenu == ConstructionMenu::Ships )
-            content.mShipTypes = shipsBuiltAt( building->mType );
+            content.mShipTypes = availableShips( mWorld.localFaction(), building->mType );
+        else if( mInterface.mConstructionMenu == ConstructionMenu::Buildings )
+            content.mBuildingTypes = availableBuildings( mWorld.localFaction() );
         content.mOrderIds      = shownOrderIds();
         content.mSellsIndustry = mInterface.mSellsIndustry;
         content.mTradePage     = mInterface.mTradePage;

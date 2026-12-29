@@ -42,6 +42,7 @@ add_library(galaxy-logic STATIC
     src/input/Input.cpp
     src/render/ShipGroups.cpp
     src/ui/BottomPanel.cpp
+    src/ui/BuildMenu.cpp
     src/ui/ResultScreen.cpp
     src/ui/SaveScreen.cpp
     src/ui/StartScreen.cpp

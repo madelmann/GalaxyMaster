@@ -165,6 +165,7 @@ namespace gm
     {
         InterfaceMode              mMode{ InterfaceMode::None };
         ConstructionMenu           mConstructionMenu{ ConstructionMenu::None };
+        std::vector<BuildingType>  mBuildingTypes{};        // What the selected Command Centre constructs.
         std::vector<ShipType>      mShipTypes{};            // What the selected Starport builds.
         std::vector<std::uint32_t> mOrderIds{};             // The queue to show, which may be empty.
         bool                       mSellsIndustry{ false }; // The trade window shows offers instead of purchases.

@@ -25,5 +25,6 @@ namespace gm
     // Not researched yet, and its prerequisite is met.
     bool canResearch( const Faction& faction, Technology technology );
     bool isUnlocked( const Faction& faction, const BuildingDefinition& building );
+    bool isUnlocked( const Faction& faction, const ShipDefinition& ship );
 
 } // namespace gm
