@@ -109,6 +109,8 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits to the other side, or demand them from it.
 - **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself. Similar messages are grouped ("3 buildings finished"). Info disappears after a few seconds; urgent messages stay until the player clicks them.
 - **Earlier spaceport:** the player must be able to build it sooner than now. Suggested: after 4 to 6 minutes instead of 5 to 10.
+- **Small spaceport:** comes early and builds scouts, colony ships and light fighters. Scouts and colony ships need only spaceflight. Fighters also need space weapons, so that the peaceful opening stays.
+- **Large spaceport:** a building of its own, not an upgrade of the small one. It comes later and builds bombers, destroyers and battleships. The old Delphi version already had a small and a large ship factory with artwork (branch `main`).
 - **Home planet:** rather small and fully visible from the start.
 - **Ground troops:** a few types, only for defence. They stay on the planet where they were built and are placed freely there. They cost somewhat less than defence towers. They cannot cross buildings, so paths must be left open and a planet is not simply filled with buildings.
 - **Attacks on planets:** only by spaceships. There are no attacking ground troops and no troop transports, because moving troops around would be too complex.
@@ -135,8 +137,6 @@ The user agreed to this direction. Numbers and exact effects are not set.
 These three ground troops and three types of warships are decided. Costs, strengths and names can still change.
 
 ### Proposed
-- Small and large spaceport (the user's idea, details still open). The small one builds scouts, colony ships and perhaps light fighters for defence. The large one builds the big warships such as destroyers. The old Delphi version already had a small and a large ship factory.
-- Light fighters from the small spaceport still need space weapons to be researched, so that the peaceful opening stays.
 - About three types of ground troops. They defend their area by themselves; the player only steps in when wanted.
 - Against waiting on the home planet: space is so tight that not everything fits; early buildings are replaced later. The user said yes in general, but not to each point.
 - After a click on a planet without a specific target, ships attack the defence first and the command centre last.
@@ -154,7 +154,12 @@ These three ground troops and three types of warships are decided. Costs, streng
 - Colonies are set up by hand and then run themselves by simple rules.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
+- Sites per biome: Thea has some mountains and some water; Desert has rocks for industry and crystal fields for research; Vulcanic has many mountains for industry and lava for energy; Ice has much frozen water for energy and few mountains.
+- A mine can also be built without a mountain, with less output. Otherwise a planet without mountains would have no industry at all.
+
 ### Open
+- What destroyers are strong and weak against. They are not in the table of ground troops yet.
+- Which technology unlocks the large spaceport.
 - How long the takeover of a command centre lasts, and whether several ships speed it up.
 - Which activities the player has on the ground, and which special sites exist. The bonus suggests that a mine can also be built elsewhere but works worse there; not confirmed.
 - Mountains and buildable water do not exist in the terrain yet, as of `8396d41`: which terrain types become sites on each biome?
@@ -175,8 +180,6 @@ These three ground troops and three types of warships are decided. Costs, streng
 - How many neutral factions a match has, and whether they have the traits of their biome's faction.
 - Whether the attitude of a computer opponent is fixed at match start or can change, and whether players can see it.
 - Whether eliminating all opponents, or conquering the whole galaxy as in `GAME_DESIGN.md`, still counts as a victory.
-- Whether colony ships also need space weapons first, or only spaceflight. The idea of the small spaceport suggests only spaceflight.
-- Whether the large spaceport is an upgrade of the small one or a building of its own, and whether it can also build the small ships.
 
 ### Differences from `GAME_DESIGN.md`
 - Section 3: planets differ only by richness and base energy there; special sites are new. So are trade routes and research exchange. The rule there that credits cannot speed up construction no longer holds fully: credits can now buy industry, but only from another faction.
