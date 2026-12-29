@@ -135,13 +135,21 @@ The user agreed to this direction. Numbers and exact effects are not set.
 | Anti-aircraft tank | Fighters | Bombers |
 | Mobile laser gun | Bombers | Heavy battleships |
 
-These three ground troops and three types of warships are decided. Costs, strengths and names can still change.
+| Warship | Task | Weak point |
+|---|---|---|
+| Fighter | Fast and cheap; intercepts scouts and bombers | Destroyers |
+| Bomber | Attacks towers and ground troops | Fighters |
+| Destroyer | Escort; protects the fleet from fighters | Ground targets, battleships |
+| Battleship | Slow and expensive; strong against towers and destroyers | Open |
+
+These three ground troops and four types of warships are decided. Costs, strengths and names can still change.
 
 ### Proposed
 - About three types of ground troops. They defend their area by themselves; the player only steps in when wanted.
 - Against waiting on the home planet: space is so tight that not everything fits; early buildings are replaced later. The user said yes in general, but not to each point.
 - After a click on a planet without a specific target, ships attack the defence first and the command centre last.
 - All victory types run through the central planet, for example with a research wonder built there.
+- Each path weakens the central civilization in its own way: military by the strongest fleet alone; diplomacy by gifts of credits, so that part of its fleet stays neutral; research by a late technology that switches off its shield, only for the player who has it.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
 - Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer, paused trade route) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. An attack is reported once per place. Open decisions stay until the player reacts. A list keeps all messages.
@@ -154,10 +162,8 @@ These three ground troops and three types of warships are decided. Costs, streng
 - Colonies are set up by hand and then run themselves by simple rules.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
-- Roles of the warships: fighters are fast and cheap and intercept scouts and bombers; bombers attack towers and ground troops; destroyers protect the fleet from fighters but are weak against ground targets; battleships are slow and expensive and strong against destroyers and towers.
-
 ### Open
-- Whether destroyers stay as a fourth type of warship. They are not in the table of ground troops.
+- Which ship is strong against battleships (suggested: bombers), and how destroyers fare against the three ground troops beyond being weak against ground targets.
 - Which technology unlocks the large spaceport.
 - How long the takeover of a command centre lasts, and whether several ships speed it up.
 - Which activities the player has on the ground, and how large the bonus of a site is.
