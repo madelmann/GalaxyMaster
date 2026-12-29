@@ -51,22 +51,9 @@ namespace gm
             return mCredits < 0.0;
         }
 
-        bool canAfford( const ResourceStock& cost ) const
-        {
-            return mCredits >= cost.mCredits;
-        }
-
         void add( const ResourceStock& amount )
         {
             mCredits += amount.mCredits;
-        }
-
-        bool subtract( const ResourceStock& cost )
-        {
-            if( !canAfford( cost ) )
-                return false;
-            mCredits -= cost.mCredits;
-            return true;
         }
     };
 
@@ -154,6 +141,23 @@ namespace gm
         std::optional<Technology> mRequiredTechnology{};
     };
 
+    enum class ShipType : std::uint8_t
+    {
+        Scout,
+        ColonyShip, // Founds a colony and is used up.
+    };
+
+    struct ShipDefinition
+    {
+        ShipType                  mType{ ShipType::Scout };
+        std::string               mName;
+        int                       mIndustryRequired{ 0 };
+        double                    mSpeed{ 0.0 }; // World units per second.
+        double                    mSensorRange{ 0.0 };
+        double                    mRadius{ 0.0 };
+        std::optional<Technology> mRequiredTechnology{};
+    };
+
     struct ConstructionOrder
     {
         std::uint32_t    mId{ 0 };
@@ -163,6 +167,17 @@ namespace gm
         BuildingInstance mBuilding;
         int              mRequiredIndustry{ 0 };
         double           mAccumulatedIndustry{ 0.0 };
+    };
+
+    // An order in the queue of one Starport.
+    struct ShipOrder
+    {
+        std::uint32_t mId{ 0 };
+        std::uint32_t mPlanetId{ 0 };
+        std::uint32_t mFactionId{ 0 };
+        ShipType      mType{ ShipType::Scout };
+        int           mRequiredIndustry{ 0 };
+        double        mAccumulatedIndustry{ 0.0 };
     };
 
     struct Species
@@ -178,10 +193,23 @@ namespace gm
         std::string   mName;
         Vec2          mPosition{};
         Vec2          mDestination{};
-        double        mSpeed{ 85.0 };
-        double        mSensorRange{ 260.0 };
+        double        mSpeed{ 0.0 };
+        double        mSensorRange{ 0.0 };
         double        mRadius{ 8.0 };
         bool          mHasDestination{ false };
+        std::uint32_t mTargetPlanetId{ 0 };  // Planet to colonize on arrival; 0 for none.
+        Vec2          mHeading{ 0.0, -1.0 }; // Unit vector; ships start facing up.
+        ShipType      mType{ ShipType::Scout };
+    };
+
+    // The part of the galaxy a faction has seen, as a grid of square cells.
+    struct ExploredMap
+    {
+        Vec2                      mOrigin{}; // Upper left corner in world units.
+        double                    mCellSize{ 10.0 };
+        int                       mWidth{ 0 };
+        int                       mHeight{ 0 };
+        std::vector<std::uint8_t> mCells; // 1 once explored.
     };
 
     struct Faction
@@ -191,8 +219,9 @@ namespace gm
         Species                    mSpecies;
         std::uint32_t              mHomeworldId{ 0 };
         std::vector<std::uint32_t> mDiscoveredPlanetIds;
+        ExploredMap                mExplored;
         ResourceStock              mResources;
-        // Pooled from all owned planets and spent when a technology is completed.
+        // Progress on the current research, pooled from all owned planets.
         double                    mResearchPoints{ 0.0 };
         std::optional<Technology> mCurrentResearch;
         std::vector<Technology>   mTechnologies;

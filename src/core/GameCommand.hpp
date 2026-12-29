@@ -22,6 +22,14 @@ namespace gm
         Vec2          mWorldPosition;
         BuildingType  mType{ BuildingType::CommandCenter };
     };
+    struct BuildShip
+    {
+        std::uint32_t mControllerId{ 0 };
+        std::uint32_t mPlanetId{ 0 };
+        std::uint32_t mStarportId{ 0 }; // A completed Starport on this planet.
+        ShipType      mType{ ShipType::Scout };
+    };
+    // Cancels a building or a ship.
     struct CancelConstruction
     {
         std::uint32_t mControllerId{ 0 };
@@ -38,10 +46,12 @@ namespace gm
         std::uint32_t mControllerId{ 0 };
         Technology    mTechnology{ Technology::Mining };
     };
+    // Sends a colony ship to the planet; the colony is founded on arrival.
     struct ColonizePlanet
     {
         std::uint32_t mControllerId{ 0 };
-        Vec2          mWorldPosition;
+        std::uint32_t mShipId{ 0 };
+        std::uint32_t mPlanetId{ 0 };
     };
     struct MoveShips
     {
@@ -50,6 +60,6 @@ namespace gm
         Vec2                       mDestination;
     };
 
-    using GameCommand = std::variant<PlaceBuilding, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet, MoveShips>;
+    using GameCommand = std::variant<PlaceBuilding, BuildShip, CancelConstruction, DemolishBuilding, SelectResearch, ColonizePlanet, MoveShips>;
 
 } // namespace gm

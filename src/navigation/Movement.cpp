@@ -22,6 +22,7 @@ namespace gm::navigation
             return;
         }
 
+        ship.mHeading       = delta * ( 1.0 / remaining );
         const double travel = std::min( ship.mSpeed * deltaSeconds, remaining );
         ship.mPosition += delta * ( travel / remaining );
     }

@@ -41,7 +41,7 @@ namespace gm::test
             match.advance( 10.0 );
             runner.checkNear( match.faction( kPlayer ).mResources.mCredits, credits + 10.0 * center.mCredits,
                               "income arrives every second" );
-            runner.checkNear( match.faction( kPlayer ).mResearchPoints, 10.0 * center.mResearch, "research is saved while none is chosen" );
+            runner.checkNear( match.faction( kPlayer ).mResearchPoints, 0.0, "research is lost while none is chosen" );
 
             match.addBuilding( match.homeworld( kPlayer ).mId, BuildingType::Laboratory );
             runner.checkNear( economy::empireOutput( match.mWorld, kPlayer ).mCredits,

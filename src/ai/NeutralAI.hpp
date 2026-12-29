@@ -24,6 +24,11 @@ namespace gm
         std::uint32_t mHomeworldId{ 0 };
 
      private:
+        // Sends idle ships off and orders new ones: one scout until the galaxy is
+        // explored, and a colony ship whenever there is a free planet left for it.
+        void commandShips( const WorldState& world, const WorldRules& worldRules, const Faction& faction,
+                           std::vector<GameCommand>& commands ) const;
+
         static const std::array<BuildingType, 8> kBuildingPlan;
         static constexpr double                  kUpdateIntervalSeconds = 2.0;
 

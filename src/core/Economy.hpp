@@ -13,8 +13,6 @@
 namespace gm::economy
 {
 
-    inline constexpr double kColonyCost = 250.0;
-
     enum class Suitability
     {
         Ideal,

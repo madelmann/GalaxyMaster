@@ -1,5 +1,7 @@
 // library includes
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <charconv>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -54,6 +56,15 @@ namespace
         }
     }
 
+    // Returns the setting as a number, or the fallback if it is missing or invalid.
+    double configNumber( std::string_view name, int fallback )
+    {
+        const std::string text   = configValue( name );
+        int               value  = fallback;
+        const auto        result = std::from_chars( text.data(), text.data() + text.size(), value );
+        return result.ec == std::errc{} ? value : fallback;
+    }
+
     std::string_view trim( std::string_view value )
     {
         constexpr std::string_view whitespace = " \t\r\n";
@@ -66,16 +77,21 @@ namespace
 
 } // namespace
 
-int main()
+// Parameters are required: SDL replaces main on some platforms.
+int main( int, char** )
 {
     if( !enterGameDirectory() )
     {
         SDL_Log( "No data folder found next to the program or above it; "
                  "trying the working directory." );
     }
-    gm::Game           game;
-    const gm::ZoomMode zoomMode = configValue( "zoom_mode" ) == "stepped" ? gm::ZoomMode::Stepped : gm::ZoomMode::Continuous;
-    if( !game.initialize( zoomMode, configValue( "fullscreen" ) == "yes" ) )
+    gm::Game   game;
+    gm::Camera camera;
+    camera.mZoomMode   = configValue( "zoom_mode" ) == "stepped" ? gm::ZoomMode::Stepped : gm::ZoomMode::Continuous;
+    camera.mZoomLevels = gm::cameraZoomLevels(
+    configNumber( "zoom_level2_tile_pixels", static_cast<int>( gm::kDefaultLevel2TilePixels ) ),
+    configNumber( "zoom_level3_planet_pixels", static_cast<int>( gm::kDefaultLevel3PlanetPixels ) ) );
+    if( !game.initialize( camera, configValue( "fullscreen" ) == "yes" ) )
     {
         game.shutdown();
         return 1;

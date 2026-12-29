@@ -31,6 +31,7 @@ namespace gm
         Right,
         Up,
         Down,
+        R,
     };
 
     enum class NeutralMouseButton
@@ -73,6 +74,8 @@ namespace gm
         bool                                 mKeyUp{ false };
         bool                                 mKeyDownHeld{ false };
         Vec2                                 mMousePosition{};
+        bool                                 mLeftButtonHeld{ false };
+        Vec2                                 mLeftButtonPressedAt{};    // Where the held button went down.
         bool                                 mPointerInWindow{ false }; // The focused window contains the pointer.
         bool                                 mEdgeScrollAllowed{ true };
     };

@@ -20,7 +20,7 @@ namespace gm
         // --- Input ---
         // In screen coordinates, see getScreenSize.
         Vec2       getMouseScreenPosition() const;
-        InputState pollInput() const;
+        InputState pollInput();
 
         // --- Lifecycle ---
         bool initialize( int width, int height, bool fullscreen );
@@ -54,6 +54,8 @@ namespace gm
         // Missing graphics leave a null entry, which shows the system's cursor.
         std::array<SDL_Cursor*, kCursorShapeCount> mCursors{};
         int                                        mCursorScale{ 1 };
+        bool                                       mLeftButtonHeld{ false };
+        Vec2                                       mLeftButtonPressedAt{};
         CursorShape                                mCursorShape{ CursorShape::Arrow };
         int                                        mScale{ 1 };
         SDL_Window*                                mWindow{ nullptr };

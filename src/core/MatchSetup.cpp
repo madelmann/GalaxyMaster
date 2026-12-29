@@ -36,10 +36,9 @@ namespace gm
         MatchSetup             setup;
         setup.mGalaxy.mSeed = options.mGalaxySeed;
         setup.mGalaxy.mAdditionalPlanetsByBiome.fill( dimensions.mPlanetsPerBiome );
-        setup.mGalaxy.mHalfWidth          = dimensions.mHalfWidth;
-        setup.mGalaxy.mHalfHeight         = dimensions.mHalfHeight;
-        setup.mLocalFactionId             = 1;
-        setup.mRevealGalaxyToLocalFaction = true;
+        setup.mGalaxy.mHalfWidth  = dimensions.mHalfWidth;
+        setup.mGalaxy.mHalfHeight = dimensions.mHalfHeight;
+        setup.mLocalFactionId     = 1;
 
         // The player comes first and starts in the centre. Each opponent gets a
         // species with a different home biome.

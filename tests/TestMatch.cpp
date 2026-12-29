@@ -6,6 +6,8 @@
 // project includes
 #include "TestMatch.hpp"
 #include "world/Buildings.hpp"
+#include "world/Exploration.hpp"
+#include "world/Ships.hpp"
 
 namespace gm::test
 {
@@ -32,6 +34,21 @@ namespace gm::test
         return building;
     }
 
+    std::uint32_t TestMatch::addShip( std::uint32_t factionId, ShipType type, const Vec2& position )
+    {
+        const ShipDefinition* definition = shipDefinition( type );
+        Ship                  ship;
+        ship.mId                  = mWorld.mNextShipId++;
+        ship.mFactionId           = factionId;
+        ship.mPosition            = position;
+        ship.mSpeed               = definition->mSpeed;
+        ship.mSensorRange         = definition->mSensorRange;
+        ship.mRadius              = definition->mRadius;
+        ship.mType                = type;
+        mWorld.mShips[ ship.mId ] = ship;
+        return ship.mId;
+    }
+
     void TestMatch::advance( double seconds, double stepSeconds )
     {
         const int steps = static_cast<int>( seconds / stepSeconds + 0.5 );
@@ -39,6 +56,7 @@ namespace gm::test
         {
             mRules.updateEconomy( mWorld, stepSeconds );
             mRules.updateConstruction( mWorld, stepSeconds );
+            mRules.updateShips( mWorld, stepSeconds );
         }
     }
 
@@ -60,7 +78,7 @@ namespace gm::test
     {
         for( const Planet& planet : mWorld.mGalaxy.planets() )
         {
-            if( planet.mOwnerFactionId == 0 && mRules.previewColonization( mWorld, kPlayer, planet.mPosition ) )
+            if( planet.mOwnerFactionId == 0 && mRules.canColonize( mWorld, kPlayer, planet.mId ) )
                 return planet.mId;
         }
         throw std::runtime_error( "No planet to colonize" );
@@ -87,6 +105,15 @@ namespace gm::test
         static const std::vector<ConstructionOrder> empty;
         const auto                                  it = mWorld.mConstructionQueues.find( planetId );
         return it == mWorld.mConstructionQueues.end() ? empty : it->second;
+    }
+
+    void TestMatch::revealGalaxy()
+    {
+        for( auto& [ factionId, faction ] : mWorld.mFactions )
+        {
+            (void)factionId;
+            explore( faction, mWorld.mGalaxy.planets(), {}, 2.0 * ( mWorld.mHalfExtent.mX + mWorld.mHalfExtent.mY ) );
+        }
     }
 
 } // namespace gm::test

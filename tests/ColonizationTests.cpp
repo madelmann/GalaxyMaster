@@ -1,42 +1,91 @@
+// library includes
+#include <cmath>
+
 // project includes
 #include "TestMatch.hpp"
 #include "TestRunner.hpp"
 #include "core/Economy.hpp"
+#include "world/Exploration.hpp"
+#include "world/Ships.hpp"
 
 namespace gm::test
 {
 
     void testColonization( TestRunner& runner )
     {
-        TestMatch           match;
-        const std::uint32_t planetId = match.freePlanet();
-        const Vec2          position = match.mWorld.findPlanet( planetId )->mPosition;
-        ResourceStock&      stock    = match.faction( kPlayer ).mResources;
-        const auto          colonize = [ & ]( std::uint32_t factionId, const Vec2& target ) {
-            return match.mRules.execute( match.mWorld, ColonizePlanet{ factionId, target } );
+        TestMatch match;
+        for( const Planet& planet : match.mWorld.mGalaxy.planets() )
+        {
+            if( planet.mOwnerFactionId == 0 )
+                runner.check( !match.mRules.canColonize( match.mWorld, kPlayer, planet.mId ),
+                              "an undiscovered planet cannot be colonized" );
+        }
+
+        // A colony ship discovers planets like any other ship.
+        const Vec2          home   = match.homeworld( kPlayer ).mPosition;
+        const std::uint32_t ship   = match.addShip( kPlayer, ShipType::ColonyShip, home );
+        const auto          find   = [ & ]( std::uint32_t shipId ) { return match.mWorld.findShip( shipId ); };
+        const auto          settle = [ & ]( std::uint32_t factionId, std::uint32_t shipId, std::uint32_t planetId ) {
+            return match.mRules.execute( match.mWorld, ColonizePlanet{ factionId, shipId, planetId } );
         };
+        match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { ship }, { 300.0, 0.0 } } );
+        match.advance( 300.0 / find( ship )->mSpeed + 1.0 );
+        runner.check( match.faction( kPlayer ).mDiscoveredPlanetIds.size() > 1, "a colony ship discovers planets too" );
 
-        stock.mCredits = economy::kColonyCost - 1.0;
-        runner.check( !colonize( kPlayer, position ), "a colony needs enough credits" );
-        runner.check( match.mWorld.findPlanet( planetId )->mOwnerFactionId == 0, "a refused colony leaves the planet free" );
-        runner.checkNear( stock.mCredits, economy::kColonyCost - 1.0, "a refused colony costs nothing" );
+        match.revealGalaxy();
+        const std::uint32_t planetId = match.freePlanet();
+        const Planet&       planet   = *match.mWorld.findPlanet( planetId );
+        const std::uint32_t scout    = match.addShip( kPlayer, ShipType::Scout, home );
+        const std::uint32_t rival    = match.addShip( kOpponent, ShipType::ColonyShip, home );
+        runner.check( !settle( kPlayer, scout, planetId ), "a scout cannot found a colony" );
+        runner.check( !settle( kPlayer, rival, planetId ), "a player cannot use an opponent's colony ship" );
+        runner.check( !settle( kPlayer, ship, match.homeworld( kOpponent ).mId ), "a homeworld cannot be colonized" );
+        runner.check( !settle( kPlayer, ship, 9999 ), "an unknown planet cannot be colonized" );
 
-        const double income = economy::empireOutput( match.mWorld, kPlayer ).mCredits;
-        stock.mCredits      = economy::kColonyCost + 5.0;
-        runner.check( colonize( kPlayer, position ), "a free planet can be colonized" );
-        runner.checkNear( stock.mCredits, 5.0, "a colony costs its price once" );
-        runner.check( match.mWorld.findPlanet( planetId )->mOwnerFactionId == kPlayer, "the planet belongs to the player" );
+        // A different order cancels the colonization.
+        runner.check( settle( kPlayer, ship, planetId ), "a colony ship can be sent to a free planet" );
+        runner.check( planet.mOwnerFactionId == 0, "the colony is not founded before the ship arrives" );
+        match.mRules.execute( match.mWorld, MoveShips{ kPlayer, { ship }, planet.mPosition } );
+        while( find( ship ) && find( ship )->mHasDestination )
+            match.advance( 1.0 );
+        const bool stillThere = find( ship ) != nullptr;
+        runner.check( stillThere && planet.mOwnerFactionId == 0, "a ship that is only moved there founds nothing" );
+        if( !stillThere )
+            return;
+
+        const double credits = match.faction( kPlayer ).mResources.mCredits;
+        const double income  = economy::empireOutput( match.mWorld, kPlayer ).mCredits;
+        settle( kPlayer, ship, planetId );
+        match.mRules.updateShips( match.mWorld, 0.25 );
+        runner.check( planet.mOwnerFactionId == kPlayer, "the colony is founded on arrival" );
+        runner.check( !find( ship ), "the colony ship is used up" );
+        runner.checkNear( match.faction( kPlayer ).mResources.mCredits, credits, "founding a colony costs no credits" );
         runner.check( match.buildingCount( planetId, BuildingType::CommandCenter ) == 1, "a colony starts with a command centre" );
         runner.check( economy::empireOutput( match.mWorld, kPlayer ).mCredits > income, "a colony raises the income" );
         runner.check( match.order( kPlayer, planetId, BuildingType::Windtrap ), "the player can build on the colony" );
+        runner.check( !settle( kOpponent, rival, planetId ), "an owned planet cannot be colonized" );
 
-        stock.mCredits                                 = 10000.0;
-        match.faction( kOpponent ).mResources.mCredits = 10000.0;
-        runner.check( !colonize( kPlayer, position ), "an own planet cannot be colonized again" );
-        runner.check( !colonize( kOpponent, position ), "an opponent cannot colonize an owned planet" );
-        runner.check( !colonize( kPlayer, match.homeworld( kOpponent ).mPosition ), "a homeworld cannot be colonized" );
-        runner.check( !colonize( kPlayer, { 1.0e6, 1.0e6 } ), "empty space cannot be colonized" );
-        runner.checkNear( stock.mCredits, 10000.0, "refused attempts cost nothing" );
+        // Two ships race for the same planet.
+        const std::uint32_t contested = match.freePlanet();
+        const Planet&       prize     = *match.mWorld.findPlanet( contested );
+        const std::uint32_t near      = match.addShip( kPlayer, ShipType::ColonyShip, prize.mPosition + Vec2{ prize.mRadius + 5.0, 0.0 } );
+        const std::uint32_t late = match.addShip( kOpponent, ShipType::ColonyShip, prize.mPosition + Vec2{ prize.mRadius + 50.0, 0.0 } );
+        runner.check( settle( kPlayer, near, contested ) && settle( kOpponent, late, contested ), "both may try" );
+        match.advance( 20.0 );
+        runner.check( prize.mOwnerFactionId == kPlayer, "the first ship gets the planet" );
+        runner.check( find( late ) && !find( late )->mHasDestination && find( late )->mTargetPlanetId == 0,
+                      "the late ship survives and waits for new orders" );
+
+        if( const Ship* loser = find( late ) )
+        {
+            const double distance = std::hypot( loser->mPosition.mX - prize.mPosition.mX, loser->mPosition.mY - prize.mPosition.mY );
+            runner.check( distance > prize.mRadius - loser->mSpeed * 0.5, "the late ship stops at the rim" );
+        }
+
+        // The scout is the ship for exploring.
+        runner.check( shipDefinition( ShipType::Scout )->mSpeed > shipDefinition( ShipType::ColonyShip )->mSpeed
+                      && shipDefinition( ShipType::Scout )->mSensorRange > shipDefinition( ShipType::ColonyShip )->mSensorRange,
+                      "scouts are faster and see farther than colony ships" );
     }
 
 } // namespace gm::test

@@ -43,7 +43,8 @@ The project deliberately starts with a low complexity target. The first objectiv
 - **Industry** is used by the planet that produces it, for its own buildings and, later, ships or units. Buildings cost industry only.
 - Each planet has a build queue of up to five orders. They reserve their tiles and are built one after another with the planet's full industry. Any unfinished building can be cancelled; its progress is lost.
 - Players can demolish their own completed buildings, without a refund. The command centre cannot be demolished because it holds the colony.
-- **Credits** come from command centres and trading posts and pay building upkeep. They also found colonies (250 credits). A faction in debt cannot order buildings or colonize.
+- **Credits** come from command centres and trading posts and pay building upkeep. A faction in debt cannot order buildings or ships. Founding a colony costs no credits, only the industry for the colony ship.
+- **Queues share the industry.** A planet's building queue and the queue of each of its Starports progress at the same time and split the planet's industry evenly. More Starports therefore build more ships in parallel, but not more in total.
 - **Time is a resource.** Construction of buildings and, later, ships cannot be sped up with credits; only more industry on the planet makes it faster.
 - **Energy** is managed locally on each planet. Power buildings add energy and completed buildings use it. If demand exceeds supply, all output of the planet slows down in proportion (supply ÷ demand), but not its upkeep; no building is disabled, and a shortage does not prevent construction.
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
@@ -62,9 +63,13 @@ The project deliberately starts with a low complexity target. The first objectiv
 - A planet is discovered automatically when it enters the sensor/sight range of one of that player's ships.
 - Discovery is player-specific; one player's discoveries are not automatically shared with another.
 
-**Prototype exception:** The current galaxy-view milestone reveals all generated planets at startup so biome distribution and placement can be reviewed. Re-enable sensor-based visibility for the playable exploration loop.
+**Decided:** At match start a player sees only their homeworld; the rest of the galaxy lies in fog, which ships uncover as they move. Each Starport builds ships in a queue of its own.
+- Any ship discovers planets and uncovers fog. The scout is simply the fastest and sees the farthest, which makes it the natural choice for exploring.
+- A colony is founded by a colony ship, which is used up when it lands. If another faction gets there first, the ship survives and waits for new orders.
 
-**Proposed:** Discovered planets remain visible on that player's galaxy map. Planet details might be revealed progressively.
+**Prototype behaviour:** Discovered planets stay known with their type, yields and current owner, and explored space stays clear. Foreign ships are only visible within the sight of an own ship or planet.
+
+**Proposed:** Planet details might be revealed progressively.
 
 **Open:** Whether discovery reveals only a marker or also type/resources; whether old discoveries remain permanently known; what else sensors reveal.
 
@@ -140,7 +145,7 @@ Multiplayer is not assumed to be easier than AI: networking, synchronization, au
 ## 11. Technology tree
 **Decided:** Research unlocks technologies, and these unlock new buildings and ships.
 
-**Proposed:** There is one tree; a separate build tree is not needed. The player picks one technology at a time and the empire's research flows into it; switching loses nothing, and research is saved while nothing is picked. Mining, Rocketry and Spaceflight are implemented. Power, basic industry, trading post and laboratory are available from the start, so the player can choose a direction immediately.
+**Proposed:** There is one tree; a separate build tree is not needed. The player picks one technology at a time and the empire's research flows into it; switching keeps the progress. **Decided:** Research cannot be saved up: while nothing is picked it is lost, and so is any surplus when a technology is completed. Mining, Rocketry and Spaceflight are implemented. Power, basic industry, trading post and laboratory are available from the start, so the player can choose a direction immediately.
 
 The table describes what a technology is for. The concrete buildings and ships are decided when they are designed.
 
@@ -167,7 +172,9 @@ The path to the spaceport costs 3,000 research and the spaceport 1,500 industry.
 | 10 laboratories, little industry | 4.2 min | about 6 min |
 | Up to 20 laboratories | 4.2 min | about 7 min |
 
-**Open:** All costs; whether founding a colony costs its home planet something besides the ship.
+**Prototype behaviour:** The colony ship is already available with Spaceflight, until Colonization exists as a technology.
+
+**Open:** All costs.
 
 ## 12. Deferred features
 Do not treat these as initial requirements unless explicitly brought back into scope: complex production chains/logistics; sophisticated AI; multiplayer; elaborate diplomacy; terraforming; complex intelligence systems; realistic ship physics.

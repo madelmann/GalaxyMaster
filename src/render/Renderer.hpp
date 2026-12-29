@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 // project includes
 #include "core/GameContext.hpp"
@@ -33,7 +34,6 @@ namespace gm
             SDL_Texture* mBottomMiddle{ nullptr };
             SDL_Texture* mBottomRight{ nullptr };
             SDL_Texture* mButtonFrame{ nullptr };
-            SDL_Texture* mColonizeIcon{ nullptr };
             SDL_Texture* mPlanetSelection{ nullptr };
             SDL_Texture* mBuildingSelection{ nullptr };
             SDL_Texture* mArrowLeft{ nullptr };
@@ -43,23 +43,32 @@ namespace gm
             SDL_Texture* mSmallText{ nullptr }; // Render target for drawSmallText.
         };
 
+        struct ShipImage
+        {
+            SDL_Texture* mTexture{ nullptr };
+            float        mFrameSize{ 0.0F }; // Square frames, one column per heading.
+        };
+
         // --- Buildings ---
         SDL_Texture* buildingImage( BuildingType type ) const;
         void drawBuildingInstance( const Planet& planet, const PlanetMap& planetMap, const SurfaceBuilding& building, const Camera& camera,
                                    float buildingScreenSize, float opacity, SDL_Texture* texture,
                                    std::optional<std::array<float, 3>> colorMod ) const;
         void drawBuildings( const GameContext& context );
-        void drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, const ConstructionOrder& order,
+        void drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
                                        const Camera& camera, float tileScreenSize, float opacity );
         void drawPlacementPreview( const GameContext& context );
         bool loadBuildingImage();
 
         // --- Galaxy and planets ---
+        void drawFog( const GameContext& context );
         void drawGalaxyAndPlanets( const GameContext& context );
         void drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity );
         void drawStars( const Camera& camera );
         bool loadPlanetImages();
         bool loadPlanetSurfaceAtlas();
+        // Copies what the player has explored into the fog texture.
+        void updateFog( const ExploredMap& explored );
 
         // --- Interface: construction ---
         void drawActionHint( const GameContext& context );
@@ -68,6 +77,7 @@ namespace gm
 
         // --- Interface: frame ---
         void drawInterface( const GameContext& context );
+        void drawMinimap( const GameContext& context );
         void drawTopBar( const GameContext& context );
         bool loadInterface();
         void unloadInterface();
@@ -75,9 +85,11 @@ namespace gm
         // --- Interface: info box ---
         void drawBuildingInfo( const GameContext& context, const Planet& planet, const BuildingInstance& building,
                                const ConstructionOrder* order );
-        void drawBuildQueue( const GameContext& context, const Planet& planet );
+        // Writes the first two names beside their cancel buttons.
+        void drawBuildQueue( const GameContext& context, const std::vector<std::string>& names );
         void drawInfoBox( const GameContext& context );
         void drawPlanetInfo( const GameContext& context, const Planet& planet );
+        void drawShipInfo( const GameContext& context, const Ship& ship );
 
         // --- Interface: map overlays ---
         void drawBuildingSelection( const GameContext& context );
@@ -100,17 +112,20 @@ namespace gm
 
         // --- Ships ---
         void drawShips( const GameContext& context );
+        bool loadShipImages();
 
         // --- Start screen ---
         void drawScaledText( float centerX, float y, int scale, const std::string& text, SDL_Color color );
 
         std::unordered_map<BuildingType, SDL_Texture*> mBuildingImages;
+        SDL_Texture*                                   mFog{ nullptr }; // One pixel per explored cell.
         InterfaceTextures                              mInterface;
         std::array<float, 4>                           mPlanetImageAspect{};
         std::array<SDL_Texture*, 4>                    mPlanetImages{};
         SDL_Texture*                                   mPlanetSurfaceAtlas{ nullptr };
         SDL_Renderer*                                  mRenderer{ nullptr };
         float                                          mScale{ 1.0F };
+        std::unordered_map<ShipType, ShipImage>        mShipImages;
     };
 
 } // namespace gm

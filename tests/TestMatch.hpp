@@ -32,11 +32,15 @@ namespace gm::test
         void advance( double seconds, double stepSeconds = 0.25 );
         // Places a finished building on a free site, whatever the rules say.
         BuildingInstance addBuilding( std::uint32_t planetId, BuildingType type );
+        // Adds a completed ship at this position and returns its ID.
+        std::uint32_t addShip( std::uint32_t factionId, ShipType type, const Vec2& position );
         // Orders a building on the first free site, through the game's own command.
         bool order( std::uint32_t factionId, std::uint32_t planetId, BuildingType type );
         // World position of a building's pivot tile.
         Vec2 positionOf( std::uint32_t planetId, const SurfaceBuilding& building ) const;
-        // An unowned planet the player could colonize with enough credits.
+        // Lets every faction discover the whole galaxy.
+        void revealGalaxy();
+        // An unowned, discovered planet the player could colonize.
         std::uint32_t freePlanet() const;
     };
 

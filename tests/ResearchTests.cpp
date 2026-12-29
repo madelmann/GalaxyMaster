@@ -20,7 +20,11 @@ namespace gm::test
 
         runner.check( !choose( Technology::Rocketry ), "a technology needs its prerequisite" );
         runner.check( !isUnlocked( faction, ironMine ), "the iron mine starts locked" );
+        match.advance( 600.0 );
         runner.check( choose( Technology::Mining ), "a technology without prerequisite can be chosen" );
+        match.advance( 1.0 );
+        runner.check( !hasTechnology( faction, Technology::Mining ), "waiting before choosing gives no head start" );
+        faction.mResearchPoints = 0.0;
 
         const double seconds = mining.mResearchRequired / economy::empireOutput( match.mWorld, kPlayer ).mResearch;
         match.advance( seconds - 1.0 );
@@ -28,13 +32,15 @@ namespace gm::test
         faction.mResearchPoints += 50.0;
         match.advance( 1.0 );
         runner.check( hasTechnology( faction, Technology::Mining ), "enough research finishes the technology" );
-        runner.checkNear( faction.mResearchPoints, 50.0, "surplus research is kept" );
+        runner.checkNear( faction.mResearchPoints, 0.0, "surplus research is lost" );
         runner.check( !faction.mCurrentResearch, "the player chooses the next technology" );
         runner.check( isUnlocked( faction, ironMine ), "mining unlocks the iron mine" );
         runner.check( match.order( kPlayer, faction.mHomeworldId, BuildingType::IronMine ), "an unlocked building can be ordered" );
         runner.check( !choose( Technology::Mining ), "a technology is researched only once" );
         runner.check( choose( Technology::Rocketry ), "the prerequisite opens the next technology" );
-        runner.checkNear( faction.mResearchPoints, 50.0, "choosing a technology costs nothing by itself" );
+        match.advance( 10.0 );
+        runner.checkNear( faction.mResearchPoints, 10.0 * economy::empireOutput( match.mWorld, kPlayer ).mResearch,
+                          "research flows into the chosen technology" );
         runner.check( !hasTechnology( match.faction( kOpponent ), Technology::Mining ), "opponents do not share technologies" );
 
         // Every technology can be reached, and the starport depends on one of them.

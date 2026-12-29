@@ -5,6 +5,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Programs and, on Windows, SDL's DLL end up in the same folder.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+
 include(FetchContent)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "" FORCE)
@@ -26,8 +29,10 @@ add_library(galaxy-logic STATIC
     src/ai/NeutralAI.cpp
     src/world/Buildings.cpp
     src/world/Technologies.cpp
+    src/world/Exploration.cpp
     src/world/Galaxy.cpp
     src/world/PlanetMap.cpp
+    src/world/Ships.cpp
     src/world/Placement.cpp
     src/navigation/Movement.cpp
     src/input/Input.cpp

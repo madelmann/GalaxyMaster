@@ -43,6 +43,8 @@ namespace gm
                 return NeutralKey::Digit8;
             if( key == SDLK_9 )
                 return NeutralKey::Digit9;
+            if( key == SDLK_R )
+                return NeutralKey::R;
             if( key == SDLK_A )
                 return NeutralKey::A;
             if( key == SDLK_D )
@@ -161,7 +163,7 @@ namespace gm
             SDL_SetCursor( arrow );
     }
 
-    InputState Platform::pollInput() const
+    InputState Platform::pollInput()
     {
         InputState state;
 
@@ -184,7 +186,15 @@ namespace gm
                                                                                             : NeutralMouseButton::Left;
                 const Vec2               position = toScreen( event.button.x, event.button.y );
                 state.mMouseButtonDown.push_back( { button, static_cast<float>( position.mX ), static_cast<float>( position.mY ) } );
+                if( button == NeutralMouseButton::Left )
+                {
+                    mLeftButtonHeld      = true;
+                    mLeftButtonPressedAt = position;
+                }
             }
+            if( ( event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT )
+                || event.type == SDL_EVENT_WINDOW_FOCUS_LOST )
+                mLeftButtonHeld = false;
             // Keep the pointer on this screen, so that edges next to a second monitor
             // still scroll the map. The desktop can change the mode, too.
             if( event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN )
@@ -197,6 +207,8 @@ namespace gm
             }
         }
 
+        state.mLeftButtonHeld      = mLeftButtonHeld;
+        state.mLeftButtonPressedAt = mLeftButtonPressedAt;
         // Outside the window SDL keeps reporting the last position inside it.
         state.mMousePosition        = getMouseScreenPosition();
         const SDL_WindowFlags focus = SDL_WINDOW_MOUSE_FOCUS | SDL_WINDOW_INPUT_FOCUS;

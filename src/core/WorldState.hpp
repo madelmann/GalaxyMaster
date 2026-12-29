@@ -1,6 +1,7 @@
 #pragma once
 
 // library includes
+#include <map>
 #include <unordered_map>
 #include <vector>
 
@@ -22,8 +23,14 @@ namespace gm
         std::unordered_map<std::uint32_t, std::vector<BuildingInstance>> mBuildings;
         // Orders per planet; the first is under construction, the rest are waiting.
         std::unordered_map<std::uint32_t, std::vector<ConstructionOrder>> mConstructionQueues;
-        std::uint32_t                                                     mNextBuildingId{ 1 };
-        std::unordered_map<std::uint32_t, double>                         mEconomyAccumulatorSeconds;
+        // Ship orders per Starport, by its building ID, in the same way. All queues of a
+        // planet share its industry evenly.
+        std::map<std::uint32_t, std::vector<ShipOrder>> mShipQueues;
+        std::uint32_t                                   mNextBuildingId{ 1 }; // Also numbers all orders.
+        std::uint32_t                                   mNextShipId{ 1 };
+        // The playable space reaches this far from the centre in both directions.
+        Vec2                                      mHalfExtent{};
+        std::unordered_map<std::uint32_t, double> mEconomyAccumulatorSeconds;
 
         Planet*        findPlanet( std::uint32_t planetId );
         const Planet*  findPlanet( std::uint32_t planetId ) const;

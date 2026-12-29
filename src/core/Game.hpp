@@ -27,7 +27,7 @@ namespace gm
     class Game
     {
      public:
-        bool initialize( ZoomMode zoomMode = ZoomMode::Stepped, bool fullscreen = false );
+        bool initialize( const Camera& cameraSettings, bool fullscreen );
         int  run();
         void shutdown();
 
@@ -57,11 +57,16 @@ namespace gm
         void updateMatch( const InputState& inputState, double deltaSeconds );
 
         // --- Selection ---
+        // The order that sends a selected colony ship to the planet at this position,
+        // if it can be colonized.
+        std::optional<ColonizePlanet> colonizationAt( const Vec2& worldPosition ) const;
         // What a click at this position would select, or null.
         const Planet* selectablePlanetAt( const Vec2& worldPosition ) const;
         const Ship*   selectableShipAt( const Vec2& worldPosition ) const;
         void          selectPlanetAt( const Vec2& worldPosition );
         bool          selectShipAt( const Vec2& worldPosition );
+        // The orders in the info box: a planet's buildings, or a Starport's ships.
+        std::vector<std::uint32_t> shownOrderIds() const;
         // Drops a selected building that is gone and derives the construction menu.
         void updateSelection();
 
@@ -71,6 +76,7 @@ namespace gm
 
         // --- View commands ---
         void executeCommand( const CancelAction& );
+        void executeCommand( const CenterCamera& );
         void executeCommand( const ContextClick& );
         void executeCommand( const JumpToFactionHomeworld& );
         void executeCommand( const OpenStartScreen& );
@@ -78,7 +84,6 @@ namespace gm
         void executeCommand( const ResetCamera& );
         void executeCommand( const SelectAt& );
         void executeCommand( const ToggleBuildingPlacement& );
-        void executeCommand( const ToggleColonization& );
         void executeCommand( const ToggleDemolition& );
         void executeCommand( const ToggleResearchWindow& );
         void executeCommand( const ZoomCameraContinuous& );
@@ -86,12 +91,9 @@ namespace gm
 
         BottomPanel mBottomPanel;
         // Where the pointer was, and the screen size, when the window last changed.
-        Vec2 mEdgeScrollPointer;
-        bool mEdgeScrollReady{ false };
-        Vec2 mEdgeScrollScreen;
-        // Corners of the area that contains all planets.
-        Vec2                   mGalaxyMaximum;
-        Vec2                   mGalaxyMinimum;
+        Vec2                   mEdgeScrollPointer;
+        bool                   mEdgeScrollReady{ false };
+        Vec2                   mEdgeScrollScreen;
         InterfaceState         mInterface;
         std::vector<NeutralAI> mNeutralAIs;
         Platform               mPlatform;

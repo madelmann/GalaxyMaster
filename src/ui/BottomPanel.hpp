@@ -13,7 +13,7 @@ namespace gm
 
     enum class InterfaceAction
     {
-        Colonize,
+        BuildShip,
         PlaceBuilding,
         CancelConstruction,
         Demolish,
@@ -24,7 +24,6 @@ namespace gm
     enum class InterfaceMode
     {
         None,
-        Colonize,
         Demolish,
         Research, // The research window is open.
     };
@@ -51,7 +50,8 @@ namespace gm
         UiRect                      mRect;
         std::optional<BuildingType> mBuildingType{};
         std::optional<Technology>   mTechnology{};
-        std::uint32_t               mOrderId{ 0 }; // Construction order to cancel.
+        std::uint32_t               mOrderId{ 0 }; // Building or ship order to cancel.
+        std::optional<ShipType>     mShipType{};
     };
 
     struct DemolitionTarget
@@ -85,9 +85,15 @@ namespace gm
         {
             return mButtons;
         }
-        // The queue is the selected planet's, or null if there is none to show.
-        void          layout( int screenWidth, int screenHeight, const std::vector<ConstructionOrder>* queue, bool researchOpen,
-                              ConstructionMenu constructionMenu );
+        // The orders are the queue to show, which may be empty. The
+        // minimap has the galaxy's width to height ratio; 0 hides it.
+        void layout( int screenWidth, int screenHeight, const std::vector<std::uint32_t>& orderIds, bool researchOpen,
+                     ConstructionMenu constructionMenu, double minimapAspect = 0.0 );
+        // Empty while the minimap is hidden.
+        const UiRect& minimapRect() const
+        {
+            return mMinimapRect;
+        }
         const UiRect& panelRect() const
         {
             return mPanelRect;
@@ -105,10 +111,12 @@ namespace gm
         // --- Hit-testing ---
         bool                           containsPoint( float screenX, float screenY ) const;
         std::optional<InterfaceButton> hitTest( float screenX, float screenY ) const;
+        bool                           minimapContains( float screenX, float screenY ) const;
         bool                           researchWindowContains( float screenX, float screenY ) const;
 
      private:
         std::vector<InterfaceButton> mButtons;
+        UiRect                       mMinimapRect{};
         UiRect                       mPanelRect{};
         UiRect                       mResearchRect{};
         UiRect                       mTopBarRect{};

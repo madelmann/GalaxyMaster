@@ -15,26 +15,27 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Research: one technology at a time. Mining unlocks the Iron Mine; Rocketry leads to Spaceflight, which unlocks the Starport.
 - Buildings can be demolished without a refund, except the Command Centre.
 - Simple rule-based AI that researches and develops its homeworld with a fixed build order.
-- Colonization of unowned planets for 250 credits, started from a Starport (instant; no ship needed yet).
-- All generated planets are revealed for the current galaxy-view milestone; sensor discovery remains in the gameplay direction.
+- Colonization of discovered, unowned planets with colony ships built at a Starport. The ship founds the colony when it arrives and is used up; it costs industry but no credits.
+- Exploration: a match starts with only the homeworld visible. Ships lift the fog and discover the planets that come within their sensor range. Every ship can do this; scouts are the fastest and see the farthest.
+- A minimap of the explored galaxy, shown whenever the camera is closer than the galaxy view.
 - Camera panning and zooming.
 - The Command Centre is placed automatically near the centre of the homeworld at game start.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Simulation update is time-based and separate from rendering.
 
-Every generated planet receives a deterministic prototype surface from its biome, galaxy seed, and radius. Planet sizes use proportionally sized square maps, so smaller planets have fewer buildable and navigable surface cells while retaining the same close-up tile scale. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles when the homeworld-equivalent diameter reaches 360 screen pixels; tiles are fully visible at Level 2 (zoom about 13.24). Zooming back out reveals the image in reverse. Buildings fade in between 360 and 480 pixels homeworld diameter. The command centre has a 3×3 footprint; footprint cells are defined independently of a sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked or off-planet; zooming out to the galaxy view ends placement.
+Every generated planet receives a deterministic prototype surface from its biome, galaxy seed, and radius. Planet sizes use proportionally sized square maps, so smaller planets have fewer buildable and navigable surface cells while retaining the same close-up tile scale. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles at 47% of the Level 2 zoom; tiles are fully visible at Level 2. Zooming back out reveals the image in reverse. Buildings fade in during the first third of this transition. The command centre has a 3×3 footprint; footprint cells are defined independently of a sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked or off-planet; zooming out to the galaxy view ends placement.
 
 This is a technical prototype, not a complete game. Known gaps:
 
 - The starport has no effect yet. Barracks and repair facility are defined but not offered in the build menu.
 - Only the first three technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
-- Ship movement and drawing code exists, but nothing creates or selects ships yet.
+- Ships fly in straight lines without pathfinding or collisions, and only scouts and colony ships exist. The AI explores and colonizes with them, but does not build on its colonies yet.
 - The AI does not expand, explore or fight.
 - There are no planetary units, combat, multiplayer, or save system.
 
 The initial galaxy setup is chosen on the start screen and turned into a match by `createMatchSetup` (`src/core/MatchSetup.cpp`): small (17 planets), medium (33) or large (57), the player's home biome, zero to three opponents, starting credits and the seed. The same settings always create the same galaxy. Opponents have other home biomes and start as far apart as possible, and every homeworld has at least 60% land. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 
-Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps scale with planet radius relative to the 32×32 homeworld; biome terrain patterns are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `data/config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (zoom 35.31), Level 2 at 24 px per homeworld map cell (zoom about 13.24), and Level 3 at the far view (zoom 3.10). Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
+Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps scale with planet radius relative to the 32×32 homeworld; biome terrain patterns are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `data/config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (64 px), Level 2 at 16 px per tile, and Level 3, the galaxy view, with a homeworld 100 px wide. Levels 2 and 3 can be changed there with `zoom_level2_tile_pixels` and `zoom_level3_planet_pixels`. Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
 
 ## Requirements (Ubuntu)
 
@@ -66,6 +67,19 @@ The game finds its `data` folder next to the program or in a folder above it, so
 
 The first CMake configure downloads SDL3 from its official Git repository, so an internet connection is required once. The SDL3 source is built as part of this project. The supplied JPEG biome images are converted to color-key BMPs for SDL_LoadBMP with `python3 tools/convert_planet_jpegs.py` (requires Pillow).
 
+### Windows and macOS
+
+The code uses only standard C++20 and SDL3. On Windows, build with Visual Studio 2022 (workload "Desktop development with C++"), which generates several configurations in one build folder:
+
+```bash
+cmake -S . -B build
+cmake --build build --config Release
+build\Release\galaxy-master.exe
+ctest --test-dir build -C Release --output-on-failure
+```
+
+On macOS, install the Xcode command line tools and CMake, then use the same commands as on Linux. Git is needed on every platform, because CMake downloads SDL3 with it.
+
 ## Tests
 
 ```bash
@@ -84,9 +98,13 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - Fully zoomed out: each of your planets shows its credits, industry, research and energy (used/available)
 - Bottom left: details of the selected building, or the selected planet's production, its current construction and the next one in the queue, each with an x button to cancel it (no figures for rival planets)
 - A progress bar on the building under construction shows how far it is
-- Select the Command Centre to construct buildings on its planet, or a Starport for colonization (and later ships). Hover over a button for details
-- Left click: select a planet, or one of your buildings to see what it produces and uses (zoom Level 2 or closer); with a button active, place the selected building (zoom Level 2 or closer) or colonize the planet under the cursor
-- Right click: cancel building placement or colonization; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)
+- Select the Command Centre to construct buildings on its planet, or a Starport to build ships. Hover over a button for details
+- Left click: select a planet, or one of your buildings to see what it produces and uses (zoom Level 2 or closer); with a button active, place the selected building (zoom Level 2 or closer)
+- Right click: cancel building placement; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)
+- Select a Starport and click a button to build a scout or a colony ship. Each Starport has its own queue of up to five ships, shown in the info box with **x** buttons to cancel; all queues of a planet share its industry evenly. Left click a ship to select it, right click to send it; this works at every zoom level
+- With a colony ship selected, right click a discovered free planet to found a colony there
+- Left click on the minimap, or hold and drag: move the camera there
+- `R`: open or close the research window
 - Mouse wheel: zoom around the cursor; in `stepped` mode one level at a time, with one-second transitions
 - WASD, arrow keys, or the pointer at a window edge: move the camera, up to the outermost planets. After the window changes size, edge scrolling starts once the pointer has been away from the edges
 - The mouse cursor shows what a click would do: gold over anything clickable, plus building, colonizing, demolishing, blocked, ship orders, and scrolling. Its images are in `data/Images/Cursors` (32×32, magenta is transparent) and can be replaced; `python3 tools/generate_cursors.py` restores the originals (requires Pillow)

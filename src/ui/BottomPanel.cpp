@@ -24,6 +24,8 @@ namespace gm
         constexpr float kResearchRowHeight  = 36.0F;
         constexpr float kResearchRowSpacing = 42.0F;
         constexpr float kResearchPadding    = 10.0F;
+        constexpr float kMinimapWidth       = 208.0F;
+        constexpr float kMinimapMargin      = 10.0F;
 
         // Barracks and repair facility return once ground units and ships exist.
         constexpr std::array<BuildingType, 6> kBuildMenu{
@@ -41,7 +43,7 @@ namespace gm
     bool BottomPanel::containsPoint( float screenX, float screenY ) const
     {
         return contains( mPanelRect, screenX, screenY ) || contains( mTopBarRect, screenX, screenY )
-               || researchWindowContains( screenX, screenY );
+               || researchWindowContains( screenX, screenY ) || minimapContains( screenX, screenY );
     }
 
     std::optional<InterfaceButton> BottomPanel::hitTest( float screenX, float screenY ) const
@@ -54,8 +56,8 @@ namespace gm
         return std::nullopt;
     }
 
-    void BottomPanel::layout( int screenWidth, int screenHeight, const std::vector<ConstructionOrder>* queue, bool researchOpen,
-                              ConstructionMenu constructionMenu )
+    void BottomPanel::layout( int screenWidth, int screenHeight, const std::vector<std::uint32_t>& orderIds, bool researchOpen,
+                              ConstructionMenu constructionMenu, double minimapAspect )
     {
         const float panelY = static_cast<float>( screenHeight ) - kInterfaceHeight;
         mPanelRect         = { 0.0F, panelY, static_cast<float>( screenWidth ), kInterfaceHeight };
@@ -63,19 +65,26 @@ namespace gm
 
         mButtons.clear();
         // The current construction and the next one each get a button.
-        const std::size_t shownOrders = queue ? std::min<std::size_t>( queue->size(), 2 ) : 0;
+        const std::size_t shownOrders = std::min<std::size_t>( orderIds.size(), 2 );
         for( std::size_t i = 0; i < shownOrders; ++i )
         {
             mButtons.push_back( { InterfaceAction::CancelConstruction,
                                   { 127.0F, panelY + 93.0F + 14.0F * static_cast<float>( i ), 11.0F, 11.0F },
                                   std::nullopt,
                                   std::nullopt,
-                                  ( *queue )[ i ].mId } );
+                                  orderIds[ i ] } );
         }
 
         const float right = static_cast<float>( screenWidth );
         mButtons.push_back( { InterfaceAction::Demolish, { right - 100.0F, panelY + 7.0F, 80.0F, 14.0F } } );
         mButtons.push_back( { InterfaceAction::ToggleResearch, { right - 240.0F, 4.0F, 232.0F, 15.0F } } );
+
+        mMinimapRect = {};
+        if( minimapAspect > 0.0 )
+        {
+            const float height = std::round( kMinimapWidth / static_cast<float>( minimapAspect ) );
+            mMinimapRect       = { right - kMinimapWidth - kMinimapMargin, panelY - height - kMinimapMargin, kMinimapWidth, height };
+        }
 
         mResearchRect = {};
         if( researchOpen )
@@ -110,10 +119,23 @@ namespace gm
                 }
                 break;
             case ConstructionMenu::Ships:
-                // Stands in for the colony ship until ships can be built.
-                addButton( InterfaceAction::Colonize, BuildingType::CommandCenter );
+                for( ShipType type : { ShipType::Scout, ShipType::ColonyShip } )
+                {
+                    mButtons.push_back( { InterfaceAction::BuildShip,
+                                          { x, panelY + kButtonOffsetY, kButtonSize, kButtonSize },
+                                          std::nullopt,
+                                          std::nullopt,
+                                          0,
+                                          type } );
+                    x += kButtonSpacing;
+                }
                 break;
         }
+    }
+
+    bool BottomPanel::minimapContains( float screenX, float screenY ) const
+    {
+        return contains( mMinimapRect, screenX, screenY );
     }
 
     bool BottomPanel::researchWindowContains( float screenX, float screenY ) const

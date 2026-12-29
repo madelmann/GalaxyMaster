@@ -54,7 +54,6 @@ namespace gm
         GalaxyGenerationConfig         mGalaxy;
         std::vector<MatchFactionSetup> mFactions;
         std::uint32_t                  mLocalFactionId{ 0 };
-        bool                           mRevealGalaxyToLocalFaction{ true };
     };
 
     std::size_t planetCount( GalaxySize size );

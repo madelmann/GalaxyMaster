@@ -2,12 +2,16 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <variant>
 
 // project includes
 #include "core/Economy.hpp"
 #include "core/WorldRules.hpp"
+#include "navigation/Movement.hpp"
 #include "world/Buildings.hpp"
+#include "world/Exploration.hpp"
+#include "world/Ships.hpp"
 #include "world/Technologies.hpp"
 
 namespace gm
@@ -16,6 +20,7 @@ namespace gm
     {
 
         // Completes the chosen technology once the pooled research covers its cost.
+        // Any surplus is lost, so that nothing can be saved up.
         void advanceResearch( Faction& faction )
         {
             if( !faction.mCurrentResearch )
@@ -23,7 +28,7 @@ namespace gm
             const TechnologyDefinition* definition = technologyDefinition( *faction.mCurrentResearch );
             if( !definition || faction.mResearchPoints < definition->mResearchRequired )
                 return;
-            faction.mResearchPoints -= definition->mResearchRequired;
+            faction.mResearchPoints = 0.0;
             faction.mTechnologies.push_back( definition->mTechnology );
             faction.mCurrentResearch = std::nullopt;
         }
@@ -38,6 +43,9 @@ namespace gm
                    && isUnlocked( *faction, definition ) && !WorldRules::isBuildQueueFull( world, planetId )
                    && ( definition.mType != BuildingType::CommandCenter || !world.hasBuilding( planetId, BuildingType::CommandCenter ) );
         }
+
+        // Space beyond the outermost planets that ships can still reach.
+        constexpr double kGalaxyMargin = 50.0;
 
         // Gives factions without a homeworld the planet farthest from all others.
         bool chooseHomeworlds( const Galaxy& galaxy, MatchSetup& setup )
@@ -149,7 +157,36 @@ namespace gm
             }
         }
 
+        // Puts a completed ship into space beside its planet.
+        void launchShip( WorldState& world, const Planet& planet, std::uint32_t factionId, ShipType type )
+        {
+            const ShipDefinition* definition = shipDefinition( type );
+            Faction*              faction    = world.findFaction( factionId );
+            if( !definition || !faction )
+                return;
+            Ship ship;
+            ship.mId          = world.mNextShipId++;
+            ship.mFactionId   = factionId;
+            ship.mName        = definition->mName + " " + std::to_string( ship.mId );
+            ship.mSpeed       = definition->mSpeed;
+            ship.mSensorRange = definition->mSensorRange;
+            ship.mRadius      = definition->mRadius;
+            ship.mType        = type;
+            // Turning by the golden angle keeps ships that wait here apart.
+            constexpr double kGoldenAngle = 2.399963;
+            const double     angle        = ship.mId * kGoldenAngle;
+            const double     distance     = planet.mRadius + 2.0 * ship.mRadius;
+            ship.mPosition                = planet.mPosition + Vec2{ std::cos( angle ), std::sin( angle ) } * distance;
+            explore( *faction, world.mGalaxy.planets(), ship.mPosition, ship.mSensorRange );
+            world.mShips.emplace( ship.mId, std::move( ship ) );
+        }
+
     } // namespace
+
+    bool WorldRules::apply( WorldState& world, const BuildShip& command )
+    {
+        return buildShip( world, command.mControllerId, command.mPlanetId, command.mStarportId, command.mType );
+    }
 
     bool WorldRules::apply( WorldState& world, const CancelConstruction& command )
     {
@@ -158,7 +195,7 @@ namespace gm
 
     bool WorldRules::apply( WorldState& world, const ColonizePlanet& command )
     {
-        return colonizePlanetAtWorldPosition( world, command.mControllerId, command.mWorldPosition );
+        return sendColonyShip( world, command.mControllerId, command.mShipId, command.mPlanetId );
     }
 
     bool WorldRules::apply( WorldState& world, const DemolishBuilding& command )
@@ -184,15 +221,42 @@ namespace gm
         return selectResearch( world, command.mControllerId, command.mTechnology );
     }
 
+    bool WorldRules::buildShip( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t starportId, ShipType type )
+    {
+        const ShipDefinition*   definition = shipDefinition( type );
+        const Faction*          faction    = world.findFaction( factionId );
+        const Planet*           planet     = world.findPlanet( planetId );
+        const BuildingInstance* starport   = world.findBuilding( planetId, starportId );
+        if( !definition || !faction || !planet || planet->mOwnerFactionId != factionId || faction->mResources.inDebt() || !starport
+            || starport->mType != BuildingType::Starport || isShipQueueFull( world, starportId )
+            || ( definition->mRequiredTechnology && !hasTechnology( *faction, *definition->mRequiredTechnology ) ) )
+        {
+            return false;
+        }
+        world.mShipQueues[ starportId ].push_back(
+        { world.mNextBuildingId++, planetId, factionId, type, definition->mIndustryRequired, 0.0 } );
+        return true;
+    }
+
     bool WorldRules::cancelOrder( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t orderId )
     {
-        const auto queueIt = world.mConstructionQueues.find( planetId );
-        if( queueIt == world.mConstructionQueues.end() )
-            return false;
-        const auto removed = std::erase_if(
-        queueIt->second, [ & ]( const ConstructionOrder& order ) { return order.mId == orderId && order.mFactionId == factionId; } );
-        if( queueIt->second.empty() )
-            world.mConstructionQueues.erase( queueIt );
+        const auto isOrder = [ & ]( const auto& order ) {
+            return order.mId == orderId && order.mPlanetId == planetId && order.mFactionId == factionId;
+        };
+        std::size_t removed = 0;
+        for( auto& [ queuePlanetId, queue ] : world.mConstructionQueues )
+        {
+            (void)queuePlanetId;
+            removed += std::erase_if( queue, isOrder );
+        }
+        for( auto& [ starportId, queue ] : world.mShipQueues )
+        {
+            (void)starportId;
+            removed += std::erase_if( queue, isOrder );
+        }
+        // An empty queue has no entry in its map.
+        std::erase_if( world.mConstructionQueues, []( const auto& entry ) { return entry.second.empty(); } );
+        std::erase_if( world.mShipQueues, []( const auto& entry ) { return entry.second.empty(); } );
         return removed > 0;
     }
 
@@ -200,6 +264,15 @@ namespace gm
     {
         const ConstructionOrder* order = findOrderAt( world, factionId, position );
         return order && cancelOrder( world, factionId, order->mPlanetId, order->mId );
+    }
+
+    bool WorldRules::canColonize( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId ) const
+    {
+        const Faction* faction = world.findFaction( factionId );
+        const Planet*  planet  = world.findPlanet( planetId );
+        const auto     mapIt   = world.mPlanetMaps.find( planetId );
+        return faction && planet && planet->mOwnerFactionId == 0 && hasDiscovered( *faction, planetId ) && mapIt != world.mPlanetMaps.end()
+               && mPlacementService.findCommandCenter( *planet, mapIt->second, {} );
     }
 
     bool WorldRules::colonizePlanet( WorldState& world, std::uint32_t planetId, std::uint32_t factionId )
@@ -227,20 +300,10 @@ namespace gm
         }
         planet->mOwnerFactionId = factionId;
         world.mConstructionQueues.erase( planetId );
+        std::erase_if( world.mShipQueues, [ planetId ]( const auto& entry ) { return entry.second.front().mPlanetId == planetId; } );
+        if( Faction* faction = world.findFaction( factionId ) )
+            explore( *faction, world.mGalaxy.planets(), planet->mPosition, planet->mRadius + kPlanetSightMargin );
         return placeCommandCenter( world, planetId );
-    }
-
-    bool WorldRules::colonizePlanetAtWorldPosition( WorldState& world, std::uint32_t factionId, const Vec2& position )
-    {
-        const std::optional<PlacementPreview> preview = previewColonization( world, factionId, position );
-        if( !preview || !preview->mCanPlace )
-            return false;
-        if( !colonizePlanet( world, preview->mPlanetId, factionId ) )
-            return false;
-
-        // The preview has already confirmed that the faction can afford this.
-        Faction* faction = world.findFaction( factionId );
-        return faction && faction->mResources.subtract( { economy::kColonyCost } );
     }
 
     bool WorldRules::demolishAt( WorldState& world, std::uint32_t factionId, const Vec2& position )
@@ -255,10 +318,11 @@ namespace gm
         for( auto& [ planetId, buildings ] : world.mBuildings )
         {
             (void)planetId;
-            if( std::erase_if( buildings, [ buildingId ]( const BuildingInstance& candidate ) { return candidate.mId == buildingId; } ) > 0 )
-            {
-                return true;
-            }
+            if( std::erase_if( buildings, [ buildingId ]( const BuildingInstance& candidate ) { return candidate.mId == buildingId; } ) == 0 )
+                continue;
+            // The orders of a Starport go with it.
+            world.mShipQueues.erase( buildingId );
+            return true;
         }
         return false;
     }
@@ -347,6 +411,7 @@ namespace gm
             return false;
         }
         prepareHomeworlds( world.mGalaxy, setup );
+        world.mHalfExtent = { setup.mGalaxy.mHalfWidth + kGalaxyMargin, setup.mGalaxy.mHalfHeight + kGalaxyMargin };
 
         for( const Planet& planet : world.mGalaxy.planets() )
         {
@@ -378,18 +443,16 @@ namespace gm
             faction.mSpecies     = factionSetup.mSpecies;
             faction.mHomeworldId = factionSetup.mHomeworldId;
             faction.mResources   = factionSetup.mStartingResources;
-            if( setup.mRevealGalaxyToLocalFaction && factionSetup.mId == setup.mLocalFactionId )
-            {
-                for( const Planet& planet : world.mGalaxy.planets() )
-                {
-                    faction.mDiscoveredPlanetIds.push_back( planet.mId );
-                }
-            }
-            world.mFactions.emplace( faction.mId, faction );
+            faction.mExplored    = createExploredMap( world.mHalfExtent );
 
+            // Everything beyond the homeworld has to be discovered by ships.
             Planet* homeworld = world.mGalaxy.findPlanet( faction.mHomeworldId );
             if( homeworld )
+            {
                 homeworld->mOwnerFactionId = faction.mId;
+                explore( faction, world.mGalaxy.planets(), homeworld->mPosition, homeworld->mRadius + kPlanetSightMargin );
+            }
+            world.mFactions.emplace( faction.mId, std::move( faction ) );
         }
 
         for( const MatchFactionSetup& factionSetup : setup.mFactions )
@@ -411,6 +474,27 @@ namespace gm
         return it != world.mConstructionQueues.end() && it->second.size() >= kMaxBuildQueueLength;
     }
 
+    bool WorldRules::isInSight( const WorldState& world, std::uint32_t factionId, const Vec2& position )
+    {
+        const auto isNear = [ & ]( const Vec2& from, double range ) {
+            return std::hypot( position.mX - from.mX, position.mY - from.mY ) <= range;
+        };
+        const std::vector<Planet>& planets = world.mGalaxy.planets();
+        return std::any_of( world.mShips.begin(), world.mShips.end(),
+                            [ & ]( const auto& entry ) {
+                                return entry.second.mFactionId == factionId && isNear( entry.second.mPosition, entry.second.mSensorRange );
+                            } )
+               || std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
+                      return planet.mOwnerFactionId == factionId && isNear( planet.mPosition, planet.mRadius + kPlanetSightMargin );
+                  } );
+    }
+
+    bool WorldRules::isShipQueueFull( const WorldState& world, std::uint32_t starportId )
+    {
+        const auto it = world.mShipQueues.find( starportId );
+        return it != world.mShipQueues.end() && it->second.size() >= kMaxBuildQueueLength;
+    }
+
     bool WorldRules::moveShips( WorldState& world, std::uint32_t factionId, const std::vector<std::uint32_t>& shipIds,
                                 const Vec2& destination )
     {
@@ -420,8 +504,10 @@ namespace gm
             Ship* ship = world.findShip( shipId );
             if( !ship || ship->mFactionId != factionId )
                 continue;
-            ship->mDestination    = destination;
+            ship->mDestination    = { std::clamp( destination.mX, -world.mHalfExtent.mX, world.mHalfExtent.mX ),
+                                      std::clamp( destination.mY, -world.mHalfExtent.mY, world.mHalfExtent.mY ) };
             ship->mHasDestination = true;
+            ship->mTargetPlanetId = 0;
             moved                 = true;
         }
         return moved;
@@ -526,35 +612,6 @@ namespace gm
         return std::nullopt;
     }
 
-    std::optional<PlacementPreview> WorldRules::previewColonization( const WorldState& world, std::uint32_t factionId,
-                                                                     const Vec2& position ) const
-    {
-        const Faction* faction = world.findFaction( factionId );
-        if( !faction )
-            return std::nullopt;
-        for( const Planet& planet : world.mGalaxy.planets() )
-        {
-            const double dx = position.mX - planet.mPosition.mX;
-            const double dy = position.mY - planet.mPosition.mY;
-            if( dx * dx + dy * dy > planet.mRadius * planet.mRadius || planet.mOwnerFactionId != 0 )
-            {
-                continue;
-            }
-            const auto mapIt = world.mPlanetMaps.find( planet.mId );
-            if( mapIt == world.mPlanetMaps.end() )
-                return std::nullopt;
-            std::vector<BuildingInstance>        noExistingBuildings;
-            const std::optional<SurfaceBuilding> center = mPlacementService.findCommandCenter( planet, mapIt->second, noExistingBuildings );
-            if( !center )
-                return std::nullopt;
-            return PlacementPreview{ *center,
-                                     faction->mResources.canAfford( { economy::kColonyCost } )
-                                     && mPlacementService.canPlaceSurfaceBuilding( planet, mapIt->second, *center, noExistingBuildings ),
-                                     planet.mId };
-        }
-        return std::nullopt;
-    }
-
     bool WorldRules::selectResearch( WorldState& world, std::uint32_t factionId, Technology technology )
     {
         Faction* faction = world.findFaction( factionId );
@@ -564,34 +621,65 @@ namespace gm
         return true;
     }
 
+    bool WorldRules::sendColonyShip( WorldState& world, std::uint32_t factionId, std::uint32_t shipId, std::uint32_t planetId )
+    {
+        const Ship* ship = world.findShip( shipId );
+        if( !ship || ship->mType != ShipType::ColonyShip || !canColonize( world, factionId, planetId )
+            || !moveShips( world, factionId, { shipId }, world.findPlanet( planetId )->mPosition ) )
+        {
+            return false;
+        }
+        world.findShip( shipId )->mTargetPlanetId = planetId;
+        return true;
+    }
+
     void WorldRules::updateConstruction( WorldState& world, double deltaSeconds )
     {
         if( deltaSeconds <= 0.0 )
             return;
 
-        for( auto it = world.mConstructionQueues.begin(); it != world.mConstructionQueues.end(); )
+        // Every queue of a planet gets the same share of its industry. The shares are
+        // set before anything is completed, because that can change the output.
+        std::map<std::uint32_t, double> shares;
+        for( const auto& [ planetId, queue ] : world.mConstructionQueues )
         {
-            const std::uint32_t             planetId = it->first;
-            std::vector<ConstructionOrder>& queue    = it->second;
-            Planet*                         planet   = world.findPlanet( planetId );
-            if( !planet || queue.empty() )
-            {
-                it = world.mConstructionQueues.erase( it );
-                continue;
-            }
-            ConstructionOrder& order = queue.front();
-            order.mAccumulatedIndustry += economy::colonyOutput( world, *planet ).mIndustry * deltaSeconds;
-            if( order.mAccumulatedIndustry >= order.mRequiredIndustry )
-            {
-                world.mBuildings[ planetId ].push_back( order.mBuilding );
-                queue.erase( queue.begin() );
-            }
-            // An empty queue has no entry in the map.
-            if( queue.empty() )
-                it = world.mConstructionQueues.erase( it );
-            else
-                ++it;
+            (void)queue;
+            shares[ planetId ] += 1.0;
         }
+        for( const auto& [ starportId, queue ] : world.mShipQueues )
+        {
+            (void)starportId;
+            shares[ queue.front().mPlanetId ] += 1.0;
+        }
+        for( auto& [ planetId, share ] : shares )
+        {
+            const Planet* planet = world.findPlanet( planetId );
+            share                = planet ? economy::colonyOutput( world, *planet ).mIndustry * deltaSeconds / share : 0.0;
+        }
+
+        for( auto& [ planetId, queue ] : world.mConstructionQueues )
+        {
+            ConstructionOrder& order = queue.front();
+            order.mAccumulatedIndustry += shares.at( planetId );
+            if( order.mAccumulatedIndustry < order.mRequiredIndustry )
+                continue;
+            world.mBuildings[ planetId ].push_back( order.mBuilding );
+            queue.erase( queue.begin() );
+        }
+        for( auto& [ starportId, queue ] : world.mShipQueues )
+        {
+            (void)starportId;
+            ShipOrder& order = queue.front();
+            order.mAccumulatedIndustry += shares.at( order.mPlanetId );
+            if( order.mAccumulatedIndustry < order.mRequiredIndustry )
+                continue;
+            if( const Planet* planet = world.findPlanet( order.mPlanetId ) )
+                launchShip( world, *planet, order.mFactionId, order.mType );
+            queue.erase( queue.begin() );
+        }
+        // An empty queue has no entry in its map.
+        std::erase_if( world.mConstructionQueues, []( const auto& entry ) { return entry.second.empty(); } );
+        std::erase_if( world.mShipQueues, []( const auto& entry ) { return entry.second.empty(); } );
     }
 
     void WorldRules::updateEconomy( WorldState& world, double deltaSeconds )
@@ -611,8 +699,41 @@ namespace gm
 
             const economy::EmpireOutput output = economy::empireOutput( world, factionId );
             faction.mResources.add( { output.mCredits * wholeSeconds } );
-            faction.mResearchPoints += output.mResearch * wholeSeconds;
+            // Research cannot be saved up; without a chosen technology it is lost.
+            if( faction.mCurrentResearch )
+                faction.mResearchPoints += output.mResearch * wholeSeconds;
             advanceResearch( faction );
+        }
+    }
+
+    void WorldRules::updateShips( WorldState& world, double deltaSeconds )
+    {
+        for( auto it = world.mShips.begin(); it != world.mShips.end(); )
+        {
+            Ship& ship = it->second;
+            if( !ship.mHasDestination )
+            {
+                ++it;
+                continue;
+            }
+            navigation::updateShip( ship, deltaSeconds );
+            if( Faction* faction = world.findFaction( ship.mFactionId ) )
+                explore( *faction, world.mGalaxy.planets(), ship.mPosition, ship.mSensorRange );
+
+            const Planet* target = world.findPlanet( ship.mTargetPlanetId );
+            if( target
+                && std::hypot( target->mPosition.mX - ship.mPosition.mX, target->mPosition.mY - ship.mPosition.mY ) <= target->mRadius )
+            {
+                if( canColonize( world, ship.mFactionId, target->mId ) && colonizePlanet( world, target->mId, ship.mFactionId ) )
+                {
+                    it = world.mShips.erase( it );
+                    continue;
+                }
+                // Someone else was faster; the ship waits for new orders.
+                ship.mHasDestination = false;
+                ship.mTargetPlanetId = 0;
+            }
+            ++it;
         }
     }
 

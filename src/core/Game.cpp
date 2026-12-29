@@ -9,8 +9,8 @@
 
 // project includes
 #include "core/Game.hpp"
-#include "navigation/Movement.hpp"
 #include "world/Buildings.hpp"
+#include "world/Exploration.hpp"
 #include "world/Technologies.hpp"
 
 namespace gm
@@ -49,6 +49,21 @@ namespace gm
         }
     }
 
+    std::optional<ColonizePlanet> Game::colonizationAt( const Vec2& worldPosition ) const
+    {
+        const Planet* planet = selectablePlanetAt( worldPosition );
+        if( !planet || !mWorldRules.canColonize( mWorld, mWorld.mLocalFactionId, planet->mId ) )
+            return std::nullopt;
+        // One ship is enough for a planet.
+        for( const std::uint32_t shipId : mInterface.mSelectedShipIds )
+        {
+            const Ship* ship = mWorld.findShip( shipId );
+            if( ship && ship->mType == ShipType::ColonyShip )
+                return ColonizePlanet{ mWorld.mLocalFactionId, shipId, planet->mId };
+        }
+        return std::nullopt;
+    }
+
     CursorShape Game::cursorFor( const InputState& inputState, const PlacementPreview* placementPreview ) const
     {
         if( mInterface.mHoveredButton )
@@ -71,14 +86,14 @@ namespace gm
             return scroll.mX < 0.0 ? CursorShape::ScrollWest : CursorShape::ScrollEast;
 
         const Vec2& mouse = inputState.mMousePosition;
+        if( mBottomPanel.minimapContains( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) )
+            return CursorShape::Active;
         if( mBottomPanel.containsPoint( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) )
             return CursorShape::Arrow;
 
         const bool canPlace = placementPreview && placementPreview->mCanPlace;
         if( mInterface.mBuildingPlacementType )
             return canPlace ? CursorShape::Build : CursorShape::Blocked;
-        if( mInterface.mMode == InterfaceMode::Colonize )
-            return canPlace ? CursorShape::Colonize : CursorShape::Blocked;
         if( mInterface.mMode == InterfaceMode::Demolish )
         {
             const bool canDemolish = mInterface.mDemolitionTarget && mInterface.mDemolitionTarget->mType != BuildingType::CommandCenter;
@@ -89,7 +104,7 @@ namespace gm
         if( selectableShipAt( world ) )
             return CursorShape::Active;
         if( !mInterface.mSelectedShipIds.empty() )
-            return CursorShape::Move;
+            return colonizationAt( world ) ? CursorShape::Colonize : CursorShape::Move;
         // On the surface only buildings stand out; the ground is everywhere.
         const bool selectable = mPresentation.mCamera.allowsBuildingPlacement()
                                 ? WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, world )
@@ -104,8 +119,25 @@ namespace gm
         mInterface.mBuildingPlacementType = std::nullopt;
     }
 
+    void Game::executeCommand( const CenterCamera& command )
+    {
+        mPresentation.mCamera.mCenter = { ( command.mGalaxyShare.mX * 2.0 - 1.0 ) * mWorld.mHalfExtent.mX,
+                                          ( command.mGalaxyShare.mY * 2.0 - 1.0 ) * mWorld.mHalfExtent.mY };
+    }
+
     void Game::executeCommand( const ContextClick& command )
     {
+        if( !mInterface.mSelectedShipIds.empty() )
+        {
+            submit( MoveShips{ mWorld.mLocalFactionId, mInterface.mSelectedShipIds, command.mWorldPosition } );
+            if( const std::optional<ColonizePlanet> colonization = colonizationAt( command.mWorldPosition ) )
+            {
+                submit( *colonization );
+                // The ship is used up on arrival; its colony is shown next.
+                mInterface.mSelectedPlanetId = colonization->mPlanetId;
+            }
+            return;
+        }
         // Only cancel at zoom levels where the building can be clearly seen.
         if( mPresentation.mCamera.allowsBuildingPlacement() )
         {
@@ -113,12 +145,7 @@ namespace gm
             if( order )
             {
                 submit( CancelConstruction{ mWorld.mLocalFactionId, order->mPlanetId, order->mId } );
-                return;
             }
-        }
-        if( !mInterface.mSelectedShipIds.empty() )
-        {
-            submit( MoveShips{ mWorld.mLocalFactionId, mInterface.mSelectedShipIds, command.mWorldPosition } );
         }
     }
 
@@ -128,9 +155,10 @@ namespace gm
         if( !faction )
             return;
         const Planet* homeworld = mWorld.mGalaxy.findPlanet( faction->mHomeworldId );
-        if( !homeworld )
+        if( !homeworld || !hasDiscovered( mWorld.localFaction(), homeworld->mId ) )
             return;
         mPresentation.mCamera.mCenter = homeworld->mPosition;
+        mInterface.mSelectedShipIds.clear();
         selectPlanetAt( homeworld->mPosition );
     }
 
@@ -192,11 +220,6 @@ namespace gm
         }
     }
 
-    void Game::executeCommand( const ToggleColonization& )
-    {
-        toggleMode( InterfaceMode::Colonize );
-    }
-
     void Game::executeCommand( const ToggleDemolition& )
     {
         toggleMode( InterfaceMode::Demolish );
@@ -210,7 +233,8 @@ namespace gm
     void Game::executeCommand( const ZoomCameraContinuous& command )
     {
         const Vec2 before           = mPresentation.mCamera.screenToWorld( command.mAnchor );
-        mPresentation.mCamera.mZoom = std::clamp( mPresentation.mCamera.mZoom * command.mFactor, kMinCameraZoom, kMaxCameraZoom );
+        mPresentation.mCamera.mZoom = std::clamp( mPresentation.mCamera.mZoom * command.mFactor, mPresentation.mCamera.mZoomLevels.front(),
+                                                  mPresentation.mCamera.mZoomLevels.back() );
         const Vec2 after            = mPresentation.mCamera.screenToWorld( command.mAnchor );
         mPresentation.mCamera.mCenter += before - after;
         mPresentation.mCamera.mZoomTransitioning = false;
@@ -229,20 +253,21 @@ namespace gm
         }
 
         const int nextLevel = std::clamp( mPresentation.mCamera.mTargetZoomLevel + command.mDirection, 0,
-                                          static_cast<int>( kCameraZoomLevels.size() ) - 1 );
+                                          static_cast<int>( mPresentation.mCamera.mZoomLevels.size() ) - 1 );
         if( nextLevel == mPresentation.mCamera.mTargetZoomLevel )
             return;
 
         mPresentation.mCamera.mZoomAnchorScreen      = command.mAnchor;
         mPresentation.mCamera.mZoomTransitionStart   = mPresentation.mCamera.mZoom;
-        mPresentation.mCamera.mZoomTransitionTarget  = kCameraZoomLevels[ static_cast<std::size_t>( nextLevel ) ];
+        mPresentation.mCamera.mZoomTransitionTarget  = mPresentation.mCamera.mZoomLevels[ static_cast<std::size_t>( nextLevel ) ];
         mPresentation.mCamera.mZoomTransitionElapsed = 0.0;
         mPresentation.mCamera.mZoomTransitioning     = true;
         mPresentation.mCamera.mTargetZoomLevel       = nextLevel;
     }
 
-    bool Game::initialize( ZoomMode zoomMode, bool fullscreen )
+    bool Game::initialize( const Camera& cameraSettings, bool fullscreen )
     {
+        mPresentation.mCamera = cameraSettings;
         if( !mPlatform.initialize( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, fullscreen ) )
         {
             SDL_Log( "SDL_CreateWindow failed: %s", SDL_GetError() );
@@ -251,7 +276,6 @@ namespace gm
         if( !mRenderer.initialize( mPlatform.window() ) )
             return false;
 
-        mPresentation.mCamera.mZoomMode  = zoomMode;
         mStartState.mOptions.mGalaxySeed = randomSeed();
         mRunning                         = true;
         return true;
@@ -260,15 +284,7 @@ namespace gm
     void Game::panCamera( const Vec2& direction, double deltaSeconds )
     {
         constexpr double kPixelsPerSecond = 520.0;
-        const double     distance         = kPixelsPerSecond * deltaSeconds / mPresentation.mCamera.mZoom;
-        // Scrolling stops at the outermost planets. A camera that zooming has moved
-        // beyond them stays where it is, but cannot scroll farther out.
-        const auto moved = []( double value, double delta, double minimum, double maximum ) {
-            return std::clamp( value + delta, std::min( minimum, value ), std::max( maximum, value ) );
-        };
-        Vec2& center = mPresentation.mCamera.mCenter;
-        center.mX    = moved( center.mX, direction.mX * distance, mGalaxyMinimum.mX, mGalaxyMaximum.mX );
-        center.mY    = moved( center.mY, direction.mY * distance, mGalaxyMinimum.mY, mGalaxyMaximum.mY );
+        mPresentation.mCamera.mCenter += direction * ( kPixelsPerSecond * deltaSeconds / mPresentation.mCamera.mZoom );
     }
 
     int Game::run()
@@ -301,13 +317,11 @@ namespace gm
 
     const Planet* Game::selectablePlanetAt( const Vec2& worldPosition ) const
     {
-        const std::vector<std::uint32_t>& discovered = mWorld.localFaction().mDiscoveredPlanetIds;
         for( const Planet& planet : mWorld.mGalaxy.planets() )
         {
             if( std::hypot( worldPosition.mX - planet.mPosition.mX, worldPosition.mY - planet.mPosition.mY ) > planet.mRadius )
                 continue;
-            const bool isDiscovered = std::find( discovered.begin(), discovered.end(), planet.mId ) != discovered.end();
-            return isDiscovered ? &planet : nullptr;
+            return hasDiscovered( mWorld.localFaction(), planet.mId ) ? &planet : nullptr;
         }
         return nullptr;
     }
@@ -316,7 +330,7 @@ namespace gm
     {
         for( const auto& [ shipId, ship ] : mWorld.mShips )
         {
-            const double hitRadius = std::max( ship.mRadius * 1.5, 28.0 / mPresentation.mCamera.mZoom );
+            const double hitRadius = mPresentation.mCamera.shipScreenSize( ship ) * 0.5 / mPresentation.mCamera.mZoom;
             if( ship.mFactionId == mWorld.mLocalFactionId
                 && std::hypot( worldPosition.mX - ship.mPosition.mX, worldPosition.mY - ship.mPosition.mY ) < hitRadius )
             {
@@ -340,8 +354,31 @@ namespace gm
         mInterface.mSelectedShipIds.clear();
         const Ship* ship = selectableShipAt( worldPosition );
         if( ship )
+        {
             mInterface.mSelectedShipIds.push_back( ship->mId );
+            mInterface.mSelectedBuildingId = 0;
+        }
         return ship != nullptr;
+    }
+
+    std::vector<std::uint32_t> Game::shownOrderIds() const
+    {
+        std::vector<std::uint32_t> orderIds;
+        const Planet*              planet = mWorld.findPlanet( mInterface.mSelectedPlanetId );
+        if( !mInterface.mSelectedShipIds.empty() || !planet || planet->mOwnerFactionId != mWorld.mLocalFactionId )
+            return orderIds;
+        const auto collect = [ & ]( const auto& queues, std::uint32_t key ) {
+            const auto it = queues.find( key );
+            if( it == queues.end() )
+                return;
+            for( const auto& order : it->second )
+                orderIds.push_back( order.mId );
+        };
+        if( mInterface.mSelectedBuildingId == 0 )
+            collect( mWorld.mConstructionQueues, mInterface.mSelectedPlanetId );
+        else
+            collect( mWorld.mShipQueues, mInterface.mSelectedBuildingId );
+        return orderIds;
     }
 
     void Game::shutdown()
@@ -373,24 +410,17 @@ namespace gm
             mNeutralAIs.push_back( ai );
         }
 
-        mGalaxyMinimum = {};
-        mGalaxyMaximum = {};
-        for( const Planet& planet : mWorld.mGalaxy.planets() )
-        {
-            mGalaxyMinimum.mX = std::min( mGalaxyMinimum.mX, planet.mPosition.mX - planet.mRadius );
-            mGalaxyMinimum.mY = std::min( mGalaxyMinimum.mY, planet.mPosition.mY - planet.mRadius );
-            mGalaxyMaximum.mX = std::max( mGalaxyMaximum.mX, planet.mPosition.mX + planet.mRadius );
-            mGalaxyMaximum.mY = std::max( mGalaxyMaximum.mY, planet.mPosition.mY + planet.mRadius );
-        }
-
-        mInterface                      = {};
-        mInterface.mSelectedPlanetId    = mWorld.localFaction().mHomeworldId;
-        const ZoomMode zoomMode         = mPresentation.mCamera.mZoomMode;
-        mPresentation                   = {};
-        mPresentation.mCamera.mZoomMode = zoomMode;
-        mSimulationAccumulator          = 0.0;
-        mStartState.mMatchRunning       = true;
-        mScreen                         = Screen::Match;
+        mInterface                   = {};
+        mInterface.mSelectedPlanetId = mWorld.localFaction().mHomeworldId;
+        Camera camera;
+        camera.mZoomMode          = mPresentation.mCamera.mZoomMode;
+        camera.mZoomLevels        = mPresentation.mCamera.mZoomLevels;
+        camera.mZoom              = camera.mZoomLevels.front();
+        mPresentation             = {};
+        mPresentation.mCamera     = camera;
+        mSimulationAccumulator    = 0.0;
+        mStartState.mMatchRunning = true;
+        mScreen                   = Screen::Match;
     }
 
     void Game::submit( const GameCommand& command )
@@ -410,16 +440,14 @@ namespace gm
         if( controllerId != mWorld.mLocalFactionId )
             return;
 
-        // Placing, colonizing, demolishing and picking research are one-off actions.
-        // Cancelling an order or moving ships leaves the current action alone.
-        if( std::holds_alternative<CancelConstruction>( command ) || std::holds_alternative<MoveShips>( command ) )
+        // Placing, demolishing and picking research are one-off actions.
+        // Ordering a ship, cancelling an order or sending ships leaves the current
+        // action alone.
+        if( std::holds_alternative<ColonizePlanet>( command ) || std::holds_alternative<BuildShip>( command )
+            || std::holds_alternative<CancelConstruction>( command ) || std::holds_alternative<MoveShips>( command ) )
             return;
         executeCommand( CancelAction{} );
-        if( const auto* colonized = std::get_if<ColonizePlanet>( &command ) )
-        {
-            selectPlanetAt( colonized->mWorldPosition );
-        }
-        else if( const auto* demolished = std::get_if<DemolishBuilding>( &command ) )
+        if( const auto* demolished = std::get_if<DemolishBuilding>( &command ) )
         {
             selectPlanetAt( demolished->mWorldPosition );
         }
@@ -475,14 +503,9 @@ namespace gm
     {
         mPresentation.mPendingPan = {};
         updateSelection();
-        // The queue belongs to the planet overview, not to a selected building,
-        // and only the player's own construction can be shown and cancelled.
-        const Planet* selected  = mWorld.findPlanet( mInterface.mSelectedPlanetId );
-        const auto    queueIt   = mWorld.mConstructionQueues.find( mInterface.mSelectedPlanetId );
-        const bool    showQueue = mInterface.mSelectedBuildingId == 0 && selected && selected->mOwnerFactionId == mWorld.mLocalFactionId
-                               && queueIt != mWorld.mConstructionQueues.end();
-        mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, showQueue ? &queueIt->second : nullptr,
-                             mInterface.mMode == InterfaceMode::Research, mInterface.mConstructionMenu );
+        mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, shownOrderIds(),
+                             mInterface.mMode == InterfaceMode::Research, mInterface.mConstructionMenu,
+                             mPresentation.mCamera.showsGalaxy() ? 0.0 : mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY );
 
         std::vector<std::uint32_t> factionIds;
         factionIds.reserve( mWorld.mFactions.size() );
@@ -516,13 +539,12 @@ namespace gm
                 for( const GameCommand& command : aiCommands )
                     submit( command );
             }
-            for( auto& [ shipId, ship ] : mWorld.mShips )
-            {
-                navigation::updateShip( ship, kFixedSimulationStep );
-                (void)shipId;
-            }
+            mWorldRules.updateShips( mWorld, kFixedSimulationStep );
             mSimulationAccumulator -= kFixedSimulationStep;
         }
+
+        // Every way of moving the camera ends here.
+        mPresentation.mCamera.keepInside( mWorld.mHalfExtent, mBottomPanel.topBarRect().mHeight, mBottomPanel.panelRect().mHeight );
 
         std::optional<PlacementPreview> placementPreview;
         const Vec2                      mouse = inputState.mMousePosition;
@@ -542,10 +564,6 @@ namespace gm
                 placementPreview->mCanPlace = false;
             }
         }
-        else if( mInterface.mMode == InterfaceMode::Colonize )
-        {
-            placementPreview = mWorldRules.previewColonization( mWorld, mWorld.mLocalFactionId, world );
-        }
         else if( mInterface.mMode == InterfaceMode::Demolish )
         {
             if( mPresentation.mCamera.allowsBuildingPlacement() )
@@ -560,7 +578,8 @@ namespace gm
                 }
             }
         }
-        else if( mInterface.mMode == InterfaceMode::None && mPresentation.mCamera.allowsBuildingPlacement() )
+        else if( mInterface.mMode == InterfaceMode::None && mInterface.mSelectedShipIds.empty()
+                 && mPresentation.mCamera.allowsBuildingPlacement() )
         {
             const ConstructionOrder* order = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, world );
             if( order )
@@ -599,15 +618,11 @@ namespace gm
             mInterface.mConstructionMenu = ConstructionMenu::Ships;
         }
 
-        // Placement ends as soon as the camera leaves the surface for the galaxy, and
-        // any action ends when the menu it was started from is no longer shown.
+        // Placement ends as soon as the camera leaves the surface for the galaxy, or
+        // when the menu it was started from is no longer shown.
         if( mInterface.mConstructionMenu != ConstructionMenu::Buildings || !mPresentation.mCamera.allowsBuildingPlacement() )
         {
             mInterface.mBuildingPlacementType = std::nullopt;
-        }
-        if( mInterface.mConstructionMenu != ConstructionMenu::Ships && mInterface.mMode == InterfaceMode::Colonize )
-        {
-            mInterface.mMode = InterfaceMode::None;
         }
     }
 

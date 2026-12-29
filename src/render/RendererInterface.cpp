@@ -12,6 +12,8 @@
 #include "core/WorldRules.hpp"
 #include "render/Renderer.hpp"
 #include "world/Buildings.hpp"
+#include "world/Exploration.hpp"
+#include "world/Ships.hpp"
 #include "world/Technologies.hpp"
 
 namespace gm
@@ -130,7 +132,8 @@ namespace gm
         {
             return interface.mHoveredButton && interface.mHoveredButton->mAction == button.mAction
                    && interface.mHoveredButton->mBuildingType == button.mBuildingType
-                   && interface.mHoveredButton->mTechnology == button.mTechnology && interface.mHoveredButton->mOrderId == button.mOrderId;
+                   && interface.mHoveredButton->mTechnology == button.mTechnology && interface.mHoveredButton->mOrderId == button.mOrderId
+                   && interface.mHoveredButton->mShipType == button.mShipType;
         }
 
         std::string percent( double value )
@@ -172,7 +175,7 @@ namespace gm
         }
 
         const bool describedByButton = interface.mHoveredButton
-                                       && ( interface.mHoveredButton->mAction == InterfaceAction::Colonize
+                                       && ( interface.mHoveredButton->mAction == InterfaceAction::BuildShip
                                             || interface.mHoveredButton->mAction == InterfaceAction::CancelConstruction
                                             || interface.mHoveredButton->mAction == InterfaceAction::PlaceBuilding );
         if( describedByButton )
@@ -279,37 +282,58 @@ namespace gm
     {
         const InterfaceState& interface = context.mInterface;
         const UiRect&         panel     = context.mBottomPanel.panelRect();
-        if( interface.mConstructionMenu == ConstructionMenu::None )
+        if( !interface.mSelectedShipIds.empty() )
+        {
+            const Ship* ship      = context.mWorld.findShip( interface.mSelectedShipIds.front() );
+            const bool  colonizes = ship && ship->mType == ShipType::ColonyShip;
+            drawText( panel.mX + 172.0F, panel.mY + 64.0F, "Right-click to send the ship. It discovers planets on its way.", kLabelColor );
+            if( colonizes )
+                drawText( panel.mX + 172.0F, panel.mY + 80.0F, "Right-click a free planet to found a colony there.", kLabelColor );
+        }
+        else if( interface.mConstructionMenu == ConstructionMenu::None )
         {
             drawText( panel.mX + 172.0F, panel.mY + 64.0F, "Zoom in and click a Command Centre to construct buildings,", kLabelColor );
             drawText( panel.mX + 172.0F, panel.mY + 80.0F, "or a Starport for ships.", kLabelColor );
         }
         else if( interface.mConstructionMenu == ConstructionMenu::Ships )
         {
-            drawText( panel.mX + 260.0F, panel.mY + 64.0F, "Colonize a planet. Ships will follow here.", kLabelColor );
+            drawText( panel.mX + 348.0F, panel.mY + 64.0F, "Scouts discover planets,", kLabelColor );
+            drawText( panel.mX + 348.0F, panel.mY + 80.0F, "colony ships settle them.", kLabelColor );
         }
         const ResourceStock& resources = context.mWorld.localFaction().mResources;
-        const bool           queueFull = WorldRules::isBuildQueueFull( context.mWorld, interface.mSelectedPlanetId );
+        const bool           queueFull = interface.mConstructionMenu == ConstructionMenu::Ships
+                                         ? WorldRules::isShipQueueFull( context.mWorld, interface.mSelectedBuildingId )
+                                         : WorldRules::isBuildQueueFull( context.mWorld, interface.mSelectedPlanetId );
 
         const bool tooFarAway = !context.mPresentation.mCamera.allowsBuildingPlacement();
 
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {
-            const bool colonize = button.mAction == InterfaceAction::Colonize;
-            if( !colonize && button.mAction != InterfaceAction::PlaceBuilding )
+            const bool buildsShip = button.mAction == InterfaceAction::BuildShip;
+            if( !buildsShip && button.mAction != InterfaceAction::PlaceBuilding )
                 continue;
-            const bool                active  = colonize ? interface.mMode == InterfaceMode::Colonize
-                                                         : button.mBuildingType && interface.mBuildingPlacementType == button.mBuildingType;
+            const bool                active  = button.mBuildingType && interface.mBuildingPlacementType == button.mBuildingType;
             const bool                hovered = isHovered( interface, button );
             const SDL_FRect           frame{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
             const BuildingDefinition* definition = button.mBuildingType ? buildingDefinition( *button.mBuildingType ) : nullptr;
-            const bool                locked     = !colonize && definition && !isUnlocked( context.mWorld.localFaction(), *definition );
-            const bool                disabled   = !colonize && ( locked || queueFull || resources.inDebt() || tooFarAway );
+            const ShipDefinition*     ship       = button.mShipType ? shipDefinition( *button.mShipType ) : nullptr;
+            const bool                locked     = definition && !isUnlocked( context.mWorld.localFaction(), *definition );
+            const bool                disabled   = locked || queueFull || resources.inDebt() || ( tooFarAway && !buildsShip );
             SDL_RenderTexture( mRenderer, mInterface.mButtonFrame, nullptr, &frame );
 
-            SDL_Texture* icon = colonize               ? mInterface.mColonizeIcon
-                                : button.mBuildingType ? buildingImage( *button.mBuildingType )
-                                                       : nullptr;
+            SDL_Texture* icon      = button.mBuildingType ? buildingImage( *button.mBuildingType ) : nullptr;
+            const auto   shipImage = button.mShipType ? mShipImages.find( *button.mShipType ) : mShipImages.end();
+            if( shipImage != mShipImages.end() )
+            {
+                SDL_Texture*    texture = shipImage->second.mTexture;
+                const float     size    = shipImage->second.mFrameSize;
+                const SDL_FRect source{ 0.0F, 0.0F, size, size };
+                const SDL_FRect iconRect{ frame.x + ( frame.w - size ) * 0.5F, frame.y + ( frame.h - size ) * 0.5F, size, size };
+                const float     brightness = disabled ? 0.35F : 1.0F;
+                SDL_SetTextureColorModFloat( texture, brightness, brightness, brightness );
+                SDL_RenderTexture( mRenderer, texture, &source, &iconRect );
+                SDL_SetTextureColorModFloat( texture, 1.0F, 1.0F, 1.0F );
+            }
             if( icon )
             {
                 float iconWidth  = 1.0F;
@@ -333,17 +357,15 @@ namespace gm
                 SDL_RenderRect( mRenderer, &outline );
             }
 
-            std::string price;
-            SDL_Color   priceColor = disabled ? kLabelColor : kTextColor;
-            if( colonize )
-            {
-                price = credits( economy::kColonyCost );
-                if( !resources.canAfford( { economy::kColonyCost } ) )
-                    priceColor = kWarningColor;
-            }
-            else if( locked )
+            std::string     price;
+            const SDL_Color priceColor = disabled ? kLabelColor : kTextColor;
+            if( locked )
             {
                 price = "locked";
+            }
+            else if( ship )
+            {
+                price = std::to_string( ship->mIndustryRequired ) + " ind";
             }
             else if( definition )
             {
@@ -353,22 +375,26 @@ namespace gm
 
             if( !hovered )
                 continue;
-            if( colonize )
-            {
-                drawDetails( context, "Colonize an unclaimed planet: " + credits( economy::kColonyCost ) );
-            }
-            else if( locked )
+            if( locked )
             {
                 const TechnologyDefinition* needed = technologyDefinition( *definition->mRequiredTechnology );
                 drawDetails( context, definition->mName + ": requires the technology " + ( needed ? needed->mName : "unknown" ) );
             }
             else if( queueFull )
             {
-                drawDetails( context, "Build queue of planet " + std::to_string( interface.mSelectedPlanetId ) + " is full" );
+                drawDetails( context, buildsShip ? std::string( "The queue of this Starport is full" )
+                                                 : "Build queue of planet " + std::to_string( interface.mSelectedPlanetId ) + " is full" );
             }
             else if( resources.inDebt() )
             {
-                drawDetails( context, "No new buildings while you are in debt" );
+                drawDetails( context, "Nothing new can be built while you are in debt" );
+            }
+            else if( ship )
+            {
+                drawDetails( context, ship->mName
+                                      + ( ship->mType == ShipType::ColonyShip ? ":  founds a colony, sensor range "
+                                                                              : ":  explores space, sensor range " )
+                                      + decimal( ship->mSensorRange ) + ", speed " + decimal( ship->mSpeed ) );
             }
             else if( tooFarAway )
             {
@@ -381,30 +407,24 @@ namespace gm
         }
     }
 
-    void Renderer::drawBuildQueue( const GameContext& context, const Planet& planet )
+    void Renderer::drawBuildQueue( const GameContext& context, const std::vector<std::string>& names )
     {
-        const WorldState& world   = context.mWorld;
-        const UiRect&     panel   = context.mBottomPanel.panelRect();
-        const float       left    = panel.mX + kInfoLeft;
-        const auto        orderIt = world.mConstructionQueues.find( planet.mId );
-        if( orderIt == world.mConstructionQueues.end() || orderIt->second.empty() )
+        const UiRect& panel = context.mBottomPanel.panelRect();
+        const float   left  = panel.mX + kInfoLeft;
+        if( names.empty() )
         {
             drawText( left, panel.mY + kQueueTop, "No construction", kLabelColor );
             return;
         }
-        const std::vector<ConstructionOrder>& queue = orderIt->second;
+        std::size_t index = 0;
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {
-            if( button.mAction != InterfaceAction::CancelConstruction )
+            // Orders completed since the last layout have no name any more.
+            if( button.mAction != InterfaceAction::CancelConstruction || index >= names.size() )
                 continue;
-            const auto order = std::find_if( queue.begin(), queue.end(),
-                                             [ & ]( const ConstructionOrder& candidate ) { return candidate.mId == button.mOrderId; } );
-            if( order == queue.end() )
-                continue; // Completed since the last layout.
-            const BuildingDefinition* definition = buildingDefinition( order->mBuildingType );
-            const std::string         name       = definition ? definition->mName : "Building";
-            const float               textY      = button.mRect.mY + 2.0F;
-            if( order == queue.begin() )
+            const std::string& name  = names[ index ];
+            const float        textY = button.mRect.mY + 2.0F;
+            if( index == 0 )
                 drawText( left, textY, name, kTextColor );
             else
                 drawSmallText( left, textY + 1.0F, name, kLabelColor );
@@ -414,10 +434,11 @@ namespace gm
             {
                 drawDetails( context, "Cancel " + name + " (progress is lost)" );
             }
+            ++index;
         }
-        if( queue.size() > 2 )
+        if( names.size() > 2 )
         {
-            drawSmallText( left, panel.mY + 124.0F, "+" + std::to_string( queue.size() - 2 ) + " more", kLabelColor );
+            drawSmallText( left, panel.mY + 124.0F, "+" + std::to_string( names.size() - 2 ) + " more", kLabelColor );
         }
     }
 
@@ -429,8 +450,14 @@ namespace gm
 
     void Renderer::drawInfoBox( const GameContext& context )
     {
-        const WorldState& world  = context.mWorld;
-        const Planet*     planet = world.findPlanet( context.mInterface.mSelectedPlanetId );
+        const WorldState& world = context.mWorld;
+        if( !context.mInterface.mSelectedShipIds.empty() )
+        {
+            if( const Ship* ship = world.findShip( context.mInterface.mSelectedShipIds.front() ) )
+                drawShipInfo( context, *ship );
+            return;
+        }
+        const Planet* planet = world.findPlanet( context.mInterface.mSelectedPlanetId );
         if( !planet )
             return;
 
@@ -440,18 +467,43 @@ namespace gm
         if( building )
         {
             drawBuildingInfo( context, *planet, *building, order );
+            if( !order && building->mType == BuildingType::Starport )
+            {
+                std::vector<std::string> names;
+                const auto               queueIt = world.mShipQueues.find( building->mId );
+                if( queueIt != world.mShipQueues.end() )
+                {
+                    for( const ShipOrder& shipOrder : queueIt->second )
+                    {
+                        const ShipDefinition* definition = shipDefinition( shipOrder.mType );
+                        names.push_back( definition ? definition->mName : "Ship" );
+                    }
+                }
+                drawBuildQueue( context, names );
+            }
             return;
         }
         drawPlanetInfo( context, *planet );
         if( planet->mOwnerFactionId == world.mLocalFactionId )
         {
-            drawBuildQueue( context, *planet );
+            std::vector<std::string> names;
+            const auto               queueIt = world.mConstructionQueues.find( planet->mId );
+            if( queueIt != world.mConstructionQueues.end() )
+            {
+                for( const ConstructionOrder& queued : queueIt->second )
+                {
+                    const BuildingDefinition* definition = buildingDefinition( queued.mBuildingType );
+                    names.push_back( definition ? definition->mName : "Building" );
+                }
+            }
+            drawBuildQueue( context, names );
         }
     }
 
     void Renderer::drawInterface( const GameContext& context )
     {
         drawTopBar( context );
+        drawMinimap( context );
 
         const UiRect& panel      = context.mBottomPanel.panelRect();
         float         leftWidth  = 0.0F;
@@ -469,6 +521,66 @@ namespace gm
         drawBuildMenu( context );
         drawActionHint( context );
         drawResearchWindow( context );
+    }
+
+    void Renderer::drawMinimap( const GameContext& context )
+    {
+        const UiRect& rect = context.mBottomPanel.minimapRect();
+        if( rect.mWidth <= 0.0F )
+            return;
+        const WorldState& world  = context.mWorld;
+        const Camera&     camera = context.mPresentation.mCamera;
+        const double      scale  = rect.mWidth / ( 2.0 * world.mHalfExtent.mX );
+        const auto        toMap  = [ & ]( const Vec2& position ) {
+            return SDL_FPoint{ rect.mX + static_cast<float>( ( position.mX + world.mHalfExtent.mX ) * scale ),
+                               rect.mY + static_cast<float>( ( position.mY + world.mHalfExtent.mY ) * scale ) };
+        };
+        const auto drawDot = [ & ]( const Vec2& position, float size, SDL_Color color ) {
+            const SDL_FPoint point = toMap( position );
+            const SDL_FRect  dot{ std::round( point.x - size * 0.5F ), std::round( point.y - size * 0.5F ), size, size };
+            SDL_SetRenderDrawColor( mRenderer, color.r, color.g, color.b, color.a );
+            SDL_RenderFillRect( mRenderer, &dot );
+        };
+
+        const SDL_FRect area{ rect.mX, rect.mY, rect.mWidth, rect.mHeight };
+        SDL_SetRenderDrawColor( mRenderer, 5, 8, 20, 255 );
+        SDL_RenderFillRect( mRenderer, &area );
+        SDL_RenderTexture( mRenderer, mFog, nullptr, &area );
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            if( !hasDiscovered( world.localFaction(), planet.mId ) )
+                continue;
+            const SDL_Color color = planet.mOwnerFactionId == 0                       ? kLabelColor
+                                    : planet.mOwnerFactionId == world.mLocalFactionId ? kOwnColor
+                                                                                      : kWarningColor;
+            drawDot( planet.mPosition, std::max( std::round( static_cast<float>( planet.mRadius * 2.0 * scale ) ), 4.0F ), color );
+        }
+        for( const auto& [ shipId, ship ] : world.mShips )
+        {
+            (void)shipId;
+            const bool own = ship.mFactionId == world.mLocalFactionId;
+            if( own || WorldRules::isInSight( world, world.mLocalFactionId, ship.mPosition ) )
+                drawDot( ship.mPosition, 3.0F, own ? kTextColor : kWarningColor );
+        }
+
+        // The visible part of the galaxy, cut off at the map's border.
+        const SDL_FPoint upperLeft  = toMap( camera.screenToWorld( { 0.0, 0.0 } ) );
+        const SDL_FPoint lowerRight = toMap(
+        camera.screenToWorld( { static_cast<double>( camera.mScreenWidth ), static_cast<double>( camera.mScreenHeight ) } ) );
+        const float     left = std::clamp( upperLeft.x, area.x, area.x + area.w );
+        const float     top  = std::clamp( upperLeft.y, area.y, area.y + area.h );
+        const SDL_FRect view{ left, top, std::clamp( lowerRight.x, area.x, area.x + area.w ) - left,
+                              std::clamp( lowerRight.y, area.y, area.y + area.h ) - top };
+        SDL_SetRenderDrawColor( mRenderer, kNoticeColor.r, kNoticeColor.g, kNoticeColor.b, 255 );
+        SDL_RenderRect( mRenderer, &view );
+
+        // Bevelled frame in the greys of the panel graphics.
+        for( const auto& [ distance, grey ] : { std::pair<float, Uint8>{ 1.0F, 70 }, { 2.0F, 150 }, { 3.0F, 215 }, { 4.0F, 60 } } )
+        {
+            const SDL_FRect frame{ area.x - distance, area.y - distance, area.w + 2.0F * distance, area.h + 2.0F * distance };
+            SDL_SetRenderDrawColor( mRenderer, grey, grey, grey, 255 );
+            SDL_RenderRect( mRenderer, &frame );
+        }
     }
 
     void Renderer::drawOutlinedText( float x, float y, const std::string& text, SDL_Color color )
@@ -528,7 +640,7 @@ namespace gm
     {
         const Camera& camera = context.mPresentation.mCamera;
         // Like the selection ring, this belongs to the galaxy overview only.
-        if( camera.mZoom > kMinCameraZoom )
+        if( !camera.showsGalaxy() )
             return;
         constexpr float kLineHeight = 11.0F;
         constexpr float kPadding    = 4.0F;
@@ -537,11 +649,20 @@ namespace gm
 
         for( const Planet& planet : context.mWorld.mGalaxy.planets() )
         {
+            const Vec2 screen = camera.worldToScreen( planet.mPosition );
             if( planet.mOwnerFactionId != context.mWorld.mLocalFactionId )
+            {
+                const Faction* owner = context.mWorld.findFaction( planet.mOwnerFactionId );
+                if( owner && hasDiscovered( context.mWorld.localFaction(), planet.mId ) )
+                {
+                    drawOutlinedText( std::round( static_cast<float>( screen.mX ) - textWidth( owner->mName ) * 0.5F ),
+                                      std::round( static_cast<float>( screen.mY + planet.mRadius * camera.mZoom ) + 8.0F ), owner->mName,
+                                      kWarningColor );
+                }
                 continue;
-            const Vec2      screen = camera.worldToScreen( planet.mPosition );
+            }
             const SDL_FRect plate{ std::round( static_cast<float>( screen.mX ) - kWidth * 0.5F ),
-                                   std::round( static_cast<float>( screen.mY ) - kHeight * 0.5F ), kWidth, kHeight };
+                                   std::round( static_cast<float>( screen.mY + planet.mRadius * camera.mZoom ) + 6.0F ), kWidth, kHeight };
             SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
             SDL_SetRenderDrawColor( mRenderer, 8, 10, 28, 170 );
             SDL_RenderFillRect( mRenderer, &plate );
@@ -566,7 +687,7 @@ namespace gm
     {
         const Camera& camera = context.mPresentation.mCamera;
         // The ring belongs to the galaxy overview; hide it once zooming in starts.
-        if( camera.mZoom > kMinCameraZoom )
+        if( !camera.showsGalaxy() || !context.mInterface.mSelectedShipIds.empty() )
             return;
         const Planet* planet = context.mWorld.findPlanet( context.mInterface.mSelectedPlanetId );
         if( !planet )
@@ -581,7 +702,7 @@ namespace gm
     {
         const Faction&                           faction      = context.mWorld.localFaction();
         const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
-        std::string                              text         = "Choose research";
+        std::string                              text         = "Choose research (R)";
         SDL_Color                                color        = kNoticeColor;
         if( faction.mTechnologies.size() == technologies.size() )
         {
@@ -658,6 +779,19 @@ namespace gm
             drawText( right - textWidth( status ), button.mRect.mY + 7.0F, status, statusColor );
             drawText( left, button.mRect.mY + 21.0F, definition->mDescription, kLabelColor );
         }
+    }
+
+    void Renderer::drawShipInfo( const GameContext& context, const Ship& ship )
+    {
+        InfoLines info( mRenderer, context.mBottomPanel.panelRect() );
+        info.line( ship.mName, kOwnColor );
+        info.line( ship.mTargetPlanetId != 0 ? "To planet " + std::to_string( ship.mTargetPlanetId )
+                   : ship.mHasDestination    ? "Under way"
+                                             : "Waiting",
+                   ship.mHasDestination ? kNoticeColor : kLabelColor );
+        info.gap();
+        info.valueLine( "Speed", decimal( ship.mSpeed ) );
+        info.valueLine( "Sensors", decimal( ship.mSensorRange ) );
     }
 
     void Renderer::drawSmallText( float x, float y, const std::string& text, SDL_Color color )
@@ -758,7 +892,7 @@ namespace gm
                && loadTexture( "interface_minimap.bmp", mInterface.mBottomLeft )
                && loadTexture( "interface_bottommiddle.bmp", mInterface.mBottomMiddle )
                && loadTexture( "interface_bottomright.bmp", mInterface.mBottomRight )
-               && loadTexture( "button_rahmen.bmp", mInterface.mButtonFrame ) && loadTexture( "commandcentre.bmp", mInterface.mColonizeIcon )
+               && loadTexture( "button_rahmen.bmp", mInterface.mButtonFrame )
                && loadTexture( "PlanetSelection.bmp", mInterface.mPlanetSelection, SDL_Color{ 255, 0, 255, 255 } )
                && loadTexture( "Selection.bmp", mInterface.mBuildingSelection, SDL_Color{ 0, 0, 0, 255 } )
                && loadTexture( "button_left_normal.bmp", mInterface.mArrowLeft, SDL_Color{ 0, 0, 0, 255 } )
@@ -771,9 +905,8 @@ namespace gm
     {
         for( SDL_Texture* texture :
              { mInterface.mTop, mInterface.mTopRight, mInterface.mBottomLeft, mInterface.mBottomMiddle, mInterface.mBottomRight,
-               mInterface.mButtonFrame, mInterface.mColonizeIcon, mInterface.mPlanetSelection, mInterface.mBuildingSelection,
-               mInterface.mArrowLeft, mInterface.mArrowLeftHover, mInterface.mArrowRight, mInterface.mArrowRightHover,
-               mInterface.mSmallText } )
+               mInterface.mButtonFrame, mInterface.mPlanetSelection, mInterface.mBuildingSelection, mInterface.mArrowLeft,
+               mInterface.mArrowLeftHover, mInterface.mArrowRight, mInterface.mArrowRightHover, mInterface.mSmallText } )
         {
             if( texture )
                 SDL_DestroyTexture( texture );

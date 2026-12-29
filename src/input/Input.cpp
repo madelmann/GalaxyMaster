@@ -17,14 +17,32 @@ namespace gm
         constexpr double kEdgeScrollShare         = 0.02;
         constexpr double kMinimumEdgeScrollPixels = 12.0;
 
+        // The position may lie outside the minimap while dragging.
+        CenterCamera centerCameraFromMinimap( const BottomPanel& bottomPanel, const Vec2& position )
+        {
+            const UiRect& map = bottomPanel.minimapRect();
+            return { { std::clamp( ( position.mX - map.mX ) / map.mWidth, 0.0, 1.0 ),
+                       std::clamp( ( position.mY - map.mY ) / map.mHeight, 0.0, 1.0 ) } };
+        }
+
+        // A drag that started on the minimap goes on when the pointer leaves it.
+        bool dragsMinimap( const BottomPanel& bottomPanel, const InputState& inputState )
+        {
+            const float x = static_cast<float>( inputState.mLeftButtonPressedAt.mX );
+            const float y = static_cast<float>( inputState.mLeftButtonPressedAt.mY );
+            return inputState.mLeftButtonHeld && bottomPanel.minimapContains( x, y ) && !bottomPanel.researchWindowContains( x, y );
+        }
+
     } // namespace
 
     Vec2 edgeScrollDirection( const Camera& camera, const BottomPanel& bottomPanel, const InputState& inputState )
     {
         const Vec2& mouse = inputState.mMousePosition;
-        // Buttons near an edge stay usable without moving the map.
-        if( !inputState.mPointerInWindow || !inputState.mEdgeScrollAllowed
-            || bottomPanel.hitTest( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) )
+        const float x     = static_cast<float>( mouse.mX );
+        const float y     = static_cast<float>( mouse.mY );
+        // Buttons and the minimap near an edge stay usable without moving the map.
+        if( !inputState.mPointerInWindow || !inputState.mEdgeScrollAllowed || bottomPanel.hitTest( x, y )
+            || bottomPanel.minimapContains( x, y ) || dragsMinimap( bottomPanel, inputState ) )
             return {};
         return screenEdgeAt( camera, mouse );
     }
@@ -47,6 +65,11 @@ namespace gm
                     else
                         result.mViewCommands.emplace_back( OpenStartScreen{} );
                 }
+            }
+            else if( keyEvent.mKey == NeutralKey::R )
+            {
+                if( !keyEvent.mRepeat )
+                    result.mViewCommands.emplace_back( ToggleResearchWindow{} );
             }
             else if( keyEvent.mKey == NeutralKey::Home )
             {
@@ -106,7 +129,13 @@ namespace gm
                 {
                     switch( button->mAction )
                     {
-                        case InterfaceAction::Colonize: result.mViewCommands.emplace_back( ToggleColonization{} ); break;
+                        case InterfaceAction::BuildShip:
+                            if( button->mShipType )
+                            {
+                                result.mGameCommands.emplace_back(
+                                BuildShip{ controllerId, interface.mSelectedPlanetId, interface.mSelectedBuildingId, *button->mShipType } );
+                            }
+                            break;
                         case InterfaceAction::Demolish: result.mViewCommands.emplace_back( ToggleDemolition{} ); break;
                         case InterfaceAction::ToggleResearch: result.mViewCommands.emplace_back( ToggleResearchWindow{} ); break;
                         case InterfaceAction::SelectResearch:
@@ -134,17 +163,19 @@ namespace gm
                 result.mViewCommands.emplace_back( CancelAction{} );
                 continue;
             }
+            if( buttonEvent.mButton == NeutralMouseButton::Left && !bottomPanel.researchWindowContains( buttonEvent.mX, buttonEvent.mY )
+                && bottomPanel.minimapContains( buttonEvent.mX, buttonEvent.mY ) )
+            {
+                result.mViewCommands.emplace_back( centerCameraFromMinimap( bottomPanel, { buttonEvent.mX, buttonEvent.mY } ) );
+                continue;
+            }
             // The panel covers the world, so clicks on it never reach the map.
             if( bottomPanel.containsPoint( buttonEvent.mX, buttonEvent.mY ) )
                 continue;
 
             if( buttonEvent.mButton == NeutralMouseButton::Left )
             {
-                if( interface.mMode == InterfaceMode::Colonize )
-                {
-                    result.mGameCommands.emplace_back( ColonizePlanet{ controllerId, world } );
-                }
-                else if( interface.mMode == InterfaceMode::Demolish )
+                if( interface.mMode == InterfaceMode::Demolish )
                 {
                     if( camera.allowsBuildingPlacement() )
                     {
@@ -166,6 +197,9 @@ namespace gm
                 result.mViewCommands.emplace_back( ContextClick{ world } );
             }
         }
+
+        if( dragsMinimap( bottomPanel, inputState ) )
+            result.mViewCommands.emplace_back( centerCameraFromMinimap( bottomPanel, inputState.mMousePosition ) );
 
         Vec2 pan = edgeScrollDirection( camera, bottomPanel, inputState );
         if( inputState.mKeyA || inputState.mKeyLeft )

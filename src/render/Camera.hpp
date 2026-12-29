@@ -1,6 +1,7 @@
 #pragma once
 
 // library includes
+#include <algorithm>
 #include <array>
 
 // project includes
@@ -10,13 +11,20 @@
 namespace gm
 {
 
-    inline constexpr double                kHomeworldDiameterWorldUnits = 2.0 * kHomeworldRadius;
-    inline constexpr double                kZoomLevel3                  = 180.0 / kHomeworldDiameterWorldUnits;
-    inline constexpr double                kZoomLevel2                  = ( 24.0 * kMaxPlanetMapSize ) / kHomeworldDiameterWorldUnits;
-    inline constexpr double                kZoomLevel1 = ( kMaxPlanetMapSize * kPlanetTileGraphicSize ) / kHomeworldDiameterWorldUnits;
-    inline constexpr std::array<double, 3> kCameraZoomLevels{ kZoomLevel3, kZoomLevel2, kZoomLevel1 };
-    inline constexpr double                kMinCameraZoom = kZoomLevel3;
-    inline constexpr double                kMaxCameraZoom = kZoomLevel1;
+    inline constexpr double kHomeworldDiameterWorldUnits = 2.0 * kHomeworldRadius;
+    // Pixels per surface tile at the closest level, where the artwork is unscaled.
+    inline constexpr double kZoomLevel1 = ( kMaxPlanetMapSize * kPlanetTileGraphicSize ) / kHomeworldDiameterWorldUnits;
+    // Defaults of the settings in data/config.ini.
+    inline constexpr double kDefaultLevel2TilePixels   = 16.0;
+    inline constexpr double kDefaultLevel3PlanetPixels = 100.0;
+
+    // Camera zooms from the farthest level (3, the galaxy) to the closest (1). Level 2
+    // is given as pixels per surface tile, level 3 as the homeworld's width in pixels.
+    constexpr std::array<double, 3> cameraZoomLevels( double level2TilePixels, double level3PlanetPixels )
+    {
+        return { std::clamp( level3PlanetPixels, 40.0, 200.0 ) / kHomeworldDiameterWorldUnits,
+                 std::clamp( level2TilePixels, 8.0, 48.0 ) * kMaxPlanetMapSize / kHomeworldDiameterWorldUnits, kZoomLevel1 };
+    }
 
     enum class ZoomMode
     {
@@ -26,23 +34,50 @@ namespace gm
 
     struct Camera
     {
-        Vec2     mCenter{ 0.0, 0.0 };
-        double   mZoom{ kMinCameraZoom };
-        ZoomMode mZoomMode{ ZoomMode::Stepped };
-        int      mTargetZoomLevel{ 0 }; // Levels are ordered farthest to closest in kCameraZoomLevels.
-        double   mZoomTransitionStart{ kMinCameraZoom };
-        double   mZoomTransitionTarget{ kMinCameraZoom };
-        double   mZoomTransitionElapsed{ 1.0 };
-        Vec2     mZoomAnchorScreen{};
-        bool     mZoomTransitioning{ false };
-        int      mScreenWidth{ 1280 };
-        int      mScreenHeight{ 800 };
+        Vec2 mCenter{ 0.0, 0.0 };
+        // Ordered from farthest to closest.
+        std::array<double, 3> mZoomLevels{ cameraZoomLevels( kDefaultLevel2TilePixels, kDefaultLevel3PlanetPixels ) };
+        double                mZoom{ mZoomLevels[ 0 ] };
+        ZoomMode              mZoomMode{ ZoomMode::Stepped };
+        int                   mTargetZoomLevel{ 0 }; // Index into mZoomLevels.
+        double                mZoomTransitionStart{ mZoomLevels[ 0 ] };
+        double                mZoomTransitionTarget{ mZoomLevels[ 0 ] };
+        double                mZoomTransitionElapsed{ 1.0 };
+        Vec2                  mZoomAnchorScreen{};
+        bool                  mZoomTransitioning{ false };
+        int                   mScreenWidth{ 1280 };
+        int                   mScreenHeight{ 800 };
 
         // Buildings can only be placed once surface tiles are fully visible. The
         // tolerance absorbs rounding at the end of a zoom transition.
         bool allowsBuildingPlacement() const
         {
-            return mZoom >= kZoomLevel2 * ( 1.0 - 1e-9 );
+            return mZoom >= mZoomLevels[ 1 ] * ( 1.0 - 1e-9 );
+        }
+        // The farthest level: planets are images and carry their overview.
+        bool showsGalaxy() const
+        {
+            return mZoom <= mZoomLevels[ 0 ] * ( 1.0 + 1e-9 );
+        }
+
+        // Ships keep a readable size when zoomed out and never dwarf buildings.
+        double shipScreenSize( const Ship& ship ) const
+        {
+            return std::clamp( 2.0 * ship.mRadius * mZoom, 32.0, 64.0 );
+        }
+
+        // Moves the camera so that the view does not reach beyond the galaxy. The
+        // covered pixels are hidden by the interface. A galaxy smaller than the view is
+        // centred in it.
+        void keepInside( const Vec2& halfExtent, double coveredTop, double coveredBottom )
+        {
+            const auto limited = [ this ]( double center, double half, double screenSize, double coveredStart, double coveredEnd ) {
+                const double minimum = -half + ( screenSize * 0.5 - coveredStart ) / mZoom;
+                const double maximum = half - ( screenSize * 0.5 - coveredEnd ) / mZoom;
+                return minimum <= maximum ? std::clamp( center, minimum, maximum ) : ( minimum + maximum ) * 0.5;
+            };
+            mCenter.mX = limited( mCenter.mX, halfExtent.mX, mScreenWidth, 0.0, 0.0 );
+            mCenter.mY = limited( mCenter.mY, halfExtent.mY, mScreenHeight, coveredTop, coveredBottom );
         }
 
         Vec2 screenToWorld( const Vec2& point ) const

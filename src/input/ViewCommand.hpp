@@ -19,14 +19,17 @@ namespace gm
     struct ResetCamera
     {
     };
+    // Moves the camera to a point of the galaxy, from (0, 0) in its upper left corner
+    // to (1, 1) in its lower right one.
+    struct CenterCamera
+    {
+        Vec2 mGalaxyShare;
+    };
     struct JumpToFactionHomeworld
     {
         std::uint32_t mFactionId{ 0 };
     };
     struct CancelAction
-    {
-    };
-    struct ToggleColonization
     {
     };
     struct ToggleDemolition
@@ -65,7 +68,7 @@ namespace gm
     };
 
     using ViewCommand =
-    std::variant<OpenStartScreen, ResetCamera, JumpToFactionHomeworld, CancelAction, ToggleColonization, ToggleDemolition,
-                 ToggleResearchWindow, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, ContextClick>;
+    std::variant<OpenStartScreen, ResetCamera, CenterCamera, JumpToFactionHomeworld, CancelAction, ToggleDemolition, ToggleResearchWindow,
+                 ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt, ContextClick>;
 
 } // namespace gm

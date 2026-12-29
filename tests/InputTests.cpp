@@ -1,4 +1,5 @@
 // library includes
+#include <array>
 #include <variant>
 
 // project includes
@@ -20,9 +21,10 @@ namespace gm::test
 
             Scene()
             {
-                mCamera.mZoom                = kZoomLevel2;
-                mInterface.mSelectedPlanetId = 7;
-                mPanel.layout( mCamera.mScreenWidth, mCamera.mScreenHeight, nullptr, false, ConstructionMenu::Buildings );
+                mCamera.mZoom                  = mCamera.mZoomLevels[ 1 ];
+                mInterface.mSelectedPlanetId   = 7;
+                mInterface.mSelectedBuildingId = 8;
+                mPanel.layout( mCamera.mScreenWidth, mCamera.mScreenHeight, {}, false, ConstructionMenu::Buildings );
                 mInput.mMousePosition   = { 640.0, 300.0 };
                 mInput.mPointerInWindow = true;
             }
@@ -32,6 +34,30 @@ namespace gm::test
                 return processInput( mCamera, mPanel, mInterface, 1, { 1, 2 }, mInput );
             }
         };
+
+        void testCameraLimits( TestRunner& runner )
+        {
+            const Vec2 galaxy{ 500.0, 300.0 };
+            Camera     camera;
+            for( const double zoom : camera.mZoomLevels )
+            {
+                camera.mZoom = zoom;
+                for( const double side : { -1.0, 1.0 } )
+                {
+                    camera.mCenter = galaxy * ( side * 10.0 );
+                    camera.keepInside( galaxy, 20.0, 150.0 );
+                    const Vec2 start = camera.screenToWorld( { 0.0, 20.0 } );
+                    const Vec2 end   = camera.screenToWorld( { camera.mScreenWidth * 1.0, camera.mScreenHeight - 150.0 } );
+                    runner.check( start.mX >= -galaxy.mX - 1e-6 && end.mX <= galaxy.mX + 1e-6 && start.mY >= -galaxy.mY - 1e-6
+                                  && end.mY <= galaxy.mY + 1e-6,
+                                  "the view stays inside the galaxy" );
+                    runner.checkNear( side < 0.0 ? start.mY : end.mY, side * galaxy.mY, "the whole galaxy can be reached" );
+                }
+            }
+            camera.mCenter = galaxy;
+            camera.keepInside( { 10.0, 10.0 }, 0.0, 0.0 );
+            runner.checkNear( camera.mCenter.mX, 0.0, "a galaxy smaller than the view is centred" );
+        }
 
         void testClicks( TestRunner& runner )
         {
@@ -49,10 +75,10 @@ namespace gm::test
             runner.check( placement && placement->mPlanetId == 7 && placement->mType == BuildingType::Windtrap,
                           "while placing, a click orders the building on the selected planet" );
 
-            scene.mCamera.mZoom = kZoomLevel3;
+            scene.mCamera.mZoom = scene.mCamera.mZoomLevels[ 0 ];
             runner.check( scene.process().mGameCommands.empty(), "nothing is placed in the galaxy view" );
 
-            scene.mCamera.mZoom                   = kZoomLevel2;
+            scene.mCamera.mZoom                   = scene.mCamera.mZoomLevels[ 1 ];
             scene.mInput.mMouseButtonDown[ 0 ].mY = static_cast<float>( scene.mCamera.mScreenHeight ) - 3.0F;
             result                                = scene.process();
             runner.check( result.mGameCommands.empty() && result.mViewCommands.empty(), "a click on the panel does not reach the map" );
@@ -101,13 +127,110 @@ namespace gm::test
             runner.check( scene.process().mViewCommands.empty(), "a held Escape key does not leave the match" );
         }
 
+        void testMinimap( TestRunner& runner )
+        {
+            Scene scene;
+            runner.check( scene.mPanel.minimapRect().mWidth == 0.0F, "there is no minimap unless asked for" );
+            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, {}, false, ConstructionMenu::None, 1.6 );
+            const UiRect& map = scene.mPanel.minimapRect();
+            runner.check( map.mX + map.mWidth <= scene.mCamera.mScreenWidth && map.mY + map.mHeight <= scene.mPanel.panelRect().mY,
+                          "the minimap lies on screen, above the panel" );
+
+            const float x = map.mX + map.mWidth * 0.75F;
+            const float y = map.mY + map.mHeight * 0.5F;
+            scene.mInput.mMouseButtonDown.push_back( { NeutralMouseButton::Left, x, y } );
+            const InputResult   result = scene.process();
+            const CenterCamera* center = result.mViewCommands.size() == 1 ? std::get_if<CenterCamera>( &result.mViewCommands[ 0 ] )
+                                                                          : nullptr;
+            runner.check( center && result.mGameCommands.empty(), "a click on the minimap only moves the camera" );
+            runner.checkNear( center ? center->mGalaxyShare.mX : 0.0, 0.75, "the camera goes to the clicked place (x)" );
+            runner.checkNear( center ? center->mGalaxyShare.mY : 0.0, 0.5, "the camera goes to the clicked place (y)" );
+
+            // The drag goes on outside the minimap, but not beyond the galaxy.
+            const Scene clicked = scene;
+            scene.mInput.mMouseButtonDown.clear();
+            scene.mInput.mLeftButtonHeld      = true;
+            scene.mInput.mLeftButtonPressedAt = { x, y };
+            scene.mInput.mMousePosition       = { 1.0, map.mY + map.mHeight * 0.25 };
+            const InputResult   dragged       = scene.process();
+            const CenterCamera* follow        = dragged.mViewCommands.size() == 1 ? std::get_if<CenterCamera>( &dragged.mViewCommands[ 0 ] )
+                                                                                  : nullptr;
+            runner.check( follow != nullptr, "dragging on the minimap moves the camera without edge scrolling" );
+            runner.checkNear( follow ? follow->mGalaxyShare.mX : -1.0, 0.0, "a drag stops at the galaxy's border (x)" );
+            runner.checkNear( follow ? follow->mGalaxyShare.mY : -1.0, 0.25, "a drag follows the pointer (y)" );
+            scene.mInput.mLeftButtonHeld = false;
+            scene.mInput.mMousePosition  = { 640.0, 300.0 };
+            runner.check( scene.process().mViewCommands.empty(), "releasing the button ends the drag" );
+            scene.mInput.mLeftButtonHeld      = true;
+            scene.mInput.mLeftButtonPressedAt = { 640.0, 300.0 };
+            scene.mInput.mMousePosition       = { x, y };
+            runner.check( scene.process().mViewCommands.empty(), "a drag from the map does not start on the minimap" );
+            scene = clicked;
+
+            scene.mInput.mMouseButtonDown[ 0 ].mButton = NeutralMouseButton::Right;
+            runner.check( scene.process().mViewCommands.empty(), "a right click on the minimap does not reach the map behind it" );
+        }
+
+        void testResearchKey( TestRunner& runner )
+        {
+            Scene scene;
+            scene.mInput.mKeyEvents.push_back( { NeutralKey::R, false } );
+            const InputResult result = scene.process();
+            runner.check( result.mViewCommands.size() == 1 && std::holds_alternative<ToggleResearchWindow>( result.mViewCommands[ 0 ] ),
+                          "R toggles the research window" );
+            scene.mInput.mKeyEvents[ 0 ].mRepeat = true;
+            runner.check( scene.process().mViewCommands.empty(), "holding R does not make the window flicker" );
+        }
+
+        void testShipButtons( TestRunner& runner )
+        {
+            Scene scene;
+            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, {}, false, ConstructionMenu::Ships );
+            for( const ShipType type : { ShipType::Scout, ShipType::ColonyShip } )
+            {
+                scene.mInput.mMouseButtonDown.clear();
+                for( const InterfaceButton& button : scene.mPanel.buttons() )
+                {
+                    if( button.mShipType == type )
+                        scene.mInput.mMouseButtonDown.push_back(
+                        { NeutralMouseButton::Left, button.mRect.mX + 1.0F, button.mRect.mY + 1.0F } );
+                }
+                const InputResult result = scene.process();
+                const BuildShip*  order = result.mGameCommands.size() == 1 ? std::get_if<BuildShip>( &result.mGameCommands[ 0 ] ) : nullptr;
+                runner.check( order && order->mPlanetId == 7 && order->mStarportId == 8 && order->mType == type,
+                              "each ship button of the Starport orders its ship" );
+            }
+        }
+
+        void testZoomLevels( TestRunner& runner )
+        {
+            // Extreme settings must still give three separate levels.
+            for( const double tile : { -5.0, kDefaultLevel2TilePixels, 1000.0 } )
+            {
+                for( const double planet : { -5.0, kDefaultLevel3PlanetPixels, 1000.0 } )
+                {
+                    const std::array<double, 3> levels = cameraZoomLevels( tile, planet );
+                    runner.check( levels[ 0 ] > 0.0 && levels[ 0 ] < levels[ 1 ] && levels[ 1 ] < levels[ 2 ], "zoom levels are in order" );
+                }
+            }
+            Camera camera;
+            runner.check( camera.showsGalaxy() && !camera.allowsBuildingPlacement(), "a match starts in the galaxy view" );
+            camera.mZoom = camera.mZoomLevels[ 1 ];
+            runner.check( !camera.showsGalaxy() && camera.allowsBuildingPlacement(), "building starts at the second level" );
+        }
+
     } // namespace
 
     void testInput( TestRunner& runner )
     {
+        testCameraLimits( runner );
         testClicks( runner );
         testEdgeScrolling( runner );
         testEscape( runner );
+        testMinimap( runner );
+        testResearchKey( runner );
+        testShipButtons( runner );
+        testZoomLevels( runner );
     }
 
 } // namespace gm::test
