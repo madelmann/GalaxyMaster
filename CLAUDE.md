@@ -80,12 +80,15 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Galaxy size:** chosen at match start. A galaxy that is too small for its players is allowed on purpose.
 - **Central planet:** a planet in or near the middle of the galaxy is the common goal. A strong civilization lives there and is out of reach at first.
 - **Central planet over time:** it must become beatable, so that a match cannot drag on forever.
-- **No formal alliances:** players cooperate through trade agreements and by exchanging resources or research. In the end one player wins alone.
+- **No formal alliances:** players cooperate through trade routes and research exchange (see "Trade" and "Research exchange"). In the end one player wins alone.
 - **Several ways to win:** conquest is not the only one; research and diplomacy are the others. An economic victory is left out for now.
-- **Resource sites:** production depends on special places on a planet, such as a mountain for an ore mine or water for energy. This makes planets differ and worth competing for.
+- **Economy:** it stays with credits, research, industry and energy, as in `GAME_DESIGN.md`. There are no separate raw materials and no food. The main choice is the direction: more research, or more industry and so faster construction of buildings and ships.
+- **Special sites:** places on a planet give a bonus to the matching building, for example a mine on a mountain more industry, a power plant at water more energy. This keeps decisions on the ground and makes planets differ and worth competing for.
+- **Trade:** automatic trade routes with individual factions divert part of the industry output and turn it into credits. The player gains credits and loses production capacity.
+- **Research exchange:** an exchange programme with another faction turns research points that are not needed into credits.
 - **Factions:** one per biome, differing in traits as well as graphics; see the table below.
 - **Biomes:** the four existing ones stay. A fifth, alien one is added only for the central civilization.
-- **Typical sites:** each biome has its own typical resource sites. Foreign biomes can be colonized, but with more effort than the home biome. This gives players a reason to trade.
+- **Typical sites:** each biome has its own typical special sites. Foreign biomes can be colonized, but with more effort than the home biome.
 - **Diplomatic path:** diplomacy alone does not win. It weakens the central civilization or wins over part of its fleet, but the planet must still be taken with the player's own ships. Rivals can see the influence grow and act against it.
 - **Neutral factions:** they stay on their home planet, found no colonies and are not hostile by default. They can take part in multiplayer matches too. Each starts on a random planet with a random biome, which may be the same as a player's, but never on the central planet or with its alien biome.
 - **Computer opponents:** they can also take part in multiplayer matches. A random factor decides whether each one is hostile to a player.
@@ -94,16 +97,16 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Computer opponents at first contact:** the aggression value rolled for each one decides whether it attacks or stays neutral. The same rule applies to them as to players.
 - **Different attitudes:** the worse one of the two applies. If one side is hostile, they are at war. Trade and research exchange need both sides to be friendly.
 - **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is a declaration of war with a warning period. The other side is told at once ("This player has declared war on you"), and until the period ends neither side can attack the other. It applies equally to players and computer opponents. The length is a setting, about 30 seconds by default. It gives time to prepare ships and defences.
-- **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits or resources to the other side, or demand them from it.
+- **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits to the other side, or demand them from it.
 - **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
 | Faction | Strengths (first draft) | Typical sites on its biome |
 |---|---|---|
 | Thea (Earth-like) | All-rounder; trade and diplomacy | Open |
-| Desert (Dune-like) | Uses little water; fast, so good scouts and early expansion | Rare crystals |
-| Vulcanic | Industry and weapons | Much ore |
-| Ice | Research and energy | Much water |
+| Desert (Dune-like) | Frugal; fast, so good scouts and early expansion | Crystals, rare |
+| Vulcanic | Industry and weapons | Mountains, many |
+| Ice | Research and energy | Water, much |
 
 The user agreed to this direction. Numbers and exact effects are not set.
 
@@ -113,17 +116,21 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
 - Notification details: urgent (attack, declaration of war) with a sound and a striking color; important (first contact, finished research, trade offer) with a quiet sound; info (finished building) without sound. A second key returns to the previous view. Similar messages are grouped, and an attack is reported once per place. Info disappears after a few seconds; urgent messages and open decisions stay until the player reacts. A list keeps all messages.
 - What a peace offer gives or demands changes hands only when the other side accepts. Computer opponents weigh the offer against their aggression value.
-- Only three resources: ore for building, water for energy, crystals for research and weapons. Thea has some of each but plenty of none.
+- Crystal sites give a bonus to research. Thea has some of each kind of site but plenty of none.
+- "Frugal" for the desert faction means that its buildings use less energy (it was first described as using little water).
+- The player sets for each route how much of the industry is diverted, for example 10, 20 or 30 percent.
 - 10 to 15 planets per player as the default galaxy size.
 - The central civilization weakens over time, or a technology makes it vulnerable.
-- Colonies are set up by hand and then run themselves through trade routes and simple rules.
+- Colonies are set up by hand and then run themselves by simple rules.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
 ### Open
-- Whether the current model with energy, research and industry points, close to Master of Orion, is right for this game at all.
-- Which activities the player has on the ground, and which resources and sites exist.
-- Numbers and effects of the faction traits; the typical sites of Thea.
-- What water and crystals are used for. Water was discussed as an energy source, while the desert faction "uses little water".
+- Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
+- What the partner gains from a trade route or research exchange. If only the sender earns, the partner has no reason to agree.
+- Whether trade routes are flown by real ships that can be attacked, or are only an agreement.
+- Whether research can also be passed on to the partner, instead of only being turned into credits.
+- Conversion rates from industry and research to credits, and how trade relates to the trading post building.
+- Numbers and effects of the faction traits.
 - How a player gains influence on the central civilization, and how rivals counter it.
 - Whether the diplomatic path is a victory of its own, now that it ends in a military conquest.
 - When relations count as settled: only when both sides have chosen neutral or better (suggested), or as soon as one has.
@@ -137,7 +144,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Whether colony ships also need space weapons first, or only spaceflight.
 
 ### Differences from `GAME_DESIGN.md`
-- Section 3: planets differ only by richness and base energy there; resource sites are new.
+- Section 3: planets differ only by richness and base energy there; special sites are new. So are trade routes and research exchange as sources of credits.
 - Section 4: only four biomes there; the alien biome of the central planet is new.
 - Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted. The three tolerance levels there fit the rule that foreign biomes take more effort.
 - Section 8: the central planet and its civilization are missing there.
@@ -147,7 +154,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 
 1. Push the unpushed work on ships and combat, then correct "Current state".
 2. The user transfers the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md`.
-3. Settle with the user what the player does on the ground in the first ten minutes, and whether the economy model stays. Do not rebuild the economy before that.
+3. Settle with the user what the player does on the ground in the first ten minutes, and what a trade partner gains.
 
 ## Session log
 
@@ -161,6 +168,7 @@ Newest first; keep about the last five entries.
 - Discarded: a diplomacy pop-up that interrupts the match, and surprise attacks without warning once relations are settled.
 - Discarded: a purely diplomatic victory. Investing only in diplomacy would be too easy.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
+- Discarded: separate raw materials (ore, water, crystals) and food, to avoid managing goods. Trade routes convert output into credits instead.
 - Discarded: a full Anno-style economy, as too large for this project.
 
 ### 2026-12-28 (from the commits, last one 00:43 on 2026-12-29)
