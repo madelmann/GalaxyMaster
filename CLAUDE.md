@@ -108,6 +108,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is a declaration of war with a warning period. The other side is told at once ("This player has declared war on you"), and until the period ends neither side can attack the other. It applies equally to players and computer opponents. The length is a setting, about 30 seconds by default. It gives time to prepare ships and defences.
 - **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits to the other side, or demand them from it.
 - **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself. Similar messages are grouped ("3 buildings finished"). Info disappears after a few seconds; urgent messages stay until the player clicks them.
+- **Earlier spaceport:** the player must be able to build it sooner than now. Suggested: after 4 to 6 minutes instead of 5 to 10.
 - **Home planet:** rather small and fully visible from the start.
 - **Ground troops:** a few types, only for defence. They stay on the planet where they were built and are placed freely there. They cost somewhat less than defence towers. They cannot cross buildings, so paths must be left open and a planet is not simply filled with buildings.
 - **Attacks on planets:** only by spaceships. There are no attacking ground troops and no troop transports, because moving troops around would be too complex.
@@ -126,10 +127,12 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 The user agreed to this direction. Numbers and exact effects are not set.
 
 ### Proposed
+- Small and large spaceport (the user's idea, details still open). The small one builds scouts, colony ships and perhaps light fighters for defence. The large one builds the big warships such as destroyers. The old Delphi version already had a small and a large ship factory.
+- Light fighters from the small spaceport still need space weapons to be researched, so that the peaceful opening stays.
 - The rock-paper-scissors principle applies between ground troops and types of ships, because ground troops never meet each other (see "Open").
 - About three types of ground troops. They defend their area by themselves; the player only steps in when wanted.
 - Draft of three ground troops: rocket squad, strong against heavy battleships and weak against fighters; anti-aircraft tank, strong against fighters and weak against bombers; mobile laser gun, strong against bombers and weak against heavy battleships.
-- Against waiting on the home planet: space is so tight that not everything fits; similar buildings next to each other strengthen each other; early buildings are replaced later; the spaceport stands after 4 to 6 minutes instead of 5 to 10. The user said yes in general, but not to each point.
+- Against waiting on the home planet: space is so tight that not everything fits; similar buildings next to each other strengthen each other; early buildings are replaced later. The user said yes in general, but not to each point.
 - After a click on a planet without a specific target, ships attack the defence first and the command centre last.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
@@ -166,12 +169,14 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - How many neutral factions a match has, and whether they have the traits of their biome's faction.
 - Whether the attitude of a computer opponent is fixed at match start or can change, and whether players can see it.
 - Whether eliminating all opponents, or conquering the whole galaxy as in `GAME_DESIGN.md`, still counts as a victory.
-- Whether colony ships also need space weapons first, or only spaceflight.
+- Whether colony ships also need space weapons first, or only spaceflight. The idea of the small spaceport suggests only spaceflight.
+- Whether the large spaceport is an upgrade of the small one or a building of its own, and whether it can also build the small ships.
 
 ### Differences from `GAME_DESIGN.md`
 - Section 3: planets differ only by richness and base energy there; special sites are new. So are trade routes and research exchange. The rule there that credits cannot speed up construction no longer holds fully: credits can now buy industry, but only from another faction.
 - Section 4: only four biomes there; the alien biome of the central planet is new.
 - Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted. The three tolerance levels there fit the rule that foreign biomes take more effort.
+- Section 2: the spaceport is planned there after 5 to 10 minutes; it should come earlier. Research and building costs in section 11 must be lowered to match.
 - Section 8: the central planet and its civilization are missing there.
 - Section 11: Infantry is listed there as ground troops for conquest; ground troops now only defend.
 - Section 9: neutral planets are mentioned there, but not how neutral factions and computer opponents behave.
