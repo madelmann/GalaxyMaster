@@ -126,6 +126,7 @@ namespace gm
         Warships,
         HeavyIndustry,
         HeavyWeapons,
+        DeepSpaceReconnaissance,
     };
 
     struct BuildingInstance : SurfaceBuilding

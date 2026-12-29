@@ -52,6 +52,8 @@ namespace gm::test
                     faction.mTechnologies.push_back( definition.mTechnology );
             }
         }
+        runner.check( technologyDefinition( Technology::DeepSpaceReconnaissance )->mPrerequisite == Technology::Spaceflight,
+                      "the galaxy view can be researched from Spaceflight on" );
         runner.check( faction.mTechnologies.size() == technologyDefinitions().size(), "the whole technology tree can be reached" );
         runner.check( isUnlocked( faction, *buildingDefinition( BuildingType::Starport ) ), "the technology tree leads to the starport" );
 

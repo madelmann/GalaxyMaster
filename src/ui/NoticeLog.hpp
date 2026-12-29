@@ -31,6 +31,7 @@ namespace gm
         Purchase,
         IndustrySale,
         ResearchSale,
+        View,
     };
 
     // What a message is about. A newer one about the same replaces it.
@@ -52,7 +53,7 @@ namespace gm
         double        mSecondsLeft{ 0.0 }; // Only for Info.
     };
 
-    // Turns changes in the relations and the trade of one faction into messages.
+    // Turns changes in the relations, the trade and the view of one faction into messages.
     class NoticeLog
     {
      public:
@@ -80,8 +81,10 @@ namespace gm
         void report( NoticeType type, const NoticeSubject& subject, const std::string& text, double memorySeconds, double price = 0.0 );
         void updateDiplomacy( const WorldState& world, std::uint32_t factionId );
         void updateTrade( const WorldState& world, std::uint32_t factionId, double deltaSeconds );
+        void updateView( const WorldState& world, std::uint32_t factionId );
 
         std::map<NoticeSubject, Condition>           mConditions;
+        int                                          mFarthestZoomLevel{ 2 }; // As of the last update.
         std::uint32_t                                mNextId{ 1 };
         std::vector<Notice>                          mNotices;
         std::map<std::uint32_t, std::uint32_t>       mRefusals;  // Of peace by each faction, as of the last update.

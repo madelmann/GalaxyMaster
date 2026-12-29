@@ -298,21 +298,4 @@ namespace gm
         return contains( mWindowRect, screenX, screenY );
     }
 
-    bool hasMinimap( const WorldState& world, std::uint32_t factionId )
-    {
-        const Faction* faction = world.findFaction( factionId );
-        if( !faction )
-            return false;
-        const std::vector<std::uint32_t>& discovered = faction->mDiscoveredPlanetIds;
-        if( std::any_of( discovered.begin(), discovered.end(),
-                         [ faction ]( std::uint32_t planetId ) { return planetId != faction->mHomeworldId; } ) )
-            return true;
-        const std::vector<Planet>& planets = world.mGalaxy.planets();
-        return std::any_of( planets.begin(), planets.end(), [ & ]( const Planet& planet ) {
-            return planet.mOwnerFactionId == factionId
-                   && ( world.hasBuilding( planet.mId, BuildingType::Starport )
-                        || world.hasBuilding( planet.mId, BuildingType::LargeStarport ) );
-        } );
-    }
-
 } // namespace gm

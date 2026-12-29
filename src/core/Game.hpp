@@ -46,6 +46,8 @@ namespace gm
         };
 
         // --- Camera ---
+        // Keeps the view at the homeworld until there is a map of the galaxy.
+        void limitCamera();
         void panCamera( const Vec2& direction, double deltaSeconds );
         void updateCameraZoom( double deltaSeconds );
         // Holds edge scrolling back after the window has changed size, until the

@@ -12,6 +12,7 @@
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
 #include "world/Ships.hpp"
+#include "world/Technologies.hpp"
 
 namespace gm::test
 {
@@ -272,9 +273,11 @@ namespace gm::test
                 rival.mMatch.faction( kOpponent ).mTechnologies = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight,
                                                                     Technology::AdvancedScience, Technology::HeavyIndustry };
                 if( researched )
-                    rival.mMatch.faction( kOpponent )
-                    .mTechnologies.insert( rival.mMatch.faction( kOpponent ).mTechnologies.end(),
-                                           { Technology::Warships, Technology::HeavyWeapons } );
+                {
+                    rival.mMatch.faction( kOpponent ).mTechnologies.clear();
+                    for( const TechnologyDefinition& technology : technologyDefinitions() )
+                        rival.mMatch.faction( kOpponent ).mTechnologies.push_back( technology.mTechnology );
+                }
                 rival.mMatch.faction( kOpponent ).mResources.mCredits = credits;
                 const std::uint32_t home                              = rival.mMatch.homeworld( kOpponent ).mId;
                 for( int i = 0; i < 9; ++i )

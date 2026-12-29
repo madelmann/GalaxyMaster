@@ -6,6 +6,7 @@
 #include "core/Trade.hpp"
 #include "ui/DiplomacyWindow.hpp"
 #include "ui/NoticeLog.hpp"
+#include "ui/ViewLimits.hpp"
 
 namespace gm
 {
@@ -67,6 +68,7 @@ namespace gm
         std::erase_if( mNotices, []( const Notice& notice ) { return notice.mSecondsLeft <= 0.0; } );
         updateDiplomacy( world, factionId );
         updateTrade( world, factionId, deltaSeconds );
+        updateView( world, factionId );
     }
 
     void NoticeLog::updateDiplomacy( const WorldState& world, std::uint32_t factionId )
@@ -151,6 +153,15 @@ namespace gm
             mNotices, [ &it ]( const Notice& notice ) { return notice.mType == NoticeType::Important && notice.mSubject == it->first; } );
             it = mConditions.erase( it );
         }
+    }
+
+    void NoticeLog::updateView( const WorldState& world, std::uint32_t factionId )
+    {
+        const int level = farthestZoomLevel( world, factionId );
+        // Stays until it is clicked, because nothing else points out the new view.
+        if( level < mFarthestZoomLevel )
+            add( NoticeType::Important, { NoticeTopic::View }, level == 0 ? "Galaxy view open: zoom out" : "Starport ready: zoom out" );
+        mFarthestZoomLevel = level;
     }
 
     std::vector<Notice> openDecisions( const WorldState& world, std::uint32_t factionId )

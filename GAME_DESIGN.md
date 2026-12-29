@@ -82,6 +82,8 @@ The project deliberately starts with a low complexity target. The first objectiv
 
 **Open:** Whether discovery reveals only a marker or also type/resources; whether old discoveries remain permanently known; what else sensors reveal.
 
+**Decided:** The view opens in steps, so that the player focuses on the homeworld first. A match starts at the closest zoom level without a way to scroll away from the homeworld. The first Starport opens the second level and the minimap, both limited to 40% of the galaxy's width and height around the homeworld. The research of Deep Space Reconnaissance opens the galaxy view and lifts this limit. A message reports each step. This only limits the view, not the rules. Towers can be researched before that, so that nobody is defenceless at home.
+
 **Rendering direction:** Galaxy, planets, and planetary surfaces share one continuous zoomable world. Close zoom reveals pixelated circular terrain; at a farther zoom level the tiles switch to one planet image. Ships and buildings use progressively closer zoom levels, with ships disappearing first as the camera pulls back while planet images remain visible.
 
 ### Planet types and sizes
@@ -202,6 +204,7 @@ The table describes what a technology is for. The concrete buildings and ships a
 | Mining | 300 | – | Better industry building |
 | Rocketry | 900 | Mining | First planetary defence: Rocket Tower |
 | Spaceflight | 1,800 | Rocketry | **Spaceport** and scout |
+| Deep space reconnaissance | 1,200 | Spaceflight | Galaxy view, the farthest zoom level |
 | Colonization | open | Spaceflight | Colony ship |
 | Warships | 3,000 | Spaceflight | Fighter and Repair Station |
 | Heavy weapons | 5,000 | Warships | Large Starport with bomber, destroyer and battleship, Cannon Tower, Shield Generator |

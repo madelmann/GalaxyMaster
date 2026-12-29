@@ -51,6 +51,7 @@ add_library(galaxy-logic STATIC
     src/ui/DiplomacyWindow.cpp
     src/ui/NoticeLog.cpp
     src/ui/TradeWindow.cpp
+    src/ui/ViewLimits.cpp
 )
 target_include_directories(galaxy-logic PUBLIC src)
 

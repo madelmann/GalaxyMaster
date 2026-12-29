@@ -16,6 +16,7 @@
 #include "ui/DiplomacyWindow.hpp"
 #include "ui/NoticeLog.hpp"
 #include "ui/TradeWindow.hpp"
+#include "ui/ViewLimits.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -255,8 +256,10 @@ namespace gm
 
     void Game::executeCommand( const CenterCamera& command )
     {
-        mPresentation.mCamera.mCenter = { ( command.mGalaxyShare.mX * 2.0 - 1.0 ) * mWorld.mHalfExtent.mX,
-                                          ( command.mGalaxyShare.mY * 2.0 - 1.0 ) * mWorld.mHalfExtent.mY };
+        const ViewArea area           = viewArea( mWorld, mWorld.mLocalFactionId );
+        mPresentation.mCamera.mCenter = area.mCenter
+                                        + Vec2{ ( command.mMapShare.mX * 2.0 - 1.0 ) * area.mHalfExtent.mX,
+                                                ( command.mMapShare.mY * 2.0 - 1.0 ) * area.mHalfExtent.mY };
     }
 
     void Game::executeCommand( const ChooseAttitude& command )
@@ -308,7 +311,7 @@ namespace gm
             return;
         const NoticeSubject subject = it->mSubject;
         mNoticeLog.dismiss( command.mNoticeId );
-        if( subject.mTopic == NoticeTopic::Diplomacy )
+        if( subject.mTopic == NoticeTopic::Diplomacy || subject.mTopic == NoticeTopic::View )
             return;
         // Straight to the place where the player can react.
         executeCommand( ShowTradePage{ subject.mTopic != NoticeTopic::Purchase } );
@@ -365,7 +368,9 @@ namespace gm
 
     void Game::executeCommand( const ResetCamera& )
     {
-        mPresentation.mCamera.mCenter = { 0.0, 0.0 };
+        const Planet* homeworld       = mWorld.findPlanet( mWorld.localFaction().mHomeworldId );
+        const bool    showsHome       = homeworld && farthestZoomLevel( mWorld, mWorld.mLocalFactionId ) != 0;
+        mPresentation.mCamera.mCenter = showsHome ? homeworld->mPosition : Vec2{};
     }
 
     void Game::executeCommand( const SelectAt& command )
@@ -450,8 +455,9 @@ namespace gm
 
     void Game::executeCommand( const ZoomCameraContinuous& command )
     {
-        const Vec2 before           = mPresentation.mCamera.screenToWorld( command.mAnchor );
-        mPresentation.mCamera.mZoom = std::clamp( mPresentation.mCamera.mZoom * command.mFactor, mPresentation.mCamera.mZoomLevels.front(),
+        const Vec2   before   = mPresentation.mCamera.screenToWorld( command.mAnchor );
+        const double farthest = mPresentation.mCamera.mZoomLevels[ static_cast<std::size_t>( mPresentation.mCamera.mFarthestZoomLevel ) ];
+        mPresentation.mCamera.mZoom = std::clamp( mPresentation.mCamera.mZoom * command.mFactor, farthest,
                                                   mPresentation.mCamera.mZoomLevels.back() );
         const Vec2 after            = mPresentation.mCamera.screenToWorld( command.mAnchor );
         mPresentation.mCamera.mCenter += before - after;
@@ -470,7 +476,8 @@ namespace gm
                 return;
         }
 
-        const int nextLevel = std::clamp( mPresentation.mCamera.mTargetZoomLevel + command.mDirection, 0,
+        const int nextLevel = std::clamp( mPresentation.mCamera.mTargetZoomLevel + command.mDirection,
+                                          mPresentation.mCamera.mFarthestZoomLevel,
                                           static_cast<int>( mPresentation.mCamera.mZoomLevels.size() ) - 1 );
         if( nextLevel == mPresentation.mCamera.mTargetZoomLevel )
             return;
@@ -540,9 +547,20 @@ namespace gm
         mNotices = openDecisions( mWorld, mWorld.mLocalFactionId );
         mNotices.insert( mNotices.end(), mNoticeLog.notices().begin(), mNoticeLog.notices().end() );
         content.mNotices = mNotices;
-        if( hasMinimap( mWorld, mWorld.mLocalFactionId ) )
+        if( hasGalaxyMap( mWorld, mWorld.mLocalFactionId ) )
             content.mMinimapAspect = mWorld.mHalfExtent.mX / mWorld.mHalfExtent.mY;
         mBottomPanel.layout( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, content );
+    }
+
+    void Game::limitCamera()
+    {
+        Camera&       camera    = mPresentation.mCamera;
+        const Planet* homeworld = mWorld.findPlanet( mWorld.localFaction().mHomeworldId );
+        const bool    staysHome = homeworld && !hasGalaxyMap( mWorld, mWorld.mLocalFactionId );
+        camera.limitZoom( farthestZoomLevel( mWorld, mWorld.mLocalFactionId ) );
+        // Far enough to see every edge of the planet at the closest zoom.
+        if( staysHome )
+            camera.keepNear( homeworld->mPosition, homeworld->mRadius );
     }
 
     bool Game::loadMatch( int slot, std::string& error )
@@ -729,11 +747,14 @@ namespace gm
         mNoticeLog                   = {};
         mNoticeLog.catchUp( mWorld, mWorld.mLocalFactionId );
         Camera camera;
-        camera.mZoomMode          = mPresentation.mCamera.mZoomMode;
-        camera.mZoomLevels        = mPresentation.mCamera.mZoomLevels;
-        camera.mZoom              = camera.mZoomLevels.front();
-        mPresentation             = {};
-        mPresentation.mCamera     = camera;
+        camera.mZoomMode      = mPresentation.mCamera.mZoomMode;
+        camera.mZoomLevels    = mPresentation.mCamera.mZoomLevels;
+        camera.mZoom          = camera.mZoomLevels.front();
+        mPresentation         = {};
+        mPresentation.mCamera = camera;
+        // A new match starts at the homeworld.
+        executeCommand( ResetCamera{} );
+        limitCamera();
         mShownResult              = mWorld.resultFor( mWorld.mLocalFactionId );
         mAutosaveSeconds          = 0.0;
         mSimulationAccumulator    = 0.0;
@@ -931,7 +952,10 @@ namespace gm
         updateExplosions( mPresentation.mExplosions, deltaSeconds );
 
         // Every way of moving the camera ends here.
-        mPresentation.mCamera.keepInside( mWorld.mHalfExtent, mBottomPanel.topBarRect().mHeight, mBottomPanel.panelRect().mHeight );
+        limitCamera();
+        const ViewArea area = viewArea( mWorld, mWorld.mLocalFactionId );
+        mPresentation.mCamera.keepInside( area.mCenter, area.mHalfExtent, mBottomPanel.topBarRect().mHeight,
+                                          mBottomPanel.panelRect().mHeight );
 
         std::optional<PlacementPreview> placementPreview;
         const Vec2                      mouse = inputState.mMousePosition;

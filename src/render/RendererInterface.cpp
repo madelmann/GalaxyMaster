@@ -16,6 +16,7 @@
 #include "render/Renderer.hpp"
 #include "ui/DiplomacyWindow.hpp"
 #include "ui/TradeWindow.hpp"
+#include "ui/ViewLimits.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -460,7 +461,11 @@ namespace gm
         }
         else if( interface.mConstructionMenu == ConstructionMenu::None )
         {
-            drawText( panel.mX + 172.0F, panel.mY + 64.0F, "Zoom in and click a Command Centre to construct buildings,", kLabelColor );
+            drawText( panel.mX + 172.0F, panel.mY + 64.0F,
+                      context.mPresentation.mCamera.allowsBuildingPlacement()
+                      ? "Click a Command Centre to construct buildings,"
+                      : "Zoom in and click a Command Centre to construct buildings,",
+                      kLabelColor );
             drawText( panel.mX + 172.0F, panel.mY + 80.0F, "or a Starport for ships.", kLabelColor );
         }
         else if( interface.mConstructionMenu == ConstructionMenu::Ships )
@@ -845,10 +850,11 @@ namespace gm
             return;
         const WorldState& world  = context.mWorld;
         const Camera&     camera = context.mPresentation.mCamera;
-        const double      scale  = rect.mWidth / ( 2.0 * world.mHalfExtent.mX );
+        const ViewArea    shown  = viewArea( world, world.mLocalFactionId );
+        const double      scale  = rect.mWidth / ( 2.0 * shown.mHalfExtent.mX );
         const auto        toMap  = [ & ]( const Vec2& position ) {
-            return SDL_FPoint{ rect.mX + static_cast<float>( ( position.mX + world.mHalfExtent.mX ) * scale ),
-                               rect.mY + static_cast<float>( ( position.mY + world.mHalfExtent.mY ) * scale ) };
+            return SDL_FPoint{ rect.mX + static_cast<float>( ( position.mX - shown.mCenter.mX + shown.mHalfExtent.mX ) * scale ),
+                               rect.mY + static_cast<float>( ( position.mY - shown.mCenter.mY + shown.mHalfExtent.mY ) * scale ) };
         };
         const auto drawDot = [ & ]( const Vec2& position, float size, SDL_Color color ) {
             const SDL_FPoint point = toMap( position );
@@ -860,6 +866,10 @@ namespace gm
         const SDL_FRect area{ rect.mX, rect.mY, rect.mWidth, rect.mHeight };
         SDL_SetRenderDrawColor( mRenderer, 5, 8, 20, 255 );
         SDL_RenderFillRect( mRenderer, &area );
+        // Not everything lies inside the shown part of the galaxy.
+        const SDL_Rect clip{ static_cast<int>( area.x ), static_cast<int>( area.y ), static_cast<int>( area.w ),
+                             static_cast<int>( area.h ) };
+        SDL_SetRenderClipRect( mRenderer, &clip );
         for( const Planet& planet : world.mGalaxy.planets() )
         {
             if( !hasDiscovered( world.localFaction(), planet.mId ) )
@@ -870,7 +880,11 @@ namespace gm
                                                                           : standingColor( world, owner->mId );
             drawDot( planet.mPosition, std::max( std::round( static_cast<float>( planet.mRadius * 2.0 * scale ) ), 4.0F ), color );
         }
-        SDL_RenderTexture( mRenderer, mFog, nullptr, &area );
+        const ExploredMap& explored = world.localFaction().mExplored;
+        const SDL_FPoint   origin   = toMap( explored.mOrigin );
+        const SDL_FRect    fog{ origin.x, origin.y, static_cast<float>( explored.mWidth * explored.mCellSize * scale ),
+                             static_cast<float>( explored.mHeight * explored.mCellSize * scale ) };
+        SDL_RenderTexture( mRenderer, mFog, nullptr, &fog );
         for( const auto& [ shipId, ship ] : world.mShips )
         {
             (void)shipId;
@@ -878,6 +892,8 @@ namespace gm
             if( own || WorldRules::isInSight( world, world.mLocalFactionId, ship.mPosition ) )
                 drawDot( ship.mPosition, 3.0F, own ? kTextColor : standingColor( world, ship.mFactionId ) );
         }
+
+        SDL_SetRenderClipRect( mRenderer, nullptr );
 
         // The visible part of the galaxy, cut off at the map's border.
         const SDL_FPoint upperLeft  = toMap( camera.screenToWorld( { 0.0, 0.0 } ) );

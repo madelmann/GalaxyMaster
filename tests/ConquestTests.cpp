@@ -8,6 +8,7 @@
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
 #include "world/Ships.hpp"
+#include "world/Technologies.hpp"
 
 namespace gm::test
 {
@@ -374,6 +375,16 @@ namespace gm::test
         {
             const BuildingDefinition tower = *buildingDefinition( BuildingType::RocketTower );
             runner.check( tower.mRequiredTechnology == Technology::Rocketry, "Rocketry brings the first defence" );
+            // Whoever stays at home can always be ready before the first warship is.
+            const auto isNeededFor = []( Technology needed, Technology technology ) {
+                const TechnologyDefinition* definition = technologyDefinition( technology );
+                while( definition && definition->mPrerequisite && definition->mPrerequisite != needed )
+                    definition = technologyDefinition( *definition->mPrerequisite );
+                return definition && definition->mPrerequisite == needed;
+            };
+            runner.check( isNeededFor( Technology::Rocketry, Technology::Spaceflight )
+                          && isNeededFor( Technology::Rocketry, Technology::Warships ),
+                          "it comes before the Starport and the first warship" );
             for( const int attackers : { 1, 2 } )
             {
                 Siege siege;

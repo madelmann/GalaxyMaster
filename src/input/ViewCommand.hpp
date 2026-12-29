@@ -19,11 +19,11 @@ namespace gm
     struct ResetCamera
     {
     };
-    // Moves the camera to a point of the galaxy, from (0, 0) in its upper left corner
+    // Moves the camera to a point of the minimap, from (0, 0) in its upper left corner
     // to (1, 1) in its lower right one.
     struct CenterCamera
     {
-        Vec2 mGalaxyShare;
+        Vec2 mMapShare;
     };
     struct JumpToFactionHomeworld
     {

@@ -1,5 +1,6 @@
 // library includes
 #include <array>
+#include <cmath>
 #include <variant>
 
 // project includes
@@ -7,6 +8,8 @@
 #include "TestRunner.hpp"
 #include "input/Input.hpp"
 #include "ui/BuildMenu.hpp"
+#include "ui/NoticeLog.hpp"
+#include "ui/ViewLimits.hpp"
 #include "world/Ships.hpp"
 #include "world/Technologies.hpp"
 
@@ -50,7 +53,7 @@ namespace gm::test
                 for( const double side : { -1.0, 1.0 } )
                 {
                     camera.mCenter = galaxy * ( side * 10.0 );
-                    camera.keepInside( galaxy, 20.0, 150.0 );
+                    camera.keepInside( {}, galaxy, 20.0, 150.0 );
                     const Vec2 start = camera.screenToWorld( { 0.0, 20.0 } );
                     const Vec2 end   = camera.screenToWorld( { camera.mScreenWidth * 1.0, camera.mScreenHeight - 150.0 } );
                     runner.check( start.mX >= -galaxy.mX - 1e-6 && end.mX <= galaxy.mX + 1e-6 && start.mY >= -galaxy.mY - 1e-6
@@ -60,8 +63,13 @@ namespace gm::test
                 }
             }
             camera.mCenter = galaxy;
-            camera.keepInside( { 10.0, 10.0 }, 0.0, 0.0 );
-            runner.checkNear( camera.mCenter.mX, 0.0, "a galaxy smaller than the view is centred" );
+            camera.keepInside( { 70.0, 0.0 }, { 10.0, 10.0 }, 0.0, 0.0 );
+            runner.checkNear( camera.mCenter.mX, 70.0, "an area smaller than the view is centred" );
+            camera.mZoom   = camera.mZoomLevels[ 2 ];
+            camera.mCenter = galaxy * 10.0;
+            camera.keepInside( { 70.0, 0.0 }, { 100.0, 100.0 }, 0.0, 0.0 );
+            runner.checkNear( camera.screenToWorld( { camera.mScreenWidth * 1.0, 0.0 } ).mX, 170.0,
+                              "the view stays inside an area off the centre" );
         }
 
         void testShipSize( TestRunner& runner )
@@ -199,8 +207,8 @@ namespace gm::test
             const CenterCamera* center = result.mViewCommands.size() == 1 ? std::get_if<CenterCamera>( &result.mViewCommands[ 0 ] )
                                                                           : nullptr;
             runner.check( center && result.mGameCommands.empty(), "a click on the minimap only moves the camera" );
-            runner.checkNear( center ? center->mGalaxyShare.mX : 0.0, 0.75, "the camera goes to the clicked place (x)" );
-            runner.checkNear( center ? center->mGalaxyShare.mY : 0.0, 0.5, "the camera goes to the clicked place (y)" );
+            runner.checkNear( center ? center->mMapShare.mX : 0.0, 0.75, "the camera goes to the clicked place (x)" );
+            runner.checkNear( center ? center->mMapShare.mY : 0.0, 0.5, "the camera goes to the clicked place (y)" );
 
             // The drag goes on outside the minimap, but not beyond the galaxy.
             const Scene clicked = scene;
@@ -212,8 +220,8 @@ namespace gm::test
             const CenterCamera* follow        = dragged.mViewCommands.size() == 1 ? std::get_if<CenterCamera>( &dragged.mViewCommands[ 0 ] )
                                                                                   : nullptr;
             runner.check( follow != nullptr, "dragging on the minimap moves the camera without edge scrolling" );
-            runner.checkNear( follow ? follow->mGalaxyShare.mX : -1.0, 0.0, "a drag stops at the galaxy's border (x)" );
-            runner.checkNear( follow ? follow->mGalaxyShare.mY : -1.0, 0.25, "a drag follows the pointer (y)" );
+            runner.checkNear( follow ? follow->mMapShare.mX : -1.0, 0.0, "a drag stops at the minimap's border (x)" );
+            runner.checkNear( follow ? follow->mMapShare.mY : -1.0, 0.25, "a drag follows the pointer (y)" );
             scene.mInput.mLeftButtonHeld = false;
             scene.mInput.mMousePosition  = { 640.0, 300.0 };
             runner.check( scene.process().mViewCommands.empty(), "releasing the button ends the drag" );
@@ -234,12 +242,19 @@ namespace gm::test
                 TestMatch           match;
                 const std::uint32_t home = match.homeworld( kPlayer ).mId;
                 match.addBuilding( match.homeworld( kOpponent ).mId, type );
-                runner.check( !hasMinimap( match.mWorld, kPlayer ), "there is no minimap before the first own Starport" );
+                runner.check( !hasGalaxyMap( match.mWorld, kPlayer ), "there is no minimap before the first own Starport" );
+                match.faction( kPlayer ).mTechnologies = { Technology::DeepSpaceReconnaissance };
+                runner.check( farthestZoomLevel( match.mWorld, kPlayer ) == 2,
+                              "a match starts at the closest zoom, whatever is researched" );
+                match.faction( kPlayer ).mTechnologies.clear();
                 match.addBuilding( home, type );
-                runner.check( hasMinimap( match.mWorld, kPlayer ), "a Starport of either size brings the minimap" );
+                runner.check( hasGalaxyMap( match.mWorld, kPlayer ), "a Starport of either size brings the minimap" );
+                runner.check( farthestZoomLevel( match.mWorld, kPlayer ) == 1, "and the second zoom level" );
+                match.faction( kPlayer ).mTechnologies = { Technology::DeepSpaceReconnaissance };
+                runner.check( farthestZoomLevel( match.mWorld, kPlayer ) == 0, "research then opens the galaxy view" );
                 match.mWorld.mBuildings.at( home ).clear();
                 match.revealGalaxy();
-                runner.check( hasMinimap( match.mWorld, kPlayer ), "it stays when the Starport is lost after exploring" );
+                runner.check( hasGalaxyMap( match.mWorld, kPlayer ), "it stays when the Starport is lost after exploring" );
             }
         }
 
@@ -474,6 +489,79 @@ namespace gm::test
             }
         }
 
+        void testStayingHome( TestRunner& runner )
+        {
+            const Vec2 home{ 100.0, -50.0 };
+            Camera     camera;
+            camera.limitZoom( 1 );
+            runner.check( !camera.showsGalaxy() && camera.allowsBuildingPlacement() && camera.mTargetZoomLevel == 1,
+                          "a closed level moves the view in to the next one" );
+            camera.mZoom              = camera.mZoomLevels[ 2 ];
+            camera.mZoomTransitioning = true;
+            camera.limitZoom( 1 );
+            runner.check( camera.mZoom == camera.mZoomLevels[ 2 ] && camera.mZoomTransitioning, "closer views are not affected" );
+            camera.mZoom = camera.mZoomLevels[ 0 ];
+            camera.limitZoom( 0 );
+            runner.check( camera.showsGalaxy(), "without a limit the galaxy view is open" );
+
+            camera.mCenter = home + Vec2{ 300.0, 400.0 };
+            camera.keepNear( home, kHomeworldRadius );
+            runner.checkNear( std::hypot( camera.mCenter.mX - home.mX, camera.mCenter.mY - home.mY ), kHomeworldRadius,
+                              "the camera cannot leave the homeworld" );
+            camera.mCenter = home + Vec2{ 3.0, 4.0 };
+            camera.keepNear( home, kHomeworldRadius );
+            runner.check( camera.mCenter.mX == home.mX + 3.0 && camera.mCenter.mY == home.mY + 4.0, "but moves freely above it" );
+        }
+
+        void testViewArea( TestRunner& runner )
+        {
+            TestMatch           match;
+            WorldState&         world = match.mWorld;
+            const std::uint32_t home  = match.homeworld( kPlayer ).mId;
+            const Vec2&         whole = world.mHalfExtent;
+            match.addBuilding( home, BuildingType::Starport );
+            for( const double side : { 0.0, 0.3, 1.0 } )
+            {
+                world.findPlanet( home )->mPosition = whole * side;
+                const ViewArea area                 = viewArea( world, kPlayer );
+                runner.checkNear( area.mHalfExtent.mX, 0.4 * whole.mX, "a Starport shows 40% of the galaxy's width" );
+                runner.checkNear( area.mHalfExtent.mY, 0.4 * whole.mY, "and of its height" );
+                runner.checkNear( area.mCenter.mX, std::min( side, 0.6 ) * whole.mX, "around the homeworld, but inside the galaxy (x)" );
+                runner.checkNear( area.mCenter.mY, std::min( side, 0.6 ) * whole.mY, "around the homeworld, but inside the galaxy (y)" );
+            }
+            match.faction( kPlayer ).mTechnologies = { Technology::DeepSpaceReconnaissance };
+            const ViewArea area                    = viewArea( world, kPlayer );
+            runner.check( area.mCenter.mX == 0.0 && area.mCenter.mY == 0.0 && area.mHalfExtent.mX == whole.mX
+                          && area.mHalfExtent.mY == whole.mY,
+                          "the galaxy view shows everything" );
+        }
+
+        void testViewNotices( TestRunner& runner )
+        {
+            TestMatch match;
+            NoticeLog log;
+            log.catchUp( match.mWorld, kPlayer );
+            const auto opens = [ & ]() {
+                log.update( match.mWorld, kPlayer, 1.0 );
+                const bool isNew = log.notices().size() == 1 && log.notices()[ 0 ].mSubject.mTopic == NoticeTopic::View;
+                log.update( match.mWorld, kPlayer, 1000.0 );
+                const bool stays = isNew && log.notices().size() == 1;
+                if( stays )
+                    log.dismiss( log.notices()[ 0 ].mId );
+                log.update( match.mWorld, kPlayer, 1.0 );
+                return stays && log.notices().empty();
+            };
+            runner.check( !opens(), "without progress there is no message about the view" );
+            match.addBuilding( match.homeworld( kPlayer ).mId, BuildingType::Starport );
+            runner.check( opens(), "the first Starport is reported once, until the message is clicked" );
+            NoticeLog loaded;
+            loaded.catchUp( match.mWorld, kPlayer );
+            loaded.update( match.mWorld, kPlayer, 1.0 );
+            runner.check( loaded.notices().empty(), "a loaded match does not repeat it" );
+            match.faction( kPlayer ).mTechnologies = { Technology::DeepSpaceReconnaissance };
+            runner.check( opens(), "so is the galaxy view" );
+        }
+
         void testZoomLevels( TestRunner& runner )
         {
             // Extreme settings must still give three separate levels.
@@ -486,7 +574,7 @@ namespace gm::test
                 }
             }
             Camera camera;
-            runner.check( camera.showsGalaxy() && !camera.allowsBuildingPlacement(), "a match starts in the galaxy view" );
+            runner.check( camera.showsGalaxy() && !camera.allowsBuildingPlacement(), "the farthest level is the galaxy view" );
             camera.mZoom = camera.mZoomLevels[ 1 ];
             runner.check( !camera.showsGalaxy() && camera.allowsBuildingPlacement(), "building starts at the second level" );
         }
@@ -533,6 +621,9 @@ namespace gm::test
         testTradeWindow( runner );
         testDiplomacyWindow( runner );
         testBuildMenu( runner );
+        testStayingHome( runner );
+        testViewArea( runner );
+        testViewNotices( runner );
         testZoomLevels( runner );
     }
 

@@ -41,7 +41,8 @@ namespace gm
         std::array<double, 3> mZoomLevels{ cameraZoomLevels( kDefaultLevel2TilePixels, kDefaultLevel3PlanetPixels ) };
         double                mZoom{ mZoomLevels[ 0 ] };
         ZoomMode              mZoomMode{ ZoomMode::Stepped };
-        int                   mTargetZoomLevel{ 0 }; // Index into mZoomLevels.
+        int                   mFarthestZoomLevel{ 0 }; // Index into mZoomLevels; the view cannot zoom out beyond it.
+        int                   mTargetZoomLevel{ 0 };   // Index into mZoomLevels.
         double                mZoomTransitionStart{ mZoomLevels[ 0 ] };
         double                mZoomTransitionTarget{ mZoomLevels[ 0 ] };
         double                mZoomTransitionElapsed{ 1.0 };
@@ -89,18 +90,39 @@ namespace gm
             return std::lerp( sizeAt( mZoomLevels[ 0 ] ), sizeAt( mZoomLevels[ 1 ] ), share );
         }
 
-        // Moves the camera so that the view does not reach beyond the galaxy. The
-        // covered pixels are hidden by the interface. A galaxy smaller than the view is
-        // centred in it.
-        void keepInside( const Vec2& halfExtent, double coveredTop, double coveredBottom )
+        // Moves the camera so that the view does not reach beyond this area, such as the
+        // galaxy. The covered pixels are hidden by the interface. An area smaller than the
+        // view is centred in it.
+        void keepInside( const Vec2& areaCenter, const Vec2& halfExtent, double coveredTop, double coveredBottom )
         {
-            const auto limited = [ this ]( double center, double half, double screenSize, double coveredStart, double coveredEnd ) {
-                const double minimum = -half + ( screenSize * 0.5 - coveredStart ) / mZoom;
-                const double maximum = half - ( screenSize * 0.5 - coveredEnd ) / mZoom;
+            const auto limited = [ this ]( double center, double middle, double half, double screenSize, double coveredStart,
+                                           double coveredEnd ) {
+                const double minimum = middle - half + ( screenSize * 0.5 - coveredStart ) / mZoom;
+                const double maximum = middle + half - ( screenSize * 0.5 - coveredEnd ) / mZoom;
                 return minimum <= maximum ? std::clamp( center, minimum, maximum ) : ( minimum + maximum ) * 0.5;
             };
-            mCenter.mX = limited( mCenter.mX, halfExtent.mX, mScreenWidth, 0.0, 0.0 );
-            mCenter.mY = limited( mCenter.mY, halfExtent.mY, mScreenHeight, coveredTop, coveredBottom );
+            mCenter.mX = limited( mCenter.mX, areaCenter.mX, halfExtent.mX, mScreenWidth, 0.0, 0.0 );
+            mCenter.mY = limited( mCenter.mY, areaCenter.mY, halfExtent.mY, mScreenHeight, coveredTop, coveredBottom );
+        }
+
+        // Moves the camera so that its centre is no farther than this from the point.
+        void keepNear( const Vec2& point, double distance )
+        {
+            const Vec2   offset = mCenter - point;
+            const double length = std::hypot( offset.mX, offset.mY );
+            if( length > distance )
+                mCenter = point + offset * ( distance / length );
+        }
+        // Closes the levels beyond this one. A view that is farther away moves in at once.
+        void limitZoom( int farthestLevel )
+        {
+            mFarthestZoomLevel   = farthestLevel;
+            mTargetZoomLevel     = std::max( mTargetZoomLevel, farthestLevel );
+            const double minimum = mZoomLevels[ static_cast<std::size_t>( farthestLevel ) ];
+            if( mZoom >= minimum )
+                return;
+            mZoom              = minimum;
+            mZoomTransitioning = false;
         }
 
         Vec2 screenToWorld( const Vec2& point ) const

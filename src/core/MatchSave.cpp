@@ -35,7 +35,7 @@ namespace gm
         template <>
         constexpr ShipType kLastValue<ShipType> = ShipType::Destroyer;
         template <>
-        constexpr Technology kLastValue<Technology> = Technology::HeavyWeapons;
+        constexpr Technology kLastValue<Technology> = Technology::DeepSpaceReconnaissance;
 
         // Either collects bytes or reads them. Reading beyond the end or an invalid value
         // makes it fail; from then on it only delivers zeros.
