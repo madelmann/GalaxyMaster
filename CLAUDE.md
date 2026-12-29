@@ -84,8 +84,10 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Several ways to win:** conquest is not the only one; research and diplomacy are the others. An economic victory is left out for now.
 - **Economy:** it stays with credits, research, industry and energy, as in `GAME_DESIGN.md`. There are no separate raw materials and no food. The main choice is the direction: more research, or more industry and so faster construction of buildings and ships.
 - **Special sites:** places on a planet give a bonus to the matching building, for example a mine on a mountain more industry, a power plant at water more energy. This keeps decisions on the ground and makes planets differ and worth competing for.
-- **Trade:** an automatic trade route is a purchase of industry points between two factions. The seller loses industry and gains credits; the buyer pays these credits and gains the industry. Nothing is created or lost: what one side gives, the other receives. The price per point may be adjustable (the user's idea, not settled).
-- **Research exchange:** an exchange programme with another faction turns research points that are not needed into credits. Suggested: it works like trade, so the partner pays the credits and receives the research points.
+- **Trade:** an automatic trade route is a purchase of industry points between two factions. The seller loses industry and gains credits; the buyer pays these credits and gains the industry. Nothing is created or lost: what one side gives, the other receives.
+- **Trade only against credits:** industry and research are never swapped directly. A player who wants industry for research sells the one and buys the other.
+- **Trade terms:** a route connects one planet of each side, because industry belongs to a planet. The seller names the price per point, and the buyer accepts or declines. The route pauses while the buyer has no credits. Bought industry has an upper limit, so that a rich player cannot buy unlimited building speed.
+- **Research exchange:** it works like trade. The seller gives up research points that are not needed, and the buyer pays credits for them. It is not tied to planets, because research belongs to the whole empire.
 - **Factions:** one per biome, differing in traits as well as graphics; see the table below.
 - **Biomes:** the four existing ones stay. A fifth, alien one is added only for the central civilization.
 - **Typical sites:** each biome has its own typical special sites. Foreign biomes can be colonized, but with more effort than the home biome.
@@ -126,9 +128,8 @@ The user agreed to this direction. Numbers and exact effects are not set.
 
 ### Open
 - Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
-- Which planet sells and which one receives the industry, because industry belongs to a single planet (suggested: a route connects one planet of each side).
-- Who sets the price, and what happens when the buyer runs out of credits (suggested: the seller names a price, the buyer accepts it, and the route pauses without credits).
-- Whether an upper limit is needed for bought industry, so that a rich player cannot buy unlimited building speed.
+- How high the limit for bought industry is, for example as a share of the planet's own industry.
+- Whether a running route can be ended or its price changed at any time, and what happens to it when the attitude changes.
 - Whether trade routes are flown by real ships that can be attacked, or are only an agreement.
 - The default price of industry and research points, and how trade relates to the trading post building.
 - Numbers and effects of the faction traits.
@@ -170,6 +171,7 @@ Newest first; keep about the last five entries.
 - Discarded: a purely diplomatic victory. Investing only in diplomacy would be too easy.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: separate raw materials (ore, water, crystals) and food, to avoid managing goods. Factions trade industry and research points for credits instead.
+- Discarded: direct swaps such as research for industry, to keep interface and balancing simple.
 - Discarded: trade that turns industry into credits without a buyer, because the partner would have no reason to agree.
 - Discarded: a full Anno-style economy, as too large for this project.
 
