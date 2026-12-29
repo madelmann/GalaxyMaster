@@ -94,6 +94,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Computer opponents at first contact:** the aggression value rolled for each one decides whether it attacks or stays neutral. The same rule applies to them as to players.
 - **Different attitudes:** the worse one of the two applies. If one side is hostile, they are at war. Trade and research exchange need both sides to be friendly.
 - **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is a declaration of war with a warning period. The other side is told at once ("This player has declared war on you"), and until the period ends neither side can attack the other. It applies equally to players and computer opponents. The length is a setting, about 30 seconds by default. It gives time to prepare ships and defences.
+- **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral.
 - **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
@@ -127,8 +128,8 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - When relations count as settled: only when both sides have chosen neutral or better (suggested), or as soon as one has.
 - What ships do on their own while relations are unsettled (suggested: they do not open fire, but defend themselves).
 - Whether the game shows a warning at an attack on first contact, and to whom. The user was undecided.
-- Whether the warning period is set per match on the start screen or in a configuration file, and whether 30 seconds are enough to prepare a defence.
-- Whether a declaration of war can be withdrawn during the warning period, and how a war ends.
+- Whether the warning period is set per match on the start screen or in a configuration file, and whether 30 seconds are enough to prepare a defence. 60 to 90 seconds may be better; to be tested in the game.
+- Whether a declaration of war can be withdrawn during the warning period.
 - How many neutral factions a match has, and whether they have the traits of their biome's faction.
 - Whether the attitude of a computer opponent is fixed at match start or can change, and whether players can see it.
 - Whether eliminating all opponents, or conquering the whole galaxy as in `GAME_DESIGN.md`, still counts as a victory.
