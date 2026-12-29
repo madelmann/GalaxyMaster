@@ -10,10 +10,11 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - One player faction and up to three AI factions, each with a homeworld matching its species' biome.
 - Buildings alone decide what a planet produces: industry, research, credits or energy.
 - Empire-wide credits and research; industry and energy stay on their planet.
-- Buildings cost local industry to build and credits as upkeep. Ships also have a price in credits, paid with the order and refunded if it is cancelled: 100 for a scout, 300 for a colony ship, 400 for a warship; their upkeep is 0.2, 0.2 and 1 credits per second. The large buildings have a price as well: 800 for a Refinery, 1,000 for a Fusion Reactor or a Research Centre. Each planet has a build queue of up to five orders; only more industry makes construction faster.
+- Buildings cost local industry to build and credits as upkeep. Ships also have a price in credits, paid with the order and refunded if it is cancelled: 100 for a scout, 300 for a colony ship, 400 for a warship, 1,500 for a battleship; their upkeep is 0.2, 0.2, 1 and 3 credits per second. The large buildings have a price as well: 800 for a Refinery, 1,000 for a Fusion Reactor, a Research Centre or a Large Starport, 500 for a Cannon Tower and 800 for a Shield Generator. Each planet has a build queue of up to five orders; only more industry makes construction faster.
 - There is no debt. Without credits nothing new can be ordered, and if the income does not cover the upkeep, industry and research drop in proportion.
 - Completed buildings use energy. When a planet runs short, all its output slows down in proportion.
 - Research: one technology at a time. Mining unlocks the Iron Mine; Rocketry unlocks the Rocket Tower and leads to Spaceflight, which unlocks the Starport. Advanced Science unlocks the Research Centre, and Heavy Industry the Refinery and the Fusion Reactor. These three produce far more than the small buildings on the same ground, but the Research Centre and the Refinery use a lot of energy.
+- Heavy Weapons, which follows Warships, unlocks the Large Starport, the only place that builds battleships: slow, expensive and strong enough to break a defended planet. It also unlocks two answers to them. The Cannon Tower hits twice as hard as a Rocket Tower at a shorter range, and the Shield Generator keeps 40% of the damage from all buildings of its planet, less if energy or credits run short. Several shields on a planet do not add up.
 - Buildings can be demolished without a refund, except the Command Centre. In the same mode, a click on an own ship scraps it, which ends its upkeep.
 - Neutral planets (2, 3 or 5, depending on the galaxy size) develop on their own but never expand, build ships or start a fight. They only fight whoever is at war with them, and do not count for victory. Once you are friends, you can buy industry from them.
 - Friendly factions trade industry for credits. Computer opponents sell what they do not need and buy from you, from neutral planets and from each other.
@@ -38,8 +39,8 @@ Every generated planet receives a deterministic prototype surface from its biome
 This is a technical prototype, not a complete game. Known gaps:
 
 - Barracks are defined but not offered in the build menu.
-- Only six technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
-- Ships steer around obstacles as they meet them, without planning a path ahead, and only scouts, colony ships and warships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but builds ships only at its homeworld.
+- Only seven technologies exist; the rest of the tree is a draft in `GAME_DESIGN.md`.
+- Ships steer around obstacles as they meet them, without planning a path ahead, and only scouts, colony ships, warships and battleships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but builds ships only at its homeworld.
 - Conquest is the only way to win so far; there is no multiplayer and no save system.
 
 The initial galaxy setup is chosen on the start screen and turned into a match by `createMatchSetup` (`src/core/MatchSetup.cpp`): small (17 planets), medium (33) or large (57), the player's home biome, zero to three opponents and their behaviour, starting credits and the seed. The same settings always create the same galaxy. Opponents have other home biomes and start as far apart as possible, and every homeworld has at least 60% land. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
@@ -149,6 +150,7 @@ The game loads the sprites in `data/Sprites`. `python3 tools/generate_sprites.py
 
 - Buildings come from the Pixel Worlds pack. Its licence is in `data/Sprites/LICENSE.txt`: use in games is allowed, passing on the image files on their own is not.
 - The warship (Firebird) and colony ship (Interstellar) came without a licence file. Clarify their licences before publishing the game.
+- The packs have no larger ship that can be seen from all directions, so the script joins three hulls into a battleship.
 - The scout is the original Galaxy Master sprite.
 - Every species has its own look in a folder named after its home biome: Thea white and orange, Vulcanic the same buildings in dark grey and red with gold ships, Desert alien in teal and orange, Ice alien in blue and cyan. All factions of a match have different species, so they always look different.
 - `data/Sprites/Prepared` holds proposed graphics that the game does not use yet.

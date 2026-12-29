@@ -48,7 +48,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 - **Trade (decided):** A trade route is a purchase of industry for credits between a planet of each side. Nothing is created or lost: the seller builds more slowly, and the buyer's planet builds faster. Only the smaller of the offered and the wanted amount is traded. Bought industry only counts for construction on the receiving planet. All routes are managed in one trade window; In the galaxy view a route is a line between the two planets, with a ship that is only a picture.
 - **Trade, current behaviour:** Friendly factions sell to each other at a fixed price of 1 credit per point. The owner sets how much each planet offers; a planet cannot sell more than it produces. Neutral planets offer half of their industry. Computer opponents offer all of it on idle planets and a quarter on busy ones, and buy for busy planets as long as their credits last. They leave half of a neutral planet's offer to others. A planet receives at most as much as it produces itself. A route pauses, without costs, while the receiving planet builds nothing, slows down when credits run short, and ends when the friendship ends or when either planet changes hands. Each faction has at most one route from a planet.
 - **Trade, open:** prices set by the seller, trade between players, research exchange, and trade by computer opponents.
-- **Prototype values:** scout 100 credits and 0.2 per second, colony ship 300 and 0.2, warship 400 and 1. Refinery 800 credits (8 industry, 6 energy used), Fusion Reactor 1,000 (25 energy), Research Centre 1,000 (8 research, 6 energy used).
+- **Prototype values:** scout 100 credits and 0.2 per second, colony ship 300 and 0.2, warship 400 and 1. Refinery 800 credits (8 industry, 6 energy used), Fusion Reactor 1,000 (25 energy), Research Centre 1,000 (8 research, 6 energy used), Large Starport 1,000, Cannon Tower 500, Shield Generator 800 (8 energy used). Battleship 1,500 and 3 per second.
 - **Queues share the industry.** A planet's building queue and the queue of each of its Starports progress at the same time and split the planet's industry evenly. More Starports therefore build more ships in parallel, but not more in total.
 - **Time is a resource.** Construction of buildings and, later, ships cannot be sped up with credits; only more industry on the planet makes it faster.
 - **Energy** is managed locally on each planet. Power buildings add energy and completed buildings use it. If demand exceeds supply, all output of the planet slows down in proportion (supply ÷ demand), but not its upkeep; no building is disabled, and a shortage does not prevent construction.
@@ -148,6 +148,8 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Prototype behaviour:** A defeated faction loses its other ships at once, because it could never settle again. The player may keep playing after a victory and keep watching after a defeat. A match without opponents does not end.
 
+**Decided:** Battleships come from a large spaceport, a building of its own. **Current behaviour:** It is unlocked by Heavy weapons. A battleship beats a single Rocket Tower or Cannon Tower; a warship loses to a Cannon Tower. A Shield Generator keeps 40% of the damage from its planet's buildings. It weakens with the planet's energy and funding, and only the strongest shield of a planet counts. Bombers and destroyers do not exist yet, so nothing is specialised against battleships.
+
 **Open:** Further weapons, defenses and ship roles; the precise research and diplomatic victory conditions.
 
 ## 9. AI and multiplayer
@@ -179,7 +181,7 @@ Multiplayer is not assumed to be easier than AI: networking, synchronization, au
 ## 11. Technology tree
 **Decided:** Research unlocks technologies, and these unlock new buildings and ships.
 
-**Proposed:** There is one tree; a separate build tree is not needed. The player picks one technology at a time and the empire's research flows into it; switching keeps the progress. **Decided:** Research cannot be saved up: while nothing is picked it is lost, and so is any surplus when a technology is completed. Mining, Rocketry, Spaceflight, Advanced science, Warships and Heavy industry are implemented. Power, basic industry, trading post and laboratory are available from the start, so the player can choose a direction immediately.
+**Proposed:** There is one tree; a separate build tree is not needed. The player picks one technology at a time and the empire's research flows into it; switching keeps the progress. **Decided:** Research cannot be saved up: while nothing is picked it is lost, and so is any surplus when a technology is completed. Mining, Rocketry, Spaceflight, Advanced science, Warships, Heavy industry and Heavy weapons are implemented. Power, basic industry, trading post and laboratory are available from the start, so the player can choose a direction immediately.
 
 The table describes what a technology is for. The concrete buildings and ships are decided when they are designed.
 
@@ -190,7 +192,7 @@ The table describes what a technology is for. The concrete buildings and ships a
 | Spaceflight | 1,800 | Rocketry | **Spaceport** and scout |
 | Colonization | open | Spaceflight | Colony ship |
 | Warships | 3,000 | Spaceflight | First combat ship and Repair Station |
-| Heavy weapons | open | Warships | Stronger ships and defences |
+| Heavy weapons | 5,000 | Warships | Large Starport with the battleship, Cannon Tower, Shield Generator |
 | Advanced science | 1,200 | – | Research Centre, a better laboratory |
 | Heavy industry | 1,500 | Mining | Refinery and Fusion Reactor |
 | Adaptation | open | Colonization | Better output on suitable and harsh planets |

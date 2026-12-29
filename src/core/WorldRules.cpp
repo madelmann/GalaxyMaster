@@ -680,7 +680,7 @@ namespace gm
         const Planet*           planet     = world.findPlanet( planetId );
         const BuildingInstance* starport   = world.findBuilding( planetId, starportId );
         if( !definition || !faction || !planet || planet->mOwnerFactionId != factionId || faction->mResources.isExhausted() || !starport
-            || starport->mType != BuildingType::Starport || !world.hasBuilding( planetId, BuildingType::CommandCenter )
+            || starport->mType != definition->mBuiltAt || !world.hasBuilding( planetId, BuildingType::CommandCenter )
             || isShipQueueFull( world, starportId ) || faction->mResources.mCredits < orderPrice( *faction, definition->mPrice )
             || ( definition->mRequiredTechnology && !hasTechnology( *faction, *definition->mRequiredTechnology ) ) )
         {
@@ -1214,6 +1214,20 @@ namespace gm
         return true;
     }
 
+    double WorldRules::shieldStrength( const WorldState& world, const Planet& planet )
+    {
+        const auto buildingsIt = world.mBuildings.find( planet.mId );
+        if( buildingsIt == world.mBuildings.end() )
+            return 0.0;
+        double strength = 0.0;
+        for( const BuildingInstance& building : buildingsIt->second )
+        {
+            const BuildingDefinition* definition = buildingDefinition( building.mType );
+            strength                             = std::max( strength, definition ? definition->mShield : 0.0 );
+        }
+        return strength > 0.0 ? strength * economy::colonyOutput( world, planet ).mEfficiency : 0.0;
+    }
+
     void WorldRules::updateCombat( WorldState& world, double deltaSeconds )
     {
         if( deltaSeconds <= 0.0 )
@@ -1280,11 +1294,13 @@ namespace gm
             return;
         for( auto& [ planetId, buildings ] : world.mBuildings )
         {
-            const std::size_t destroyed = std::erase_if( buildings, [ &buildingDamage, &world ]( BuildingInstance& building ) {
+            const Planet*     planet    = world.findPlanet( planetId );
+            const double      passed    = planet ? 1.0 - shieldStrength( world, *planet ) : 1.0;
+            const std::size_t destroyed = std::erase_if( buildings, [ &buildingDamage, &world, passed ]( BuildingInstance& building ) {
                 const auto damage = buildingDamage.find( building.mId );
                 if( damage == buildingDamage.end() )
                     return false;
-                building.mDamage += damage->second;
+                building.mDamage += damage->second * passed;
                 if( building.mDamage < buildingDefinition( building.mType )->mHitPoints )
                     return false;
                 // The ships that a Starport was to build are lost with it.

@@ -927,7 +927,7 @@ namespace gm
     bool Renderer::loadSprites()
     {
         // Barracks have no picture, because they cannot be built yet.
-        const std::array<std::pair<BuildingType, std::string>, 12> buildings{ {
+        const std::array<std::pair<BuildingType, std::string>, 15> buildings{ {
         { BuildingType::CommandCenter, "commandcentre" },
         { BuildingType::DrillingTower, "drillingtower" },
         { BuildingType::IronMine, "ironmine" },
@@ -940,11 +940,15 @@ namespace gm
         { BuildingType::Refinery, "refinery" },
         { BuildingType::FusionReactor, "fusionreactor" },
         { BuildingType::ResearchCentre, "researchcentre" },
+        { BuildingType::LargeStarport, "largestarport" },
+        { BuildingType::CannonTower, "cannontower" },
+        { BuildingType::ShieldGenerator, "shieldgenerator" },
         } };
-        const std::array<std::pair<ShipType, std::string>, 3>      ships{ {
+        const std::array<std::pair<ShipType, std::string>, 4>      ships{ {
         { ShipType::Scout, "scout" },
         { ShipType::ColonyShip, "colonyship" },
         { ShipType::Warship, "warship" },
+        { ShipType::Battleship, "battleship" },
         } };
         // In the order of PlanetType, the home biome of the species.
         const std::array<std::string, 4> folders{ "Thea", "Desert", "Vulcanic", "Ice" };

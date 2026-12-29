@@ -58,6 +58,18 @@ namespace gm::test
                           "a ship order can be cancelled" );
             runner.checkNear( credits, 10000.0, "a cancelled ship is refunded" );
 
+            // Each kind of Starport builds its own ships.
+            const std::uint32_t largePort          = match.addBuilding( home, BuildingType::LargeStarport ).mId;
+            match.faction( kPlayer ).mTechnologies = { Technology::Spaceflight, Technology::HeavyWeapons };
+            const auto builds                      = [ & ]( std::uint32_t starportId, ShipType type ) {
+                return match.mRules.execute( match.mWorld, BuildShip{ kPlayer, home, starportId, type } );
+            };
+            runner.check( !builds( largePort, ShipType::Scout ) && !builds( port, ShipType::Battleship )
+                          && builds( largePort, ShipType::Battleship ),
+                          "battleships come from a Large Starport, scouts do not" );
+            match.mWorld.mShipQueues.clear();
+            credits = 10000.0;
+
             const std::size_t buildings = match.mWorld.mBuildings.at( home ).size();
             order( kPlayer, port );
             order( kPlayer, port );

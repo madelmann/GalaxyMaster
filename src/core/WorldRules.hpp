@@ -65,6 +65,10 @@ namespace gm
         // Removes one of the faction's ships without any refund.
         bool scrapShip( WorldState& world, std::uint32_t factionId, std::uint32_t shipId );
 
+        // Share of the damage that the planet's best shield keeps from its buildings. It
+        // weakens without enough energy or credits.
+        static double shieldStrength( const WorldState& world, const Planet& planet );
+
         // --- Match ---
         bool initializeMatch( WorldState& world, const MatchSetup& setup, std::string& error );
         // Spends the industry of every planet, including what trade routes move, on its

@@ -73,7 +73,12 @@ namespace gm
         // farthest levels they grow evenly with the planets.
         double shipScreenSize( const Ship& ship ) const
         {
-            const auto sizeAt = [ &ship ]( double zoom ) { return std::clamp( 2.0 * ship.mRadius * zoom, 24.0, 96.0 ); };
+            constexpr double kRegularRadius = 1.6;
+            // Large ships stay larger than the others at every zoom.
+            const double scale  = std::max( ship.mRadius / kRegularRadius, 1.0 );
+            const auto   sizeAt = [ &ship, scale ]( double zoom ) {
+                return std::clamp( 2.0 * ship.mRadius * zoom, 24.0 * scale, 96.0 * scale );
+            };
             if( mZoom >= mZoomLevels[ 1 ] )
                 return sizeAt( mZoom );
             const double range = mZoomLevels[ 1 ] - mZoomLevels[ 0 ];

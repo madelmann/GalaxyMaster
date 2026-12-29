@@ -14,14 +14,15 @@ namespace gm
         SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY,
                                        std::vector<TileOffset> footprint );
 
-        const std::array<BuildingDefinition, 13>& buildingDefinitions()
+        const std::array<BuildingDefinition, 16>& buildingDefinitions()
         {
             // Type, name, industry to build, {industry, research, credits} per second,
             // energy supplied, energy used, upkeep in credits per second, geometry,
             // technology needed (none if left out), hit points, and
             // the weapon's range, damage per shot and seconds between shots, hit points
-            // repaired per second, and the price in credits.
-            static const std::array<BuildingDefinition, 13> definitions{ {
+            // repaired per second, the price in credits, and the share of the damage
+            // that a shield keeps off.
+            static const std::array<BuildingDefinition, 16> definitions{ {
             { BuildingType::CommandCenter,
               "Command Centre",
               400,
@@ -181,6 +182,53 @@ namespace gm
               0.0,
               0.0,
               1000.0 },
+            { BuildingType::LargeStarport,
+              "Large Starport",
+              2500,
+              {},
+              0,
+              5,
+              1.5,
+              smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
+                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+              Technology::HeavyWeapons,
+              500.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1000.0 },
+            { BuildingType::CannonTower,
+              "Cannon Tower",
+              600,
+              {},
+              0,
+              3,
+              1.0,
+              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              Technology::HeavyWeapons,
+              400.0,
+              7.5,
+              40.0,
+              2.0,
+              0.0,
+              500.0 },
+            { BuildingType::ShieldGenerator,
+              "Shield Generator",
+              800,
+              {},
+              0,
+              8,
+              1.5,
+              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              Technology::HeavyWeapons,
+              300.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              800.0,
+              0.4 },
             } };
             return definitions;
         }

@@ -43,6 +43,7 @@ namespace gm
             { Technology::AdvancedScience, "Advanced Science", 1200, std::nullopt, "Unlocks the Research Centre" },
             { Technology::Warships, "Warships", 3000, Technology::Spaceflight, "Unlocks the Warship and the Repair Station" },
             { Technology::HeavyIndustry, "Heavy Industry", 1500, Technology::Mining, "Unlocks the Refinery and the Fusion Reactor" },
+            { Technology::HeavyWeapons, "Heavy Weapons", 5000, Technology::Warships, "Large Starport, Battleship, Cannon Tower, Shield" },
         };
         return definitions;
     }

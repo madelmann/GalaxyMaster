@@ -11,16 +11,17 @@ namespace gm
     namespace
     {
 
-        // Warships represent a group, so that an armed group looks like one.
+        // The strongest ships represent a group, so that an armed group looks like one.
         int rank( const Ship& ship )
         {
             switch( ship.mType )
             {
-                case ShipType::Warship: return 0;
-                case ShipType::ColonyShip: return 1;
-                case ShipType::Scout: return 2;
+                case ShipType::Battleship: return 0;
+                case ShipType::Warship: return 1;
+                case ShipType::ColonyShip: return 2;
+                case ShipType::Scout: return 3;
             }
-            return 3;
+            return 4;
         }
 
     } // namespace

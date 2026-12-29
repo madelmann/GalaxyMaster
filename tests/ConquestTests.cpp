@@ -136,6 +136,64 @@ namespace gm::test
             runner.check( attacker && attacker->mHitPoints < warship.mHitPoints * 0.5, "but pays with most of its hull" );
         }
 
+        void testHeavyWeapons( TestRunner& runner )
+        {
+            // Whether one ship destroys one building of this type without falling itself.
+            const auto wins = []( ShipType attacker, BuildingType defence ) {
+                Siege               siege;
+                TestMatch&          match = siege.mMatch;
+                const std::uint32_t id    = match.addShip( kPlayer, attacker,
+                                                           siege.planet().mPosition + Vec2{ siege.planet().mRadius + 30.0, 0.0 } );
+                match.addBuilding( siege.mPlanetId, defence );
+                siege.removeCommandCenter();
+                siege.attack( kPlayer, { id } );
+                for( int step = 0; step < 4 * 240; ++step )
+                {
+                    match.mRules.updateShips( match.mWorld, 0.25 );
+                    match.mRules.updateCombat( match.mWorld, 0.25 );
+                }
+                return match.mWorld.findShip( id ) && match.buildingCount( siege.mPlanetId, defence ) == 0;
+            };
+            runner.check( wins( ShipType::Battleship, BuildingType::RocketTower ), "a battleship beats a rocket tower" );
+            runner.check( wins( ShipType::Battleship, BuildingType::CannonTower ), "and a cannon tower" );
+            runner.check( !wins( ShipType::Warship, BuildingType::CannonTower ), "but a warship does not" );
+            const BuildingDefinition& cannon = *buildingDefinition( BuildingType::CannonTower );
+            const BuildingDefinition& rocket = *buildingDefinition( BuildingType::RocketTower );
+            runner.check( cannon.mShotDamage / cannon.mReloadSeconds > rocket.mShotDamage / rocket.mReloadSeconds
+                          && cannon.mWeaponRange < rocket.mWeaponRange,
+                          "a cannon tower is stronger than a rocket tower, but reaches less far" );
+        }
+
+        void testShield( TestRunner& runner )
+        {
+            const ShipDefinition warship = *shipDefinition( ShipType::Warship );
+            const double         shield  = buildingDefinition( BuildingType::ShieldGenerator )->mShield;
+            Siege                siege;
+            TestMatch&           match       = siege.mMatch;
+            siege.planet().mBaseEnergy       = 100;
+            const std::uint32_t laboratoryId = match.addBuilding( siege.mPlanetId, BuildingType::Laboratory ).mId;
+            const std::uint32_t shipId       = match.addShip( kPlayer, ShipType::Warship, {} );
+            // The damage of a single shot at the laboratory.
+            const auto damage = [ & ]() {
+                BuildingInstance& target                        = *std::find_if( match.mWorld.mBuildings.at( siege.mPlanetId ).begin(),
+                                                                                 match.mWorld.mBuildings.at( siege.mPlanetId ).end(),
+                                                                                 [ & ]( const auto& building ) { return building.mId == laboratoryId; } );
+                target.mDamage                                  = 0.0;
+                match.mWorld.findShip( shipId )->mPosition      = match.positionOf( siege.mPlanetId, target ) + Vec2{ 2.0, 0.0 };
+                match.mWorld.findShip( shipId )->mReloadSeconds = 0.0;
+                match.mRules.execute( match.mWorld, AttackBuilding{ kPlayer, { shipId }, siege.mPlanetId, laboratoryId } );
+                match.mRules.updateCombat( match.mWorld, 0.01 );
+                return match.mWorld.findBuilding( siege.mPlanetId, laboratoryId )->mDamage;
+            };
+            runner.checkNear( damage(), warship.mShotDamage, "without a shield a building takes the whole damage" );
+            match.addBuilding( siege.mPlanetId, BuildingType::ShieldGenerator );
+            runner.checkNear( damage(), warship.mShotDamage * ( 1.0 - shield ), "a shield keeps off its share" );
+            match.addBuilding( siege.mPlanetId, BuildingType::ShieldGenerator );
+            runner.checkNear( damage(), warship.mShotDamage * ( 1.0 - shield ), "a second shield adds nothing" );
+            siege.planet().mBaseEnergy = 0;
+            runner.checkNear( damage(), warship.mShotDamage, "without energy there is no shield" );
+        }
+
         void testConqueredPlanet( TestRunner& runner )
         {
             Siege      siege;
@@ -307,6 +365,8 @@ namespace gm::test
     {
         testCommandCentreDefence( runner );
         testConqueredPlanet( runner );
+        testHeavyWeapons( runner );
+        testShield( runner );
         testDefence( runner );
         testNeutralPlanet( runner );
         testOrders( runner );

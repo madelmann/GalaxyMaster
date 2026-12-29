@@ -115,6 +115,8 @@ namespace gm
             return text;
         }
 
+        std::string percent( double value );
+
         std::string describeBuilding( const BuildingDefinition& definition )
         {
             std::string text = definition.mName + ":";
@@ -138,6 +140,8 @@ namespace gm
             if( definition.mRepairRate > 0.0 )
                 add( "repairs " + decimal( definition.mRepairRate ) + " hull/s for " + decimal( WorldRules::kRepairCreditsPerHitPoint )
                      + " Cr each" );
+            if( definition.mShield > 0.0 )
+                add( "keeps " + percent( definition.mShield ) + " of the damage from the planet's buildings" );
             if( definition.mEnergyDemand > 0 )
             {
                 add( "uses " + std::to_string( definition.mEnergyDemand ) + " energy" );
@@ -159,6 +163,7 @@ namespace gm
                 case ShipType::Scout: text += ":  explores space"; break;
                 case ShipType::ColonyShip: text += ":  founds a colony"; break;
                 case ShipType::Warship:
+                case ShipType::Battleship:
                     text += ":  " + decimal( definition.mShotDamage / definition.mReloadSeconds ) + " damage/s, range "
                             + decimal( definition.mWeaponRange );
                     break;
@@ -360,6 +365,10 @@ namespace gm
             info.valueLine( "Damage", decimal( definition->mShotDamage / definition->mReloadSeconds ) + "/s" );
             info.valueLine( "Range", decimal( definition->mWeaponRange ) );
         }
+        if( definition->mShield > 0.0 )
+        {
+            info.valueLine( "Shield", percent( WorldRules::shieldStrength( context.mWorld, planet ) ) );
+        }
         if( definition->mRepairRate > 0.0 )
         {
             info.valueLine( "Repairs",
@@ -412,7 +421,7 @@ namespace gm
                 } );
             };
             const bool  colonizes = includes( ShipType::ColonyShip );
-            const bool  fights    = includes( ShipType::Warship );
+            const bool  fights    = includes( ShipType::Warship ) || includes( ShipType::Battleship );
             const char* order = interface.mSelectedShipIds.size() > 1 ? "Right-click to send the ships. They discover planets on their way."
                                                                       : "Right-click to send the ship. It discovers planets on its way.";
             drawText( panel.mX + 172.0F, panel.mY + 64.0F, order, kLabelColor );
@@ -433,8 +442,12 @@ namespace gm
         }
         else if( interface.mConstructionMenu == ConstructionMenu::Ships )
         {
-            drawText( panel.mX + 436.0F, panel.mY + 64.0F, "Scouts discover planets, colony ships", kLabelColor );
-            drawText( panel.mX + 436.0F, panel.mY + 80.0F, "settle them, warships fight rival ships.", kLabelColor );
+            const BuildingInstance* starport = context.mWorld.findBuilding( interface.mSelectedPlanetId, interface.mSelectedBuildingId );
+            const bool              isLarge  = starport && starport->mType == BuildingType::LargeStarport;
+            const float             x        = panel.mX + ( isLarge ? 260.0F : 436.0F );
+            drawText( x, panel.mY + 64.0F, isLarge ? "Battleships are slow, but break" : "Scouts discover planets, colony ships",
+                      kLabelColor );
+            drawText( x, panel.mY + 80.0F, isLarge ? "strong defences." : "settle them, warships fight rival ships.", kLabelColor );
         }
         const ResourceStock& resources = context.mWorld.localFaction().mResources;
         const bool           queueFull = interface.mConstructionMenu == ConstructionMenu::Ships
@@ -487,18 +500,20 @@ namespace gm
                 SDL_RenderRect( mRenderer, &outline );
             }
 
+            // Small buttons have no room for the units.
+            const bool      isNarrow = frame.w < 56.0F;
             std::string     cost;
             const SDL_Color priceColor = disabled ? kLabelColor : kTextColor;
             if( locked )
             {
-                cost = "locked";
+                cost = isNarrow ? "" : "locked";
             }
             else if( ship || definition )
             {
-                cost = std::to_string( ship ? ship->mIndustryRequired : definition->mIndustryRequired ) + " ind";
+                cost = std::to_string( ship ? ship->mIndustryRequired : definition->mIndustryRequired ) + ( isNarrow ? "" : " ind" );
                 if( price > 0.0 )
                 {
-                    const std::string priceText = decimal( price ) + " Cr";
+                    const std::string priceText = decimal( price ) + ( isNarrow ? "" : " Cr" );
                     drawText( std::round( frame.x + ( frame.w - textWidth( priceText ) ) * 0.5F ), frame.y + frame.h + 13.0F, priceText,
                               affordable ? priceColor : kWarningColor );
                 }
@@ -727,7 +742,7 @@ namespace gm
         if( building )
         {
             drawBuildingInfo( context, *planet, *building, order );
-            if( !order && building->mType == BuildingType::Starport )
+            if( !order && buildsShips( building->mType ) )
             {
                 std::vector<std::string> names;
                 const auto               queueIt = world.mShipQueues.find( building->mId );

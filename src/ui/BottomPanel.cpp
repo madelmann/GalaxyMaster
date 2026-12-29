@@ -37,10 +37,11 @@ namespace gm
         constexpr float kMinimapMargin   = 10.0F;
 
         // Barracks return if there are ever ground units.
-        constexpr std::array<BuildingType, 11> kBuildMenu{
-            BuildingType::Windtrap, BuildingType::FusionReactor, BuildingType::DrillingTower,  BuildingType::IronMine,
-            BuildingType::Refinery, BuildingType::Laboratory,    BuildingType::ResearchCentre, BuildingType::TradingPost,
-            BuildingType::Starport, BuildingType::RocketTower,   BuildingType::Repair,
+        constexpr std::array<BuildingType, 14> kBuildMenu{
+            BuildingType::Windtrap,        BuildingType::FusionReactor, BuildingType::DrillingTower,  BuildingType::IronMine,
+            BuildingType::Refinery,        BuildingType::Laboratory,    BuildingType::ResearchCentre, BuildingType::TradingPost,
+            BuildingType::Starport,        BuildingType::LargeStarport, BuildingType::RocketTower,    BuildingType::CannonTower,
+            BuildingType::ShieldGenerator, BuildingType::Repair,
         };
 
         constexpr std::array<Attitude, 3> kAttitudes{ Attitude::Friendly, Attitude::Neutral, Attitude::Hostile };
@@ -132,7 +133,7 @@ namespace gm
                 }
                 break;
             case ConstructionMenu::Ships:
-                for( ShipType type : { ShipType::Scout, ShipType::ColonyShip, ShipType::Warship } )
+                for( ShipType type : content.mShipTypes )
                 {
                     mButtons.push_back( { InterfaceAction::BuildShip,
                                           { x, panelY + kButtonOffsetY, kButtonSize, kButtonSize },

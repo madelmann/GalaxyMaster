@@ -27,24 +27,24 @@ namespace gm
         double        mAggression{ 1.0 }; // From 0 to 1.
 
      private:
-        static constexpr double         kFriendlyAggression    = 0.25;   // Below this it offers friendship.
-        static constexpr double         kHostileAggression     = 0.5;    // From here on it seeks war.
-        static constexpr double         kForgivingSeconds      = 300.0;  // From peace to friendship.
-        static constexpr double         kPeacefulSeconds       = 600.0;  // Before an aggressive AI breaks a peace.
-        static constexpr double         kWearySeconds          = 180.0;  // Before a peaceful AI offers to end a war.
-        static constexpr double         kPeaceAggression       = 0.3;    // Agrees to peace without any credits.
-        static constexpr double         kPeacePrice            = 2000.0; // Credits it wants per aggression above that.
-        static constexpr double         kDefendedDistance      = 60.0;   // Around the planets of a defender.
-        static constexpr double         kFleetIncomeShare      = 0.5;    // What a conqueror spends on warships.
-        static constexpr double         kGuardDistance         = 15.0;
-        static constexpr std::size_t    kMaxGuards             = 6; // Warships in peace.
-        static constexpr std::size_t    kPlanetsPerWarship     = 4;
-        static constexpr std::ptrdiff_t kRaidFleetSize         = 3;
-        static constexpr double         kReserveSeconds        = 300.0; // Its credits have to last this long.
-        static constexpr double         kSpareCredits          = 500.0; // Left for ships after paying for a large building.
-        static constexpr double         kBusyOfferShare        = 0.25;  // Of its industry while a planet builds something.
-        static constexpr double         kNeutralOfferShare     = 0.5;
-        static constexpr double         kUpdateIntervalSeconds = 2.0;
+        static constexpr double      kFriendlyAggression    = 0.25;   // Below this it offers friendship.
+        static constexpr double      kHostileAggression     = 0.5;    // From here on it seeks war.
+        static constexpr double      kForgivingSeconds      = 300.0;  // From peace to friendship.
+        static constexpr double      kPeacefulSeconds       = 600.0;  // Before an aggressive AI breaks a peace.
+        static constexpr double      kWearySeconds          = 180.0;  // Before a peaceful AI offers to end a war.
+        static constexpr double      kPeaceAggression       = 0.3;    // Agrees to peace without any credits.
+        static constexpr double      kPeacePrice            = 2000.0; // Credits it wants per aggression above that.
+        static constexpr double      kDefendedDistance      = 60.0;   // Around the planets of a defender.
+        static constexpr double      kFleetIncomeShare      = 0.5;    // What a conqueror spends on warships.
+        static constexpr double      kGuardDistance         = 15.0;
+        static constexpr std::size_t kMaxGuards             = 6; // Warships in peace.
+        static constexpr std::size_t kPlanetsPerWarship     = 4;
+        static constexpr std::size_t kRaidFleetSize         = 3;
+        static constexpr double      kReserveSeconds        = 300.0; // Its credits have to last this long.
+        static constexpr double      kSpareCredits          = 500.0; // Left for ships after paying for a large building.
+        static constexpr double      kBusyOfferShare        = 0.25;  // Of its industry while a planet builds something.
+        static constexpr double      kNeutralOfferShare     = 0.5;
+        static constexpr double      kUpdateIntervalSeconds = 2.0;
 
         // Whether these credits cover the price and then the upkeep for a while.
         bool canAfford( const WorldState& world, double credits, double price, double upkeep ) const;
@@ -82,7 +82,7 @@ namespace gm
         // The closest enemy planet it has discovered; 0 for none.
         std::uint32_t nearestRivalPlanet( const WorldState& world, const Faction& faction ) const;
 
-        // The number of warships it wants to have, given those it has and whether there
+        // The number of warships it wants to have, or battleships worth as much, given those it has and whether there
         // is still room to expand.
         std::size_t wantedWarships( const WorldState& world, std::size_t warships, bool expands ) const;
 

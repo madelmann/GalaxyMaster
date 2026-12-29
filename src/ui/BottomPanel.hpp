@@ -51,7 +51,7 @@ namespace gm
     {
         None,
         Buildings, // Command centre.
-        Ships,     // Starport.
+        Ships,     // Small or large Starport.
     };
 
     // Columns of the trade window, relative to its left edge, and the space above and
@@ -162,6 +162,7 @@ namespace gm
     {
         InterfaceMode              mMode{ InterfaceMode::None };
         ConstructionMenu           mConstructionMenu{ ConstructionMenu::None };
+        std::vector<ShipType>      mShipTypes{};            // What the selected Starport builds.
         std::vector<std::uint32_t> mOrderIds{};             // The queue to show, which may be empty.
         bool                       mSellsIndustry{ false }; // The trade window shows offers instead of purchases.
         std::vector<std::uint32_t> mTradePlanetIds{};       // One row each in the trade window.

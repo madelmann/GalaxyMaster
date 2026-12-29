@@ -353,7 +353,8 @@ namespace gm::test
         void testShipButtons( TestRunner& runner )
         {
             Scene scene;
-            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight, { .mConstructionMenu = ConstructionMenu::Ships } );
+            scene.mPanel.layout( scene.mCamera.mScreenWidth, scene.mCamera.mScreenHeight,
+                                 { .mConstructionMenu = ConstructionMenu::Ships, .mShipTypes = { ShipType::Scout, ShipType::ColonyShip } } );
             for( const ShipType type : { ShipType::Scout, ShipType::ColonyShip } )
             {
                 scene.mInput.mMouseButtonDown.clear();
@@ -385,7 +386,7 @@ namespace gm::test
                     fit += button.mRect.mX >= end && button.mRect.mX + button.mRect.mWidth <= static_cast<float>( width );
                     end = button.mRect.mX + button.mRect.mWidth;
                 }
-                runner.check( fit == 11, "all building buttons fit beside each other" );
+                runner.check( fit == 14, "all building buttons fit beside each other" );
             }
         }
 

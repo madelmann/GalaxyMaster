@@ -108,6 +108,9 @@ namespace gm
         Refinery,
         FusionReactor,
         ResearchCentre,
+        LargeStarport,
+        CannonTower,
+        ShieldGenerator,
     };
 
     enum class Technology : std::uint8_t
@@ -118,6 +121,7 @@ namespace gm
         AdvancedScience,
         Warships,
         HeavyIndustry,
+        HeavyWeapons,
     };
 
     struct BuildingInstance : SurfaceBuilding
@@ -155,6 +159,7 @@ namespace gm
         double                    mReloadSeconds{ 0.0 };
         double                    mRepairRate{ 0.0 }; // Hit points per second, shared by all it repairs.
         double                    mPrice{ 0.0 };      // Credits, paid with the order.
+        double                    mShield{ 0.0 };     // Share of the damage it keeps from its planet's buildings.
     };
 
     enum class ShipType : std::uint8_t
@@ -162,6 +167,7 @@ namespace gm
         Scout,
         ColonyShip, // Founds a colony and is used up.
         Warship,
+        Battleship,
     };
 
     struct ShipDefinition
@@ -179,6 +185,12 @@ namespace gm
         double                    mWeaponRange{ 0.0 }; // Unarmed if 0.
         double                    mShotDamage{ 0.0 };
         double                    mReloadSeconds{ 0.0 };
+        BuildingType              mBuiltAt{ BuildingType::Starport };
+
+        bool isArmed() const
+        {
+            return mWeaponRange > 0.0;
+        }
     };
 
     struct ConstructionOrder

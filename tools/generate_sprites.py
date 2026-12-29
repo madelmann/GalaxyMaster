@@ -20,6 +20,7 @@ Everything in data/Sprites/Prepared is proposed artwork that the game does not l
 yet. To use a picture, move its entry to the sprites the game loads.
 """
 import colorsys
+import math
 from pathlib import Path
 
 from PIL import Image
@@ -32,32 +33,39 @@ LEVELS = 4
 STEP = 2 ** (LEVELS - 1)  # Sizes must stay whole numbers on every level.
 SHIP_SIZE = 128
 HEADINGS = 8
+CAMERA_TILT = 0.62  # Height to width ratio of the ground in the ships' pictures.
 
 BUILDINGS = {
+    "cannontower": "Military_Base/anti_air_turret",
     "commandcentre": "Buildings/large_dome_habitat_two",
     "drillingtower": "Buildings/drill_tower_asteroid",
     "fusionreactor": "Buildings/fusion_reactor_building_glowing",
     "ironmine": "Buildings/ore_processing_plant_conveyor",
     "laboratory": "Buildings/observatory_dome_telescope_slit",
+    "largestarport": "Buildings/hangar_building_large_open",
     "refinery": "Buildings/mining_refinery_pipes_tanks",
     "repairstation": "Buildings/mech_repair_bay",
     "researchcentre": "Buildings/research_laboratory_building_antennas",
     "rockettower": "Military_Base/missile_launcher_rack",
+    "shieldgenerator": "Buildings/shield_generator_tower_energy",
     "starport": "Buildings/landing_pad_hexagon_platform",
     "tradingpost": "Buildings/cargo_container_stack_yard",
     "windtrap": "Planet_Base/wind_turbine",
 }
 
 ALIEN_BUILDINGS = {
+    "cannontower": "Buildings/alien_bridge_bones",
     "commandcentre": "Buildings/alien_queen_chamber",
     "drillingtower": "Buildings/alien_hive_tower",
     "fusionreactor": "Buildings/alien_obelisk_glowing_runes",
     "ironmine": "Buildings/alien_mushroom_house",
     "laboratory": "Buildings/alien_crystal_shrine",
+    "largestarport": "Buildings/alien_spaceship_landed_organic",
     "refinery": "Buildings/alien_hut_made_shells",
     "repairstation": "Buildings/alien_nest_giant_eggs",
     "researchcentre": "Buildings/alien_temple_glowing_pyramid",
     "rockettower": "Buildings/alien_watchtower_stilts",
+    "shieldgenerator": "Buildings/alien_arena_ring",
     "starport": "Buildings/alien_portal_gate_arch",
     "tradingpost": "Buildings/alien_market_stall_organic",
     "windtrap": "Buildings/alien_energy_pylon",
@@ -66,14 +74,11 @@ ALIEN_BUILDINGS = {
 # Proposed, not loaded by the game yet.
 PREPARED = {
     "Buildings": {
-        "cannontower": "Military_Base/anti_air_turret",
         "greenhouse": "Buildings/greenhouse_dome_plants_inside",
         "habitat": "Buildings/modular_habitat_block_stacked",
         "markethall": "Buildings/market_hall_glass_roof",
         "monument": "Buildings/monument_floating_ring",
         "radarstation": "Buildings/radar_station_rotating_dish",
-        "shieldgenerator": "Buildings/shield_generator_tower_energy",
-        "shipyard": "Buildings/hangar_building_large_open",
     },
     "Objects": {
         "alienruins": "Buildings/alien_ruins_broken_columns",
@@ -143,9 +148,35 @@ def ship(pattern, first):
         Image.open(DATA / "Ships" / pattern.format((first - 1 + i) % HEADINGS + 1)).convert("RGBA")
         for i in range(HEADINGS)
     ]
+    return same_size(images)
+
+
+def same_size(images):
     boxes = [image.getbbox() for image in images]
     size = max(max(box[2] - box[0], box[3] - box[1]) for box in boxes) + 8
     return [centred(image, size) for image in images]
+
+
+def battleship(core, flank, scale, offset, setback):
+    """Join a hull with two smaller ones at its sides, because the packs have no
+    larger ship that can be seen from all directions."""
+    width = round(SHIP_SIZE * scale)
+    pictures = []
+    for index in range(HEADINGS):
+        angle = math.radians(index * 360 / HEADINGS)
+        forward_x, forward_y = math.sin(angle), -math.cos(angle)
+        side = flank[index].resize((width, width), Image.Resampling.LANCZOS)
+        hulls = [(0, 0, core[index])]
+        for sign in (-1, 1):
+            x = -sign * offset * forward_y - setback * forward_x
+            y = sign * offset * forward_x - setback * forward_y
+            hulls.append((x, y * CAMERA_TILT, side))
+        canvas = Image.new("RGBA", (2 * SHIP_SIZE, 2 * SHIP_SIZE))
+        # What is farther down the picture is closer and covers the others.
+        for x, y, hull in sorted(hulls, key=lambda entry: entry[1]):
+            canvas.alpha_composite(hull, (round(SHIP_SIZE + x - hull.width / 2), round(SHIP_SIZE + y - hull.height / 2)))
+        pictures.append(canvas)
+    return same_size(pictures)
 
 
 def brightened(image):
@@ -245,19 +276,22 @@ def main():
     warship = ship("FireBird/512/Isometric/Firebird_Isometric_dir{}.png", 4)
     interstellar = ship("Interstellar Spaceship/512/Isometric/interstellar_Isometric_dir{}.png", 8)
     interstellar = [brightened(image) for image in interstellar]
-    # Folder: buildings and their colour, warship, colony ship, colour of the ships.
+    trident = battleship(warship, warship, 0.7, 40, 16)
+    carrier = battleship(warship, interstellar, 0.75, 36, 12)
+    # Folder: buildings and their colour, warship, battleship, colony ship, colour of the ships.
     species = {
-        "Thea": (BUILDINGS, unchanged, warship, interstellar, unchanged),
-        "Vulcanic": (BUILDINGS, vulcanic_building_colour, warship, interstellar, vulcanic_ship_colour),
-        "Desert": (ALIEN_BUILDINGS, unchanged, interstellar, freighter(), desert_ship_colour),
-        "Ice": (ALIEN_BUILDINGS, ice_building_colour, interstellar, freighter(), ice_ship_colour),
+        "Thea": (BUILDINGS, unchanged, warship, trident, interstellar, unchanged),
+        "Vulcanic": (BUILDINGS, vulcanic_building_colour, warship, trident, interstellar, vulcanic_ship_colour),
+        "Desert": (ALIEN_BUILDINGS, unchanged, interstellar, carrier, freighter(), desert_ship_colour),
+        "Ice": (ALIEN_BUILDINGS, ice_building_colour, interstellar, carrier, freighter(), ice_ship_colour),
     }
-    for folder, (buildings, building_colour, fighter, settler, ship_colour) in species.items():
+    for folder, (buildings, building_colour, fighter, large, settler, ship_colour) in species.items():
         for name, source in buildings.items():
             save([recoloured(building(source), building_colour)], OUTPUT / folder / f"{name}.bmp")
         scout_colour = unchanged if ship_colour is unchanged else green_scout_as(ship_colour)
         save([recoloured(image, scout_colour) for image in scout()], OUTPUT / folder / "scout.bmp")
         save([recoloured(image, ship_colour) for image in fighter], OUTPUT / folder / "warship.bmp")
+        save([recoloured(image, ship_colour) for image in large], OUTPUT / folder / "battleship.bmp")
         save([recoloured(image, ship_colour) for image in settler], OUTPUT / folder / "colonyship.bmp")
 
     prepared = OUTPUT / "Prepared"

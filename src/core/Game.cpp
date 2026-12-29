@@ -429,11 +429,14 @@ namespace gm
         PanelContent content;
         content.mMode             = mInterface.mMode;
         content.mConstructionMenu = mInterface.mConstructionMenu;
-        content.mOrderIds         = shownOrderIds();
-        content.mSellsIndustry    = mInterface.mSellsIndustry;
-        content.mTradePage        = mInterface.mTradePage;
-        content.mTradePlanetIds   = mInterface.mSellsIndustry ? tradeOffers( mWorld, mWorld.mLocalFactionId )
-                                                              : tradePartners( mWorld, mWorld.mLocalFactionId );
+        if( const BuildingInstance* building = mWorld.findBuilding( mInterface.mSelectedPlanetId, mInterface.mSelectedBuildingId );
+            building && mInterface.mConstructionMenu == ConstructionMenu::Ships )
+            content.mShipTypes = shipsBuiltAt( building->mType );
+        content.mOrderIds       = shownOrderIds();
+        content.mSellsIndustry  = mInterface.mSellsIndustry;
+        content.mTradePage      = mInterface.mTradePage;
+        content.mTradePlanetIds = mInterface.mSellsIndustry ? tradeOffers( mWorld, mWorld.mLocalFactionId )
+                                                            : tradePartners( mWorld, mWorld.mLocalFactionId );
         // The selected planet comes first, so that it is on the first page.
         std::stable_partition( content.mTradePlanetIds.begin(), content.mTradePlanetIds.end(),
                                [ this ]( std::uint32_t planetId ) { return planetId == mInterface.mSelectedPlanetId; } );
@@ -905,7 +908,7 @@ namespace gm
         {
             mInterface.mConstructionMenu = ConstructionMenu::Buildings;
         }
-        else if( building && building->mType == BuildingType::Starport )
+        else if( building && buildsShips( building->mType ) )
         {
             mInterface.mConstructionMenu = ConstructionMenu::Ships;
         }

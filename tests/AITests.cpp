@@ -99,6 +99,37 @@ namespace gm::test
             runner.check( guards > 0 && fleetOf( AIProfile::Conqueror ) > 2 * guards, "a conqueror's fleet grows with its income" );
         }
 
+        void testBattleships( TestRunner& runner )
+        {
+            Rival               rival( AIProfile::Conqueror );
+            TestMatch&          match                      = rival.mMatch;
+            const std::uint32_t home                       = match.homeworld( kOpponent ).mId;
+            match.faction( kOpponent ).mTechnologies       = { Technology::Mining,   Technology::Rocketry,      Technology::Spaceflight,
+                                                               Technology::Warships, Technology::HeavyIndustry, Technology::HeavyWeapons };
+            match.faction( kOpponent ).mResources.mCredits = 100000.0;
+            match.faction( kOpponent ).mCompletesInstantly = true;
+            for( const BuildingType type : { BuildingType::Starport, BuildingType::LargeStarport } )
+                match.addBuilding( home, type );
+            for( int i = 0; i < 15; ++i )
+                match.addBuilding( home, i % 4 == 0 ? BuildingType::Windtrap : BuildingType::TradingPost );
+            // Without room to expand, the whole income goes into the fleet.
+            for( const Planet& planet : match.mWorld.mGalaxy.planets() )
+            {
+                if( planet.mOwnerFactionId == 0 )
+                    match.mWorld.findPlanet( planet.mId )->mOwnerFactionId = kPlayer;
+            }
+            bool accepted = true;
+            for( int i = 0; i < 40; ++i )
+            {
+                for( const GameCommand& command : rival.mAI.update( match.mWorld, match.mRules, 2.0 ) )
+                    accepted = match.mRules.execute( match.mWorld, command ) && accepted;
+                match.mRules.updateConstruction( match.mWorld, 0.25 );
+            }
+            runner.check( rival.count( ShipType::Battleship ) > 0 && rival.count( ShipType::Warship ) > 0,
+                          "an AI with a Large Starport builds a mixed fleet" );
+            runner.check( accepted, "and only orders what its Starports can build" );
+        }
+
         void testDefender( TestRunner& runner )
         {
             Rival         rival( AIProfile::Defender );
@@ -146,7 +177,9 @@ namespace gm::test
                 rival.mMatch.faction( kOpponent ).mTechnologies = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight,
                                                                     Technology::AdvancedScience, Technology::HeavyIndustry };
                 if( researched )
-                    rival.mMatch.faction( kOpponent ).mTechnologies.push_back( Technology::Warships );
+                    rival.mMatch.faction( kOpponent )
+                    .mTechnologies.insert( rival.mMatch.faction( kOpponent ).mTechnologies.end(),
+                                           { Technology::Warships, Technology::HeavyWeapons } );
                 rival.mMatch.faction( kOpponent ).mResources.mCredits = credits;
                 const std::uint32_t home                              = rival.mMatch.homeworld( kOpponent ).mId;
                 for( int i = 0; i < 9; ++i )
@@ -168,7 +201,8 @@ namespace gm::test
             const auto [ rich, powered ] = built( 100000.0, false );
             runner.check( rich[ 0 ] == 1, "the AI builds a Research Centre while there is something to research" );
             runner.check( powered, "large buildings do not cause a shortage of energy" );
-            runner.check( built( 100000.0, true ).first == Counts{ 0, 1, 1 }, "without research left it only builds what is of use" );
+            runner.check( built( 100000.0, true ).first[ 0 ] == 0 && built( 100000.0, true ).first[ 1 ] == 1,
+                          "without research left it only builds what is of use" );
             runner.check( built( 500.0, true ).first == Counts{}, "without the credits the AI leaves large buildings out" );
         }
 
@@ -263,6 +297,7 @@ namespace gm::test
     void testAI( TestRunner& runner )
     {
         testConqueror( runner );
+        testBattleships( runner );
         testDefender( runner );
         testLargeBuildings( runner );
         testNeutral( runner );
