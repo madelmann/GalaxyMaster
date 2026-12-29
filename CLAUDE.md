@@ -89,7 +89,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Trade terms:** a route connects one planet of each side, because industry belongs to a planet. The seller names the price per point, and the buyer accepts or declines. The route pauses while the buyer has no credits. Bought industry has an upper limit, so that a rich player cannot buy unlimited building speed.
 - **Trade amount:** the seller sets how much industry to give, the buyer how much to receive. Only the smaller of the two amounts is traded and paid. Example: 10 offered and 6 wanted means 6 are traded, and the other 4 stay with the seller.
 - **No resale:** bought industry only counts for construction on the receiving planet and cannot be sold on. This closes the way around the rule on own planets with the help of another player.
-- **Research exchange:** it works like trade. The seller gives up research points that are not needed, and the buyer pays credits for them. It is not tied to planets, because research belongs to the whole empire.
+- **Research exchange:** it works like trade. The seller gives up research points that are not needed, and the buyer pays credits for them. Both sides set their amounts as for industry, and only the smaller one is traded. It is not tied to planets, because research belongs to the whole empire.
 - **Showing connections:** a research exchange appears as a line between the two homeworlds, only on the galaxy map and not at the closer zoom levels. An industry route is a line directly between the two trading planets, not between the factions.
 - **Trade ships are only a picture:** a stylized ship moves back and forth along the line. It is not a real unit, neither now nor in the finished game, and cannot be attacked. The exchange itself is continuous and does not depend on the ship arriving.
 - **Industry inside an empire:** it stays on its planet and cannot be moved between a player's own planets. Only trade with other factions moves industry.
@@ -128,7 +128,6 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - "Frugal" for the desert faction means that its buildings use less energy (it was first described as using little water).
 - Lines of industry routes have a different color from research exchanges and show the direction.
 - Besides a fixed amount, the seller can choose to sell only the industry that would otherwise be lost.
-- Offered and wanted amounts apply to the research exchange in the same way.
 - 10 to 15 planets per player as the default galaxy size.
 - The central civilization weakens over time, or a technology makes it vulnerable.
 - Colonies are set up by hand and then run themselves by simple rules.
@@ -138,6 +137,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
 - Whether energy can be traded too. So far only industry and research can.
 - Between which planets the research line runs when a faction has lost its homeworld.
+- Whether bought research may be sold on. Unlike industry, it ends up in the common pool of the empire.
 - How high the limit for bought industry is, for example as a share of the planet's own industry.
 - Whether a running route can be ended or its price changed at any time, and what happens to it when the attitude changes.
 - Whether a trade route can be disrupted at all, for example by a blockade of one of the planets.
