@@ -83,7 +83,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **No formal alliances:** players cooperate through trade routes and research exchange (see "Trade" and "Research exchange"). In the end one player wins alone.
 - **Several ways to win:** conquest is not the only one; research and diplomacy are the others. There is no trade victory; trade is a strategy, not a goal of its own.
 - **Economy:** it stays with credits, research, industry and energy, as in `GAME_DESIGN.md`. There are no separate raw materials and no food. The main choice is the direction: more research, or more industry and so faster construction of buildings and ships.
-- **Special sites:** places on a planet give a bonus to the matching building, for example a mine on a mountain more industry, a power plant at water more energy. This keeps decisions on the ground and makes planets differ and worth competing for.
+- **Special sites:** a building gets a bonus when it stands on a matching site, for example a mine on a mountain more industry, a power plant in water more energy. This keeps decisions on the ground and makes planets differ and worth competing for.
 - **Trade:** an automatic trade route is a purchase of industry points between two factions. The seller loses industry and gains credits; the buyer pays these credits and gains the industry. Nothing is created or lost: what one side gives, the other receives.
 - **Trade only against credits:** industry and research are never swapped directly. A player who wants industry for research sells the one and buys the other.
 - **Trade terms:** a route connects one planet of each side, because industry belongs to a planet. The seller names the price per point, and the buyer accepts or declines. The route pauses while the buyer has no credits. Bought industry has an upper limit, so that a rich player cannot buy unlimited building speed.
@@ -114,7 +114,7 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Attacks on planets:** only by spaceships. There are no attacking ground troops and no troop transports, because moving troops around would be too complex.
 - **Conquering a planet:** the ships first defeat the defence. Then one of them must stay above the command centre for a while until it is taken over. During this time the defender can still send help.
 - **Choosing the target:** the player chooses what ships attack on a planet: a single building, a defence tower or a ground troop, not only the planet as a whole.
-- **Strengths and weaknesses:** units follow the rock-paper-scissors principle, each strong against some and weak against others.
+- **Strengths and weaknesses:** the rock-paper-scissors principle applies between ground troops and types of ships; see the second table below.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
 | Faction | Strengths (first draft) | Typical sites on its biome |
@@ -126,13 +126,19 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 
 The user agreed to this direction. Numbers and exact effects are not set.
 
+| Ground troop | Strong against | Weak against |
+|---|---|---|
+| Rocket squad | Heavy battleships | Fighters |
+| Anti-aircraft tank | Fighters | Bombers |
+| Mobile laser gun | Bombers | Heavy battleships |
+
+These three ground troops and three types of warships are decided. Costs, strengths and names can still change.
+
 ### Proposed
 - Small and large spaceport (the user's idea, details still open). The small one builds scouts, colony ships and perhaps light fighters for defence. The large one builds the big warships such as destroyers. The old Delphi version already had a small and a large ship factory.
 - Light fighters from the small spaceport still need space weapons to be researched, so that the peaceful opening stays.
-- The rock-paper-scissors principle applies between ground troops and types of ships, because ground troops never meet each other (see "Open").
 - About three types of ground troops. They defend their area by themselves; the player only steps in when wanted.
-- Draft of three ground troops: rocket squad, strong against heavy battleships and weak against fighters; anti-aircraft tank, strong against fighters and weak against bombers; mobile laser gun, strong against bombers and weak against heavy battleships.
-- Against waiting on the home planet: space is so tight that not everything fits; similar buildings next to each other strengthen each other; early buildings are replaced later. The user said yes in general, but not to each point.
+- Against waiting on the home planet: space is so tight that not everything fits; early buildings are replaced later. The user said yes in general, but not to each point.
 - After a click on a planet without a specific target, ships attack the defence first and the command centre last.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
@@ -149,9 +155,9 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
 ### Open
-- Against what the ground troops' strengths and weaknesses apply. The user spoke of other troops, but defenders never meet other troops, so ship types are the likely answer.
-- Which types of ground troops and ships there are, how long the takeover of a command centre lasts, and whether several ships speed it up.
-- Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
+- How long the takeover of a command centre lasts, and whether several ships speed it up.
+- Which activities the player has on the ground, and which special sites exist. The bonus suggests that a mine can also be built elsewhere but works worse there; not confirmed.
+- Mountains and buildable water do not exist in the terrain yet, as of `8396d41`: which terrain types become sites on each biome?
 - Whether energy can be traded too. So far only industry and research can.
 - Between which planets the research line runs when a faction has lost its homeworld.
 - How high the limit for bought industry is, for example as a share of the planet's own industry.
@@ -202,6 +208,7 @@ Newest first; keep about the last five entries.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: separate raw materials (ore, water, crystals) and food, to avoid managing goods. Factions trade industry and research points for credits instead.
 - Discarded: moving industry between own planets. A player could hide in a corner with one industrial world that supports the whole empire, and building up each planet would lose its point.
+- Discarded: a bonus for similar buildings next to each other. Special sites give the bonus instead.
 - Discarded: exploring a partly hidden home planet with a first unit. The planet is small, and building troops for it would take too long.
 - Discarded: attacking ground troops and troop transports, as too complex.
 - Discarded: real trade ships.
