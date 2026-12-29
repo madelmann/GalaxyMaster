@@ -69,7 +69,7 @@ As of commit `8396d41` (2026-12-29), taken from the documentation and commit his
 
 ## Game concept (discussed 2026-12-29)
 
-Newer than `GAME_DESIGN.md`; where they differ, this section applies. Move it into `GAME_DESIGN.md` once the unpushed work is merged, then delete it here. Status labels as in `AGENTS.md`.
+Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas from design talks are collected here first. The user transfers them to `GAME_DESIGN.md` and `ARCHITECTURE.md` later; delete here what has been transferred. Status labels as in `AGENTS.md`.
 
 ### Decided
 - **Order of work:** a small, playable single-player game is the first milestone. Multiplayer with friends, the heart of the game, is built on the same code.
@@ -83,11 +83,27 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. Move it in
 - **No formal alliances:** players cooperate through trade agreements and by exchanging resources or research. In the end one player wins alone.
 - **Several ways to win:** conquest is not the only one; research and diplomacy are the others. An economic victory is left out for now.
 - **Resource sites:** production depends on special places on a planet, such as a mountain for an ore mine or water for energy. This makes planets differ and worth competing for.
-- **Factions:** they differ in traits as well as graphics, linked to their home biome. Example: the ice faction gets more energy from water.
+- **Factions:** one per biome, differing in traits as well as graphics; see the table below.
+- **Biomes:** the four existing ones stay. A fifth, alien one is added only for the central civilization.
+- **Typical sites:** each biome has its own typical resource sites. Foreign biomes can be colonized, but with more effort than the home biome. This gives players a reason to trade.
+- **Diplomatic path:** diplomacy alone does not win. It weakens the central civilization or wins over part of its fleet, but the planet must still be taken with the player's own ships. Rivals can see the influence grow and act against it.
+- **Neutral factions:** they stay on their home planet, found no colonies and are not hostile by default. They can take part in multiplayer matches too.
+- **Computer opponents:** they can also take part in multiplayer matches. A random factor decides whether each one is hostile to a player.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
+| Faction | Strengths (first draft) | Typical sites on its biome |
+|---|---|---|
+| Thea (Earth-like) | All-rounder; trade and diplomacy | Open |
+| Desert (Dune-like) | Uses little water; fast, so good scouts and early expansion | Rare crystals |
+| Vulcanic | Industry and weapons | Much ore |
+| Ice | Research and energy | Much water |
+
+The user agreed to this direction. Numbers and exact effects are not set.
+
 ### Proposed
-- All victory types run through the central planet: conquer it, win it over by diplomacy, or build a research wonder there.
+- All victory types run through the central planet, for example with a research wonder built there.
+- The alien biome of the central planet is an ocean or crystal world.
+- Neutral factions are peaceful partners for trade and research exchange whom players can court.
 - 10 to 15 planets per player as the default galaxy size.
 - The central civilization weakens over time, or a technology makes it vulnerable.
 - Colonies are set up by hand and then run themselves through trade routes and simple rules.
@@ -96,20 +112,27 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. Move it in
 ### Open
 - Whether the current model with energy, research and industry points, close to Master of Orion, is right for this game at all.
 - Which activities the player has on the ground, and which resources and sites exist.
-- The traits of each faction.
-- How a diplomatic victory works when there are no alliances and only one winner.
+- Numbers and effects of the faction traits; the typical sites of Thea.
+- What water and crystals are used for. Water was discussed as an energy source, while the desert faction "uses little water".
+- How a player gains influence on the central civilization, and how rivals counter it.
+- Whether the diplomatic path is a victory of its own, now that it ends in a military conquest.
+- Where neutral factions live and which biome they have when four players already use all four.
+- Whether computer opponents count towards the limit of four players.
+- Whether the attitude of a computer opponent is fixed at match start or can change, and whether players can see it.
 - Whether eliminating all opponents, or conquering the whole galaxy as in `GAME_DESIGN.md`, still counts as a victory.
 - Whether colony ships also need space weapons first, or only spaceflight.
 
 ### Differences from `GAME_DESIGN.md`
 - Section 3: planets differ only by richness and base energy there; resource sites are new.
-- Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted.
+- Section 4: only four biomes there; the alien biome of the central planet is new.
+- Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted. The three tolerance levels there fit the rule that foreign biomes take more effort.
 - Section 8: the central planet and its civilization are missing there.
+- Section 9: neutral planets are mentioned there, but not how neutral factions and computer opponents behave.
 
 ## Next steps
 
 1. Push the unpushed work on ships and combat, then correct "Current state".
-2. Move the game concept into `GAME_DESIGN.md`.
+2. The user transfers the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md`.
 3. Settle with the user what the player does on the ground in the first ten minutes, and whether the economy model stays. Do not rebuild the economy before that.
 
 ## Session log
@@ -120,6 +143,8 @@ Newest first; keep about the last five entries.
 - Agreed to use this file as the handover between the VS Code plugin and the Claude app.
 - Discussed the goal of the game by voice; result in "Game concept".
 - Clarified: "prototype" only means the first milestone, see "Quality standard".
+- Settled factions, biomes, neutral factions and computer opponents in outline.
+- Discarded: a purely diplomatic victory. Investing only in diplomacy would be too easy.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: a full Anno-style economy, as too large for this project.
 
