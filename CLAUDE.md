@@ -108,6 +108,9 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 - **Changing the attitude:** possible at any time. Once relations are settled as neutral or better, a change to hostile is a declaration of war with a warning period. The other side is told at once ("This player has declared war on you"), and until the period ends neither side can attack the other. It applies equally to players and computer opponents. The length is a setting, about 30 seconds by default. It gives time to prepare ships and defences.
 - **Ending a war:** one side offers peace and the other must accept. Afterwards both are neutral. A peace offer can include a gift of credits to the other side, or demand them from it.
 - **Notifications:** one system tells the player about events, in three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself. Similar messages are grouped ("3 buildings finished"). Info disappears after a few seconds; urgent messages stay until the player clicks them.
+- **Ground troops:** a few types, only for defence. They stay on the planet where they were built and are placed freely there. They cost somewhat less than defence towers. They cannot cross buildings, so paths must be left open and a planet is not simply filled with buildings.
+- **Attacks on planets:** only by spaceships. There are no attacking ground troops and no troop transports, because moving troops around would be too complex.
+- **Strengths and weaknesses:** units follow the rock-paper-scissors principle, each strong against some and weak against others.
 - **Opening:** a civilization develops on its home planet and reaches space fairly quickly. A scout ship explores the galaxy first. Aggression in space is impossible until space weapons are researched.
 
 | Faction | Strengths (first draft) | Typical sites on its biome |
@@ -120,8 +123,9 @@ Newer than `GAME_DESIGN.md`; where they differ, this section applies. New ideas 
 The user agreed to this direction. Numbers and exact effects are not set.
 
 ### Proposed
-- Ground troops (the user's idea, leaning towards yes but worried that it becomes too much): besides defence towers there are a few types of troops, which the player places freely on the planet. They cannot cross buildings, so paths must be left open and a planet is not simply filled with buildings.
-- Limits for ground troops: about three types, used only to defend and to conquer planets, not as a theatre of war of their own.
+- The rock-paper-scissors principle applies between ground troops and types of ships, because ground troops never meet each other (see "Open").
+- About three types of ground troops. They defend their area by themselves; the player only steps in when wanted.
+- A planet is conquered when ships have defeated its defence and destroyed or taken over its command centre.
 - All victory types run through the central planet, for example with a research wonder built there.
 - The alien biome of the central planet is an ocean or crystal world.
 - Neutral factions are peaceful partners for trade and research exchange whom players can court.
@@ -137,7 +141,8 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
 
 ### Open
-- Whether ground troops come at all, which types there are, how they reach a foreign planet, and how a planet is conquered with them.
+- Against what the ground troops' strengths and weaknesses apply. The user spoke of other troops, but defenders never meet other troops, so ship types are the likely answer.
+- Which types of ground troops and ships there are, and how exactly ships conquer a planet.
 - Which activities the player has on the ground, and which special sites exist. Whether a mine can only be built at a mountain or merely works better there.
 - Whether energy can be traded too. So far only industry and research can.
 - Between which planets the research line runs when a faction has lost its homeworld.
@@ -163,7 +168,7 @@ The user agreed to this direction. Numbers and exact effects are not set.
 - Section 4: only four biomes there; the alien biome of the central planet is new.
 - Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted. The three tolerance levels there fit the rule that foreign biomes take more effort.
 - Section 8: the central planet and its civilization are missing there.
-- Section 11: Infantry is listed there as ground troops for conquest; defending with them and leaving paths open is new.
+- Section 11: Infantry is listed there as ground troops for conquest; ground troops now only defend.
 - Section 9: neutral planets are mentioned there, but not how neutral factions and computer opponents behave.
 
 ## Next steps
@@ -186,6 +191,7 @@ Newest first; keep about the last five entries.
 - Discarded: shared victory for an alliance. Everyone could simply team up, and an alliance with only one winner would force intrigue.
 - Discarded: separate raw materials (ore, water, crystals) and food, to avoid managing goods. Factions trade industry and research points for credits instead.
 - Discarded: moving industry between own planets. A player could hide in a corner with one industrial world that supports the whole empire, and building up each planet would lose its point.
+- Discarded: attacking ground troops and troop transports, as too complex.
 - Discarded: real trade ships.
 - Discarded: direct swaps such as research for industry, to keep interface and balancing simple.
 - Discarded: trade that turns industry into credits without a buyer, because the partner would have no reason to agree.
