@@ -77,6 +77,8 @@ namespace gm
         bool autosave();
         void chooseSlot( int slot );
         bool loadMatch( int slot, std::string& error );
+        // Shows a message about the result.
+        void loadQuicksave();
         void openSaveScreen( SaveScreenMode mode );
         bool saveMatch( int slot, std::string& error ) const;
         void updateSaveScreen( const InputState& inputState );
@@ -129,6 +131,8 @@ namespace gm
         void executeCommand( const OpenStartScreen& );
         void executeCommand( const PanCamera& );
         void executeCommand( const ProposePeace& );
+        void executeCommand( const QuickLoad& );
+        void executeCommand( const QuickSave& );
         void executeCommand( const RecallGroup& );
         void executeCommand( const ResetCamera& );
         void executeCommand( const SelectAt& );
@@ -152,6 +156,7 @@ namespace gm
         bool                   mEdgeScrollReady{ false };
         Vec2                   mEdgeScrollScreen;
         InterfaceState         mInterface;
+        bool                   mLoadsQuicksave{ false }; // Once the commands of this frame are done.
         std::vector<NeutralAI> mNeutralAIs;
         NoticeLog              mNoticeLog;
         std::vector<Notice>    mNotices; // Shown in this frame.

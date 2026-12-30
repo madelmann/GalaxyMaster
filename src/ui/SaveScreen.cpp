@@ -15,8 +15,8 @@ namespace gm
         constexpr float kTitleHeight  = 90.0F;  // Space above the window.
         constexpr float kPadding      = 20.0F;
         constexpr float kHeadingSpace = 36.0F;
-        constexpr float kRowHeight    = 48.0F;
-        constexpr float kRowSpacing   = 6.0F;
+        constexpr float kRowHeight    = 44.0F;
+        constexpr float kRowSpacing   = 5.0F;
         constexpr float kBackWidth    = 185.0F;
         constexpr float kBackHeight   = 40.0F;
 
@@ -34,7 +34,7 @@ namespace gm
 
     bool canChoose( SaveScreenMode mode, const SaveSlot& slot )
     {
-        return mode == SaveScreenMode::Load ? slot.mSummary.has_value() : slot.mIndex != kAutosaveSlot;
+        return mode == SaveScreenMode::Load ? slot.mSummary.has_value() : slot.mIndex != kAutosaveSlot && slot.mIndex != kQuicksaveSlot;
     }
 
     bool SaveScreen::isOnBack( float screenX, float screenY ) const
@@ -50,8 +50,14 @@ namespace gm
         mWindowRect        = { std::round( ( width - kWindowWidth ) * 0.5F ), std::round( top ), kWindowWidth, kWindowHeight };
 
         mRows.clear();
-        float y = mWindowRect.mY + kPadding + kHeadingSpace;
+        float            y = mWindowRect.mY + kPadding + kHeadingSpace;
+        std::vector<int> slots{ kAutosaveSlot, kQuicksaveSlot };
         for( int slot = 0; slot < kSaveSlots; ++slot )
+        {
+            if( slot != kAutosaveSlot && slot != kQuicksaveSlot )
+                slots.push_back( slot );
+        }
+        for( const int slot : slots )
         {
             mRows.push_back( { slot, { mWindowRect.mX + kPadding, y, kWindowWidth - 2.0F * kPadding, kRowHeight } } );
             y += kRowHeight + kRowSpacing;
@@ -81,7 +87,7 @@ namespace gm
 
     std::string slotName( int slot )
     {
-        return slot == kAutosaveSlot ? "Autosave" : "Slot " + std::to_string( slot );
+        return slot == kAutosaveSlot ? "Autosave" : slot == kQuicksaveSlot ? "Quicksave" : "Slot " + std::to_string( slot );
     }
 
 } // namespace gm

@@ -22,7 +22,7 @@ namespace gm
         FirstContact, // Asks for an attitude.
         PeaceOffer,   // Asks for an answer.
         Urgent,       // Stays until it is clicked.
-        Alert,        // About fighting; disappears by itself, because there is so much of it.
+        Alert,        // A warning, mostly about fighting; disappears by itself.
         Important,    // Stays until it is clicked or no longer true.
         Info,         // Disappears by itself.
     };
@@ -37,6 +37,8 @@ namespace gm
         Warships, // Enemy ones that one of the faction's planets sees.
         BuildingAttack,
         BuildingLoss,
+        Saving,
+        Loading,
     };
 
     // What a message is about. A newer one about the same replaces it.
@@ -65,14 +67,22 @@ namespace gm
     {
      public:
         // Takes the present state as known, without messages about it.
-        void                       catchUp( const WorldState& world, std::uint32_t factionId );
-        void                       dismiss( std::uint32_t noticeId );
+        void catchUp( const WorldState& world, std::uint32_t factionId );
+        // Asks for a second order to load, because the running match gets lost.
+        void askToLoad();
+        void dismiss( std::uint32_t noticeId );
+        // Whether that question is still shown.
+        bool                       isAskingToLoad() const;
         const std::vector<Notice>& notices() const
         {
             return mNotices;
         }
+        // Reports whether loading the quicksave has worked; the error is empty if so.
+        void reportLoading( const std::string& error );
         // Reports the buildings among these that the faction has lost.
         void reportLosses( const std::vector<Destruction>& destructions, std::uint32_t factionId );
+        // Reports whether the player's order to save has worked; the error is empty if so.
+        void reportSaving( const std::string& error );
         void update( const WorldState& world, std::uint32_t factionId, double deltaSeconds );
 
      private:
@@ -108,6 +118,8 @@ namespace gm
         std::map<std::uint32_t, diplomacy::Standing> mStandings; // As of the last update.
     };
 
+    // Whether a click on a message about this leads to the trade window.
+    bool isAboutTrade( NoticeTopic topic );
     // Where a message about fighting leads: to the building, or to the enemy ship closest to
     // the planet, or the planet itself if the ships are gone. Nothing for other messages.
     std::optional<Vec2> noticePosition( const WorldState& world, std::uint32_t factionId, const Notice& notice );

@@ -1,6 +1,7 @@
 // library includes
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 // project includes
 #include "ui/QuickSelection.hpp"
@@ -26,6 +27,22 @@ namespace gm
         const auto distance = [ &centre ]( const Vec2& position ) { return std::hypot( position.mX - centre.mX, position.mY - centre.mY ); };
         return *std::min_element( positions.begin(), positions.end(),
                                   [ & ]( const Vec2& a, const Vec2& b ) { return distance( a ) < distance( b ); } );
+    }
+
+    std::string StoredGroups::label( const std::vector<const Ship*>& ships ) const
+    {
+        std::string text;
+        for( std::size_t key = 1; key <= mGroups.size(); ++key )
+        {
+            const std::size_t                 digit = key % mGroups.size();
+            const std::vector<std::uint32_t>& group = mGroups[ digit ];
+            const bool                        isIn  = std::any_of( ships.begin(), ships.end(), [ &group ]( const Ship* ship ) {
+                return std::find( group.begin(), group.end(), ship->mId ) != group.end();
+            } );
+            if( isIn )
+                text += ( text.empty() ? "" : " " ) + std::to_string( digit );
+        }
+        return text;
     }
 
     std::uint32_t nextOwnPlanet( const WorldState& world, std::uint32_t factionId, std::uint32_t currentId, int direction )
@@ -71,6 +88,11 @@ namespace gm
     {
         if( !shipIds.empty() )
             mGroups.at( digit ) = shipIds;
+    }
+
+    StoredGroups::StoredGroups( ShipIdsByDigit groups )
+    : mGroups( std::move( groups ) )
+    {
     }
 
 } // namespace gm

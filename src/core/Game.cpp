@@ -201,7 +201,7 @@ namespace gm
 
     void Game::drawMatch( const PlacementPreview* placementPreview, const ResultView* result )
     {
-        mRenderer.draw( { mWorld, mPresentation, mBottomPanel, mInterface, mNotices, placementPreview, result } );
+        mRenderer.draw( { mWorld, mPresentation, mBottomPanel, mInterface, mNotices, mStoredGroups, placementPreview, result } );
     }
 
     void Game::executeCommand( const AdjustOffer& command )
@@ -327,14 +327,14 @@ namespace gm
         const NoticeSubject       subject  = it->mSubject;
         const std::optional<Vec2> position = noticePosition( mWorld, mWorld.mLocalFactionId, *it );
         mNoticeLog.dismiss( command.mNoticeId );
-        if( subject.mTopic == NoticeTopic::Diplomacy || subject.mTopic == NoticeTopic::View )
-            return;
         // Straight to the place where the player can react.
         if( position )
         {
             mPresentation.mCamera.mCenter = *position;
             return;
         }
+        if( !isAboutTrade( subject.mTopic ) )
+            return;
         executeCommand( ShowTradePage{ subject.mTopic != NoticeTopic::Purchase } );
         if( subject.mTopic == NoticeTopic::Purchase )
             mInterface.mFirstTradeRow = TradeRow{ subject.mFactionId, subject.mPlanetId };
@@ -372,6 +372,26 @@ namespace gm
     void Game::executeCommand( const ProposePeace& command )
     {
         submit( OfferPeace{ mWorld.mLocalFactionId, command.mFactionId, mInterface.mPeaceCredits[ command.mFactionId ] } );
+    }
+
+    void Game::executeCommand( const QuickLoad& )
+    {
+        const SaveSlot quicksave = mSaveFolder.slots()[ kQuicksaveSlot ];
+        if( !quicksave.mSummary )
+            mNoticeLog.reportLoading( quicksave.isEmpty() ? "There is no quicksave yet." : quicksave.mError );
+        else if( mShownResult == MatchResult::Open && !mNoticeLog.isAskingToLoad() )
+            mNoticeLog.askToLoad();
+        else
+            mLoadsQuicksave = true;
+    }
+
+    void Game::executeCommand( const QuickSave& )
+    {
+        // Like the autosave, it never replaces a match that can still be won by a decided one.
+        std::string error = "The match is already over.";
+        if( mWorld.resultFor( mWorld.mLocalFactionId ) == MatchResult::Open )
+            saveMatch( kQuicksaveSlot, error );
+        mNoticeLog.reportSaving( error );
     }
 
     void Game::executeCommand( const RecallGroup& command )
@@ -603,11 +623,19 @@ namespace gm
         mWorld.localFaction().mShortcuts = mDebugShortcuts;
         mNeutralAIs                      = std::move( match->mNeutralAIs );
         showMatch();
+        mStoredGroups           = StoredGroups( std::move( match->mStoredGroups ) );
         Camera& camera          = mPresentation.mCamera;
         camera.mCenter          = match->mCameraCenter;
         camera.mTargetZoomLevel = std::clamp( match->mZoomLevel, 0, static_cast<int>( camera.mZoomLevels.size() ) - 1 );
         camera.mZoom            = camera.mZoomLevels[ static_cast<std::size_t>( camera.mTargetZoomLevel ) ];
         return true;
+    }
+
+    void Game::loadQuicksave()
+    {
+        std::string error;
+        loadMatch( kQuicksaveSlot, error );
+        mNoticeLog.reportLoading( error );
     }
 
     void Game::openSaveScreen( SaveScreenMode mode )
@@ -680,8 +708,12 @@ namespace gm
         const auto nearest = std::min_element( camera.mZoomLevels.begin(), camera.mZoomLevels.end(), [ &camera ]( double a, double b ) {
             return std::abs( std::log( a / camera.mZoom ) ) < std::abs( std::log( b / camera.mZoom ) );
         } );
-        const SavedMatch match{ summarize( mWorld, std::chrono::duration_cast<std::chrono::seconds>( now ).count() ), mWorld, mNeutralAIs,
-                                camera.mCenter, static_cast<int>( nearest - camera.mZoomLevels.begin() ) };
+        const SavedMatch match{ summarize( mWorld, std::chrono::duration_cast<std::chrono::seconds>( now ).count() ),
+                                mWorld,
+                                mNeutralAIs,
+                                camera.mCenter,
+                                static_cast<int>( nearest - camera.mZoomLevels.begin() ),
+                                mStoredGroups.all() };
         return mSaveFolder.save( slot, match, error );
     }
 
@@ -942,6 +974,12 @@ namespace gm
         }
         for( const GameCommand& command : input.mGameCommands )
             submit( command );
+        // The rest of this frame still belongs to the old match.
+        if( std::exchange( mLoadsQuicksave, false ) )
+        {
+            loadQuicksave();
+            return;
+        }
         if( mScreen != Screen::Match )
             return;
 
@@ -1072,6 +1110,13 @@ namespace gm
         {
             if( keyEvent.mKey == NeutralKey::Escape && !keyEvent.mRepeat )
                 chosen = ResultAction::Continue;
+            if( keyEvent.mKey == NeutralKey::F9 && !keyEvent.mRepeat )
+                executeCommand( QuickLoad{} );
+        }
+        if( std::exchange( mLoadsQuicksave, false ) )
+        {
+            loadQuicksave();
+            return;
         }
         for( const NeutralMouseButtonEvent& click : inputState.mMouseButtonDown )
         {

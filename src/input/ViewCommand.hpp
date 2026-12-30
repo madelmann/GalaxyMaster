@@ -30,6 +30,15 @@ namespace gm
     {
         int mDirection{ 1 }; // 1 for the next one, -1 for the previous one.
     };
+    // Replaces the match with the quicksave. While it can still be won, this has to be
+    // ordered twice.
+    struct QuickLoad
+    {
+    };
+    // Overwrites the quicksave with the running match.
+    struct QuickSave
+    {
+    };
     // Selects the ships stored for this digit and moves the camera there.
     struct RecallGroup
     {
@@ -161,10 +170,10 @@ namespace gm
     };
 
     using ViewCommand =
-    std::variant<OpenStartScreen, ResetCamera, CenterCamera, CyclePlanets, RecallGroup, StoreGroup, CancelAction, ToggleDemolition,
-                 ToggleRepair, ToggleResearchWindow, ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits,
-                 ProposePeace, DismissNotice, AdjustTrade, AdjustOffer, AdjustPrice, AdjustResearchTrade, AdjustResearchOffer,
-                 AdjustResearchPrice, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous,
-                 ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
+    std::variant<OpenStartScreen, ResetCamera, CenterCamera, CyclePlanets, QuickLoad, QuickSave, RecallGroup, StoreGroup, CancelAction,
+                 ToggleDemolition, ToggleRepair, ToggleResearchWindow, ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude,
+                 AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade, AdjustOffer, AdjustPrice, AdjustResearchTrade,
+                 AdjustResearchOffer, AdjustResearchPrice, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera,
+                 ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
 
 } // namespace gm

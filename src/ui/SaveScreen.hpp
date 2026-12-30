@@ -36,8 +36,8 @@ namespace gm
         bool               mIsError{ false };
     };
 
-    // Whether a click on the slot does anything: the autosave belongs to the game, and
-    // only readable slots can be loaded.
+    // Whether a click on the slot does anything: the autosave and the quicksave are
+    // not written here, and only readable slots can be loaded.
     bool canChoose( SaveScreenMode mode, const SaveSlot& slot );
     // What is saved there, without the date.
     std::string slotDescription( const SaveSlot& slot );

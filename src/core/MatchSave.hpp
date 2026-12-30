@@ -1,6 +1,8 @@
 #pragma once
 
 // library includes
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -21,8 +23,9 @@ namespace gm
     //   9: difficulty of the computer players (before: Normal)
     //  10: repairs of buildings on their owner's order (before: none)
     //  11: Enhanced Radar among the technologies
+    //  12: stored groups of ships (before: none)
     inline constexpr std::uint32_t kOldestSaveVersion = 8;
-    inline constexpr std::uint32_t kSaveVersion       = 11;
+    inline constexpr std::uint32_t kSaveVersion       = 12;
 
     // What the list of saved games shows.
     struct SaveSummary
@@ -34,6 +37,9 @@ namespace gm
         std::int64_t  mSavedAt{ 0 }; // Seconds since 1970 in UTC.
     };
 
+    // The ships that the player has stored for each digit.
+    using ShipIdsByDigit = std::array<std::vector<std::uint32_t>, 10>;
+
     struct SavedMatch
     {
         SaveSummary            mSummary;
@@ -41,6 +47,7 @@ namespace gm
         std::vector<NeutralAI> mNeutralAIs;
         Vec2                   mCameraCenter{};
         int                    mZoomLevel{ 0 }; // Index into Camera::mZoomLevels.
+        ShipIdsByDigit         mStoredGroups{};
     };
 
     // Returns nothing and sets the error if the bytes are not a complete, valid match.

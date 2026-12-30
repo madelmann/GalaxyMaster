@@ -50,6 +50,10 @@ namespace gm
                 return NeutralKey::Comma;
             if( key == SDLK_PERIOD )
                 return NeutralKey::Period;
+            if( key == SDLK_F5 )
+                return NeutralKey::F5;
+            if( key == SDLK_F9 )
+                return NeutralKey::F9;
             if( key == SDLK_R )
                 return NeutralKey::R;
             if( key == SDLK_F )

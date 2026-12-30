@@ -60,7 +60,7 @@ namespace gm
                             : enabled  ? kTextColor
                                        : kDisabledColor );
             const float left = row.mRect.mX + kDetailsLeft;
-            const float y    = row.mRect.mY + ( slot.mSummary ? 12.0F : ( row.mRect.mHeight - kGlyphSize ) * 0.5F );
+            const float y    = row.mRect.mY + ( slot.mSummary ? 10.0F : ( row.mRect.mHeight - kGlyphSize ) * 0.5F );
             drawText( left, y, slotDescription( slot ), !slot.mError.empty() ? kWarningColor : enabled ? kTextColor : kDisabledColor );
             if( slot.mSummary )
                 drawText( left, y + 16.0F, dateText( slot.mSummary->mSavedAt ), kLabelColor );

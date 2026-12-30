@@ -119,11 +119,14 @@ namespace gm::test
             match.mWorld.mRelations.front().mPeaceOffer   = PeaceOffer{ kOpponent, -250.0 };
             match.mWorld.mRelations.front().mPeaceRefusal = PeaceRefusal{ kOpponent, 800.0, 3 };
 
+            ShipIdsByDigit groups{};
+            groups[ 0 ] = { 7, 8 };
+            groups[ 9 ] = { 8 };
             NeutralAI ai;
             ai.mFactionId  = kOpponent;
             ai.mDifficulty = Difficulty::Hard;
             ai.mSightings  = { { 9, { ShipType::Bomber, 12.5 } } };
-            const SavedMatch                saved{ summarize( match.mWorld, 1234567890123 ), match.mWorld, { ai }, { 3.0, -4.0 }, 2 };
+            const SavedMatch saved{ summarize( match.mWorld, 1234567890123 ), match.mWorld, { ai }, { 3.0, -4.0 }, 2, groups };
             const std::vector<std::uint8_t> bytes = encodeMatch( saved );
             std::string                     error;
             const std::optional<SavedMatch> loaded = decodeMatch( bytes, error );
@@ -134,6 +137,7 @@ namespace gm::test
             const WorldState& world = loaded->mWorld;
             runner.check( loaded->mCameraCenter.mX == 3.0 && loaded->mCameraCenter.mY == -4.0 && loaded->mZoomLevel == 2,
                           "the view is saved" );
+            runner.check( loaded->mStoredGroups == groups, "stored groups of ships are saved" );
             runner.check( world.mShips.size() == match.mWorld.mShips.size() && world.mShipQueues.at( 7 ).back().mAccumulatedIndustry == 0.1
                           && world.mConstructionQueues.at( home ).size() == buildingTypes().size()
                           && world.localFaction().mTechnologies == player.mTechnologies
@@ -184,6 +188,7 @@ namespace gm::test
             match.mWorld.mBuildings.begin()->second.front().mIsRepaired = true;
             for( NeutralAI& ai : match.mNeutralAIs )
                 ai.mDifficulty = Difficulty::Hard;
+            match.mStoredGroups[ 3 ] = { 1, 2 };
             for( std::uint32_t version = kOldestSaveVersion; version <= kSaveVersion; ++version )
             {
                 const std::string               name  = "version " + std::to_string( version );
@@ -199,6 +204,7 @@ namespace gm::test
                 runner.check( loaded->mWorld.mBuildings.at( match.mWorld.mBuildings.begin()->first ).front().mIsRepaired
                               == ( version >= 10 ),
                               "no building is under repair if that is missing, " + name );
+                runner.check( loaded->mStoredGroups[ 3 ].size() == ( version >= 12 ? 2U : 0U ), "no groups if they are missing, " + name );
             }
         }
 
@@ -311,6 +317,12 @@ namespace gm::test
             runner.check( !save( kSaveSlots ) && !save( -1 ), "there are no other slots" );
             const auto files = std::distance( std::filesystem::directory_iterator( directory / "saves" ), {} );
             runner.check( files == 2, "no temporary files are left" );
+            bool keepsNames = save( kQuicksaveSlot ) && std::filesystem::exists( directory / "saves" / "quicksave.gmsave" );
+            for( int slot = 1; slot <= 5; ++slot )
+                keepsNames = keepsNames && save( slot )
+                             && std::filesystem::exists( directory / "saves" / ( "slot" + std::to_string( slot ) + ".gmsave" ) );
+            runner.check( keepsNames && folder.slots()[ kQuicksaveSlot ].mSummary,
+                          "the quicksave has a file of its own, next to the player's five" );
 
             for( const auto& entry : std::filesystem::directory_iterator( directory / "saves" ) )
                 std::ofstream( entry.path(), std::ios::binary | std::ios::trunc ) << "GMSV";
@@ -339,6 +351,11 @@ namespace gm::test
             SaveSlot slot;
             runner.check( !canChoose( SaveScreenMode::Load, slot ) && !canChoose( SaveScreenMode::Save, slot ),
                           "the autosave cannot be chosen for saving, and no empty slot for loading" );
+            slot.mIndex = kQuicksaveSlot;
+            runner.check( !canChoose( SaveScreenMode::Save, slot ), "nor the quicksave" );
+            slot.mSummary = SaveSummary{};
+            runner.check( canChoose( SaveScreenMode::Load, slot ), "which can be loaded" );
+            slot        = {};
             slot.mIndex = 1;
             runner.check( canChoose( SaveScreenMode::Save, slot ) && slotDescription( slot ) == "Empty", "an empty slot can be used" );
         }

@@ -123,6 +123,13 @@ namespace gm::test
             runner.check( next.size() == 1 && previous.size() == 1 && std::get<CyclePlanets>( next[ 0 ] ).mDirection == 1
                           && std::get<CyclePlanets>( previous[ 0 ] ).mDirection == -1,
                           "period and comma go through the planets" );
+            const std::vector<ViewCommand> saved = press( { NeutralKey::F5 } );
+            runner.check( saved.size() == 1 && std::holds_alternative<QuickSave>( saved[ 0 ] ) && press( { NeutralKey::F5, true } ).empty(),
+                          "F5 saves once" );
+            const std::vector<ViewCommand> loaded = press( { NeutralKey::F9 } );
+            runner.check( loaded.size() == 1 && std::holds_alternative<QuickLoad>( loaded[ 0 ] )
+                          && press( { NeutralKey::F9, true } ).empty(),
+                          "F9 loads, but a held key does not confirm it" );
 
             TestMatch           match;
             const std::uint32_t first  = match.addShip( kPlayer, ShipType::Fighter, { 0.0, 0.0 } );
@@ -136,6 +143,12 @@ namespace gm::test
                           "groups are separate, and storing nothing keeps the old one" );
             const std::optional<Vec2> middle = centralShipPosition( match.mWorld, groups.ships( 1 ) );
             runner.check( middle && middle->mX == 10.0, "the view goes to the ship in the middle" );
+            const Ship* scout = match.mWorld.findShip( third );
+            groups.store( 0, { third } );
+            runner.check( groups.label( { scout } ) == "1 2 0" && groups.label( { match.mWorld.findShip( first ), scout } ) == "1 2 0"
+                          && groups.label( { match.mWorld.findShip( first ) } ) == "1" && StoredGroups().label( { scout } ).empty(),
+                          "ships show the digits of all their groups" );
+            runner.check( StoredGroups( groups.all() ).ships( 1 ) == groups.ships( 1 ), "groups can be restored" );
             match.mWorld.mShips.erase( second );
             match.mWorld.findShip( third )->mFactionId = kOpponent;
             groups.removeLost( match.mWorld, kPlayer );
@@ -834,6 +847,32 @@ namespace gm::test
             runner.check( opens(), "so is the galaxy view" );
         }
 
+        void testSavingNotices( TestRunner& runner )
+        {
+            const TestMatch match;
+            NoticeLog       log;
+            log.catchUp( match.mWorld, kPlayer );
+            log.reportSaving( "" );
+            log.reportSaving( "" );
+            runner.check( log.notices().size() == 1 && log.notices()[ 0 ].mType == NoticeType::Info, "saving is confirmed" );
+            log.update( match.mWorld, kPlayer, 1000.0 );
+            runner.check( log.notices().empty(), "for a short time" );
+            log.reportSaving( "Broken" );
+            log.update( match.mWorld, kPlayer, 1000.0 );
+            runner.check( log.notices().size() == 1 && log.notices()[ 0 ].mText == "Broken", "a failure stays until it is clicked" );
+            log.askToLoad();
+            runner.check( log.isAskingToLoad(), "loading has to be confirmed" );
+            log.update( match.mWorld, kPlayer, 1000.0 );
+            runner.check( !log.isAskingToLoad(), "within a short time" );
+            log.reportLoading( "Broken" );
+            runner.check( !log.isAskingToLoad(), "a failure is no question" );
+            log.reportLoading( "" );
+            runner.check( log.notices().back().mType == NoticeType::Info, "success is confirmed" );
+            runner.check( isAboutTrade( NoticeTopic::Purchase ) && !isAboutTrade( NoticeTopic::Loading )
+                          && !isAboutTrade( NoticeTopic::Saving ),
+                          "these messages do not lead to the trade window" );
+        }
+
         void testZoomLevels( TestRunner& runner )
         {
             // Extreme settings must still give three separate levels.
@@ -901,6 +940,7 @@ namespace gm::test
         testBuildingNotices( runner );
         testShipNotices( runner );
         testViewNotices( runner );
+        testSavingNotices( runner );
         testZoomLevels( runner );
     }
 

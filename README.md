@@ -105,7 +105,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 
 ## Controls
 
-- `Ctrl` + `0`–`9`: store the selected ships as a group. `0`–`9`: select that group and move the view to it. Groups are not part of a saved game
+- `Ctrl` + `0`–`9`: store the selected ships as a group. `0`–`9`: select that group and move the view to it. Ships show the numbers of their groups in yellow at their lower left. Groups are saved with the match
 - `.` and `,`: select your next or previous planet and move the view to it
 - Top bar: credits, income per second and research points
 - Research button (top right): open the research window and pick a technology; a click elsewhere, right click or Escape closes it
@@ -122,6 +122,8 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - With a colony ship selected, right click a discovered free planet to found a colony there. Buildings left on a conquered planet then become yours
 - Warships fire by themselves at ships in range of factions you are at war with. With one selected, right click a rival ship to pursue and attack it. While relations are unsettled, an attack needs Ctrl + right click and starts a war; after that, war has to be declared first. In the galaxy view, right click a rival planet to attack it as a whole: the warships destroy its Rocket Towers first, then its Command Centre, after which nobody owns the planet. Zoomed in, you pick the target yourself: right click any building to destroy it, marked by a red frame. Afterwards the ships go on by themselves to the next enemy ship or defence in range; a click on the ground just sends the ships there. They have to fly close to a building to hit it. A bar above ships, Command Centres, Rocket Towers and damaged buildings shows their remaining hull
 - Left click on the minimap, or hold and drag: move the camera there
+- `F5`: save the running match as the quicksave, replacing the last one without asking. A message confirms it. Once a match is decided, `F5` no longer saves
+- `F9`: load the quicksave. The running match gets lost, so press `F9` again while the message asks for it; a decided match needs no second press. The start screen can load the quicksave, too
 - `R`: open or close the research window
 - `T` or the Trade button: open or close the trade window. The **Buy** page lists the planets of your friends that sell industry, and every friend that sells research. You can buy from and sell to every friend of which you have discovered a planet; it is also enough if the friend has discovered one of yours. With **+** and **-** you set how much industry per second you want to buy, with **<** and **>** which of your planets gets it. The bought industry speeds up construction there; you pay the seller's price per point, and only while that planet builds something. If the seller raises the price, your purchase pauses until you accept the new price with **+**. Bought research goes to your whole empire, and you only pay for it while you research something or sell it on. A neutral planet sells half of its industry and of its research, and a planet can receive as much as it produces itself. Selecting a neutral planet also offers a button that opens the window
 - The **Sell** page of the trade window lists your own planets and your research. Set with **+** and **-** how much per second you offer to your friends, and your price from 1 to 10 credits per point. Sold industry is missing for construction on that planet, sold research for your own technology, but what you do not use costs you nothing
@@ -136,7 +138,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - F11 or Alt+Enter, or the button at the top right of the start screen: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match
-- **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches. The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves from newer versions of the save format, or from before version 8, cannot be loaded
+- **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches, and the same goes for the quicksave (`F5`). The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves from newer versions of the save format, or from before version 8, cannot be loaded
 
 ## Project structure
 

@@ -107,6 +107,14 @@ namespace gm
                 {
                     result.mViewCommands.emplace_back( CyclePlanets{ key == NeutralKey::Comma ? -1 : 1 } );
                 }
+                else if( key == NeutralKey::F5 )
+                {
+                    result.mViewCommands.emplace_back( QuickSave{} );
+                }
+                else if( key == NeutralKey::F9 )
+                {
+                    result.mViewCommands.emplace_back( QuickLoad{} );
+                }
                 else if( key >= NeutralKey::Digit0 && key <= NeutralKey::Digit9 )
                 {
                     const std::size_t digit = static_cast<std::size_t>( key ) - static_cast<std::size_t>( NeutralKey::Digit0 );

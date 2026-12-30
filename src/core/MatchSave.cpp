@@ -154,6 +154,7 @@ namespace gm
         void transfer( SaveStream& stream, ResourceStock& stock );
         void transfer( SaveStream& stream, Ruin& ruin );
         void transfer( SaveStream& stream, SaveSummary& summary );
+        void transfer( SaveStream& stream, SavedMatch& match );
         void transfer( SaveStream& stream, Ship& ship );
         void transfer( SaveStream& stream, ShipOrder& order );
         void transfer( SaveStream& stream, Sighting& sighting );
@@ -219,7 +220,7 @@ namespace gm
             transfer( header, expected );
             if( version < kOldestSaveVersion || version > kSaveVersion )
             {
-                error = "Saved by another version of the game.";
+                error = "Saved by another game version.";
                 return std::nullopt;
             }
             const std::span<const std::uint8_t> payload = bytes.subspan( kHeaderSize );
@@ -459,6 +460,13 @@ namespace gm
             transferAll( stream, summary.mHomeworldType, summary.mOpponents, summary.mPlanets, summary.mElapsedSeconds, summary.mSavedAt );
         }
 
+        void transfer( SaveStream& stream, SavedMatch& match )
+        {
+            transferAll( stream, match.mSummary, match.mWorld, match.mNeutralAIs, match.mCameraCenter, match.mZoomLevel );
+            if( stream.version() >= 12 )
+                transfer( stream, match.mStoredGroups );
+        }
+
         void transfer( SaveStream& stream, Ship& ship )
         {
             transferAll( stream, ship.mId, ship.mFactionId, ship.mName, ship.mPosition, ship.mDestination, ship.mSpeed, ship.mSensorRange,
@@ -532,7 +540,7 @@ namespace gm
             return std::nullopt;
         SaveStream stream( *payload, versionOf( bytes ) );
         SavedMatch match;
-        transferAll( stream, match.mSummary, match.mWorld, match.mNeutralAIs, match.mCameraCenter, match.mZoomLevel );
+        transfer( stream, match );
         if( stream.hasFailed() || !stream.isAtEnd() || !isConsistent( match ) )
         {
             error = "This saved game is damaged.";
@@ -570,7 +578,7 @@ namespace gm
     std::vector<std::uint8_t> encodeMatch( SavedMatch match, std::uint32_t version )
     {
         SaveStream payload( version );
-        transferAll( payload, match.mSummary, match.mWorld, match.mNeutralAIs, match.mCameraCenter, match.mZoomLevel );
+        transfer( payload, match );
 
         SaveStream    header( version );
         std::uint64_t sum = checksum( payload.bytes() );

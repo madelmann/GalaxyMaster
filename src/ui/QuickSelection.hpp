@@ -1,13 +1,14 @@
 #pragma once
 
 // library includes
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 // project includes
+#include "core/MatchSave.hpp"
 #include "core/WorldState.hpp"
 
 // What the number keys and the keys for the player's planets select.
@@ -18,8 +19,16 @@ namespace gm
     class StoredGroups
     {
      public:
-        static constexpr std::size_t kCount = 10;
+        StoredGroups() = default;
+        explicit StoredGroups( ShipIdsByDigit groups );
 
+        const ShipIdsByDigit& all() const
+        {
+            return mGroups;
+        }
+        // The digits of all groups with at least one of these ships, in the order of the
+        // keyboard, like "1 4 0".
+        std::string label( const std::vector<const Ship*>& ships ) const;
         // Forgets ships that the faction does not have any more.
         void removeLost( const WorldState& world, std::uint32_t factionId );
         // Empty if nothing is stored there.
@@ -28,7 +37,7 @@ namespace gm
         void store( std::size_t digit, const std::vector<std::uint32_t>& shipIds );
 
      private:
-        std::array<std::vector<std::uint32_t>, kCount> mGroups;
+        ShipIdsByDigit mGroups{};
     };
 
     // The ship in the middle of these, so that the view never shows only empty space.

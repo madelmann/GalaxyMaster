@@ -12,8 +12,10 @@
 namespace gm
 {
 
-    inline constexpr int kAutosaveSlot = 0;
-    inline constexpr int kSaveSlots    = 6; // Including the autosave.
+    // The game writes these two itself; the slots between them are the player's.
+    inline constexpr int kAutosaveSlot  = 0;
+    inline constexpr int kQuicksaveSlot = 6;
+    inline constexpr int kSaveSlots     = 7; // Including both.
 
     struct SaveSlot
     {

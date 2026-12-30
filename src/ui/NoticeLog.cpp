@@ -75,6 +75,11 @@ namespace gm
 
     } // namespace
 
+    bool isAboutTrade( NoticeTopic topic )
+    {
+        return topic == NoticeTopic::Purchase || topic == NoticeTopic::IndustrySale || topic == NoticeTopic::ResearchSale;
+    }
+
     void NoticeLog::add( NoticeType type, const NoticeSubject& subject, const std::string& text, const std::optional<Vec2>& position )
     {
         // Older news about the same is outdated.
@@ -84,6 +89,11 @@ namespace gm
                                              []( NoticeType added, const Notice& notice ) { return added < notice.mType; } );
         mNotices.insert( place, { type, subject, text, mNextId, kPassingSeconds, position } );
         ++mNextId;
+    }
+
+    void NoticeLog::askToLoad()
+    {
+        add( NoticeType::Alert, { NoticeTopic::Loading }, "Press F9 again to load" );
     }
 
     void NoticeLog::catchUp( const WorldState& world, std::uint32_t factionId )
@@ -114,6 +124,13 @@ namespace gm
         }
     }
 
+    bool NoticeLog::isAskingToLoad() const
+    {
+        return std::any_of( mNotices.begin(), mNotices.end(), []( const Notice& notice ) {
+            return notice.mSubject.mTopic == NoticeTopic::Loading && notice.mType == NoticeType::Alert;
+        } );
+    }
+
     void NoticeLog::report( NoticeType type, const NoticeSubject& subject, const std::string& text, double memorySeconds, double price,
                             const std::optional<Vec2>& position )
     {
@@ -121,6 +138,12 @@ namespace gm
         if( isNew || condition->second.mPrice != price )
             add( type, subject, text, position );
         condition->second = { price, memorySeconds, true };
+    }
+
+    void NoticeLog::reportLoading( const std::string& error )
+    {
+        add( error.empty() ? NoticeType::Info : NoticeType::Important, { NoticeTopic::Loading },
+             error.empty() ? "Quicksave loaded" : error );
     }
 
     void NoticeLog::reportLosses( const std::vector<Destruction>& destructions, std::uint32_t factionId )
@@ -138,6 +161,11 @@ namespace gm
             add( NoticeType::Alert, subject,
                  losses == 1 ? definition->mName + " destroyed" : std::to_string( losses ) + " buildings destroyed", destruction.mPosition );
         }
+    }
+
+    void NoticeLog::reportSaving( const std::string& error )
+    {
+        add( error.empty() ? NoticeType::Info : NoticeType::Important, { NoticeTopic::Saving }, error.empty() ? "Match saved" : error );
     }
 
     void NoticeLog::update( const WorldState& world, std::uint32_t factionId, double deltaSeconds )

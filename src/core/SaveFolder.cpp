@@ -39,7 +39,7 @@ namespace gm
         const std::optional<std::vector<std::uint8_t>> bytes = readFile( pathOf( slot ) );
         if( !bytes )
         {
-            error = "The saved game could not be read.";
+            error = "The file could not be read.";
             return std::nullopt;
         }
         return decodeMatch( *bytes, error );
@@ -47,7 +47,10 @@ namespace gm
 
     std::filesystem::path SaveFolder::pathOf( int slot ) const
     {
-        return mDirectory / ( slot == kAutosaveSlot ? "autosave.gmsave" : "slot" + std::to_string( slot ) + ".gmsave" );
+        const std::string name = slot == kAutosaveSlot    ? "autosave"
+                                 : slot == kQuicksaveSlot ? "quicksave"
+                                                          : "slot" + std::to_string( slot );
+        return mDirectory / ( name + ".gmsave" );
     }
 
     bool SaveFolder::save( int slot, const SavedMatch& match, std::string& error ) const
@@ -90,7 +93,7 @@ namespace gm
             if( const std::optional<std::vector<std::uint8_t>> bytes = readFile( pathOf( index ) ) )
                 slot.mSummary = decodeSummary( *bytes, slot.mError );
             else
-                slot.mError = "The saved game could not be read.";
+                slot.mError = "The file could not be read.";
         }
         return slots;
     }

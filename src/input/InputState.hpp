@@ -37,6 +37,8 @@ namespace gm
         T,
         Comma,
         Period,
+        F5,
+        F9,
     };
 
     enum class NeutralMouseButton
