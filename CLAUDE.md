@@ -92,7 +92,6 @@ This section only holds what is not in `GAME_DESIGN.md` in full yet. Economy, tr
 
   Models: the Guardian of Orion and the Antarans in Master of Orion, the fallen empires in Stellaris.
 - **Diplomatic path:** diplomacy alone does not win. The central planet must be taken with the player's own ships, and its civilization always defends itself with full force.
-- **Biomes:** the four existing ones stay. A fifth, alien one is added only for the central civilization.
 - **Special sites:** a building gets a bonus when it stands on a matching site, for example a mine on a mountain more industry, a power plant in water more energy. It can also be built elsewhere, but yields less there. This keeps decisions on the ground and makes planets differ and worth competing for.
 - **Faction traits:** factions also differ in strengths, not only in looks and biome tolerance; see the table below.
 - **Conquering a planet (2026-12-30):** stays as implemented. Warships destroy the command centre and all defences, then a colony ship founds a new command centre.
@@ -122,7 +121,6 @@ These three ground troops are decided. Costs, strengths and names can still chan
 - Ground troops defend their area by themselves; the player only steps in when wanted.
 - All victory types run through the central planet, for example with a research wonder built there.
 - Start of the phases: active from about 30 minutes, aggressive from about 80 minutes, as settings. All players get an urgent message at each change. The aggressive phase sends fleets to the strongest player first; while they are away, its planet is less well protected.
-- The alien biome of the central planet is an ocean or crystal world.
 - Notification details: urgent with a sound and a striking color, important with a quiet sound, info without sound. A second key returns to the previous view. A list keeps all messages.
 - "Frugal" for the desert faction means that its buildings use less energy (it was first described as using little water).
 - Besides a fixed amount, a seller can choose to sell only the industry that would otherwise be lost.
@@ -149,7 +147,6 @@ Noted on the user's request, but to be thought over again later. Do not build an
 - Whether a trade route can be disrupted, for example by a blockade of one of the planets.
 
 ### Differences from `GAME_DESIGN.md`
-- Section 4: only four biomes there; the alien biome is missing.
 - Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted.
 
 ## Next steps
@@ -165,7 +162,7 @@ Noted on the user's request, but to be thought over again later. Do not build an
 Newest first; keep about the last five entries.
 
 ### 2026-12-30
-- Compared the concept with `GAME_DESIGN.md`, `ARCHITECTURE.md` and the code. Corrected sections 3 and 8 of `GAME_DESIGN.md` and removed from this file what had been transferred.
+- Compared the concept with `GAME_DESIGN.md`, `ARCHITECTURE.md` and the code. Corrected sections 3 and 8 of `GAME_DESIGN.md`, added the alien biome to sections 4 and 5, and removed from this file what had been transferred.
 - Decided: conquest and size of the home planet stay as implemented, the slow start stays, the centre is reserved for the new civilization.
 - Discarded: taking over a command centre by keeping a ship above it. The implemented way with a colony ship is kept.
 

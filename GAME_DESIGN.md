@@ -91,6 +91,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 **Decided:**
 - Planets have different types and different sizes.
 - Initial biomes are Thea (Earth-like), Desert (Dune-like), Vulcanic, and Ice.
+- **Not implemented yet:** A fifth, alien biome exists only on the central planet (section 8). It is never used for other planets and cannot be chosen as a home biome.
 - Types can differ in environmental properties and available resources.
 - Size is independent of type; planets of the same type need not be the same size.
 
@@ -105,22 +106,25 @@ The project deliberately starts with a low complexity target. The first objectiv
 
 **Proposed:** Planet types are data/configuration where practical, describing visuals, environmental properties, terrain distribution, and possible resources.
 
-**Open:** Terrain effects on movement/building/combat; relation between planet size and map dimensions.
+**Proposed:** The alien biome is an ocean or crystal world.
+
+**Open:** Terrain effects on movement/building/combat; relation between planet size and map dimensions; name, terrain types and special sites of the alien biome.
 
 ## 5. Species and factions
 **Decided:**
 - Each species is a playable faction.
 - Each player controls a species; AI can control a species too.
 - Each species has a characteristic home-planet type.
+- **Not implemented yet:** The civilization of the central planet is a species of its own, with the alien biome as its home. It is the exception to the first two points: it is always controlled by the computer and cannot be chosen by a player or for a computer opponent.
 - Each species has its own look for buildings and ships.
 - Initially, species differ mainly in their tolerance/adaptation to planet types.
 - Other bonuses (production, shipbuilding, combat, special abilities) are deferred.
 
 A **species** defines faction characteristics. A **player/controller** makes decisions and may be human or AI; do not conflate the two.
 
-**Decided for the first version:** Three tolerance levels multiply all building output on a planet: ideal (100%, the home biome), suitable (80%) and harsh (60%). Thea–Desert, Thea–Ice and Desert–Vulcanic suit each other; all other pairs are harsh. No biome is uninhabitable.
+**Decided for the first version:** Three tolerance levels multiply all building output on a planet: ideal (100%, the home biome), suitable (80%) and harsh (60%). Thea–Desert, Thea–Ice and Desert–Vulcanic suit each other; all other pairs are harsh. No biome is uninhabitable. These levels cover the four initial biomes only.
 
-**Open:** Further tolerance effects; possible technology/building/terraforming effects.
+**Open:** How well the other species cope with the alien biome, and the central civilization with the four initial ones once it expands; further tolerance effects; possible technology/building/terraforming effects.
 
 ## 6. Starting conditions
 **Decided:** Every species/player starts on its own home planet and explores the galaxy from there.
