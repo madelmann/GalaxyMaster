@@ -35,12 +35,13 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Resource production is initially simple.
 - Buildings or planets may generate resources over time.
 - Resources are used to construct buildings and produce units.
-- Resources are stored globally per faction. Planet deposits and production do not require resource transport between planets.
+- Credits and research are stored globally per faction. Industry and energy exist only on the planet that produces them and are lost there when not used. Nothing is transported between a faction's own planets.
+- There are no separate raw materials such as ore or crystals, and no food.
 - Credits are the global faction currency.
 - **Buildings alone decide what a planet produces.** More laboratories mean more research, more industry buildings mean faster construction. There is no job assignment or other fine-tuning of a colony's output.
 - **Credits and research** belong to the whole empire, while **industry, energy and the build queue** stay on their planet.
-- The **command centre** (like the Kontor in Anno 1602) founds a colony and gives it a small basic output. The **spaceport** (like the Werft) builds ships. Selecting one of them offers what it can construct: buildings on its planet at the command centre, ships at the spaceport. Both are fixed parts of the game; all other current buildings are stubs for testing.
-- **Industry** is used by the planet that produces it, for its own buildings and, later, ships or units. Small buildings cost industry only, large ones also have a price in credits.
+- The **command centre** (like the Kontor in Anno 1602) founds a colony and gives it a small basic output. The **spaceport** (like the Werft) builds ships. Selecting one of them offers what it can construct: buildings on its planet at the command centre, ships at the spaceport. Both are fixed parts of the game; the values of all other buildings may still change.
+- **Industry** is used by the planet that produces it, for its own buildings and ships. It cannot be moved between a faction's own planets; only trade with another faction moves it. Small buildings cost industry only, large ones also have a price in credits.
 - Each planet has a build queue of up to five orders. They reserve their tiles and are built one after another with the planet's full industry. Any unfinished building can be cancelled; its progress is lost.
 - Players can demolish their own completed buildings, without a refund. The command centre cannot be demolished because it holds the colony.
 - **Credits** come from command centres and trading posts and pay building upkeep. They also pay for ships and large buildings: a price with the order, refunded if it is cancelled, and upkeep. Industry decides how fast a fleet is built, credits how large it can be. Founding a colony costs nothing beyond its colony ship.
@@ -54,13 +55,13 @@ The project deliberately starts with a low complexity target. The first objectiv
 - **Trade, open:** the default price, the limits and trade between players.
 - **Prototype values:** scout 100 credits and 0.2 per second, colony ship 300 and 0.2, fighter 400 and 1, bomber 700 and 2, destroyer 800 and 2, battleship 1,500 and 3. Refinery 800 credits (8 industry, 14 energy used), Fusion Reactor 1,000 (25 energy), Research Centre 1,000 (8 research, 14 energy used), Large Starport 1,000 (12 energy used), Cannon Tower 500 (6 energy used), Shield Generator 800 (18 energy used). The Starport uses 6 energy.
 - **Queues share the industry.** A planet's building queue and the queue of each of its Starports progress at the same time and split the planet's industry evenly. More Starports therefore build more ships in parallel, but not more in total.
-- **Time is a resource.** Construction of buildings and, later, ships cannot be sped up with credits; only more industry on the planet makes it faster.
+- **Time is a resource.** Credits cannot speed up construction directly; only more industry on the planet makes it faster. The one way to get it for credits is to buy industry from another faction, at most as much as the planet produces itself.
 - **Energy** is managed locally on each planet. Power buildings add energy and completed buildings use it. If demand exceeds supply, all output of the planet slows down in proportion (supply ÷ demand), but not its upkeep; no building is disabled, and a shortage does not prevent construction. **Decided:** Large buildings use so much energy that a planet needs power plants for them.
+- **Special sites (decided, not implemented yet):** A building yields more on a matching site, for example a mine on a mountain or a power plant in water. It can also be built elsewhere, but yields less there. Each biome has typical sites.
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
-- No Anno-style complex production chains, goods circulation, or detailed transport logistics are required initially.
-- The economy may be expanded later.
+- There are no Anno-style production chains, goods circulation or transport logistics.
 
-**Open:** Balance of all numbers above; storage limits; whether inhabitants living in buildings and needing food from farms are added later; whether a building's location (terrain, neighbours) should affect its output.
+**Open:** Balance of all numbers above; storage limits; how large the bonus of a special site is and which terrain counts as one.
 
 ## 4. Galaxy and planets
 
@@ -134,11 +135,13 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 **Open:** What information discovery reveals; whether sensors reveal enemy units/other objects; whether knowledge can become stale.
 
 ## 8. Combat and victory
-**Decided:** Combat and military expansion are central. Ships and fleets are important. A match offers several ways to win: conquering the whole galaxy, or reaching a research or a diplomatic goal.
+**Decided:** Combat and military expansion are central. Ships and fleets are important. A match offers several ways to win; besides conquest these are research and diplomacy. Diplomacy alone does not win: it prepares a victory that still has to be won with ships. Trade is a strategy, not a way to win. In the end one faction wins alone.
 
-**Proposed:** Implement conquest first, then the research victory (completing one very expensive final project), and diplomacy last.
+**Decided, not implemented yet:** The planet in the middle of the galaxy is the common goal. It is reserved for a strong civilization of its own with an alien biome; no player, computer opponent or neutral faction starts there. This civilization is passive for about the first 30 minutes, then sends out scouts, and expands by force towards the end of the match. Its details are still to be discussed.
 
-**Prototype behaviour:** A warship fires by itself at rival ships in range, first at the type it is strong against, then at the nearest. A ship it was ordered to attack comes before all others and is pursued until it is destroyed or out of sight. Scouts and colony ships are unarmed. All factions are at war with each other.
+**Current behaviour:** Only conquest is implemented. **Proposed:** The research victory (completing one very expensive final project) comes next, and diplomacy last.
+
+**Current behaviour:** A warship fires by itself at ships in range that belong to factions it is at war with, first at the type it is strong against, then at the nearest. A ship it was ordered to attack comes before all others and is pursued until it is destroyed or out of sight. Scouts and colony ships are unarmed. Who is at war with whom depends on diplomacy (section 9): before a war, ships and defences only fire on an order.
 
 **Prototype behaviour:** A Repair Station repairs its owner's ships while they are over the planet, and the buildings on it, 4 hit points per second in total for 2 credits each. It needs no order, slows down without enough energy and stops when the credits run out. It comes with the Warships technology.
 
@@ -146,9 +149,11 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Decided:** The player can have damaged buildings repaired for credits, with a button next to the demolish button. **Prototype behaviour:** It works on every own building, also without a Repair Station, and takes time: 2 hit points per second for each chosen building, at 2 credits each, whatever the planet's industry and energy. It pauses without credits, ends when the building is intact, and can be stopped. Computer players use it too: defences first, and only with enough credits for the next minute of the repair.
 
-**Decided:** Planets are conquered by warships and a colony ship, without ground troops. The warships destroy the command centre and all defences; the planet then belongs to nobody. Whoever lands a colony ship first founds a new command centre and takes over the remaining buildings.
+**Decided:** Planets are conquered by warships and a colony ship, without ground troops. The warships destroy the command centre and all defences; the planet then belongs to nobody. Whoever lands a colony ship first, which may be a third faction, founds a new command centre and takes over the remaining buildings.
 
-**Prototype behaviour:** Warships fire at Rocket Towers in range by themselves, but at a command centre only when ordered to attack that planet, and only after its last tower has fallen. A planet without a command centre cannot build; its towers hold it until they are destroyed as well, and its owner can send a colony ship to restore it. One Rocket Tower beats one fighter, two fighters beat one tower.
+**Decided, not implemented yet:** Ground troops only defend. There are a few types that stay on their planet, cost somewhat less than towers and cannot cross buildings. Each is strong against one type of warship and weak against another.
+
+**Current behaviour:** In a war, warships fire at defences in range by themselves, but at a command centre only on an order. An order against the whole planet reaches it after the last defence has fallen. A planet without a command centre cannot build; its towers hold it until they are destroyed as well, and its owner can send a colony ship to restore it. One Rocket Tower beats one fighter, two fighters beat one tower.
 
 **Decided:** Zoomed in, the player chooses what ships attack: every building and every ship can be attacked on its own. **Current behaviour:** Ships that have destroyed their target go on by themselves to the next enemy ship or defensive building in weapon range. Harmless buildings and command centres are only attacked on order. In the galaxy view an order still concerns the whole planet, defences first. Buildings that are destroyed are lost, together with the ships that a Starport was building. **Decided:** They leave a ruin that has no effect and disappears when something new is placed on it.
 
@@ -162,7 +167,7 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Decided:** Fighters beat bombers, bombers beat battleships, battleships beat destroyers, and destroyers beat fighters, so a good fleet is mixed. Fighters come from the small spaceport, the other three from the large one. **Current behaviour:** A ship does three times the damage to the type it beats. With the same upkeep, the stronger type wins. Bombers do double damage to buildings and destroyers half.
 
-**Open:** Further weapons, defenses and ship roles; the precise research and diplomatic victory conditions.
+**Open:** Further weapons, defences and ship roles; the precise research and diplomatic victory conditions; whether taking the central planet wins at once.
 
 ## 9. AI and multiplayer
 **Decided:**
