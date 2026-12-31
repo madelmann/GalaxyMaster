@@ -20,7 +20,8 @@ namespace gm::economy
         Harsh,
     };
 
-    // Multipliers for building output, from biome suitability and natural richness.
+    // Multipliers for building output, from biome suitability, natural richness and the
+    // strengths of the species.
     struct PlanetYield
     {
         double mIndustry{ 1.0 };
@@ -52,6 +53,9 @@ namespace gm::economy
     Suitability suitability( const Species& species, PlanetType type );
     const char* suitabilityName( Suitability value );
     PlanetYield planetYield( const Species& species, const Planet& planet );
+    // What a species is better and worse at on all of its planets. Its special sites are the
+    // other half of the balance, see GAME_DESIGN.md, section 5.
+    PlanetYield speciesTraits( const Species& species );
 
     // What this building yields right now, or would yield if it is not completed yet. A
     // special site counts.

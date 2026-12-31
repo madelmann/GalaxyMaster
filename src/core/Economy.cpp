@@ -150,7 +150,22 @@ namespace gm::economy
             case Suitability::Suitable: share = 0.8; break;
             case Suitability::Harsh: share = 0.6; break;
         }
-        return { share * planet.mIndustryRichness, share * planet.mResearchRichness, share };
+        const PlanetYield traits = speciesTraits( species );
+        return { share * traits.mIndustry * planet.mIndustryRichness, share * traits.mResearch * planet.mResearchRichness,
+                 share * traits.mCredits };
+    }
+
+    PlanetYield speciesTraits( const Species& species )
+    {
+        // Industry, research, credits.
+        switch( species.mHomeworldType )
+        {
+            case PlanetType::Thea: return { 1.0, 0.95, 1.1 };
+            case PlanetType::Desert: return { 0.9, 1.0, 1.0 };   // Its crystal fields are the advantage.
+            case PlanetType::Vulcanic: return { 1.1, 1.0, 1.0 }; // The missing ones are the disadvantage.
+            case PlanetType::Ice: return { 0.95, 1.1, 1.0 };
+        }
+        return {};
     }
 
     Suitability suitability( const Species& species, PlanetType type )

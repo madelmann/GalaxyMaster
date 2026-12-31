@@ -11,6 +11,7 @@ The first milestone, a playable single-player game against the computer, is in p
 **Playable today**
 
 - Galaxies in three sizes with four planet biomes, nine surface forms and special sites
+- Four species, each with a small advantage and disadvantage
 - Buildings, energy, industry, credits and research with nine technologies
 - Exploration with fog of war, colonization and six types of ships
 - Combat with counters among the warships, and conquest of planets
@@ -20,7 +21,7 @@ The first milestone, a playable single-player game against the computer, is in p
 **Still to come**
 
 - A central planet with its own civilization, the common goal of a match
-- Strengths for each faction beyond its looks
+- More character for each faction, such as strengths in war, speed or diplomacy
 - Ground troops for defence
 - Research victory and a diplomatic path
 - Multiplayer

@@ -4,6 +4,7 @@
 #include <cmath>
 
 // project includes
+#include "core/Economy.hpp"
 #include "ui/StartScreen.hpp"
 
 namespace gm
@@ -40,6 +41,29 @@ namespace gm
             return static_cast<T>( ( static_cast<int>( value ) + direction + count ) % count );
         }
 
+        // The strengths and weaknesses of the species that lives there.
+        std::string homeworldDescription( PlanetType type )
+        {
+            const economy::PlanetYield traits = economy::speciesTraits( { planetTypeName( type ), type } );
+            std::string                text;
+            const auto                 add = [ &text ]( const std::string& name, double factor ) {
+                const int change = static_cast<int>( std::lround( ( factor - 1.0 ) * 100.0 ) );
+                if( change != 0 )
+                    text += ( text.empty() ? "" : ", " ) + name + ( change > 0 ? " +" : " " ) + std::to_string( change ) + "%";
+            };
+            add( "Industry", traits.mIndustry );
+            add( "Research", traits.mResearch );
+            add( "Credits", traits.mCredits );
+            switch( type )
+            {
+                case PlanetType::Thea: return text + ". Its planets have special sites of every kind.";
+                case PlanetType::Desert: return text + ". Its planets have many crystal fields for research.";
+                case PlanetType::Vulcanic: return text + ". Its planets have many ore veins, but no crystal fields.";
+                case PlanetType::Ice: return text + ". Its planets have many power sources.";
+            }
+            return text;
+        }
+
     } // namespace
 
     void changeOption( MatchOptions& options, StartOption option, int direction )
@@ -70,11 +94,11 @@ namespace gm
         }
     }
 
-    std::string optionDescription( StartOption option )
+    std::string optionDescription( const MatchOptions& options, StartOption option )
     {
         switch( option )
         {
-            case StartOption::Homeworld: return "Your species' home biome. It decides which planets suit your colonies.";
+            case StartOption::Homeworld: return homeworldDescription( options.mHomeworldType );
             case StartOption::Opponents: return "Computer players, each with a different home biome.";
             case StartOption::Behaviour: return "Settlers only fight back, defenders fortify, conquerors attack.";
             case StartOption::Difficulty: return "How early and how strongly opponents attack, and how they adapt.";
