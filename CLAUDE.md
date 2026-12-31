@@ -7,7 +7,7 @@
 ## Handover routine
 
 **At the start of a session**
-1. Work on the branch `feature/master`. `main` only holds the old Delphi version from 2009.
+1. Work on `feature/master` or a feature branch, not directly on `main`. Changes reach `main`, the version visitors see on GitHub, through pull requests. Bring the branch up to date with `main` first.
 2. Read "Current state", "Next steps" and "Session log" below. Compare them with `git log`; if they disagree, the repository is right.
 3. Read `GAME_DESIGN.md` and `ARCHITECTURE.md` before substantial work.
 
@@ -179,6 +179,8 @@ Not conflicts, only so that nobody "repairs" them:
 Newest first; keep about the last five entries.
 
 ### 2026-12-31
+- The planet surfaces and special sites were merged into `main` through pull requests. It now holds the C++ game.
+- Updated `README.md` for visitors, with screenshots in `docs/screenshots/`. They are real frames with the computer also playing the human side, rendered offscreen by a temporary program that is not in the repository. Retake them when the look of the game changes much.
 - Compared the concept with the code itself, built and ran the tests, and simulated 16 matches between computer players. Result in "Conflicts"; no code changed.
 - Corrected outdated passages in `GAME_DESIGN.md`, `ARCHITECTURE.md`, `AGENTS.md` and `README.md`: zoom behaviour, scope of the first milestone, multiplayer, galaxy setup, implemented technologies. Moved the faction traits to section 5 of `GAME_DESIGN.md`.
 - Talked about ground troops: the user sees no reason for them on small planets and feared that larger planets make a match too long. The simulation does not confirm this fear.
