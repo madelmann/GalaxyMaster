@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <vector>
 
 // project includes
 #include "world/PlanetGenerator.hpp"
@@ -17,13 +18,20 @@ namespace gm
         // Every biome has these four. Liquid and cover only touch open ground, never each other.
         enum class TerrainKind : std::uint8_t
         {
-            Liquid,   // Water, lava or frozen water.
+            Liquid,   // Water, quicksand, lava or frozen water.
             Ground,   // Beach, dunes, basalt or bare ice.
             Cover,    // Grass, scrub, ash or snow.
             Mountain, // On what most of the planet consists of.
         };
 
         using TerrainGrid = std::array<TerrainKind, kMaxPlanetMapSize * kMaxPlanetMapSize>;
+
+        // How a biome changes the forms that all of them share.
+        struct BiomeTraits
+        {
+            double mLiquidFactor{ 1.0 };
+            double mMountainGrowth{ 0.0 }; // Widens mountains, or narrows them if negative.
+        };
 
         // What a form asks for at one point of the surface.
         struct FormSample
@@ -58,6 +66,18 @@ namespace gm
         int    transitionAtlasSlot( std::uint8_t mask );
         double valueNoise( std::uint32_t seed, double x, double y );
 
+        BiomeTraits biomeTraits( PlanetType type )
+        {
+            switch( type )
+            {
+                case PlanetType::Thea: return { 1.0, 0.0 };
+                case PlanetType::Desert: return { 0.5, 0.01 };
+                case PlanetType::Vulcanic: return { 0.8, 0.03 };
+                case PlanetType::Ice: return { 1.15, -0.03 };
+            }
+            return {};
+        }
+
         // Drops diagonal neighbours whose corner an adjacent side already covers. One
         // that touches only the corner keeps its own transition tile.
         std::uint8_t canonicalTransitionMask( std::uint8_t mask )
@@ -69,6 +89,24 @@ namespace gm
                     mask &= static_cast<std::uint8_t>( ~( 1U << diagonal ) );
             }
             return mask;
+        }
+
+        // On Thea; see liquidShare.
+        double formLiquidShare( PlanetForm form )
+        {
+            switch( form )
+            {
+                case PlanetForm::Continent: return 0.28;
+                case PlanetForm::Strait: return 0.24;
+                case PlanetForm::Islands: return 0.36;
+                case PlanetForm::InlandSea: return 0.25;
+                case PlanetForm::Coast: return 0.30;
+                case PlanetForm::Rivers: return 0.20;
+                case PlanetForm::Ridges: return 0.10;
+                case PlanetForm::Crater: return 0.08;
+                case PlanetForm::Volcano: return 0.16;
+            }
+            return 0.0;
         }
 
         std::uint32_t hashCell( std::uint32_t seed, int x, int y )
@@ -99,23 +137,11 @@ namespace gm
             return type == PlanetType::Thea || type == PlanetType::Ice;
         }
 
-        // The share of the usable surface that the liquid fills.
-        double liquidShare( PlanetForm form )
+        // The share of the usable surface that the liquid fills. More would leave too little land.
+        double liquidShare( PlanetType type, PlanetForm form )
         {
-            switch( form )
-            {
-                case PlanetForm::Continent: return 0.28;
-                case PlanetForm::Strait: return 0.24;
-                case PlanetForm::Islands: return 0.36;
-                case PlanetForm::InlandSea: return 0.25;
-                case PlanetForm::RockRidges:
-                case PlanetForm::Crater: return 0.0;
-                case PlanetForm::VolcanicCone: return 0.14;
-                case PlanetForm::LavaRift: return 0.18;
-                case PlanetForm::IceSea: return 0.32;
-                case PlanetForm::Crevasses: return 0.22;
-            }
-            return 0.0;
+            constexpr double kMaximum = 0.36;
+            return std::min( biomeTraits( type ).mLiquidFactor * formLiquidShare( form ), kMaximum );
         }
 
         // Whether a cell within this distance, diagonals included, is of this kind.
@@ -162,7 +188,8 @@ namespace gm
             {
                 case PlanetForm::Continent: return { 0.5 * noise - 1.5 * std::hypot( a - 0.15, b ), range( point, -0.10, 0.13, 0.35 ) };
                 case PlanetForm::Strait:
-                    return { 0.4 * noise + 1.6 * std::abs( a - 0.35 - point.mBend ), range( point, -0.40, 0.14, 0.40 ) };
+                    return { 0.4 * noise + 1.6 * std::abs( a - 0.35 - point.mBend ),
+                             std::max( range( point, -0.40, 0.14, 0.40 ), range( point, 0.82, 0.08, 0.30 ) ) };
                 case PlanetForm::Islands: {
                     struct Island
                     {
@@ -181,15 +208,18 @@ namespace gm
                 case PlanetForm::InlandSea:
                     return { 0.35 * noise + 1.6 * std::hypot( a - 0.42, 0.75 * b ),
                              0.08 - std::abs( std::hypot( a - 0.42, 0.8 * b ) - 0.85 ) + 0.09 * noise };
-                case PlanetForm::RockRidges:
-                    return { 1.0, std::max( range( point, -0.42, 0.13, 0.50 ), range( point, 0.46, 0.11, 0.50 ) ) };
+                case PlanetForm::Ridges:
+                    // A lake in the valley between two ranges.
+                    return { 0.10 * noise + std::hypot( a - 0.02 - point.mBend, 0.45 * ( b - 0.45 ) ),
+                             std::max( range( point, -0.46, 0.13, 0.50 ), range( point, 0.50, 0.11, 0.50 ) ) };
                 case PlanetForm::Crater: {
-                    // The wall has two gaps, so that the inside can be reached.
-                    const double wall = 0.10 - std::abs( std::hypot( a - 0.38, b ) - 0.38 ) + 0.04 * noise;
-                    return { 1.0, std::max( std::abs( b ) < 0.13 ? -1.0 : wall, range( point, -0.60, 0.10, 0.35 ) ) };
+                    // A lake in the middle. The wall has two gaps, so that the inside can be reached.
+                    const double distance = std::hypot( a - 0.30, b );
+                    const double wall     = 0.10 - std::abs( distance - 0.52 ) + 0.04 * noise;
+                    return { distance + 0.05 * noise, std::max( std::abs( b ) < 0.13 ? -1.0 : wall, range( point, -0.68, 0.10, 0.35 ) ) };
                 }
-                case PlanetForm::VolcanicCone: {
-                    // Three streams of lava flow from the foot of the volcano.
+                case PlanetForm::Volcano: {
+                    // Three streams flow from the foot of the volcano.
                     const double distance = std::hypot( a - 0.35, b );
                     double       height   = 9.0;
                     for( const double angle : { -1.2, 0.0, 1.2 } )
@@ -202,11 +232,8 @@ namespace gm
                     }
                     return { height + 0.03 * noise, 0.27 - distance + 0.09 * noise };
                 }
-                case PlanetForm::LavaRift:
-                    return { std::abs( a - 0.34 - point.mBend ) + 0.05 * noise,
-                             std::max( range( point, -0.40, 0.13, 0.45 ), range( point, 0.78, 0.10, 0.45 ) ) };
-                case PlanetForm::IceSea: return { 0.4 * noise - 1.2 * a, 0.17 - std::hypot( a + 0.50, 0.7 * b ) + 0.07 * noise };
-                case PlanetForm::Crevasses: {
+                case PlanetForm::Coast: return { 0.4 * noise - 1.2 * a, 0.17 - std::hypot( a + 0.50, 0.7 * b ) + 0.07 * noise };
+                case PlanetForm::Rivers: {
                     const double first  = std::abs( a - 0.40 - point.mBend );
                     const double second = std::abs( 0.8 * b + 0.6 * a + 0.52 - 0.5 * point.mBend );
                     return { std::min( first, second ) + 0.05 * noise, 0.21 - std::hypot( a + 0.10, b - 0.55 ) + 0.07 * noise };
@@ -248,7 +275,7 @@ namespace gm
 
             // The share decides about the level of the liquid, whatever the noise does.
             std::sort( heights.begin(), heights.end() );
-            const std::size_t filled = static_cast<std::size_t>( liquidShare( form ) * static_cast<double>( heights.size() ) );
+            const std::size_t filled = static_cast<std::size_t>( liquidShare( type, form ) * static_cast<double>( heights.size() ) );
             const double      level  = filled > 0 ? heights[ filled ] : std::numeric_limits<double>::lowest();
             TerrainGrid       wet{};
             wet.fill( TerrainKind::Ground );
@@ -273,9 +300,13 @@ namespace gm
 
             // All neighbours of a mountain have to be of the dominant kind. Cover keeps two
             // cells away from the liquid, so mountains keep three there.
-            const int  shore      = dominant == TerrainKind::Cover ? 3 : 1;
+            const int shore = dominant == TerrainKind::Cover ? 3 : 1;
+            // Small planets have no room for wider mountains.
+            constexpr int kSmallSize = 14;
+            const double  growth     = biomeTraits( type ).mMountainGrowth * std::max( size - kSmallSize, 0 )
+                                  / ( kMaxPlanetMapSize - kSmallSize );
             const auto isMountain = [ & ]( int x, int y ) {
-                return x >= 0 && y >= 0 && x < size && y < size && samples[ cellIndex( x, y ) ].mMountain > 0.0
+                return x >= 0 && y >= 0 && x < size && y < size && samples[ cellIndex( x, y ) ].mMountain + growth > 0.0
                        && !isNear( wet, size, x, y, shore, TerrainKind::Liquid );
             };
             for( int y = 0; y + 1 < size; ++y )
@@ -366,8 +397,7 @@ namespace gm
 
     bool generatePlanetMap( PlanetMap& map, PlanetType type, std::uint32_t seed, int size )
     {
-        const std::vector<PlanetForm>& forms = planetForms( type );
-        return generatePlanetMap( map, type, forms[ hashCell( seed, 0, -1 ) % forms.size() ], seed, size );
+        return generatePlanetMap( map, type, static_cast<PlanetForm>( hashCell( seed, 0, -1 ) % kPlanetFormCount ), seed, size );
     }
 
     bool generatePlanetMap( PlanetMap& map, PlanetType type, PlanetForm form, std::uint32_t seed, int size )
@@ -387,17 +417,6 @@ namespace gm
             }
         }
         return true;
-    }
-
-    const std::vector<PlanetForm>& planetForms( PlanetType type )
-    {
-        static const std::array<std::vector<PlanetForm>, 4> forms{ {
-        { PlanetForm::Continent, PlanetForm::Strait, PlanetForm::Islands, PlanetForm::InlandSea },
-        { PlanetForm::RockRidges, PlanetForm::Crater },
-        { PlanetForm::VolcanicCone, PlanetForm::LavaRift },
-        { PlanetForm::IceSea, PlanetForm::Crevasses },
-        } };
-        return forms[ static_cast<std::size_t>( type ) ];
     }
 
 } // namespace gm

@@ -164,10 +164,10 @@ def main() -> None:
     grass, water, sand = legacy[COVER], legacy[LIQUID], legacy[GROUND]
     # For each biome: liquid, open ground, cover, the dark and light colour of its rock, and
     # whether its mountains stand on cover. Only Thea has artwork of its own; the others
-    # recolour it.
+    # recolour it. The liquid of Desert is quicksand.
     biomes = {
         "Thea": (water, sand, grass, (68, 62, 56), (138, 129, 116), True),
-        "Desert": (water, recolored(sand, (150, 104, 52), (196, 146, 84)), recolored(grass, (88, 84, 36), (138, 128, 66)),
+        "Desert": (recolored(water, (206, 178, 128), (244, 228, 190)), recolored(sand, (150, 104, 52), (196, 146, 84)), recolored(grass, (88, 84, 36), (138, 128, 66)),
                    (66, 36, 20), (158, 98, 58), False),
         "Vulcanic": (recolored(water, (176, 40, 6), (255, 150, 30)), recolored(sand, (66, 48, 44), (96, 72, 64)),
                      recolored(sand, (40, 37, 38), (64, 60, 60)), (20, 15, 16), (112, 74, 62), False),

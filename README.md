@@ -5,7 +5,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 ## Current prototype
 
 - Procedurally generated 2D galaxy in three sizes, with a deterministic seed.
-- Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources. Their surfaces have forms such as islands, a crater or a lava rift, with mountains; mountains and liquids cannot be built on.
+- Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources. Their surfaces share nine forms such as islands, rivers or a crater, filled with water, quicksand, lava or ice, and have mountains; mountains and liquids cannot be built on.
 - Start screen with match settings; a running match is paused there and can be continued.
 - One player faction and up to three AI factions, each with a homeworld matching its species' biome.
 - Buildings alone decide what a planet produces: industry, research, credits or energy.

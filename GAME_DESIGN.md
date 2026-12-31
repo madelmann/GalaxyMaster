@@ -62,6 +62,7 @@ The project deliberately starts with a low complexity target. The first objectiv
   - **Power source**, in water, lava or frozen water: power plants.
   - **Crystal field**, on open land: laboratories.
   - Mountains and liquids stay blocked. Only the matching building can be placed there, and only on a marked site; otherwise every shore would be a bonus.
+  - **Proposed:** A site covers 3×3 tiles, because the larger buildings would not fit on a smaller one in mountains or liquids.
   - Large planets have about four or five sites, small ones one or two. Rich planets have more of them, so that their richness becomes visible. All homeworlds have the same number.
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
 - There are no Anno-style production chains, goods circulation or transport logistics.
@@ -110,9 +111,11 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Ice uses snow, bare ice, and frozen water. Allowed adjacent pairs are snow–bare ice and bare ice–frozen water; snow and frozen water do not touch directly.
 - Each allowed terrain pair has its own complete-tile transition set. Missing artwork may use a temporary existing tile as a placeholder. Terrain graphics are baked into atlas tiles and rendered in the same single tile pass; runtime does not layer coast or vegetation graphics over terrain.
 
-**Decided:** Every planet has an overall form, and chance only varies its details: continent, strait, islands or inland sea on Thea; rock ridges or a crater on Desert; a volcanic cone or a lava rift on Vulcanic; an ice sea or crevasses on Ice. Every biome also has mountains, in ranges instead of single spots. Mountains and liquids are blocked for buildings.
+**Decided:** Every planet has an overall form, and chance only varies its details. All biomes share the same nine forms: continent, strait, islands, inland sea, coast, rivers, ridges, crater and volcano. The biome gives them their character: what fills the low ground, how much of it there is, how many mountains there are, and which special sites (section 3) are typical. Mountains form ranges instead of single spots. Mountains and liquids are blocked for buildings.
 
-**Current behaviour:** The form sets the share of liquid, at most 36% of the surface; about half of a planet or more is always buildable, on homeworlds at least 60%. Small planets often have no mountains. Apart from Thea the ground is recoloured artwork, and the mountains are drawn by a script.
+**Proposed:** On Desert the low ground is quicksand, so that the shared forms work there without water. It covers half as much as the water on Thea.
+
+**Current behaviour:** The form sets the share of liquid, at most 36% of the surface. Ice has the most, Desert the least; Vulcanic has the most mountains, Ice the fewest. About half of a planet or more is always buildable, on homeworlds at least 60%. Small planets often have no mountains. Apart from Thea the ground is recoloured artwork, and the mountains are drawn by a script.
 
 **Proposed:** Planet types are data/configuration where practical, describing visuals, environmental properties, terrain distribution, and possible resources.
 

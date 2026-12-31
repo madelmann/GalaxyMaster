@@ -55,7 +55,7 @@ As of 2026-12-31, compared with the code. The game and the tests were built and 
 **Working**
 - Start screen with galaxy size, home biome, opponents, their behaviour and difficulty, starting credits and seed
 - View that opens step by step, exploration with fog, minimap, groups of ships
-- Planet surfaces with ten forms, mountains and three terrain types per biome; command centres in different places
+- Planet surfaces with nine forms shared by all biomes, mountains and three terrain types per biome; command centres in different places
 - Buildings, energy, industry, research with nine technologies, repairs, ruins
 - Six types of ships from the small and the large Starport, with counters among the four warships
 - Combat with selectable targets, conquest with a colony ship, victory by conquest
@@ -146,7 +146,7 @@ Noted on the user's request, but to be thought over again later. Do not build an
 - How the homeworlds are spread around the centre, so that nobody has a clear advantage.
 - What is at the centre until the civilization is built: an empty place or an unreachable planet.
 - Whether the slow start still needs more decisions, so that it does not become waiting. Special sites are meant to help here.
-- How large the bonus of a site is. How ground troops cope with buildings in water, lava or mountains.
+- How large the bonus of a site is, and which sites are typical for which biome in numbers. First idea: +50%. How ground troops cope with buildings in water, lava or mountains.
 - Whether the player should choose the site of a new command centre. So far the game does.
 - How destroyers fare against the three ground troops.
 - Whether energy can be traded too. So far only industry and research can.
@@ -184,9 +184,10 @@ Newest first; keep about the last five entries.
 - Corrected outdated passages in `GAME_DESIGN.md`, `ARCHITECTURE.md`, `AGENTS.md` and `README.md`: zoom behaviour, scope of the first milestone, multiplayer, galaxy setup, implemented technologies. Moved the faction traits to section 5 of `GAME_DESIGN.md`.
 - Talked about ground troops: the user sees no reason for them on small planets and feared that larger planets make a match too long. The simulation does not confirm this fear.
 - Discarded: fewer but larger planets. In the simulation more matches ended in a stalemate.
-- Planned the surfaces instead of leaving them to chance: before, Thea had 0 to 76% water and Desert was empty. Built ten forms with mountains and an atlas for each biome.
+- Planned the surfaces instead of leaving them to chance: before, Thea had 0 to 76% water and Desert was empty. Built forms with mountains and an atlas for each biome.
+- Decided by the user: all biomes share the same forms and differ in what fills them and in their special sites. Discarded: forms of their own for each biome; with only two each they repeated too often.
 - Discarded: a fixed site for the command centre in the middle of the planet. All settled planets would look alike.
-- In 120 simulated matches with two factions each, 29% were decided within 120 minutes, 39% with the old surfaces. The difference may be chance. Where the command centre stands hardly mattered.
+- In 120 simulated matches with two factions each, 26% were decided within 120 minutes, 39% with the old surfaces. An earlier version of the forms had 29%, so the effect is probably real. Where the command centre stands hardly mattered. The reason is not known.
 - `PlanetSurfaceTerrainMapping.tsv` is an older plan for the artwork that nothing uses any more.
 
 ### 2026-12-30

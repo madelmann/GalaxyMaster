@@ -2,7 +2,6 @@
 
 // library includes
 #include <cstdint>
-#include <vector>
 
 // project includes
 #include "world/PlanetMap.hpp"
@@ -10,28 +9,25 @@
 namespace gm
 {
 
-    // The overall shape of a surface. The seed only varies its details.
+    // The overall shape of a surface. The seed only varies its details. All biomes share the
+    // same forms; the biome decides what fills the low ground and how much mountain there is.
     enum class PlanetForm : std::uint8_t
     {
-        // Thea
         Continent,
         Strait,
         Islands,
         InlandSea,
-        // Desert
-        RockRidges,
+        Coast,
+        Rivers,
+        Ridges,
         Crater,
-        // Vulcanic
-        VolcanicCone,
-        LavaRift,
-        // Ice
-        IceSea,
-        Crevasses,
+        Volcano,
     };
+
+    inline constexpr int kPlanetFormCount = 9;
 
     // The same arguments always create the same map.
     bool generatePlanetMap( PlanetMap& map, PlanetType type, std::uint32_t seed, int size = kMaxPlanetMapSize );
     bool generatePlanetMap( PlanetMap& map, PlanetType type, PlanetForm form, std::uint32_t seed, int size = kMaxPlanetMapSize );
-    const std::vector<PlanetForm>& planetForms( PlanetType type );
 
 } // namespace gm

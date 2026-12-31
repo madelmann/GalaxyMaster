@@ -51,13 +51,21 @@ namespace gm::test
             PlanetMap  mMap;
         };
 
-        // Every form in several sizes.
+        std::vector<PlanetForm> allForms()
+        {
+            std::vector<PlanetForm> forms;
+            for( int form = 0; form < kPlanetFormCount; ++form )
+                forms.push_back( static_cast<PlanetForm>( form ) );
+            return forms;
+        }
+
+        // Every form on every biome, in several sizes.
         std::vector<Sample> createSamples()
         {
             std::vector<Sample> samples;
             for( std::size_t type = 0; type < kBiomes; ++type )
             {
-                for( const PlanetForm form : planetForms( static_cast<PlanetType>( type ) ) )
+                for( const PlanetForm form : allForms() )
                 {
                     for( std::uint32_t seed = 1; seed <= 24; ++seed )
                     {
@@ -222,7 +230,11 @@ namespace gm::test
         {
             constexpr double                                    kMinimumLand = 0.45;
             const PlacementService                              placement;
+            std::map<PlanetForm, int>                           liquids;
+            std::map<PlanetType, int>                           liquidsOn;
             std::map<PlanetForm, int>                           mountains;
+            std::map<PlanetType, int>                           mountainsOn;
+            std::map<PlanetType, int>                           totals;
             std::map<PlanetForm, std::set<std::pair<int, int>>> sites;
             bool                                                hasLand  = true;
             bool                                                hasSite  = true;
@@ -242,7 +254,13 @@ namespace gm::test
                             continue;
                         ++total;
                         land += sample.mMap.at( x, y ).mPassable ? 1 : 0;
-                        mountains[ sample.mForm ] += sample.mMap.at( x, y ).mSurfaceTileIndex >= kMountain ? 1 : 0;
+                        const int  index      = sample.mMap.at( x, y ).mSurfaceTileIndex;
+                        const bool isMountain = index >= kMountain;
+                        ++totals[ sample.mType ];
+                        liquids[ sample.mForm ] += index == kLiquid ? 1 : 0;
+                        liquidsOn[ sample.mType ] += index == kLiquid ? 1 : 0;
+                        mountains[ sample.mForm ] += isMountain ? 1 : 0;
+                        mountainsOn[ sample.mType ] += isMountain ? 1 : 0;
                     }
                 }
                 hasLand                                     = hasLand && land >= kMinimumLand * total;
@@ -256,14 +274,22 @@ namespace gm::test
             runner.check( hasLand, "every form leaves enough land" );
             runner.check( hasSite, "every planet has a site for a command centre" );
             runner.check( isSteady, "it is always the same for the same planet" );
-            for( std::size_t type = 0; type < kBiomes; ++type )
+            for( const PlanetForm form : allForms() )
             {
-                for( const PlanetForm form : planetForms( static_cast<PlanetType>( type ) ) )
-                {
-                    runner.check( mountains[ form ] > 0, "every form has mountains" );
-                    runner.check( sites[ form ].size() >= 6, "command centres stand in different places" );
-                }
+                runner.check( mountains[ form ] > 0, "every form has mountains" );
+                runner.check( liquids[ form ] > 0, "every form has liquid" );
+                runner.check( sites[ form ].size() >= 16, "command centres stand in different places" );
             }
+            // The biomes share their forms, but not what they are like.
+            const auto share = [ & ]( std::map<PlanetType, int>& counts, PlanetType type ) {
+                return static_cast<double>( counts[ type ] ) / totals[ type ];
+            };
+            runner.check( share( liquidsOn, PlanetType::Ice ) > share( liquidsOn, PlanetType::Thea )
+                          && share( liquidsOn, PlanetType::Thea ) > share( liquidsOn, PlanetType::Desert ),
+                          "ice has the most liquid and desert the least" );
+            runner.check( share( mountainsOn, PlanetType::Vulcanic ) > share( mountainsOn, PlanetType::Thea )
+                          && share( mountainsOn, PlanetType::Thea ) > share( mountainsOn, PlanetType::Ice ),
+                          "volcanic planets have the most mountains and ice the fewest" );
         }
 
         void testTransitions( TestRunner& runner, const std::vector<Sample>& samples )
@@ -340,7 +366,7 @@ namespace gm::test
     void testTerrain( TestRunner& runner )
     {
         const std::vector<Sample> samples = createSamples();
-        runner.check( samples.size() == 240, "maps can be generated" );
+        runner.check( samples.size() == kBiomes * kPlanetFormCount * 24, "maps can be generated" );
         testForms( runner, samples );
         testTransitions( runner, samples );
         for( std::size_t type = 0; type < kBiomes; ++type )

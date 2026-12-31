@@ -45,7 +45,7 @@ Building footprints are logical tile sets. Visual sprite pivots are separate off
 - Implement new C++ world/map structures; do not couple them to Delphi records or globals.
 - Tile artwork dimensions, logical world dimensions, collision geometry, and navigation resolution are separate concepts.
 
-`world/PlanetGenerator` creates the maps. `sampleForm` describes each `PlanetForm` by a height, whose lowest points are filled with liquid, and by where mountains rise. All biomes share four kinds of terrain (liquid, open ground, cover, mountain) with fixed distances between them, so that every tile needs at most one transition. Maps are stored in saved games as tile indices; the indices of older files keep their meaning.
+`world/PlanetGenerator` creates the maps. `sampleForm` describes each `PlanetForm` by a height, whose lowest points are filled with liquid, and by where mountains rise. `BiomeTraits` changes the share of liquid and the width of the mountains for each biome, so that all biomes can share the forms. All biomes share four kinds of terrain (liquid, open ground, cover, mountain) with fixed distances between them, so that every tile needs at most one transition. Maps are stored in saved games as tile indices; the indices of older files keep their meaning.
 
 `PlacementService::findCommandCenter` picks among the sites with much room around them by a hash of the surface, so the result needs no storage. Everything that starts at the settlement, such as the building sites of the AI and the camera, asks for the command centre instead of the middle of the planet.
 
