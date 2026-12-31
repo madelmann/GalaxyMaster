@@ -147,7 +147,6 @@ Noted on the user's request, but to be thought over again later. Do not build an
 - What is at the centre until the civilization is built: an empty place or an unreachable planet.
 - Whether the slow start still needs more decisions, so that it does not become waiting. Special sites are meant to help here.
 - How ground troops cope with buildings in water, lava or mountains.
-- Whether it is wanted that the crystal fields of Desert bring its first Starport about two minutes earlier than on Vulcanic (section 3 of `GAME_DESIGN.md`).
 - Whether the player should choose the site of a new command centre. So far the game does.
 - How destroyers fare against the three ground troops.
 - Whether energy can be traded too. So far only industry and research can.
@@ -171,7 +170,7 @@ Not conflicts, only so that nobody "repairs" them:
 1. Correct the start position (conflict 1): the player's homeworld moves away from the centre, and no homeworld or neutral planet is placed there. The first view, the limited view around the homeworld and the tests depend on the position.
 2. Make the small planets larger, then play it and decide about ground troops.
 3. Talk about the postponed points on the central civilization, then build it. The length of a match depends on it.
-4. Faction traits (section 5 of `GAME_DESIGN.md`) and the missing notifications.
+4. Faction traits: a small advantage and disadvantage for every species. Values are proposed and simulated in section 5 of `GAME_DESIGN.md`. Then the missing notifications.
 5. Computer players put a building on the next free site, even a Drilling Tower that a Refinery could use better later.
 6. Transfer the rest of the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md` (done by the user).
 
@@ -190,6 +189,7 @@ Newest first; keep about the last five entries.
 - In 120 simulated matches with two factions each, 26% were decided within 120 minutes, 39% with the old surfaces. An earlier version of the forms had 29%, so the effect is probably real. Where the command centre stands hardly mattered. The reason is not known.
 - Built the special sites on the branch `feature/special-sites`: 3×3 tiles, +50%. The user set the ranges: 0 to 3 on medium planets, 2 to 5 on large ones and homeworlds; small ones have 0 to 2. Homeworlds roll independently of each other. Discarded: a fixed number for each size, and equally many sites on all homeworlds of a match. Discarded: sites of 2×2 tiles, because larger buildings would not fit in mountains and liquids.
 - With the sites, 38% of 120 simulated matches with two factions were decided within 120 minutes, close to the 39% with the old surfaces. Without them it was 26%.
+- Decided by the user: quicksand on Desert; its head start in research may stay, but every species gets a small advantage and disadvantage. The assumed disadvantage of Desert in industry does not exist, so values for a balance were simulated.
 - `PlanetSurfaceTerrainMapping.tsv` is an older plan for the artwork that nothing uses any more.
 
 ### 2026-12-30
