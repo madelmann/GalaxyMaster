@@ -5,6 +5,7 @@
 
 // project includes
 #include "world/PlanetMap.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm
 {
@@ -26,8 +27,10 @@ namespace gm
 
     inline constexpr int kPlanetFormCount = 9;
 
-    // The same arguments always create the same map.
-    bool generatePlanetMap( PlanetMap& map, PlanetType type, std::uint32_t seed, int size = kMaxPlanetMapSize );
-    bool generatePlanetMap( PlanetMap& map, PlanetType type, PlanetForm form, std::uint32_t seed, int size = kMaxPlanetMapSize );
+    // The same arguments always create the same map. Special sites that find no room are left out.
+    bool generatePlanetMap( PlanetMap& map, PlanetType type, std::uint32_t seed, int size = kMaxPlanetMapSize,
+                            const SiteCounts& sites = {} );
+    bool generatePlanetMap( PlanetMap& map, PlanetType type, PlanetForm form, std::uint32_t seed, int size = kMaxPlanetMapSize,
+                            const SiteCounts& sites = {} );
 
 } // namespace gm

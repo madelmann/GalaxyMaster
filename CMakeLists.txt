@@ -38,6 +38,7 @@ add_library(galaxy-logic STATIC
     src/world/PlanetGenerator.cpp
     src/world/PlanetMap.cpp
     src/world/Ships.cpp
+    src/world/SpecialSites.cpp
     src/world/Placement.cpp
     src/navigation/Movement.cpp
     src/input/Input.cpp

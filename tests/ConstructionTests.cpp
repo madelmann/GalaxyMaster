@@ -1,4 +1,5 @@
 // library includes
+#include <algorithm>
 #include <optional>
 
 // project includes
@@ -6,6 +7,7 @@
 #include "TestRunner.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
+#include "world/SpecialSites.hpp"
 #include "world/Technologies.hpp"
 
 namespace gm::test
@@ -83,19 +85,19 @@ namespace gm::test
         {
             TestMatch           match;
             const std::uint32_t planetId = match.homeworld( kPlayer ).mId;
-            const Vec2          site     = *match.mRules.findBuildingSite( match.mWorld, kPlayer, planetId, BuildingType::Windtrap );
+            const Vec2          site     = *match.mRules.findBuildingSite( match.mWorld, kPlayer, planetId, BuildingType::TradingPost );
             const auto place = [ & ]( std::uint32_t factionId, std::uint32_t namedPlanetId, const Vec2& position, BuildingType type ) {
                 return match.mRules.execute( match.mWorld, PlaceBuilding{ factionId, namedPlanetId, position, type } );
             };
 
-            runner.check( !place( kOpponent, planetId, site, BuildingType::Windtrap ), "nobody can build on another player's planet" );
-            runner.check( !place( kPlayer, match.homeworld( kOpponent ).mId, site, BuildingType::Windtrap ),
+            runner.check( !place( kOpponent, planetId, site, BuildingType::TradingPost ), "nobody can build on another player's planet" );
+            runner.check( !place( kPlayer, match.homeworld( kOpponent ).mId, site, BuildingType::TradingPost ),
                           "the position must be on the named planet" );
-            // The iron mine has the windtrap's footprint, so only the lock can refuse it.
+            // The iron mine has the trading post's footprint, so only the lock can refuse it.
             runner.check( !place( kPlayer, planetId, site, BuildingType::IronMine ), "a locked building cannot be ordered" );
             runner.check( !place( kPlayer, planetId, site, BuildingType::CommandCenter ), "a planet has only one command centre" );
             const Vec2 center = match.positionOf( planetId, match.mWorld.mBuildings[ planetId ].front() );
-            runner.check( !place( kPlayer, planetId, center, BuildingType::Windtrap ), "buildings cannot overlap" );
+            runner.check( !place( kPlayer, planetId, center, BuildingType::TradingPost ), "buildings cannot overlap" );
 
             // Water anywhere under the footprint blocks a site.
             PlanetMap&      map = match.mWorld.mPlanetMaps.at( planetId );
@@ -103,24 +105,24 @@ namespace gm::test
             int             x   = 0;
             int             y   = 0;
             planetMapTileAtWorldPosition( match.homeworld( kPlayer ), map, site, x, y );
-            const TileOffset corner                          = buildingDefinition( BuildingType::Windtrap )->mSurface.mFootprint.front();
+            const TileOffset corner                          = buildingDefinition( BuildingType::TradingPost )->mSurface.mFootprint.front();
             map.at( x + corner.mX, y + corner.mY ).mPassable = false;
-            runner.check( !place( kPlayer, planetId, site, BuildingType::Windtrap ), "water blocks a building" );
+            runner.check( !place( kPlayer, planetId, site, BuildingType::TradingPost ), "water blocks a building" );
             map = dry;
 
             match.faction( kPlayer ).mResources.mCredits = 0.0;
-            runner.check( !place( kPlayer, planetId, site, BuildingType::Windtrap ), "a player without credits cannot build" );
+            runner.check( !place( kPlayer, planetId, site, BuildingType::TradingPost ), "a player without credits cannot build" );
             match.faction( kPlayer ).mResources.mCredits = 1.0;
-            runner.check( place( kPlayer, planetId, site, BuildingType::Windtrap ), "with credits the same order is accepted" );
-            runner.check( !place( kPlayer, planetId, site, BuildingType::Windtrap ), "a queued order already occupies its site" );
+            runner.check( place( kPlayer, planetId, site, BuildingType::TradingPost ), "with credits the same order is accepted" );
+            runner.check( !place( kPlayer, planetId, site, BuildingType::TradingPost ), "a queued order already occupies its site" );
 
             while( match.queue( planetId ).size() < WorldRules::kMaxBuildQueueLength )
             {
-                if( !match.order( kPlayer, planetId, BuildingType::Windtrap ) )
+                if( !match.order( kPlayer, planetId, BuildingType::TradingPost ) )
                     break;
             }
             runner.check( WorldRules::isBuildQueueFull( match.mWorld, planetId ), "the queue can be filled" );
-            runner.check( !match.order( kPlayer, planetId, BuildingType::Windtrap ), "a full queue takes no more orders" );
+            runner.check( !match.order( kPlayer, planetId, BuildingType::TradingPost ), "a full queue takes no more orders" );
         }
 
         void testPrices( TestRunner& runner )
@@ -196,6 +198,50 @@ namespace gm::test
             }
         }
 
+        void testSpecialSites( TestRunner& runner )
+        {
+            TestMatch           match;
+            const std::uint32_t planetId = match.homeworld( kPlayer ).mId;
+            const Planet&       planet   = match.homeworld( kPlayer );
+            PlanetMap&          map      = match.mWorld.mPlanetMaps.at( planetId );
+            const auto          siteOf   = [ & ]( SiteKind kind ) {
+                return *std::find_if( map.mSites.begin(), map.mSites.end(),
+                                                 [ kind ]( const SpecialSite& site ) { return site.mKind == kind; } );
+            };
+            const SpecialSite power   = siteOf( SiteKind::PowerSource );
+            const Vec2        middle  = planetMapTileCenter( planet, map, power.mTileX, power.mTileY );
+            const auto        preview = [ & ]( BuildingType type, const Vec2& position ) {
+                return *match.mRules.previewBuilding( match.mWorld, kPlayer, position, type );
+            };
+            runner.check( preview( BuildingType::Windtrap, middle ).mCanPlace, "a power plant can stand on a power source in the water" );
+            runner.check( !preview( BuildingType::TradingPost, middle ).mCanPlace
+                          && !preview( BuildingType::DrillingTower, middle ).mCanPlace,
+                          "other buildings cannot" );
+            // From every tile of the site the building moves to where it gets the bonus.
+            bool isMoved = true;
+            for( const TileOffset& offset : siteArea( power ).mFootprint )
+            {
+                const Vec2 position = planetMapTileCenter( planet, map, power.mTileX + offset.mX, power.mTileY + offset.mY );
+                isMoved = isMoved && matchingSite( map, preview( BuildingType::Windtrap, position ).mBuilding, SiteKind::PowerSource );
+            }
+            runner.check( isMoved, "a building moves onto the site under the pointer" );
+
+            runner.check( match.order( kPlayer, planetId, BuildingType::Windtrap )
+                          && matchingSite( map, match.queue( planetId ).front().mBuilding, SiteKind::PowerSource ),
+                          "a matching site is the first choice" );
+            // A building without a matching site leaves them free.
+            match.order( kPlayer, planetId, BuildingType::TradingPost );
+            const BuildingInstance& post = match.queue( planetId ).back().mBuilding;
+            runner.check( std::none_of( map.mSites.begin(), map.mSites.end(),
+                                        [ &post ]( const SpecialSite& site ) { return footprintsOverlap( post, siteArea( site ) ); } ),
+                          "other buildings keep special sites free" );
+            // Without the site the same place is just water.
+            const Vec2 taken = match.positionOf( planetId, match.queue( planetId ).front().mBuilding );
+            match.mWorld.mConstructionQueues.clear();
+            map.mSites.clear();
+            runner.check( !preview( BuildingType::Windtrap, taken ).mCanPlace, "elsewhere water blocks power plants, too" );
+        }
+
     } // namespace
 
     void testConstruction( TestRunner& runner )
@@ -206,6 +252,7 @@ namespace gm::test
         testDebugShortcuts( runner );
         testPrices( runner );
         testDemolishing( runner );
+        testSpecialSites( runner );
     }
 
 } // namespace gm::test

@@ -52,8 +52,9 @@ namespace gm
         // centre holds the colony and cannot be demolished.
         bool                           demolishAt( WorldState& world, std::uint32_t factionId, const Vec2& position );
         static const BuildingInstance* findBuildingAt( const WorldState& world, std::uint32_t factionId, const Vec2& position );
-        // The free site nearest the command centre, if the faction can order this
-        // building there now.
+        // A free special site if there is a matching one, otherwise the free site nearest
+        // the command centre that keeps special sites free, if the faction can order
+        // this building there now.
         std::optional<Vec2> findBuildingSite( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId,
                                               BuildingType type ) const;
         // Finds an unfinished building, whether waiting or under construction.

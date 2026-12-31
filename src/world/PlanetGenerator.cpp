@@ -4,7 +4,9 @@
 #include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <limits>
+#include <optional>
 #include <vector>
 
 // project includes
@@ -62,6 +64,7 @@ namespace gm
         constexpr std::uint16_t kMountainTileBase       = kCoverTransitionBase + 47;
         constexpr int           kMinimumLiquidNeighbors = 3; // Fewer make a puddle that is dropped.
 
+        double hashUnit( std::uint32_t seed, int x, int y );
         double smoothStep( double value );
         int    transitionAtlasSlot( std::uint8_t mask );
         double valueNoise( std::uint32_t seed, double x, double y );
@@ -89,6 +92,47 @@ namespace gm
                     mask &= static_cast<std::uint8_t>( ~( 1U << diagonal ) );
             }
             return mask;
+        }
+
+        // The place for another site, as far from the others as possible. All of its nine
+        // tiles have to be usable and to fulfil the condition.
+        template <typename Condition>
+        std::optional<SpecialSite> findSpecialSite( SiteKind kind, const std::vector<SpecialSite>& others, std::uint32_t seed, int size,
+                                                    const Condition& isSuitable )
+        {
+            constexpr int kMinimumDistance = 4; // Between the middle tiles, so that they do not touch.
+            PlanetMap     bounds;
+            Planet        unit;
+            bounds.mSize = size;
+            unit.mRadius = 1.0;
+            std::optional<SpecialSite> best;
+            double                     bestScore = 0.0;
+            for( int y = 1; y + 1 < size; ++y )
+            {
+                for( int x = 1; x + 1 < size; ++x )
+                {
+                    bool fits = true;
+                    for( int dy = -1; dy <= 1 && fits; ++dy )
+                    {
+                        for( int dx = -1; dx <= 1 && fits; ++dx )
+                            fits = planetMapTileIsWithinPlanet( unit, bounds, x + dx, y + dy ) && isSuitable( x + dx, y + dy );
+                    }
+                    int distance = size / 2;
+                    for( const SpecialSite& other : others )
+                        distance = std::min( distance, std::max( std::abs( x - other.mTileX ), std::abs( y - other.mTileY ) ) );
+                    if( !fits || distance < kMinimumDistance )
+                        continue;
+                    // Chance decides between places that are about equally good.
+                    const double score = distance
+                                         + 4.0 * hashUnit( seed ^ ( 0x9E3779B9U * ( static_cast<std::uint32_t>( kind ) + 1U ) ), x, y );
+                    if( !best || score > bestScore )
+                    {
+                        best      = SpecialSite{ kind, x, y };
+                        bestScore = score;
+                    }
+                }
+            }
+            return best;
         }
 
         // On Thea; see liquidShare.
@@ -242,7 +286,8 @@ namespace gm
             return {};
         }
 
-        TerrainGrid shapeTerrain( PlanetType type, PlanetForm form, std::uint32_t seed, int size )
+        TerrainGrid shapeTerrain( PlanetType type, PlanetForm form, std::uint32_t seed, int size, const SiteCounts& counts,
+                                  std::vector<SpecialSite>& sites )
         {
             constexpr double  kFullTurn = 6.28318530718;
             const double      angle     = kFullTurn * hashUnit( seed, 1, -1 );
@@ -298,6 +343,32 @@ namespace gm
                 }
             }
 
+            const auto addSites = [ & ]( SiteKind kind, int count, const auto& isNatural, const auto& canChange, TerrainKind changed ) {
+                for( int i = 0; i < count; ++i )
+                {
+                    std::optional<SpecialSite> site = findSpecialSite( kind, sites, seed, size, isNatural );
+                    if( !site )
+                    {
+                        // The form has none left of what the site needs, so it gets a small one.
+                        site = findSpecialSite( kind, sites, seed, size, canChange );
+                        if( !site )
+                            return;
+                        for( int y = site->mTileY - 1; y <= site->mTileY + 1; ++y )
+                        {
+                            for( int x = site->mTileX - 1; x <= site->mTileX + 1; ++x )
+                                terrain[ cellIndex( x, y ) ] = changed;
+                        }
+                    }
+                    sites.push_back( *site );
+                }
+            };
+            const auto is = [ &terrain ]( TerrainKind kind ) {
+                return [ &terrain, kind ]( int x, int y ) { return terrain[ cellIndex( x, y ) ] == kind; };
+            };
+            addSites( SiteKind::PowerSource, counts.mPowerSources, is( TerrainKind::Liquid ), is( TerrainKind::Ground ),
+                      TerrainKind::Liquid );
+            wet = terrain;
+
             // All neighbours of a mountain have to be of the dominant kind. Cover keeps two
             // cells away from the liquid, so mountains keep three there.
             const int shore = dominant == TerrainKind::Cover ? 3 : 1;
@@ -321,6 +392,13 @@ namespace gm
                 }
             }
 
+            addSites(
+            SiteKind::OreVein, counts.mOreVeins, is( TerrainKind::Mountain ),
+            [ & ]( int x, int y ) {
+                return terrain[ cellIndex( x, y ) ] != TerrainKind::Liquid && !isNear( wet, size, x, y, shore, TerrainKind::Liquid );
+            },
+            TerrainKind::Mountain );
+
             const TerrainGrid bare = terrain;
             for( int y = 0; y < size; ++y )
             {
@@ -335,6 +413,11 @@ namespace gm
                         terrain[ cellIndex( x, y ) ] = TerrainKind::Cover;
                 }
             }
+            const auto isLand = [ &terrain ]( int x, int y ) {
+                const TerrainKind kind = terrain[ cellIndex( x, y ) ];
+                return kind == TerrainKind::Ground || kind == TerrainKind::Cover;
+            };
+            addSites( SiteKind::CrystalField, counts.mCrystalFields, isLand, []( int, int ) { return false; }, TerrainKind::Ground );
             return terrain;
         }
 
@@ -395,18 +478,18 @@ namespace gm
 
     } // namespace
 
-    bool generatePlanetMap( PlanetMap& map, PlanetType type, std::uint32_t seed, int size )
+    bool generatePlanetMap( PlanetMap& map, PlanetType type, std::uint32_t seed, int size, const SiteCounts& sites )
     {
-        return generatePlanetMap( map, type, static_cast<PlanetForm>( hashCell( seed, 0, -1 ) % kPlanetFormCount ), seed, size );
+        return generatePlanetMap( map, type, static_cast<PlanetForm>( hashCell( seed, 0, -1 ) % kPlanetFormCount ), seed, size, sites );
     }
 
-    bool generatePlanetMap( PlanetMap& map, PlanetType type, PlanetForm form, std::uint32_t seed, int size )
+    bool generatePlanetMap( PlanetMap& map, PlanetType type, PlanetForm form, std::uint32_t seed, int size, const SiteCounts& sites )
     {
         if( size < 1 || size > kMaxPlanetMapSize )
             return false;
         map                       = PlanetMap{};
         map.mSize                 = size;
-        const TerrainGrid terrain = shapeTerrain( type, form, seed, size );
+        const TerrainGrid terrain = shapeTerrain( type, form, seed, size, sites, map.mSites );
         for( int y = 0; y < size; ++y )
         {
             for( int x = 0; x < size; ++x )

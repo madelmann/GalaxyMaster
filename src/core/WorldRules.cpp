@@ -16,6 +16,7 @@
 #include "world/Exploration.hpp"
 #include "world/PlanetGenerator.hpp"
 #include "world/Ships.hpp"
+#include "world/SpecialSites.hpp"
 #include "world/Technologies.hpp"
 
 namespace gm
@@ -974,11 +975,11 @@ namespace gm
             site.mTileX = centre->mTileX;
             site.mTileY = centre->mTileY;
         }
-        if( !findSurfaceBuildingPlacement( *planet, mapIt->second, site, occupiedSites( world, planetId ) ) )
-        {
+        const std::optional<SurfaceBuilding> found = mPlacementService.findSite( *planet, mapIt->second, site,
+                                                                                 occupiedSites( world, planetId ) );
+        if( !found )
             return std::nullopt;
-        }
-        return planetMapTileCenter( *planet, mapIt->second, site.mTileX, site.mTileY );
+        return planetMapTileCenter( *planet, mapIt->second, found->mTileX, found->mTileY );
     }
 
     const ConstructionOrder* WorldRules::findOrderAt( const WorldState& world, std::uint32_t factionId, const Vec2& position )
@@ -1022,23 +1023,31 @@ namespace gm
 
         for( const Planet& planet : world.mGalaxy.planets() )
         {
-            PlanetMap     map;
-            std::uint32_t mapSeed = setup.mGalaxy.mSeed ^ ( planet.mId * 0x9E3779B9U );
-            const int     mapSize = planetMapSizeForRadius( planet.mRadius );
-            if( !generatePlanetMap( map, planet.mType, mapSeed, mapSize ) )
+            PlanetMap        map;
+            std::uint32_t    mapSeed = setup.mGalaxy.mSeed ^ ( planet.mId * 0x9E3779B9U );
+            const int        mapSize = planetMapSizeForRadius( planet.mRadius );
+            const SiteCounts sites   = siteCounts( planet, mapSize, mapSeed );
+            if( !generatePlanetMap( map, planet.mType, mapSeed, mapSize, sites ) )
             {
                 error = "Could not generate surface map.";
                 return false;
             }
-            // A homeworld that is mostly water and mountains would leave no room to play.
+            // Every planet needs room for a command centre and for its special sites. A homeworld
+            // that is mostly water and mountains would leave no room to play.
             const bool isSettled = std::any_of(
             setup.mFactions.begin(), setup.mFactions.end(),
             [ &planet ]( const MatchFactionSetup& faction ) { return faction.mHomeworldId == planet.mId; } );
             constexpr double kMinimumHomeworldLand = 0.6;
             constexpr int    kMaxMapAttempts       = 100;
-            for( int attempt = 1; isSettled && attempt < kMaxMapAttempts && landShare( planet, map ) < kMinimumHomeworldLand; ++attempt )
+            const auto       isUsable              = [ & ]() {
+                if( !mPlacementService.canPlaceCommandCenter( planet, map, {} )
+                    || map.mSites.size() != static_cast<std::size_t>( sites.total() ) )
+                    return false;
+                return !isSettled || landShare( planet, map ) >= kMinimumHomeworldLand;
+            };
+            for( int attempt = 1; attempt < kMaxMapAttempts && !isUsable(); ++attempt )
             {
-                generatePlanetMap( map, planet.mType, ++mapSeed, mapSize );
+                generatePlanetMap( map, planet.mType, ++mapSeed, mapSize, sites );
             }
             world.mPlanetMaps.emplace( planet.mId, std::move( map ) );
         }
@@ -1271,12 +1280,14 @@ namespace gm
             {
                 return std::nullopt;
             }
-            preview.mBuilding        = definition->mSurface;
-            preview.mBuilding.mTileX = tileX;
-            preview.mBuilding.mTileY = tileY;
-            preview.mCanPlace        = canOrderBuilding( world, factionId, planet.mId, *definition )
-                                && mPlacementService.canPlaceSurfaceBuilding( planet, mapIt->second, preview.mBuilding,
-                                                                              occupiedSites( world, planet.mId ) );
+            preview.mBuilding                            = definition->mSurface;
+            preview.mBuilding.mTileX                     = tileX;
+            preview.mBuilding.mTileY                     = tileY;
+            const std::vector<BuildingInstance> occupied = occupiedSites( world, planet.mId );
+            // On a matching site the building takes the place that gives the bonus.
+            isMovedOntoSite( planet, mapIt->second, preview.mBuilding, occupied );
+            preview.mCanPlace = canOrderBuilding( world, factionId, planet.mId, *definition )
+                                && mPlacementService.canPlaceSurfaceBuilding( planet, mapIt->second, preview.mBuilding, occupied );
             return preview;
         }
         return std::nullopt;

@@ -8,7 +8,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources. Their surfaces share nine forms such as islands, rivers or a crater, filled with water, quicksand, lava or ice, and have mountains; mountains and liquids cannot be built on.
 - Start screen with match settings; a running match is paused there and can be continued.
 - One player faction and up to three AI factions, each with a homeworld matching its species' biome.
-- Buildings alone decide what a planet produces: industry, research, credits or energy.
+- Buildings alone decide what a planet produces: industry, research, credits or energy. On a matching special site they yield 50% more: industry buildings on an ore vein in the mountains, power plants on a power source in the liquid, laboratories on a crystal field. While you place such a building, white corners mark the sites, and it moves onto the site under the pointer.
 - Empire-wide credits and research; industry and energy stay on their planet.
 - Buildings cost local industry to build and credits as upkeep. Ships also have a price in credits, paid with the order and refunded if it is cancelled: 100 for a scout, 300 for a colony ship, 400 for a fighter, 700 for a bomber, 800 for a destroyer and 1,500 for a battleship; their upkeep is 0.2, 0.2, 1, 2, 2 and 3 credits per second. The large buildings have a price as well: 800 for a Refinery, 1,000 for a Fusion Reactor, a Research Centre or a Large Starport, 500 for a Cannon Tower and 800 for a Shield Generator. Each planet has a build queue of up to five orders; only more industry makes construction faster.
 - There is no debt. Without credits nothing new can be ordered, and if the income does not cover the upkeep, industry and research drop in proportion.
@@ -158,6 +158,7 @@ tests/         Checks of everything that works without a window
 
 The game loads the sprites in `data/Sprites`. `python3 tools/generate_sprites.py` (requires Pillow) makes them from the original artwork packs, which are not part of the repository; the script lists where to put them. To give a building or ship another picture, change its source there and run the script again.
 
+- The special sites in `data/Sprites/Sites` are drawn by `python3 tools/generate_site_sprites.py` (requires Pillow).
 - Buildings come from the Pixel Worlds pack. Its licence is in `data/Sprites/LICENSE.txt`: use in games is allowed, passing on the image files on their own is not.
 - The fighter (Firebird) and colony ship (Interstellar) came without a licence file. Clarify their licences before publishing the game.
 - The packs have no larger ship that can be seen from all directions, so the script joins several hulls into the bomber, the destroyer and the battleship.

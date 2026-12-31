@@ -7,6 +7,7 @@
 
 // project includes
 #include "world/PlanetMap.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm
 {
@@ -35,11 +36,12 @@ namespace gm
         if( map.mSize < 1 || map.mSize > kMaxPlanetMapSize || building.mFootprint.empty() )
             return false;
 
+        const bool isOnSite = matchingSite( map, building, building.mMatchingSite ) != nullptr;
         for( const TileOffset& offset : building.mFootprint )
         {
             const int tileX = building.mTileX + offset.mX;
             const int tileY = building.mTileY + offset.mY;
-            if( !planetMapTileIsWithinPlanet( planet, map, tileX, tileY ) || !map.at( tileX, tileY ).mPassable )
+            if( !planetMapTileIsWithinPlanet( planet, map, tileX, tileY ) || ( !isOnSite && !map.at( tileX, tileY ).mPassable ) )
             {
                 return false;
             }

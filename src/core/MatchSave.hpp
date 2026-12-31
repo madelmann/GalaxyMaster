@@ -24,8 +24,9 @@ namespace gm
     //  10: repairs of buildings on their owner's order (before: none)
     //  11: Enhanced Radar among the technologies
     //  12: stored groups of ships (before: none)
+    //  13: special sites of the planets (before: none)
     inline constexpr std::uint32_t kOldestSaveVersion = 8;
-    inline constexpr std::uint32_t kSaveVersion       = 12;
+    inline constexpr std::uint32_t kSaveVersion       = 13;
 
     // What the list of saved games shows.
     struct SaveSummary

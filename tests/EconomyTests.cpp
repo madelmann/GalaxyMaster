@@ -1,9 +1,15 @@
+// library includes
+#include <array>
+#include <cmath>
+#include <optional>
+
 // project includes
 #include "TestMatch.hpp"
 #include "TestRunner.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
 #include "world/Ships.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm::test
 {
@@ -137,6 +143,38 @@ namespace gm::test
             runner.check( demand > kHomeworldBaseEnergy + 2 * reactor, "all of them together need more than two Fusion Reactors" );
         }
 
+        void testSpecialSites( TestRunner& runner )
+        {
+            const auto gain = []( BuildingType type, bool isOnSite ) {
+                TestMatch                     match;
+                const Planet&                 home     = match.homeworld( kPlayer );
+                PlanetMap&                    map      = match.mWorld.mPlanetMaps.at( home.mId );
+                const economy::ColonyOutput   before   = economy::colonyOutput( match.mWorld, home );
+                const BuildingInstance        building = match.addBuilding( home.mId, type );
+                const std::optional<SiteKind> kind     = buildingDefinition( type )->mSurface.mMatchingSite;
+                // Where the building already stands, whatever the ground is like.
+                map.mSites.clear();
+                if( isOnSite )
+                    map.mSites.push_back( { *kind, building.mTileX, building.mTileY } );
+                const economy::ColonyOutput after = economy::colonyOutput( match.mWorld, home );
+                const BuildingOutput        shown = economy::buildingOutput( match.mWorld, home, building );
+                return std::array{ after.mIndustry - before.mIndustry, after.mResearch - before.mResearch,
+                                   static_cast<double>( after.mEnergySupply - before.mEnergySupply ), shown.mIndustry + shown.mResearch };
+            };
+            for( const BuildingType type : { BuildingType::DrillingTower, BuildingType::Laboratory, BuildingType::Windtrap } )
+            {
+                const BuildingDefinition& definition = *buildingDefinition( type );
+                const auto                elsewhere  = gain( type, false );
+                const auto                onSite     = gain( type, true );
+                runner.checkNear( elsewhere[ 0 ], definition.mOutput.mIndustry, definition.mName + " has its usual industry elsewhere" );
+                runner.checkNear( onSite[ 0 ], ( 1.0 + kSiteBonus ) * definition.mOutput.mIndustry, "and more on an ore vein" );
+                runner.checkNear( onSite[ 1 ], ( 1.0 + kSiteBonus ) * definition.mOutput.mResearch, "or research on a crystal field" );
+                runner.checkNear( onSite[ 2 ], std::round( ( 1.0 + kSiteBonus ) * definition.mEnergySupply ),
+                                  "or energy on a power source" );
+                runner.checkNear( onSite[ 3 ], onSite[ 0 ] + onSite[ 1 ], "the building shows what it yields" );
+            }
+        }
+
     } // namespace
 
     void testEconomy( TestRunner& runner )
@@ -146,6 +184,7 @@ namespace gm::test
         testLargeConsumers( runner );
         testShipUpkeep( runner );
         testYield( runner );
+        testSpecialSites( runner );
     }
 
 } // namespace gm::test

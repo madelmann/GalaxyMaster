@@ -1,5 +1,6 @@
 // library includes
 #include <array>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -11,8 +12,8 @@ namespace gm
     namespace
     {
 
-        SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY,
-                                       std::vector<TileOffset> footprint );
+        SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY, std::vector<TileOffset> footprint,
+                                       std::optional<SiteKind> matchingSite = std::nullopt );
 
         const std::array<BuildingDefinition, 16>& buildingDefinitions()
         {
@@ -49,7 +50,7 @@ namespace gm
               0,
               1,
               0.1,
-              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } }, SiteKind::OreVein ),
               { 1.0F, 1.0F },
               std::nullopt,
               100.0 },
@@ -60,7 +61,7 @@ namespace gm
               0,
               2,
               0.25,
-              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } }, SiteKind::OreVein ),
               { 1.35F, 1.0F },
               Technology::Mining,
               150.0 },
@@ -109,7 +110,7 @@ namespace gm
               5,
               0,
               0.1,
-              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } } ),
+              smallBuilding( 2.0F, 2.0F, -0.5F, -0.5F, { { -1, -1 }, { 0, -1 }, { -1, 0 }, { 0, 0 } }, SiteKind::PowerSource ),
               { 1.0F, 1.0F },
               std::nullopt,
               100.0 },
@@ -120,7 +121,8 @@ namespace gm
               0,
               2,
               0.5,
-              smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } } ),
+              smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } },
+                             SiteKind::CrystalField ),
               { 1.0F, 1.0F },
               std::nullopt,
               150.0 },
@@ -156,7 +158,8 @@ namespace gm
               0,
               14,
               1.0,
-              smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } } ),
+              smallBuilding( 3.0F, 2.0F, 0.0F, -0.5F, { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 } },
+                             SiteKind::OreVein ),
               { 1.0F, 1.0F },
               Technology::HeavyIndustry,
               300.0,
@@ -173,7 +176,8 @@ namespace gm
               0,
               1.0,
               smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
-                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } },
+                             SiteKind::PowerSource ),
               { 1.0F, 1.0F },
               Technology::HeavyIndustry,
               300.0,
@@ -190,7 +194,8 @@ namespace gm
               14,
               2.0,
               smallBuilding( 3.0F, 3.0F, 0.0F, 0.0F,
-                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } } ),
+                             { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } },
+                             SiteKind::CrystalField ),
               { 1.0F, 1.0F },
               Technology::AdvancedScience,
               300.0,
@@ -253,7 +258,8 @@ namespace gm
             return definitions;
         }
 
-        SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY, std::vector<TileOffset> footprint )
+        SurfaceBuilding smallBuilding( float visualWidth, float visualHeight, float pivotX, float pivotY, std::vector<TileOffset> footprint,
+                                       std::optional<SiteKind> matchingSite )
         {
             SurfaceBuilding building;
             building.mVisualWidthTiles        = visualWidth;
@@ -261,6 +267,7 @@ namespace gm
             building.mVisualPivotOffsetXTiles = pivotX;
             building.mVisualPivotOffsetYTiles = pivotY;
             building.mFootprint               = std::move( footprint );
+            building.mMatchingSite            = matchingSite;
             return building;
         }
 

@@ -56,6 +56,7 @@ As of 2026-12-31, compared with the code. The game and the tests were built and 
 - Start screen with galaxy size, home biome, opponents, their behaviour and difficulty, starting credits and seed
 - View that opens step by step, exploration with fog, minimap, groups of ships
 - Planet surfaces with nine forms shared by all biomes, mountains and three terrain types per biome; command centres in different places
+- Special sites with 50% more output for matching buildings
 - Buildings, energy, industry, research with nine technologies, repairs, ruins
 - Six types of ships from the small and the large Starport, with counters among the four warships
 - Combat with selectable targets, conquest with a colony ship, victory by conquest
@@ -66,7 +67,6 @@ As of 2026-12-31, compared with the code. The game and the tests were built and 
 
 **Missing from the concept**
 - The central planet with its civilization, its awakening and its alien biome
-- Special sites with a bonus for matching buildings
 - Faction traits beyond looks and biome tolerance
 - Defensive ground troops (Barracks are defined but not offered)
 - Research victory and diplomatic path
@@ -146,7 +146,7 @@ Noted on the user's request, but to be thought over again later. Do not build an
 - How the homeworlds are spread around the centre, so that nobody has a clear advantage.
 - What is at the centre until the civilization is built: an empty place or an unreachable planet.
 - Whether the slow start still needs more decisions, so that it does not become waiting. Special sites are meant to help here.
-- How large the bonus of a site is, and which sites are typical for which biome in numbers. First idea: +50%. How ground troops cope with buildings in water, lava or mountains.
+- How ground troops cope with buildings in water, lava or mountains.
 - Whether the player should choose the site of a new command centre. So far the game does.
 - How destroyers fare against the three ground troops.
 - Whether energy can be traded too. So far only industry and research can.
@@ -158,21 +158,20 @@ Decisions that the code contradicts, found on 2026-12-31. Delete an entry once i
 
 1. **Centre of the galaxy.** Decided: reserved for the central civilization. Code: the player's homeworld is always at (0, 0) (`Galaxy::generate`, `createMatchSetup`). Opponents get the planets farthest from the other homeworlds, neutral planets what is left. Nothing keeps the centre free.
 2. **Length of a match.** Decided: 60 to 120 minutes. Nothing in the code brings a match to an end; the awakening of the central civilization is meant to do that and is missing. In simulated matches between computer players, 43% with two factions and 3% with four were decided within 120 minutes; see "Simulation of planet size and number".
-3. **Special sites.** Decided, see section 3 of `GAME_DESIGN.md`, but missing in the code. The terrain for them exists since 2026-12-31.
 
 ### Developed differently, accepted
 Not conflicts, only so that nobody "repairs" them:
 - Colony ships come with Spaceflight, before any weapons in space. The first idea was to research weapons first. Section 11 of `GAME_DESIGN.md` still plans a technology of its own for them.
-- Conquest needs a colony ship, and the slow start stays (both decided on 2026-12-30). In the simulation the first Starport stood after about 10 minutes, the upper end of the plan, and the first colony after 12 to 15.
+- Conquest needs a colony ship, and the slow start stays (both decided on 2026-12-30). In the simulation the first Starport stood after about 8 to 10 minutes, depending on the biome, and the first colony after 10 to 12.
 - Added without being in the first concept: opening the view step by step, prices set by the seller, research exchange with resale, difficulty, repairs, ruins, stored ship groups.
 
 ## Next steps
 
 1. Correct the start position (conflict 1): the player's homeworld moves away from the centre, and no homeworld or neutral planet is placed there. The first view, the limited view around the homeworld and the tests depend on the position.
-2. Special sites (conflict 3): place them in `PlanetGenerator`, allow the matching buildings there, raise their output, show them, and teach the computer players to use them. They have to be saved with the match.
-3. Make the small planets larger, then play it and decide about ground troops.
-4. Talk about the postponed points on the central civilization, then build it. The length of a match depends on it.
-5. Faction traits (section 5 of `GAME_DESIGN.md`) and the missing notifications.
+2. Make the small planets larger, then play it and decide about ground troops.
+3. Talk about the postponed points on the central civilization, then build it. The length of a match depends on it.
+4. Faction traits: a small advantage and disadvantage for every species. Values are proposed and simulated in section 5 of `GAME_DESIGN.md`. Then the missing notifications.
+5. Computer players put a building on the next free site, even a Drilling Tower that a Refinery could use better later.
 6. Transfer the rest of the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md` (done by the user).
 
 ## Session log
@@ -188,6 +187,9 @@ Newest first; keep about the last five entries.
 - Decided by the user: all biomes share the same forms and differ in what fills them and in their special sites. Discarded: forms of their own for each biome; with only two each they repeated too often.
 - Discarded: a fixed site for the command centre in the middle of the planet. All settled planets would look alike.
 - In 120 simulated matches with two factions each, 26% were decided within 120 minutes, 39% with the old surfaces. An earlier version of the forms had 29%, so the effect is probably real. Where the command centre stands hardly mattered. The reason is not known.
+- Built the special sites on the branch `feature/special-sites`: 3×3 tiles, +50%. The user set the ranges: 0 to 3 on medium planets, 2 to 5 on large ones and homeworlds; small ones have 0 to 2. Homeworlds roll independently of each other. Discarded: a fixed number for each size, and equally many sites on all homeworlds of a match. Discarded: sites of 2×2 tiles, because larger buildings would not fit in mountains and liquids.
+- With the sites, 38% of 120 simulated matches with two factions were decided within 120 minutes, close to the 39% with the old surfaces. Without them it was 26%.
+- Decided by the user: quicksand on Desert; its head start in research may stay, but every species gets a small advantage and disadvantage. The assumed disadvantage of Desert in industry does not exist, so values for a balance were simulated.
 - `PlanetSurfaceTerrainMapping.tsv` is an older plan for the artwork that nothing uses any more.
 
 ### 2026-12-30

@@ -22,6 +22,7 @@
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
 #include "world/Technologies.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm
 {
@@ -276,7 +277,7 @@ namespace gm
         info.gap();
 
         // Actual output here, so planet yield and energy shortages are included.
-        const BuildingOutput output = economy::buildingOutput( context.mWorld, planet, *definition );
+        const BuildingOutput output = economy::buildingOutput( context.mWorld, planet, building );
         const SDL_Color      color  = economy::colonyOutput( context.mWorld, planet ).mEfficiency < 1.0 ? kWarningColor : kOwnColor;
         if( output.mIndustry > 0.0 )
         {
@@ -292,8 +293,11 @@ namespace gm
         }
         if( definition->mEnergySupply > 0 )
         {
-            info.valueLine( "Energy", "+" + std::to_string( definition->mEnergySupply ), kOwnColor );
+            info.valueLine( "Energy", "+" + std::to_string( economy::energySupply( context.mWorld, planet, building ) ), kOwnColor );
         }
+        const auto mapIt = context.mWorld.mPlanetMaps.find( planet.mId );
+        if( mapIt != context.mWorld.mPlanetMaps.end() && matchingSite( mapIt->second, building, definition->mSurface.mMatchingSite ) )
+            info.valueLine( "Site bonus", "+" + percent( kSiteBonus ), kOwnColor );
         if( definition->mEnergyDemand > 0 )
         {
             info.valueLine( "Energy", "-" + std::to_string( definition->mEnergyDemand ) );
