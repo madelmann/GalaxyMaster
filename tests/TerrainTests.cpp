@@ -347,44 +347,52 @@ namespace gm::test
 
         void testSiteCounts( TestRunner& runner )
         {
-            Planet home;
-            home.mIsHomeworld   = true;
-            const int homeTotal = siteCounts( home, kMaxPlanetMapSize, 1 ).total();
-            // The least and the most sites by the size of the planet.
-            std::map<int, std::pair<int, int>> found;
-            for( std::size_t type = 0; type < kBiomes; ++type )
+            const auto addTo = []( std::pair<int, int>& range, int value ) {
+                range = { std::min( range.first, value ), std::max( range.second, value ) };
+            };
+            // The least and the most sites on homeworlds and by the size of other planets.
+            constexpr std::pair<int, int>      kNothingYet{ 100, -1 };
+            std::pair<int, int>                homes = kNothingYet;
+            std::map<int, std::pair<int, int>> others;
+            bool                               isFair    = true;
+            bool                               isTypical = true;
+            bool                               isRicher  = true;
+            for( std::uint32_t seed = 1; seed <= 200; ++seed )
             {
-                home.mType                 = static_cast<PlanetType>( type );
-                const SiteCounts typical   = siteCounts( home, kMaxPlanetMapSize, 1 );
-                bool             isFixed   = typical.total() == homeTotal;
-                bool             isTypical = true;
-                for( std::uint32_t seed = 1; seed <= 200; ++seed )
+                Planet home;
+                home.mIsHomeworld   = true;
+                const int homeTotal = siteCounts( home, kMaxPlanetMapSize, seed ).total();
+                addTo( homes, homeTotal );
+                for( std::size_t type = 0; type < kBiomes; ++type )
                 {
-                    isFixed = isFixed && siteCounts( home, kMaxPlanetMapSize, seed ).total() == homeTotal;
-                    Planet planet;
-                    planet.mType = home.mType;
+                    home.mType = static_cast<PlanetType>( type );
+                    isFair     = isFair && siteCounts( home, kMaxPlanetMapSize, seed ).total() == homeTotal;
                     for( const int size : { 14, 20, kMaxPlanetMapSize } )
                     {
+                        Planet planet;
+                        planet.mType            = home.mType;
                         const SiteCounts counts = siteCounts( planet, size, seed );
-                        isTypical               = isTypical && ( typical.mOreVeins > 0 || counts.mOreVeins == 0 )
-                                    && ( typical.mPowerSources > 0 || counts.mPowerSources == 0 )
-                                    && ( typical.mCrystalFields > 0 || counts.mCrystalFields == 0 );
-                        const auto [ it, isNew ] = found.try_emplace( size, counts.total(), counts.total() );
-                        it->second  = { std::min( it->second.first, counts.total() ), std::max( it->second.second, counts.total() ) };
-                        Planet rich = planet;
-                        rich.mIndustryRichness = 1.4;
-                        isTypical              = isTypical
-                                    && siteCounts( rich, size, seed ).mOreVeins == counts.mOreVeins + ( typical.mOreVeins > 0 ? 1 : 0 );
+                        isTypical               = isTypical && ( planet.mType != PlanetType::Desert || counts.mPowerSources == 0 )
+                                    && ( planet.mType != PlanetType::Vulcanic || counts.mCrystalFields == 0 );
+                        std::pair<int, int>& range = others.try_emplace( size, kNothingYet ).first->second;
+                        addTo( range, counts.total() );
+                        planet.mIndustryRichness = 1.4;
+                        planet.mResearchRichness = 1.4;
+                        planet.mBaseEnergy       = 20;
+                        const SiteCounts rich    = siteCounts( planet, size, seed );
+                        addTo( range, rich.total() );
+                        isRicher = isRicher && rich.mOreVeins > 0 && rich.total() >= counts.total();
                     }
                 }
-                runner.check( isFixed, "all homeworlds have equally many special sites" );
-                runner.check( isTypical, "planets only have the kinds of their biome, and more of what they are rich in" );
             }
-            runner.check( found.at( 14 ).first == 0, "small planets may have none" );
-            runner.check( found.at( 14 ).second < found.at( 20 ).second && found.at( 20 ).second < found.at( kMaxPlanetMapSize ).second,
+            runner.check( isFair, "all homeworlds of a match have equally many special sites" );
+            runner.check( isTypical, "planets only have the kinds of their biome" );
+            runner.check( isRicher, "rich planets have what they are rich in, and not fewer sites" );
+            runner.check( others.at( 14 ).first == 0 && others.at( 20 ).first == 0, "smaller planets may have none" );
+            runner.check( others.at( 14 ).second < others.at( 20 ).second && others.at( 20 ).second < others.at( kMaxPlanetMapSize ).second,
                           "larger planets can have more" );
-            runner.check( found.at( kMaxPlanetMapSize ).first < homeTotal && found.at( kMaxPlanetMapSize ).second > homeTotal,
-                          "colonies can have fewer or more than a homeworld" );
+            runner.check( homes == others.at( kMaxPlanetMapSize ) && homes == std::pair( 2, 5 ),
+                          "homeworlds and other large planets have two to five, however rich they are" );
         }
 
         void testTransitions( TestRunner& runner, const std::vector<Sample>& samples )

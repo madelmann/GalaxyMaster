@@ -1026,26 +1026,24 @@ namespace gm
             PlanetMap        map;
             std::uint32_t    mapSeed = setup.mGalaxy.mSeed ^ ( planet.mId * 0x9E3779B9U );
             const int        mapSize = planetMapSizeForRadius( planet.mRadius );
-            const SiteCounts sites   = siteCounts( planet, mapSize, mapSeed );
+            const SiteCounts sites   = siteCounts( planet, mapSize, planet.mIsHomeworld ? setup.mGalaxy.mSeed : mapSeed );
             if( !generatePlanetMap( map, planet.mType, mapSeed, mapSize, sites ) )
             {
                 error = "Could not generate surface map.";
                 return false;
             }
-            // Every planet needs room for a command centre. A homeworld that is mostly water and
-            // mountains would leave no room to play, and all homeworlds need the same number of
-            // special sites.
+            // Every planet needs room for a command centre and for its special sites. A homeworld
+            // that is mostly water and mountains would leave no room to play.
             const bool isSettled = std::any_of(
             setup.mFactions.begin(), setup.mFactions.end(),
             [ &planet ]( const MatchFactionSetup& faction ) { return faction.mHomeworldId == planet.mId; } );
             constexpr double kMinimumHomeworldLand = 0.6;
             constexpr int    kMaxMapAttempts       = 100;
             const auto       isUsable              = [ & ]() {
-                if( !mPlacementService.canPlaceCommandCenter( planet, map, {} ) )
+                if( !mPlacementService.canPlaceCommandCenter( planet, map, {} )
+                    || map.mSites.size() != static_cast<std::size_t>( sites.total() ) )
                     return false;
-                return !isSettled
-                       || ( landShare( planet, map ) >= kMinimumHomeworldLand
-                            && map.mSites.size() == static_cast<std::size_t>( sites.total() ) );
+                return !isSettled || landShare( planet, map ) >= kMinimumHomeworldLand;
             };
             for( int attempt = 1; attempt < kMaxMapAttempts && !isUsable(); ++attempt )
             {

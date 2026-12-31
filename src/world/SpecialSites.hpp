@@ -36,8 +36,8 @@ namespace gm
     double siteFactor( const PlanetMap& map, const SurfaceBuilding& building, std::optional<SiteKind> kind );
     // The tiles of a site as a footprint, for example to keep other buildings away.
     BuildingInstance siteArea( const SpecialSite& site );
-    // The same for all homeworlds of a biome, and equally many on each of them. Other planets
-    // get a random number and mix, small ones maybe none, and more of what they are rich in.
+    // A random number and mix that suits the biome, with more of what the planet is rich in.
+    // Smaller planets may have none. With the same seed all homeworlds have equally many.
     SiteCounts  siteCounts( const Planet& planet, int size, std::uint32_t seed );
     const char* siteName( SiteKind kind );
 

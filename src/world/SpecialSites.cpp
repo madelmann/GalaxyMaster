@@ -11,7 +11,7 @@ namespace gm
     namespace
     {
 
-        // How many sites a planet can have before those for its riches.
+        // How many sites a planet can have.
         struct SiteRange
         {
             int mLeast{ 0 };
@@ -22,19 +22,38 @@ namespace gm
         constexpr double kRichYield  = 1.25;
         constexpr int    kRichEnergy = 18;
 
+        int& countOf( SiteCounts& counts, SiteKind kind )
+        {
+            switch( kind )
+            {
+                case SiteKind::OreVein: return counts.mOreVeins;
+                case SiteKind::PowerSource: return counts.mPowerSources;
+                case SiteKind::CrystalField: break;
+            }
+            return counts.mCrystalFields;
+        }
+
         bool covers( const SpecialSite& site, int tileX, int tileY )
         {
             return std::abs( tileX - site.mTileX ) <= 1 && std::abs( tileY - site.mTileY ) <= 1;
+        }
+
+        // The kind of one of these sites, numbered from 0.
+        SiteKind kindAt( const SiteCounts& counts, int index )
+        {
+            if( index < counts.mOreVeins )
+                return SiteKind::OreVein;
+            return index < counts.mOreVeins + counts.mPowerSources ? SiteKind::PowerSource : SiteKind::CrystalField;
         }
 
         SiteRange siteRange( int size )
         {
             constexpr int kMediumSize = 20;
             constexpr int kLargeSize  = 28;
-            return size >= kLargeSize ? SiteRange{ 2, 7 } : size >= kMediumSize ? SiteRange{ 1, 4 } : SiteRange{ 0, 2 };
+            return size >= kLargeSize ? SiteRange{ 2, 5 } : size >= kMediumSize ? SiteRange{ 0, 3 } : SiteRange{ 0, 2 };
         }
 
-        // On homeworlds. Elsewhere they say how likely each kind is.
+        // On a homeworld with the most sites. Elsewhere they say how likely each kind is.
         SiteCounts typicalCounts( PlanetType type )
         {
             switch( type )
@@ -107,32 +126,35 @@ namespace gm
     SiteCounts siteCounts( const Planet& planet, int size, std::uint32_t seed )
     {
         const SiteCounts typical = typicalCounts( planet.mType );
-        if( planet.mIsHomeworld )
-            return typical;
-
+        const SiteRange  range   = siteRange( size );
         // Without the standard distributions, because they differ between compilers.
-        std::mt19937    rng( seed );
-        const auto      roll  = [ &rng ]( int count ) { return static_cast<int>( rng() % static_cast<std::uint32_t>( count ) ); };
-        const SiteRange range = siteRange( size );
-        const int       total = range.mLeast + roll( range.mMost - range.mLeast + 1 );
-        SiteCounts      counts;
-        for( int i = 0; i < total; ++i )
+        std::mt19937 rng( seed );
+        const auto   roll  = [ &rng ]( int count ) { return static_cast<int>( rng() % static_cast<std::uint32_t>( count ) ); };
+        int          total = range.mLeast + roll( range.mMost - range.mLeast + 1 );
+        SiteCounts   counts;
+        if( planet.mIsHomeworld )
         {
-            const int kind = roll( typical.total() );
-            if( kind < typical.mOreVeins )
-                ++counts.mOreVeins;
-            else if( kind < typical.mOreVeins + typical.mPowerSources )
-                ++counts.mPowerSources;
-            else
-                ++counts.mCrystalFields;
+            // Takes away from the typical ones, so that none of them gets an odd mix.
+            for( counts = typical; counts.total() > total; )
+            {
+                --countOf( counts, kindAt( counts, roll( counts.total() ) ) );
+            }
+            return counts;
         }
-        // Only of a kind that the biome has at all, or the biomes would lose their character.
-        if( typical.mOreVeins > 0 && planet.mIndustryRichness >= kRichYield )
-            ++counts.mOreVeins;
-        if( typical.mPowerSources > 0 && planet.mBaseEnergy >= kRichEnergy )
-            ++counts.mPowerSources;
-        if( typical.mCrystalFields > 0 && planet.mResearchRichness >= kRichYield )
-            ++counts.mCrystalFields;
+
+        // Riches come first, but only of a kind that the biome has at all, or the biomes would
+        // lose their character.
+        const auto addRiches = [ & ]( bool isRich, int typicalCount, int& count ) {
+            if( !isRich || typicalCount == 0 || counts.total() >= range.mMost )
+                return;
+            ++count;
+            total = std::min( total + 1, range.mMost );
+        };
+        addRiches( planet.mIndustryRichness >= kRichYield, typical.mOreVeins, counts.mOreVeins );
+        addRiches( planet.mBaseEnergy >= kRichEnergy, typical.mPowerSources, counts.mPowerSources );
+        addRiches( planet.mResearchRichness >= kRichYield, typical.mCrystalFields, counts.mCrystalFields );
+        while( counts.total() < total )
+            ++countOf( counts, kindAt( typical, roll( typical.total() ) ) );
         return counts;
     }
 

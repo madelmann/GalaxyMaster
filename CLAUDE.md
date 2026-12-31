@@ -188,8 +188,8 @@ Newest first; keep about the last five entries.
 - Decided by the user: all biomes share the same forms and differ in what fills them and in their special sites. Discarded: forms of their own for each biome; with only two each they repeated too often.
 - Discarded: a fixed site for the command centre in the middle of the planet. All settled planets would look alike.
 - In 120 simulated matches with two factions each, 26% were decided within 120 minutes, 39% with the old surfaces. An earlier version of the forms had 29%, so the effect is probably real. Where the command centre stands hardly mattered. The reason is not known.
-- Built the special sites on the branch `feature/special-sites`: 3×3 tiles, +50%, five on each homeworld. On the user's request the number varies on all other planets, and small ones may have none. Discarded: a fixed number for each size. Discarded: sites of 2×2 tiles, because larger buildings would not fit in mountains and liquids.
-- With the sites, 37% of 120 simulated matches with two factions were decided within 120 minutes, close to the 39% with the old surfaces. Without them it was 26%.
+- Built the special sites on the branch `feature/special-sites`: 3×3 tiles, +50%. The user set the ranges: 0 to 3 on medium planets, 2 to 5 on large ones and homeworlds; small ones have 0 to 2. Discarded: a fixed number for each size. Discarded: sites of 2×2 tiles, because larger buildings would not fit in mountains and liquids.
+- With the sites, 38% of 120 simulated matches with two factions were decided within 120 minutes, close to the 39% with the old surfaces. Without them it was 26%.
 - `PlanetSurfaceTerrainMapping.tsv` is an older plan for the artwork that nothing uses any more.
 
 ### 2026-12-30

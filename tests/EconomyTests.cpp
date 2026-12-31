@@ -148,20 +148,16 @@ namespace gm::test
             const auto gain = []( BuildingType type, bool isOnSite ) {
                 TestMatch                     match;
                 const Planet&                 home     = match.homeworld( kPlayer );
-                const PlanetMap&              map      = match.mWorld.mPlanetMaps.at( home.mId );
+                PlanetMap&                    map      = match.mWorld.mPlanetMaps.at( home.mId );
                 const economy::ColonyOutput   before   = economy::colonyOutput( match.mWorld, home );
-                BuildingInstance              building = match.addBuilding( home.mId, type );
+                const BuildingInstance        building = match.addBuilding( home.mId, type );
                 const std::optional<SiteKind> kind     = buildingDefinition( type )->mSurface.mMatchingSite;
-                for( const SpecialSite& site : map.mSites )
-                {
-                    if( !isOnSite || site.mKind != kind )
-                        continue;
-                    building.mTileX = site.mTileX;
-                    building.mTileY = site.mTileY;
-                }
-                match.mWorld.mBuildings.at( home.mId ).back() = building;
-                const economy::ColonyOutput after             = economy::colonyOutput( match.mWorld, home );
-                const BuildingOutput        shown             = economy::buildingOutput( match.mWorld, home, building );
+                // Where the building already stands, whatever the ground is like.
+                map.mSites.clear();
+                if( isOnSite )
+                    map.mSites.push_back( { *kind, building.mTileX, building.mTileY } );
+                const economy::ColonyOutput after = economy::colonyOutput( match.mWorld, home );
+                const BuildingOutput        shown = economy::buildingOutput( match.mWorld, home, building );
                 return std::array{ after.mIndustry - before.mIndustry, after.mResearch - before.mResearch,
                                    static_cast<double>( after.mEnergySupply - before.mEnergySupply ), shown.mIndustry + shown.mResearch };
             };
