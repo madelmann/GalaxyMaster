@@ -110,6 +110,7 @@ This section only holds what is not in `GAME_DESIGN.md` in full yet. Economy, tr
 These three ground troops are decided. Costs, strengths and names can still change.
 
 ### Proposed
+- **Planet size and ground troops (2026-12-31, recommendation recorded on the user's request):** keep the number of planets. First give the ground a meaning with terrain and special sites, then make the small planets larger (smallest radius 24 instead of 13, `GalaxyGenerationConfig::mMinimumRadius`). Ground troops wait until the user has played that. They are only worth building if being able to move is better than one more tower; see "Simulation of planet size and number".
 - Ground troops defend their area by themselves; the player only steps in when wanted.
 - All victory types run through the central planet, for example with a research wonder built there.
 - Start of the phases: active from about 30 minutes, aggressive from about 80 minutes, as settings. All players get an urgent message at each change. The aggressive phase sends fleets to the strongest player first; while they are away, its planet is less well protected.
@@ -117,6 +118,21 @@ These three ground troops are decided. Costs, strengths and names can still chan
 - Besides a fixed amount, a seller can choose to sell only the industry that would otherwise be lost.
 - Colonies are set up by hand and then run themselves by simple rules.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
+
+### Simulation of planet size and number
+600 matches between computer players on 2026-12-31: normal difficulty, mixed profiles, small and medium galaxy, 30 seeds each. Share decided within 120 minutes:
+
+| Variant | 2 factions | 4 factions |
+|---|---|---|
+| Current rules (17 or 33 planets, radius 13 to 34) | 43% | 3% |
+| Fewer planets (10 or 18) | 25% | 0% |
+| Larger planets (radius 24 to 34) | 42% | 7% |
+| Fewer and larger planets | 22% | 0% |
+
+- A smaller galaxy with fewer and larger planets gave the same result as the last row.
+- After 60 minutes, buildings cover about 13% of the land, 9% with larger planets. Computer players follow fixed plans; people would build more.
+- Towers reach about 26% of the land, 19% with larger planets. There are gaps already, but also room for more towers.
+- People play differently, so this only shows a tendency. The simulation is not part of the repository.
 
 ### Postponed: the central civilization
 Noted on the user's request, but to be thought over again later. Do not build any of this before that talk. Keeping the centre free is not affected.
@@ -141,7 +157,7 @@ Noted on the user's request, but to be thought over again later. Do not build an
 Decisions that the code contradicts, found on 2026-12-31. Delete an entry once it is solved. The contradictions between the documents found that day are corrected.
 
 1. **Centre of the galaxy.** Decided: reserved for the central civilization. Code: the player's homeworld is always at (0, 0) (`Galaxy::generate`, `createMatchSetup`). Opponents get the planets farthest from the other homeworlds, neutral planets what is left. Nothing keeps the centre free.
-2. **Length of a match.** Decided: 60 to 120 minutes. Nothing in the code brings a match to an end; the awakening of the central civilization is meant to do that and is missing. In 16 simulated matches with computer players only (normal difficulty, mixed profiles, small and medium galaxy, seeds 1 to 4), 3 of 8 with two factions were decided within 120 minutes, and none of 8 with four factions within 150. Human players may be faster, so this is only a hint.
+2. **Length of a match.** Decided: 60 to 120 minutes. Nothing in the code brings a match to an end; the awakening of the central civilization is meant to do that and is missing. In simulated matches between computer players, 43% with two factions and 3% with four were decided within 120 minutes; see "Simulation of planet size and number".
 3. **Terrain.** Decided in `GAME_DESIGN.md`, section 4: three terrain types per biome. Code: `generatePlanetMap` only knows grass, sand and water. Only Thea has its three types. Desert is a single type without rock or scrub; the volcanic and the ice planet have one kind of ground and one blocked liquid.
 4. **Special sites.** Decided: for example a power plant in water, and energy from lava or frozen water. Code: all of these are blocked for buildings, and there are no mountains, rocks or crystal fields. Conflict 3 has to be solved first.
 
@@ -155,9 +171,10 @@ Not conflicts, only so that nobody "repairs" them:
 
 1. Correct the start position (conflict 1): the player's homeworld moves away from the centre, and no homeworld or neutral planet is placed there. The first view, the limited view around the homeworld and the tests depend on the position.
 2. The missing terrain types per biome (conflict 3), then special sites on them (conflict 4).
-3. Talk about the postponed points on the central civilization, then build it.
-4. Faction traits (section 5 of `GAME_DESIGN.md`), ground troops and the missing notifications.
-5. Transfer the rest of the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md` (done by the user).
+3. Make the small planets larger, then play it and decide about ground troops.
+4. Talk about the postponed points on the central civilization, then build it. The length of a match depends on it.
+5. Faction traits (section 5 of `GAME_DESIGN.md`) and the missing notifications.
+6. Transfer the rest of the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md` (done by the user).
 
 ## Session log
 
@@ -166,6 +183,8 @@ Newest first; keep about the last five entries.
 ### 2026-12-31
 - Compared the concept with the code itself, built and ran the tests, and simulated 16 matches between computer players. Result in "Conflicts"; no code changed.
 - Corrected outdated passages in `GAME_DESIGN.md`, `ARCHITECTURE.md`, `AGENTS.md` and `README.md`: zoom behaviour, scope of the first milestone, multiplayer, galaxy setup, implemented technologies. Moved the faction traits to section 5 of `GAME_DESIGN.md`.
+- Talked about ground troops: the user sees no reason for them on small planets and feared that larger planets make a match too long. The simulation does not confirm this fear.
+- Discarded: fewer but larger planets. In the simulation more matches ended in a stalemate.
 
 ### 2026-12-30
 - Compared the concept with `GAME_DESIGN.md`, `ARCHITECTURE.md` and the code. Corrected sections 3 and 8 of `GAME_DESIGN.md`, added the alien biome to sections 4 and 5, and removed from this file what had been transferred.
