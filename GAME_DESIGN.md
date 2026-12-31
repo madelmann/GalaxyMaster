@@ -1,6 +1,6 @@
 # Galaxy Master – Game Design
 
-**Status:** Working concept for the first playable prototype. This records agreed direction without pretending that every mechanic is specified.
+**Status:** Working concept. The first milestone, a playable single-player game, is far advanced; see `CLAUDE.md` for what is missing. This records agreed direction without pretending that every mechanic is specified.
 
 Status labels: **Decided** = explicitly agreed; **Proposed** = suggestion only; **Open** = unresolved.
 
@@ -85,7 +85,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 
 **Decided:** The view opens in steps, so that the player focuses on the homeworld first. A match starts at the closest zoom level without a way to scroll away from the homeworld. The first Starport opens the second level and the minimap, both limited to 40% of the galaxy's width and height around the homeworld. The research of Deep Space Reconnaissance opens the galaxy view and lifts this limit. A message reports each step. This only limits the view, not the rules. Towers can be researched before that, so that nobody is defenceless at home.
 
-**Rendering direction:** Galaxy, planets, and planetary surfaces share one continuous zoomable world. Close zoom reveals pixelated circular terrain; at a farther zoom level the tiles switch to one planet image. Ships and buildings use progressively closer zoom levels, with ships disappearing first as the camera pulls back while planet images remain visible.
+**Rendering direction:** Galaxy, planets, and planetary surfaces share one continuous zoomable world. Close zoom reveals pixelated circular terrain; at a farther zoom level the tiles switch to one planet image. Buildings and surface tiles disappear as the camera pulls back, while planet images remain visible. Ships are visible at every zoom level; in the galaxy view, ships of a faction that are close to each other are shown as one ship with their number.
 
 ### Planet types and sizes
 **Decided:**
@@ -104,6 +104,8 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Ice uses snow, bare ice, and frozen water. Allowed adjacent pairs are snow–bare ice and bare ice–frozen water; snow and frozen water do not touch directly.
 - Each allowed terrain pair has its own complete-tile transition set. Missing artwork may use a temporary existing tile as a placeholder. Terrain graphics are baked into atlas tiles and rendered in the same single tile pass; runtime does not layer coast or vegetation graphics over terrain.
 
+**Current behaviour:** Only Thea has its three terrain types. Desert has a single one. Vulcanic and Ice have one kind of ground and one liquid. Water, lava and frozen water are blocked for buildings, so that the special sites there (section 3) cannot be used yet.
+
 **Proposed:** Planet types are data/configuration where practical, describing visuals, environmental properties, terrain distribution, and possible resources.
 
 **Proposed:** The alien biome is an ocean or crystal world.
@@ -118,16 +120,27 @@ The project deliberately starts with a low complexity target. The first objectiv
 - **Not implemented yet:** The civilization of the central planet is a species of its own, with the alien biome as its home. It is the exception to the first two points: it is always controlled by the computer and cannot be chosen by a player or for a computer opponent.
 - Each species has its own look for buildings and ships.
 - Initially, species differ mainly in their tolerance/adaptation to planet types.
-- Other bonuses (production, shipbuilding, combat, special abilities) are deferred.
+- **Not implemented yet:** Species also differ in strengths that match their home biome. The table shows the agreed direction; numbers and exact effects are open.
+
+| Species | Strengths (first draft) | Typical special sites on its biome (section 3) |
+|---|---|---|
+| Thea (Earth-like) | All-rounder; trade and diplomacy | Some mountains and some water |
+| Desert (Dune-like) | Frugal; fast, so good scouts and early expansion | Rocks for industry, crystal fields for research |
+| Vulcanic | Industry and weapons | Many mountains for industry, lava for energy |
+| Ice | Research and energy | Much frozen water for energy, few mountains |
+
+**Proposed:** "Frugal" for the desert species means that its buildings use less energy.
 
 A **species** defines faction characteristics. A **player/controller** makes decisions and may be human or AI; do not conflate the two.
 
 **Decided for the first version:** Three tolerance levels multiply all building output on a planet: ideal (100%, the home biome), suitable (80%) and harsh (60%). Thea–Desert, Thea–Ice and Desert–Vulcanic suit each other; all other pairs are harsh. No biome is uninhabitable. These levels cover the four initial biomes only.
 
-**Open:** How well the other species cope with the alien biome, and the central civilization with the four initial ones once it expands; further tolerance effects; possible technology/building/terraforming effects.
+**Open:** How well the other species cope with the alien biome, and the central civilization with the four initial ones once it expands; numbers and effects of the strengths; further tolerance effects; possible technology/building/terraforming effects.
 
 ## 6. Starting conditions
 **Decided:** Every species/player starts on its own home planet and explores the galaxy from there.
+
+**Current behaviour:** Each faction starts with a command centre and credits, without ships; the start screen offers 500, 1,000 or 2,500 credits. The homeworld is fully visible.
 
 **Proposed:** The starting setup may include a small base, initial resources, and a limited number of ships.
 
@@ -136,7 +149,9 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 ## 7. Exploration and visibility
 **Decided:** Planets are hidden until discovered automatically by a ship entering sensor range. Sensor range can belong to a ship and could later vary by ship type or technology.
 
-**Open:** What information discovery reveals; whether sensors reveal enemy units/other objects; whether knowledge can become stale.
+**Current behaviour:** See section 4. Each type of ship has a sensor range of its own, planets see beyond their rim, and Enhanced Radar extends that.
+
+**Open:** Whether what discovery and sensors reveal stays as it is; whether knowledge can become stale.
 
 ## 8. Combat and victory
 **Decided:** Combat and military expansion are central. Ships and fleets are important. A match offers several ways to win; besides conquest these are research and diplomacy. Diplomacy alone does not win: it prepares a victory that still has to be won with ships. Trade is a strategy, not a way to win. In the end one faction wins alone.
@@ -202,13 +217,15 @@ Multiplayer is not assumed to be easier than AI: networking, synchronization, au
 - **Decided:** Computer opponents can handle several wars: they defend their own planets first, start no new war while they are in one, and make peace more easily with several enemies. **Current behaviour:** Every further enemy lowers the price for peace by 400 credits. After three minutes of war they offer peace to all but their main enemy, the owner of the nearest known enemy planet, and pay up to what that side has asked for if they can spare it. A third of the fleet does not raid meanwhile. Wars with neutral planets do not count.
 - **Open:** Whether the warning period becomes a setting and how long it should be; whether players can see an opponent's aggression.
 
-## 10. First prototype direction
-**Decided direction:** Keep scope deliberately small: one or a few species, a small set of planet types, simple resources, basic buildings and ship production, exploration/discovery, basic ship movement, a basic combat loop, and a simple AI. The exact implementation order remains open.
+## 10. Scope of the first milestone
+**Decided:** The first milestone is a small, playable single-player game; multiplayer is built on the same code afterwards. A milestone limits the features, never the quality of the code.
+
+**Current behaviour:** The core loop is complete: four species and biomes, a simple economy, trade, diplomacy, research, exploration, colonization, combat, conquest and computer opponents. `CLAUDE.md` lists what is still missing and the next steps.
 
 ## 11. Technology tree
 **Decided:** Research unlocks technologies, and these unlock new buildings and ships.
 
-**Proposed:** There is one tree; a separate build tree is not needed. The player picks one technology at a time and the empire's research flows into it; switching keeps the progress. **Decided:** Research cannot be saved up: while nothing is picked it is lost, and so is any surplus when a technology is completed. Mining, Rocketry, Spaceflight, Advanced science, Warships, Heavy industry and Heavy weapons are implemented. Power, basic industry, trading post and laboratory are available from the start, so the player can choose a direction immediately.
+**Current behaviour:** There is one tree, without a separate build tree. The player picks one technology at a time and the empire's research flows into it; switching keeps the progress. **Decided:** Research cannot be saved up: while nothing is picked it is lost, and so is any surplus when a technology is completed. All technologies in the table are implemented except Colonization, Adaptation and the final project. Power, basic industry, trading post and laboratory are available from the start, so the player can choose a direction immediately.
 
 The table describes what a technology is for. The concrete buildings and ships are decided when they are designed.
 
@@ -218,7 +235,7 @@ The table describes what a technology is for. The concrete buildings and ships a
 | Rocketry | 900 | Mining | First planetary defence: Rocket Tower |
 | Spaceflight | 1,800 | Rocketry | **Spaceport** and scout |
 | Deep space reconnaissance | 1,200 | Spaceflight | Galaxy view, the farthest zoom level |
-| Enhanced radar | 1,500 | Spaceflight | Planets see a third farther, so that approaching ships are noticed earlier |
+| Enhanced radar | 1,500 | Spaceflight | Planets see a third farther beyond their rim, so that approaching ships are noticed earlier |
 | Colonization | open | Spaceflight | Colony ship |
 | Warships | 3,000 | Spaceflight | Fighter and Repair Station |
 | Heavy weapons | 5,000 | Warships | Large Starport with bomber, destroyer and battleship, Cannon Tower, Shield Generator |
@@ -227,7 +244,7 @@ The table describes what a technology is for. The concrete buildings and ships a
 | Adaptation | open | Colonization | Better output on suitable and harsh planets |
 | Final project | open | several | Research victory |
 
-The path to the spaceport costs 3,000 research and the spaceport 1,500 industry. Simulated with the current stub buildings:
+The path to the spaceport costs 3,000 research and the spaceport 1,500 industry. Simulated with an earlier version of the buildings:
 
 | Opening | Spaceflight | Spaceport built |
 |---|---|---|
@@ -236,9 +253,11 @@ The path to the spaceport costs 3,000 research and the spaceport 1,500 industry.
 | 10 laboratories, little industry | 4.2 min | about 6 min |
 | Up to 20 laboratories | 4.2 min | about 7 min |
 
+In matches between computer players, simulated on 2026-12-31 with the current rules, the first Starport stood after about 10 minutes and the first colony after 12 to 15.
+
 **Prototype behaviour:** The colony ship is already available with Spaceflight, until Colonization exists as a technology.
 
 **Open:** All costs.
 
 ## 12. Deferred features
-Do not treat these as initial requirements unless explicitly brought back into scope: complex production chains/logistics; sophisticated AI; multiplayer; elaborate diplomacy; terraforming; complex intelligence systems; realistic ship physics.
+Do not treat these as requirements of the first milestone unless explicitly brought back into scope: multiplayer (planned next, section 9); complex production chains/logistics; sophisticated AI; diplomacy beyond section 9, such as formal alliances; terraforming; complex intelligence systems; realistic ship physics.

@@ -50,7 +50,7 @@ Decided by the user on 2026-12-29. Where `AGENTS.md`, `README.md`, `GAME_DESIGN.
 
 ## Current state
 
-As of commit `44a1007` (2026-12-30), taken from the documentation and partly checked in the code. Not built or played for this summary.
+As of commit `edc4bdf`, compared with the code on 2026-12-31. The rules library and the tests were built and all 15 test areas passed. The game itself was not played for this summary.
 
 **Working**
 - Start screen with galaxy size, home biome, opponents, their behaviour and difficulty, starting credits and seed
@@ -69,10 +69,12 @@ As of commit `44a1007` (2026-12-30), taken from the documentation and partly che
 - Faction traits beyond looks and biome tolerance
 - Defensive ground troops (Barracks are defined but not offered)
 - Research victory and diplomatic path
-- Space bar for the newest message, messages about finished buildings and research
+- Terrain types of the desert, volcanic and ice planets, see "Conflicts"
+- Colonization, Adaptation and the final project in the technology tree
+- Space bar for the newest message, messages about finished buildings and research, sounds
 - Multiplayer
 
-**Known conflict:** The player's homeworld is always at the exact centre of the galaxy (`Galaxy.cpp`, position 0, 0; `MatchSetup.cpp`). The centre is reserved for the new civilization, see "Next steps".
+Where decisions and code contradict each other, see "Conflicts" below.
 
 ## Game concept
 
@@ -93,21 +95,11 @@ This section only holds what is not in `GAME_DESIGN.md` in full yet. Economy, tr
   Models: the Guardian of Orion and the Antarans in Master of Orion, the fallen empires in Stellaris.
 - **Diplomatic path:** diplomacy alone does not win. The central planet must be taken with the player's own ships, and its civilization always defends itself with full force.
 - **Special sites:** a building gets a bonus when it stands on a matching site, for example a mine on a mountain more industry, a power plant in water more energy. It can also be built elsewhere, but yields less there. This keeps decisions on the ground and makes planets differ and worth competing for.
-- **Faction traits:** factions also differ in strengths, not only in looks and biome tolerance; see the table below.
 - **Conquering a planet (2026-12-30):** stays as implemented. Warships destroy the command centre and all defences, then a colony ship founds a new command centre.
 - **Home planet (2026-12-30):** keeps its implemented size and is visible from the start.
 - **Slow start (2026-12-30):** it has proved to have its good sides and stays. The earlier wish for a Starport after 4 to 6 minutes no longer applies; `GAME_DESIGN.md` plans 5 to 10.
 - **Ground troops:** a few types, only for defence. They stay on the planet where they were built and are placed freely there. They cost somewhat less than defence towers. They cannot cross buildings, so paths must be left open and a planet is not simply filled with buildings. Ships can attack them like buildings.
 - **Notifications:** three levels: urgent, important and info. A click on the message, or the space bar for the newest one, jumps to the place of the event. The camera never jumps by itself. Similar messages are grouped ("3 buildings finished"). Info disappears after a few seconds; urgent messages stay until the player clicks them, except those about fighting (2026-12-30): they disappear by themselves, because enemies attack so often. Enemy ships are only reported if they are armed.
-
-| Faction | Strengths (first draft) | Typical sites on its biome |
-|---|---|---|
-| Thea (Earth-like) | All-rounder; trade and diplomacy | Some mountains and some water |
-| Desert (Dune-like) | Frugal; fast, so good scouts and early expansion | Rocks for industry, crystal fields for research |
-| Vulcanic | Industry and weapons | Many mountains for industry, lava for energy |
-| Ice | Research and energy | Much frozen water for energy, few mountains |
-
-The user agreed to this direction. Numbers and exact effects are not set.
 
 | Ground troop | Strong against | Weak against |
 |---|---|---|
@@ -122,7 +114,6 @@ These three ground troops are decided. Costs, strengths and names can still chan
 - All victory types run through the central planet, for example with a research wonder built there.
 - Start of the phases: active from about 30 minutes, aggressive from about 80 minutes, as settings. All players get an urgent message at each change. The aggressive phase sends fleets to the strongest player first; while they are away, its planet is less well protected.
 - Notification details: urgent with a sound and a striking color, important with a quiet sound, info without sound. A second key returns to the previous view. A list keeps all messages.
-- "Frugal" for the desert faction means that its buildings use less energy (it was first described as using little water).
 - Besides a fixed amount, a seller can choose to sell only the industry that would otherwise be lost.
 - Colonies are set up by hand and then run themselves by simple rules.
 - Events such as discoveries, epidemics or pirate raids create stories without a complex economy.
@@ -142,24 +133,39 @@ Noted on the user's request, but to be thought over again later. Do not build an
 - Whether the slow start still needs more decisions, so that it does not become waiting. Special sites are meant to help here.
 - How large the bonus of a site is. Mountains do not exist in the terrain yet, and water is blocked for buildings. How ground troops cope with buildings in water or lava is open.
 - How destroyers fare against the three ground troops.
-- Numbers and effects of the faction traits.
 - Whether energy can be traded too. So far only industry and research can.
 - Whether a trade route can be disrupted, for example by a blockade of one of the planets.
 
-### Differences from `GAME_DESIGN.md`
-- Section 5: faction traits beyond biome tolerance are deferred there; they are now wanted.
+## Conflicts
+
+Decisions that the code contradicts, found on 2026-12-31. Delete an entry once it is solved. The contradictions between the documents found that day are corrected.
+
+1. **Centre of the galaxy.** Decided: reserved for the central civilization. Code: the player's homeworld is always at (0, 0) (`Galaxy::generate`, `createMatchSetup`). Opponents get the planets farthest from the other homeworlds, neutral planets what is left. Nothing keeps the centre free.
+2. **Length of a match.** Decided: 60 to 120 minutes. Nothing in the code brings a match to an end; the awakening of the central civilization is meant to do that and is missing. In 16 simulated matches with computer players only (normal difficulty, mixed profiles, small and medium galaxy, seeds 1 to 4), 3 of 8 with two factions were decided within 120 minutes, and none of 8 with four factions within 150. Human players may be faster, so this is only a hint.
+3. **Terrain.** Decided in `GAME_DESIGN.md`, section 4: three terrain types per biome. Code: `generatePlanetMap` only knows grass, sand and water. Only Thea has its three types. Desert is a single type without rock or scrub; the volcanic and the ice planet have one kind of ground and one blocked liquid.
+4. **Special sites.** Decided: for example a power plant in water, and energy from lava or frozen water. Code: all of these are blocked for buildings, and there are no mountains, rocks or crystal fields. Conflict 3 has to be solved first.
+
+### Developed differently, accepted
+Not conflicts, only so that nobody "repairs" them:
+- Colony ships come with Spaceflight, before any weapons in space. The first idea was to research weapons first. Section 11 of `GAME_DESIGN.md` still plans a technology of its own for them.
+- Conquest needs a colony ship, and the slow start stays (both decided on 2026-12-30). In the simulation the first Starport stood after about 10 minutes, the upper end of the plan, and the first colony after 12 to 15.
+- Added without being in the first concept: opening the view step by step, prices set by the seller, research exchange with resale, difficulty, repairs, ruins, stored ship groups.
 
 ## Next steps
 
-1. Correct the start position: the player's homeworld moves away from the centre, and no homeworld or neutral planet is placed there. The first view, the limited view around the homeworld and the tests depend on the position.
-2. Special sites on planets, with terrain for them.
+1. Correct the start position (conflict 1): the player's homeworld moves away from the centre, and no homeworld or neutral planet is placed there. The first view, the limited view around the homeworld and the tests depend on the position.
+2. The missing terrain types per biome (conflict 3), then special sites on them (conflict 4).
 3. Talk about the postponed points on the central civilization, then build it.
-4. Faction traits, ground troops and the missing notifications.
+4. Faction traits (section 5 of `GAME_DESIGN.md`), ground troops and the missing notifications.
 5. Transfer the rest of the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md` (done by the user).
 
 ## Session log
 
 Newest first; keep about the last five entries.
+
+### 2026-12-31
+- Compared the concept with the code itself, built and ran the tests, and simulated 16 matches between computer players. Result in "Conflicts"; no code changed.
+- Corrected outdated passages in `GAME_DESIGN.md`, `ARCHITECTURE.md`, `AGENTS.md` and `README.md`: zoom behaviour, scope of the first milestone, multiplayer, galaxy setup, implemented technologies. Moved the faction traits to section 5 of `GAME_DESIGN.md`.
 
 ### 2026-12-30
 - Compared the concept with `GAME_DESIGN.md`, `ARCHITECTURE.md` and the code. Corrected sections 3 and 8 of `GAME_DESIGN.md`, added the alien biome to sections 4 and 5, and removed from this file what had been transferred.

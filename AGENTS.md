@@ -8,13 +8,13 @@ Galaxy Master is a space-based real-time strategy game inspired by Anno 1602, wi
 2. Respect **Decided** items. **Proposed** items are suggestions, not requirements. **Open** items are unresolved.
 3. Do not silently turn an open question into a major design decision. Ask one focused question when necessary, or make the smallest reversible assumption and document it.
 4. Prefer small, incremental changes that keep the project buildable. Avoid speculative frameworks and premature generalization.
-5. The first goal is a small, playable prototype—not a feature-complete strategy game.
+5. The first milestone is a small, playable single-player game—not a feature-complete strategy game. It is no throwaway prototype; see "Quality standard" in `CLAUDE.md`.
 6. Preserve the existing galaxy view when implementing the planetary view.
 7. Inspect `data/` before changing, converting, or reorganizing legacy assets. Preserve useful exported data even if obsolete Delphi editor projects are removed.
 8. Keep simulation/game rules independent from SDL and rendering wherever practical.
 9. Keep sprite dimensions, logical world geometry, and navigation resolution separate. A 64×64 graphic tile does not automatically define simulation or navigation scale.
 10. A reusable pathfinding implementation should work with different navigation contexts; this does not imply one shared grid or coordinate scale for planets and space.
-11. Multiplayer is a possible future feature, not a current requirement. Do not let speculative networking requirements dominate the initial design.
+11. Multiplayer with friends is the intended heart of the finished game and is built after the single-player milestone. Do not needlessly prevent it, but do not let speculative networking requirements dominate the design now.
 12. A simple rule-based AI is sufficient for an initial opponent.
 
 ## Code style

@@ -1,6 +1,6 @@
 # Galaxy Master – Architecture Notes
 
-**Status:** Initial direction, not a final detailed design  
+**Status:** Describes the current code and the agreed direction, not a final detailed design  
 **Repository:** `git@github.com:madelmann/GalaxyMaster.git`  
 **Development branch:** `feature/master` (reported by the user)
 
@@ -32,7 +32,7 @@ Conceptual responsibilities (not a mandate for one class/module each):
 ## 4. Unified galaxy and planet rendering
 **Decided:** Galaxy overview and planetary surface are part of one continuous 2D world, rendered by one scene and viewed through one camera. There is no separate planet screen or planet camera.
 
-Planets are compact, round bodies in galaxy world coordinates. At close zoom each generated planet shows terrain tiles cut off at its round rim. Tiles that the rim crosses are visible but not usable; the rules only use tiles that lie completely inside the circle. Generated prototype maps scale with planet radius, using a 32×32 homeworld as the reference; smaller planets therefore have fewer surface cells. Maps remain deterministic from the galaxy seed, planet ID, and biome. Each of the four biomes has its own prepared image, converted to a color-key BMP for SDL_LoadBMP. Zoom level controls detail: ships disappear first as the camera pulls back, buildings next, then surface tiles; biome images remain visible at galaxy distance. The exact transition thresholds are presentation settings and can be tuned from playtests.
+Planets are compact, round bodies in galaxy world coordinates. At close zoom each generated planet shows terrain tiles cut off at its round rim. Tiles that the rim crosses are visible but not usable; the rules only use tiles that lie completely inside the circle. Generated prototype maps scale with planet radius, using a 32×32 homeworld as the reference; smaller planets therefore have fewer surface cells. Maps remain deterministic from the galaxy seed, planet ID, and biome. Each of the four biomes has its own prepared image, converted to a color-key BMP for SDL_LoadBMP. Zoom level controls detail: buildings and surface tiles disappear as the camera pulls back; biome images and ships remain visible at galaxy distance, where `render/ShipGroups` joins ships that are close to each other. The exact transition thresholds are presentation settings and can be tuned from playtests.
 
 Planet surface tile data does not define the planet's world size. The tile grid is fitted inside the planet's circular footprint; tile artwork pixels, world geometry, collision geometry, and navigation resolution remain separate.
 Building footprints are logical tile sets. Visual sprite pivots are separate offsets in tile units, so asymmetrical buildings can be centered independently from their placement footprint.
@@ -83,7 +83,7 @@ The prototype uses the following boundaries:
 - `Platform` owns SDL window lifecycle, fullscreen, cursors, and input. It also chooses a whole-number scale from the window's pixel size (2 at 4K). Camera, interface layout and mouse positions all use screen coordinates, which are pixels divided by that scale; `Renderer` enlarges the whole picture, map included, by the same factor. All pixel sizes in this document are screen coordinates.
 - Movement and camera transitions use a 60 Hz fixed simulation accumulator; rendering remains frame-driven.
 
-**Open:** Exact timestep/update frequency, interpolation, and threading model unless already established in source.
+**Open:** Interpolation and threading model.
 
 ## 8. Players and AI
 **Decided:** Player/controller is distinct from species/faction; a controller can be human or AI.
@@ -97,24 +97,19 @@ The prototype uses the following boundaries:
 - Neutral planets are factions with `Faction::mIsNeutral` and the `Neutral` profile. `WorldRules::updateOutcome` leaves them out when it looks for the winner.
 - `core/Diplomacy` holds the rules for relations. `WorldState::mRelations` has one entry per pair of factions that has met; how they stand to each other is derived from both attitudes and never stored. `diplomacy::isAtWar` decides who fires without an order, `diplomacy::canAttack` which orders are allowed. Players and AI change relations with the same commands. Decisions that wait for the player are derived from the relations, while `NoticeLog` in `ui/NoticeLog` turns changes in relations and trade into messages for one player's window. It remembers what it has reported about trade for a while, because credits hover around zero and computer players often renew their purchases. It is not saved: after loading, the present state counts as known.
 
-**Open:** Command interface, AI update cadence, and initial rule set.
-
 ## 9. Multiplayer
-**Decided:** Multiplayer is the intended heart of the finished game, but not part of the initial prototype.
+**Decided:** Multiplayer is the intended heart of the finished game, but not part of the first milestone.
 
 Avoid choices that needlessly prevent future multiplayer, but do not add server authority, deterministic lockstep, replication, or synchronization machinery without a concrete requirement and design discussion.
 
-## 10. Current prototype and next target
-**Known from project discussion:**
-- The initial C++/SDL3 prototype shows a dark galaxy background, a planet marker, a ship marker, and a sensor-range circle.
-- The user has successfully run it under Ubuntu.
+## 10. Current state and next target
 - Galaxy and surface rendering share one camera and renderer.
 - Every planet, including the homeworld, uses a generated surface map clipped to a round body at close zoom. The legacy map loader is currently unused.
 - Planet images and types map one-to-one across Thea, Desert, Vulcanic and Ice; every generated planet has tile surface data.
-- Galaxy setup uses an editable count per biome, deterministic seed, random positions, random sizes/resources, and overlap spacing. The current preview reveals every generated planet at startup.
+- Galaxy setup uses a count per biome that follows from the chosen galaxy size, a deterministic seed, random positions, random sizes/resources, and overlap spacing. The player's homeworld is still fixed at the centre, which is reserved for the central civilization; see "Conflicts" in `CLAUDE.md`.
 - Buildings are selected in the bottom panel and placed with left-click on passable, unoccupied cells of an owned planet. A building's picture is fitted into its visual size, stands on the lower edge and may rise up to 0.75 tiles above it. `mPictureScale` in the building and ship definitions then resizes it without touching the rules; buildings have one factor for each of the two styles of artwork. The selection marker and the red frame of a target follow the picture; buildings further down the map are drawn over those behind them. Footprints are explicit relative tile offsets, independent of visual size; the command centre reserves all nine cells. The placement preview colors its footprint green when valid and red when blocked or off-planet; zooming out to the galaxy view ends placement. The planet's industry completes the building over time (a queue of up to five orders per planet).
 - The prototype places the Kommandozentrale automatically at the first valid location nearest the map centre of the player's homeworld at game start. Planet ownership is stored on the planet by faction ID. Colonization or conquest updates that owner and reuses the command-centre placement operation.
-- Planet images crossfade into surface tiles from 47% of the Level 2 zoom, and tiles are fully visible at Level 2; zooming back out reveals the image in reverse. Ships are visible at every zoom level and are drawn 32 to 64 pixels wide.
+- Planet images crossfade into surface tiles from 47% of the Level 2 zoom, and tiles are fully visible at Level 2; zooming back out reveals the image in reverse. Ships are visible at every zoom level; `Camera::shipScreenSize` keeps small ones between 24 and 96 pixels wide and draws large ones larger.
 - Zoom mode is selected in `config.ini`. Continuous mode zooms freely around the cursor; stepped mode has three levels: Level 1 with 64 px per cell (full detail), Level 2 with 16 px per cell (homeworld 512 px wide) and Level 3, the galaxy view, with the homeworld 100 px wide. Levels 2 and 3 are set in `config.ini` (`zoom_level2_tile_pixels`, `zoom_level3_planet_pixels`) and stored in `Camera::mZoomLevels`. Stepped transitions take one second, and further wheel input is ignored until the zoom has covered 75% of its distance to the target level. During the Level 3–Level 2 transition, complete planet tiles and the biome image crossfade with complementary opacity. One surface atlas contains the base tiles and 47 complete neighborhood shapes for each terrain transition; one pass draws all map cells with the same opacity.
 - The start screen chooses the galaxy size (17, 33 or 57 planets), seed, home biome, opponents, their behaviour and difficulty, and starting credits. At the start each faction only knows its homeworld.
 - `ui/Text` words and wraps the descriptions of buildings and ships without SDL. A test makes sure that each fits into two lines of `BottomPanel::detailsRect` in the smallest window (800 pixels).
@@ -136,13 +131,7 @@ Avoid choices that needlessly prevent future multiplayer, but do not add server 
 - `SaveFolder` writes a new file completely before it replaces the old one. `Platform::saveDirectory` names the folder, so the rest does not depend on SDL.
 - `Camera::keepInside` limits every camera movement, so the view between the top bar and the bottom panel never shows space beyond the galaxy.
 
-**Suggested next milestone:**
-1. Tune the zoom-based detail thresholds and surface framing.
-2. Expand building placement rules and add surface units with the same world camera.
-3. Add terrain/map data for more planet types.
-4. Later add placement, navigation, and simulation rules.
-
-This sequence is a proposal, not an irrevocable plan.
+The next steps are listed in `CLAUDE.md`.
 
 ## 11. Open architectural questions
 - Exact directory structure and formats under `data/`.
@@ -152,5 +141,3 @@ This sequence is a proposal, not an irrevocable plan.
 - Rendering layers and animation model.
 - Navigation representation for planet and space.
 - Collision geometry for differently shaped ships/buildings.
-- Simulation timestep and scheduling.
-- Whether the first prototype uses one fixed sample planet or generated planets.
