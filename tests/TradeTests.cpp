@@ -100,6 +100,8 @@ namespace gm::test
             neutral.mDiscoveredPlanetIds = { planet };
             neutral.mResources.mCredits  = 100000.0;
             market.sell( kPlayer, market.mHomeId, 2.0 );
+            // Research is traded in whole points, more than some command centres yield.
+            market.mMatch.addBuilding( market.mHomeId, BuildingType::Laboratory );
             market.mMatch.mRules.execute( world, SetResearchOffer{ kPlayer, 1.0, 1.0 } );
             const auto think = [ & ]() {
                 NeutralAI ai;

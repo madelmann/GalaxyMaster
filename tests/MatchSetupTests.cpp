@@ -234,9 +234,17 @@ namespace gm::test
             runner.check( window.mY >= 0.0F && window.mY + window.mHeight <= kSmallestHeight,
                           "the start screen fits into the smallest window" );
             constexpr float kGlyphWidth = 8.0F;
-            for( const StartOptionRow& row : screen.rows() )
-                runner.check( static_cast<float>( optionDescription( row.mOption ).size() ) * kGlyphWidth < window.mWidth,
-                              "descriptions fit into the window" );
+            for( std::size_t type = 0; type < kPlanetBiomeCount; ++type )
+            {
+                MatchOptions options;
+                options.mHomeworldType = static_cast<PlanetType>( type );
+                for( const StartOptionRow& row : screen.rows() )
+                {
+                    const std::string text = optionDescription( options, row.mOption );
+                    runner.check( !text.empty() && static_cast<float>( text.size() ) * kGlyphWidth < window.mWidth,
+                                  "descriptions fit into the window" );
+                }
+            }
             const UiRect& last = screen.rows().back().mRect;
             for( const StartButton& button : screen.buttons() )
             {

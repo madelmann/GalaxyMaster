@@ -135,7 +135,7 @@ namespace gm
         else if( state.mConfirming )
             drawScaledText( centerX, hintY, 1, "The running match will be lost unless you save it. Click again to confirm.", kNoticeColor );
         else if( state.mHoveredOption )
-            drawScaledText( centerX, hintY, 1, optionDescription( *state.mHoveredOption ), kLabelColor );
+            drawScaledText( centerX, hintY, 1, optionDescription( state.mOptions, *state.mHoveredOption ), kLabelColor );
         SDL_RenderPresent( mRenderer );
     }
 

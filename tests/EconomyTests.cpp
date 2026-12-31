@@ -1,4 +1,5 @@
 // library includes
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <optional>
@@ -32,7 +33,8 @@ namespace gm::test
             const double                count      = static_cast<double>( match.buildingCount( planet.mId, BuildingType::Laboratory ) );
             const double                efficiency = static_cast<double>( shortage.mEnergySupply ) / shortage.mEnergyDemand;
             runner.check( efficiency < 1.0, "the test creates a shortage" );
-            runner.checkNear( shortage.mResearch, ( center.mOutput.mResearch + count * laboratory.mOutput.mResearch ) * efficiency,
+            const double trait = economy::speciesTraits( match.faction( kPlayer ).mSpecies ).mResearch;
+            runner.checkNear( shortage.mResearch, trait * ( center.mOutput.mResearch + count * laboratory.mOutput.mResearch ) * efficiency,
                               "a shortage lowers output in proportion" );
             runner.checkNear( shortage.mUpkeep, count * laboratory.mUpkeep, "a shortage does not lower upkeep" );
 
@@ -45,15 +47,18 @@ namespace gm::test
             TestMatch             match;
             const BuildingOutput& center  = buildingDefinition( BuildingType::CommandCenter )->mOutput;
             const double          credits = match.faction( kPlayer ).mResources.mCredits;
+            const double          trait   = economy::speciesTraits( match.faction( kPlayer ).mSpecies ).mCredits;
             match.advance( 10.0 );
-            runner.checkNear( match.faction( kPlayer ).mResources.mCredits, credits + 10.0 * center.mCredits,
+            runner.checkNear( match.faction( kPlayer ).mResources.mCredits, credits + 10.0 * trait * center.mCredits,
                               "income arrives every second" );
             runner.checkNear( match.faction( kPlayer ).mResearchPoints, 0.0, "research is lost while none is chosen" );
 
             match.addBuilding( match.homeworld( kPlayer ).mId, BuildingType::Laboratory );
             runner.checkNear( economy::empireOutput( match.mWorld, kPlayer ).mCredits,
-                              center.mCredits - buildingDefinition( BuildingType::Laboratory )->mUpkeep, "upkeep lowers the income" );
-            runner.checkNear( economy::empireOutput( match.mWorld, kOpponent ).mCredits, center.mCredits,
+                              trait * center.mCredits - buildingDefinition( BuildingType::Laboratory )->mUpkeep,
+                              "upkeep lowers the income" );
+            runner.checkNear( economy::empireOutput( match.mWorld, kOpponent ).mCredits,
+                              economy::speciesTraits( match.faction( kOpponent ).mSpecies ).mCredits * center.mCredits,
                               "each player only pays for their own buildings" );
 
             TestMatch fine;
@@ -71,9 +76,10 @@ namespace gm::test
             const Planet&       home    = match.homeworld( kPlayer );
             const double        upkeep  = shipDefinition( ShipType::Fighter )->mUpkeep;
             const double        income  = economy::empireOutput( match.mWorld, kPlayer ).mCredits;
+            const double        rival   = economy::empireOutput( match.mWorld, kOpponent ).mCredits;
             const std::uint32_t shipId  = match.addShip( kPlayer, ShipType::Fighter, home.mPosition );
             runner.checkNear( economy::empireOutput( match.mWorld, kPlayer ).mCredits, income - upkeep, "ships cost upkeep" );
-            runner.checkNear( economy::empireOutput( match.mWorld, kOpponent ).mCredits, income, "rival ships do not" );
+            runner.checkNear( economy::empireOutput( match.mWorld, kOpponent ).mCredits, rival, "rival ships do not" );
 
             // More ships than the income can pay for.
             while( economy::empireOutput( match.mWorld, kPlayer ).mCredits >= -income )
@@ -100,6 +106,36 @@ namespace gm::test
             runner.check( credits > 0.0 && match.order( kPlayer, home.mId, BuildingType::TradingPost ), "and lets the empire recover" );
         }
 
+        void testTraits( TestRunner& runner )
+        {
+            for( std::size_t type = 0; type < kPlanetBiomeCount; ++type )
+            {
+                const Species species{ "", static_cast<PlanetType>( type ) };
+                Planet        home;
+                home.mType               = species.mHomeworldType;
+                home.mIsHomeworld        = true;
+                const auto       traits  = economy::speciesTraits( species );
+                const auto       factors = { traits.mIndustry, traits.mResearch, traits.mCredits };
+                const SiteCounts sites   = siteCounts( home, kMaxPlanetMapSize, 1 );
+                // Desert and Vulcanic have their other half in the special sites.
+                const bool isDesert   = species.mHomeworldType == PlanetType::Desert;
+                const bool isVulcanic = species.mHomeworldType == PlanetType::Vulcanic;
+                runner.check( isDesert || *std::max_element( factors.begin(), factors.end() ) > 1.0, "every species has an advantage" );
+                runner.check( ( isVulcanic && sites.mCrystalFields == 0 ) || *std::min_element( factors.begin(), factors.end() ) < 1.0,
+                              "every species has a disadvantage" );
+                runner.check( std::all_of( factors.begin(), factors.end(), []( double factor ) { return std::abs( factor - 1.0 ) < 0.11; } ),
+                              "they are small" );
+            }
+            // They count on every planet of the species, not only at home.
+            Planet     colony;
+            const auto yieldOf = [ &colony ]( PlanetType home, PlanetType type ) {
+                colony.mType = type;
+                return economy::planetYield( { "", home }, colony ).mIndustry / economy::speciesTraits( { "", home } ).mIndustry;
+            };
+            runner.checkNear( yieldOf( PlanetType::Desert, PlanetType::Thea ), yieldOf( PlanetType::Thea, PlanetType::Desert ),
+                              "traits count on colonies, too" );
+        }
+
         void testYield( TestRunner& runner )
         {
             const Species thea{ "Thea", PlanetType::Thea };
@@ -107,9 +143,10 @@ namespace gm::test
             planet.mIndustryRichness = 1.4;
             planet.mResearchRichness = 0.8;
             const auto ideal         = economy::planetYield( thea, planet );
-            runner.checkNear( ideal.mIndustry, 1.4, "richness raises industry" );
-            runner.checkNear( ideal.mResearch, 0.8, "poor planets yield less research" );
-            runner.checkNear( ideal.mCredits, 1.0, "richness does not affect credits" );
+            const auto traits        = economy::speciesTraits( thea );
+            runner.checkNear( ideal.mIndustry, 1.4 * traits.mIndustry, "richness raises industry" );
+            runner.checkNear( ideal.mResearch, 0.8 * traits.mResearch, "poor planets yield less research" );
+            runner.checkNear( ideal.mCredits, traits.mCredits, "richness does not affect credits" );
 
             planet.mType        = PlanetType::Desert;
             const auto suitable = economy::planetYield( thea, planet );
@@ -145,7 +182,8 @@ namespace gm::test
 
         void testSpecialSites( TestRunner& runner )
         {
-            const auto gain = []( BuildingType type, bool isOnSite ) {
+            const economy::PlanetYield traits = economy::speciesTraits( TestMatch().faction( kPlayer ).mSpecies );
+            const auto                 gain   = []( BuildingType type, bool isOnSite ) {
                 TestMatch                     match;
                 const Planet&                 home     = match.homeworld( kPlayer );
                 PlanetMap&                    map      = match.mWorld.mPlanetMaps.at( home.mId );
@@ -166,9 +204,12 @@ namespace gm::test
                 const BuildingDefinition& definition = *buildingDefinition( type );
                 const auto                elsewhere  = gain( type, false );
                 const auto                onSite     = gain( type, true );
-                runner.checkNear( elsewhere[ 0 ], definition.mOutput.mIndustry, definition.mName + " has its usual industry elsewhere" );
-                runner.checkNear( onSite[ 0 ], ( 1.0 + kSiteBonus ) * definition.mOutput.mIndustry, "and more on an ore vein" );
-                runner.checkNear( onSite[ 1 ], ( 1.0 + kSiteBonus ) * definition.mOutput.mResearch, "or research on a crystal field" );
+                runner.checkNear( elsewhere[ 0 ], traits.mIndustry * definition.mOutput.mIndustry,
+                                  definition.mName + " has its usual industry elsewhere" );
+                runner.checkNear( onSite[ 0 ], traits.mIndustry * ( 1.0 + kSiteBonus ) * definition.mOutput.mIndustry,
+                                  "and more on an ore vein" );
+                runner.checkNear( onSite[ 1 ], traits.mResearch * ( 1.0 + kSiteBonus ) * definition.mOutput.mResearch,
+                                  "or research on a crystal field" );
                 runner.checkNear( onSite[ 2 ], std::round( ( 1.0 + kSiteBonus ) * definition.mEnergySupply ),
                                   "or energy on a power source" );
                 runner.checkNear( onSite[ 3 ], onSite[ 0 ] + onSite[ 1 ], "the building shows what it yields" );
@@ -183,6 +224,7 @@ namespace gm::test
         testEnergy( runner );
         testLargeConsumers( runner );
         testShipUpkeep( runner );
+        testTraits( runner );
         testYield( runner );
         testSpecialSites( runner );
     }

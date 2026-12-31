@@ -69,7 +69,7 @@ namespace gm
     void        changeOption( MatchOptions& options, StartOption option, int direction );
     std::string optionName( StartOption option );
     std::string optionValue( const MatchOptions& options, StartOption option );
-    std::string optionDescription( StartOption option );
+    std::string optionDescription( const MatchOptions& options, StartOption option );
 
     // Geometry and hit-testing of the start screen.
     class StartScreen

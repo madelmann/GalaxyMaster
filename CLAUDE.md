@@ -57,6 +57,7 @@ As of 2026-12-31, compared with the code. The game and the tests were built and 
 - View that opens step by step, exploration with fog, minimap, groups of ships
 - Planet surfaces with nine forms shared by all biomes, mountains and three terrain types per biome; command centres in different places
 - Special sites with 50% more output for matching buildings
+- A small advantage and disadvantage in output for every species
 - Buildings, energy, industry, research with nine technologies, repairs, ruins
 - Six types of ships from the small and the large Starport, with counters among the four warships
 - Combat with selectable targets, conquest with a colony ship, victory by conquest
@@ -67,7 +68,7 @@ As of 2026-12-31, compared with the code. The game and the tests were built and 
 
 **Missing from the concept**
 - The central planet with its civilization, its awakening and its alien biome
-- Faction traits beyond looks and biome tolerance
+- Faction traits beyond looks, biome tolerance and output, such as weapons, speed or diplomacy
 - Defensive ground troops (Barracks are defined but not offered)
 - Research victory and diplomatic path
 - Colonization, Adaptation and the final project in the technology tree
@@ -170,7 +171,7 @@ Not conflicts, only so that nobody "repairs" them:
 1. Correct the start position (conflict 1): the player's homeworld moves away from the centre, and no homeworld or neutral planet is placed there. The first view, the limited view around the homeworld and the tests depend on the position.
 2. Make the small planets larger, then play it and decide about ground troops.
 3. Talk about the postponed points on the central civilization, then build it. The length of a match depends on it.
-4. Faction traits: a small advantage and disadvantage for every species. Values are proposed and simulated in section 5 of `GAME_DESIGN.md`. Then the missing notifications.
+4. Add the missing notifications.
 5. Computer players put a building on the next free site, even a Drilling Tower that a Refinery could use better later.
 6. Transfer the rest of the game concept to `GAME_DESIGN.md` and `ARCHITECTURE.md` (done by the user).
 
@@ -192,6 +193,7 @@ Newest first; keep about the last five entries.
 - Built the special sites on the branch `feature/special-sites`: 3×3 tiles, +50%. The user set the ranges: 0 to 3 on medium planets, 2 to 5 on large ones and homeworlds; small ones have 0 to 2. Homeworlds roll independently of each other. Discarded: a fixed number for each size, and equally many sites on all homeworlds of a match. Discarded: sites of 2×2 tiles, because larger buildings would not fit in mountains and liquids.
 - With the sites, 38% of 120 simulated matches with two factions were decided within 120 minutes, close to the 39% with the old surfaces. Without them it was 26%.
 - Decided by the user: quicksand on Desert; its head start in research may stay, but every species gets a small advantage and disadvantage. The assumed disadvantage of Desert in industry does not exist, so values for a balance were simulated.
+- The user accepted these values; built on the branch `feature/species-traits` (`economy::speciesTraits`). They are derived from the home biome and not saved, so they also count in older saved games. Of 80 matches each, the gap between the species with most and fewest planets shrank from 3.5 to 1.5 with settlers (30 minutes) and from 2.7 to 1.6 with conquerors (60 minutes). Slightly stronger values were tried with conquerors and discarded: Vulcanic then led and Desert was last.
 - `PlanetSurfaceTerrainMapping.tsv` is an older plan for the artwork that nothing uses any more.
 
 ### 2026-12-30

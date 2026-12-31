@@ -82,7 +82,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 
   - **Current behaviour:** While the player places a matching building, white corners mark the sites, and the building moves onto the site under the pointer. The info box of the building shows the bonus.
   - **Current behaviour:** A planet that is rich in industry, energy or research has at least one site of that kind and more sites within its range. Where a form lacks the mountain or liquid for a site, it gets a small one. Computer players use matching sites first and keep the others free.
-  - **Current behaviour:** Crystal fields speed up the start. In matches between computer players the first Starport stood after 7.9 minutes on Desert, 8.9 on Thea, 9.4 on Ice and 9.7 on Vulcanic on average. **Decided:** This head start of Desert is wanted, as long as a small disadvantage makes up for it (section 5).
+  - **Current behaviour:** Crystal fields speed up the start. In matches between computer players the first Starport stood after 8.2 minutes on Desert, 8.9 on Ice, 9.2 on Thea and 9.5 on Vulcanic on average. **Decided:** This head start of Desert is wanted, because a small disadvantage in industry makes up for it (section 5).
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
 - There are no Anno-style production chains, goods circulation or transport logistics.
 
@@ -149,8 +149,8 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Each species has a characteristic home-planet type.
 - **Not implemented yet:** The civilization of the central planet is a species of its own, with the alien biome as its home. It is the exception to the first two points: it is always controlled by the computer and cannot be chosen by a player or for a computer opponent.
 - Each species has its own look for buildings and ships.
-- Initially, species differ mainly in their tolerance/adaptation to planet types.
-- **Not implemented yet:** Species also differ in strengths that match their home biome. The table shows the agreed direction; numbers and exact effects are open.
+- Species differ in their tolerance/adaptation to planet types and in a small advantage and disadvantage in output (below).
+- **Not implemented yet:** Further strengths that match their home biome. The table shows the agreed direction; numbers and exact effects are open.
 
 | Species | Strengths (first draft) | Typical special sites on its biome (section 3) |
 |---|---|---|
@@ -161,16 +161,25 @@ The project deliberately starts with a low complexity target. The first objectiv
 
 **Decided (2026-12-31):** Every species has a small advantage and a small disadvantage.
 
-**Current behaviour:** Apart from biome tolerance and special sites there are no such differences yet, and they do not even out. In 80 matches between computer players, Desert had 9.7 planets on average after 30 minutes, Thea and Ice 7.0 and Vulcanic 6.2. Desert has as many ore veins as Thea, so it has no disadvantage in industry; it only lacks power sources, which hardly matters because Windtraps are cheap.
+**Decided and implemented (2026-12-31):** Factors for the output of all buildings on every planet of a species, on top of tolerance and richness. Special sites are the other half of the balance: Desert has its advantage and Vulcanic its disadvantage there, because of the crystal fields. Income from trade is not affected. The start screen shows the factors for the chosen home biome.
 
-**Proposed:** Factors for the output on all planets of a species. In the same matches they brought the averages closer together, from 6.7 to 8.2 planets:
+| Species | Advantage | Disadvantage |
+|---|---|---|
+| Thea | Credits +10% | Research −5% |
+| Desert | Research, from its crystal fields | Industry −10% |
+| Vulcanic | Industry +10% | Research, without crystal fields |
+| Ice | Research +10% | Industry −5% |
 
-| Species | Advantage | Disadvantage | Planets after 30 minutes |
-|---|---|---|---|
-| Thea | Credits +10% | Research −5% | 6.7 |
-| Desert | Research, from its crystal fields | Industry −10% | 8.2 |
-| Vulcanic | Industry +10% | Research, without crystal fields | 7.5 |
-| Ice | Research +10% | Industry −5% | 7.6 |
+The values come from matches between four computer players, 80 for each column. Average number of planets:
+
+| Species | Settlers, 30 min, before | after | Conquerors, 60 min, before | after |
+|---|---|---|---|---|
+| Thea | 7.0 | 6.7 | 6.9 | 8.0 |
+| Desert | 9.7 | 8.2 | 9.3 | 7.3 |
+| Vulcanic | 6.2 | 7.5 | 6.6 | 8.1 |
+| Ice | 7.0 | 7.6 | 6.9 | 6.5 |
+
+The species are closer together with both profiles, but not equal. People play differently, so this only shows a tendency.
 
 **Proposed:** "Frugal" for the desert species means that its buildings use less energy.
 
@@ -178,7 +187,7 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Decided for the first version:** Three tolerance levels multiply all building output on a planet: ideal (100%, the home biome), suitable (80%) and harsh (60%). Thea–Desert, Thea–Ice and Desert–Vulcanic suit each other; all other pairs are harsh. No biome is uninhabitable. These levels cover the four initial biomes only.
 
-**Open:** How well the other species cope with the alien biome, and the central civilization with the four initial ones once it expands; numbers and effects of the strengths; further tolerance effects; possible technology/building/terraforming effects.
+**Open:** How well the other species cope with the alien biome, and the central civilization with the four initial ones once it expands; numbers and effects of further strengths; further tolerance effects; possible technology/building/terraforming effects.
 
 ## 6. Starting conditions
 **Decided:** Every species/player starts on its own home planet and explores the galaxy from there.
