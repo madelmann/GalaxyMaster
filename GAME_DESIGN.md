@@ -62,7 +62,7 @@ The project deliberately starts with a low complexity target. The first objectiv
   - **Power source**, in water, lava or frozen water: Windtrap, Fusion Reactor.
   - **Crystal field**, on open land: Laboratory, Research Centre.
   - Mountains and liquids stay blocked. Only the matching building can be placed there, and only on a marked site; otherwise every shore would be a bonus. Crystal fields can be built over with anything.
-  - Every biome has five sites on a planet of full size, and so has every homeworld:
+  - Every homeworld has five sites, spread by its biome:
 
 | Biome | Ore veins | Power sources | Crystal fields |
 |---|---|---|---|
@@ -71,7 +71,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 | Vulcanic | 3 | 2 | – |
 | Ice | 1 | 3 | 1 |
 
-  - **Current behaviour:** Smaller planets have two or three sites. A planet that is rich in industry, energy or research has one more of that kind, if its biome has it at all. Where a form lacks the mountain or liquid for a site, it gets a small one. Computer players use matching sites first and keep the others free.
+  - **Decided:** On all other planets the number varies by chance, and small ones may have none. **Current behaviour:** Small planets have 0 to 2 sites, medium ones 1 to 4 and large ones 2 to 7. The table says how likely each kind is; a biome never has a kind that is missing there. A planet that is rich in industry, energy or research has one more of that kind. Where a form lacks the mountain or liquid for a site, it gets a small one. Computer players use matching sites first and keep the others free.
   - **Current behaviour:** Crystal fields speed up the start. In matches between computer players the first Starport stood after 7.5 minutes on Desert, 8.7 on Thea, 8.8 on Ice and 9.6 on Vulcanic. **Open:** Whether that is a wanted trait or has to be balanced.
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
 - There are no Anno-style production chains, goods circulation or transport logistics.

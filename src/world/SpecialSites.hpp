@@ -1,6 +1,7 @@
 #pragma once
 
 // library includes
+#include <cstdint>
 #include <optional>
 
 // project includes
@@ -35,9 +36,9 @@ namespace gm
     double siteFactor( const PlanetMap& map, const SurfaceBuilding& building, std::optional<SiteKind> kind );
     // The tiles of a site as a footprint, for example to keep other buildings away.
     BuildingInstance siteArea( const SpecialSite& site );
-    // Typical for the biome, and more of what the planet is rich in. All homeworlds of
-    // full size have the same total.
-    SiteCounts  siteCounts( const Planet& planet, int size );
+    // The same for all homeworlds of a biome, and equally many on each of them. Other planets
+    // get a random number and mix, small ones maybe none, and more of what they are rich in.
+    SiteCounts  siteCounts( const Planet& planet, int size, std::uint32_t seed );
     const char* siteName( SiteKind kind );
 
 } // namespace gm

@@ -1,6 +1,7 @@
 // library includes
 #include <algorithm>
 #include <cstdlib>
+#include <random>
 
 // project includes
 #include "world/SpecialSites.hpp"
@@ -10,9 +11,12 @@ namespace gm
     namespace
     {
 
-        // From these sizes on, planets have more than the least number of sites.
-        constexpr int kMediumSize = 20;
-        constexpr int kLargeSize  = 28;
+        // How many sites a planet can have before those for its riches.
+        struct SiteRange
+        {
+            int mLeast{ 0 };
+            int mMost{ 0 };
+        };
 
         // What counts as rich, compared with 1.0 and 15 on a homeworld.
         constexpr double kRichYield  = 1.25;
@@ -23,17 +27,22 @@ namespace gm
             return std::abs( tileX - site.mTileX ) <= 1 && std::abs( tileY - site.mTileY ) <= 1;
         }
 
-        SiteCounts typicalCounts( PlanetType type, int size )
+        SiteRange siteRange( int size )
         {
-            const bool isLarge  = size >= kLargeSize;
-            const bool isMedium = size >= kMediumSize;
+            constexpr int kMediumSize = 20;
+            constexpr int kLargeSize  = 28;
+            return size >= kLargeSize ? SiteRange{ 2, 7 } : size >= kMediumSize ? SiteRange{ 1, 4 } : SiteRange{ 0, 2 };
+        }
+
+        // On homeworlds. Elsewhere they say how likely each kind is.
+        SiteCounts typicalCounts( PlanetType type )
+        {
             switch( type )
             {
-                case PlanetType::Thea: return isLarge ? SiteCounts{ 2, 2, 1 } : isMedium ? SiteCounts{ 1, 1, 1 } : SiteCounts{ 1, 1, 0 };
-                case PlanetType::Desert: return isLarge ? SiteCounts{ 2, 0, 3 } : isMedium ? SiteCounts{ 1, 0, 2 } : SiteCounts{ 0, 0, 2 };
-                case PlanetType::Vulcanic:
-                    return isLarge ? SiteCounts{ 3, 2, 0 } : isMedium ? SiteCounts{ 2, 1, 0 } : SiteCounts{ 1, 1, 0 };
-                case PlanetType::Ice: return isLarge ? SiteCounts{ 1, 3, 1 } : isMedium ? SiteCounts{ 0, 2, 1 } : SiteCounts{ 0, 1, 1 };
+                case PlanetType::Thea: return { 2, 2, 1 };
+                case PlanetType::Desert: return { 2, 0, 3 };
+                case PlanetType::Vulcanic: return { 3, 2, 0 };
+                case PlanetType::Ice: return { 1, 3, 1 };
             }
             return {};
         }
@@ -95,15 +104,34 @@ namespace gm
         return area;
     }
 
-    SiteCounts siteCounts( const Planet& planet, int size )
+    SiteCounts siteCounts( const Planet& planet, int size, std::uint32_t seed )
     {
-        SiteCounts counts = typicalCounts( planet.mType, size );
+        const SiteCounts typical = typicalCounts( planet.mType );
+        if( planet.mIsHomeworld )
+            return typical;
+
+        // Without the standard distributions, because they differ between compilers.
+        std::mt19937    rng( seed );
+        const auto      roll  = [ &rng ]( int count ) { return static_cast<int>( rng() % static_cast<std::uint32_t>( count ) ); };
+        const SiteRange range = siteRange( size );
+        const int       total = range.mLeast + roll( range.mMost - range.mLeast + 1 );
+        SiteCounts      counts;
+        for( int i = 0; i < total; ++i )
+        {
+            const int kind = roll( typical.total() );
+            if( kind < typical.mOreVeins )
+                ++counts.mOreVeins;
+            else if( kind < typical.mOreVeins + typical.mPowerSources )
+                ++counts.mPowerSources;
+            else
+                ++counts.mCrystalFields;
+        }
         // Only of a kind that the biome has at all, or the biomes would lose their character.
-        if( counts.mOreVeins > 0 && planet.mIndustryRichness >= kRichYield )
+        if( typical.mOreVeins > 0 && planet.mIndustryRichness >= kRichYield )
             ++counts.mOreVeins;
-        if( counts.mPowerSources > 0 && planet.mBaseEnergy >= kRichEnergy )
+        if( typical.mPowerSources > 0 && planet.mBaseEnergy >= kRichEnergy )
             ++counts.mPowerSources;
-        if( counts.mCrystalFields > 0 && planet.mResearchRichness >= kRichYield )
+        if( typical.mCrystalFields > 0 && planet.mResearchRichness >= kRichYield )
             ++counts.mCrystalFields;
         return counts;
     }
