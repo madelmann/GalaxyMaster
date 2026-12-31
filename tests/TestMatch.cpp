@@ -34,6 +34,13 @@ namespace gm::test
         const Planet*                  planet     = mWorld.findPlanet( planetId );
         std::vector<BuildingInstance>& others     = mWorld.mBuildings[ planetId ];
         static_cast<SurfaceBuilding&>( building ) = buildingDefinition( type )->mSurface;
+        building.mTileX                           = mWorld.mPlanetMaps.at( planetId ).mSize / 2;
+        building.mTileY                           = building.mTileX;
+        if( const BuildingInstance* centre = mWorld.findBuildingOfType( planetId, BuildingType::CommandCenter ) )
+        {
+            building.mTileX = centre->mTileX;
+            building.mTileY = centre->mTileY;
+        }
         if( !findSurfaceBuildingPlacement( *planet, mWorld.mPlanetMaps.at( planetId ), building, others ) )
             throw std::runtime_error( "No free site for a test building" );
         building.mId        = mWorld.mNextBuildingId++;
@@ -148,6 +155,14 @@ namespace gm::test
             if( &relation == diplomacy::findRelation( mWorld, factionId, otherId ) )
                 relation.mAttitudes = { attitude, attitude };
         }
+    }
+
+    Vec2 TestMatch::settlementPosition( std::uint32_t planetId ) const
+    {
+        const BuildingInstance* centre = mWorld.findBuildingOfType( planetId, BuildingType::CommandCenter );
+        if( !centre )
+            throw std::runtime_error( "No command centre on the planet" );
+        return positionOf( planetId, *centre );
     }
 
 } // namespace gm::test

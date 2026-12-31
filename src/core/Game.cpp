@@ -35,6 +35,14 @@ namespace gm
             std::random_device device;
             return device() % kMaxGalaxySeed + 1;
         }
+
+        // Where a planet is shown first: its command centre, which can be far from the middle.
+        Vec2 settlementPosition( const WorldState& world, const Planet& planet )
+        {
+            const BuildingInstance* centre = world.findBuildingOfType( planet.mId, BuildingType::CommandCenter );
+            return centre ? WorldRules::buildingPosition( world, planet, *centre ) : planet.mPosition;
+        }
+
     } // namespace
 
     void Game::activate( const StartButton& button )
@@ -311,7 +319,7 @@ namespace gm
         const Planet*       planet   = mWorld.findPlanet( planetId );
         if( !planet )
             return;
-        mPresentation.mCamera.mCenter  = planet->mPosition;
+        mPresentation.mCamera.mCenter  = settlementPosition( mWorld, *planet );
         mInterface.mSelectedPlanetId   = planetId;
         mInterface.mSelectedBuildingId = 0;
         mInterface.mSelectedShipIds.clear();
@@ -410,7 +418,7 @@ namespace gm
     {
         const Planet* homeworld       = mWorld.findPlanet( mWorld.localFaction().mHomeworldId );
         const bool    showsHome       = homeworld && farthestZoomLevel( mWorld, mWorld.mLocalFactionId ) != 0;
-        mPresentation.mCamera.mCenter = showsHome ? homeworld->mPosition : Vec2{};
+        mPresentation.mCamera.mCenter = showsHome ? settlementPosition( mWorld, *homeworld ) : Vec2{};
     }
 
     void Game::executeCommand( const SelectAt& command )

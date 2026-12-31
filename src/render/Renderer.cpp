@@ -34,10 +34,11 @@ namespace gm
 
         // Dark haze over everything the player has not explored.
         constexpr SDL_Color kFogColor{ 34, 38, 52, 255 };
-        constexpr double    kShotSeconds                = 0.2;
-        constexpr int       kShipHeadings               = 8; // Pictures of a ship, clockwise from up.
-        constexpr int       kSpriteLevels               = 4; // Sizes in a sprite, each half as large as the one before.
-        constexpr int       kPlanetSurfaceAtlasGridSize = 12;
+        constexpr double    kShotSeconds               = 0.2;
+        constexpr int       kShipHeadings              = 8; // Pictures of a ship, clockwise from up.
+        constexpr int       kSpriteLevels              = 4; // Sizes in a sprite, each half as large as the one before.
+        constexpr int       kPlanetSurfaceAtlasColumns = 12;
+        constexpr int       kPlanetSurfaceAtlasRows    = 16;
 
         // Cuts the part outside a disc off a rectangle. The disc is a polygon with
         // fixed corners, so neighbouring tiles meet exactly along the rim.
@@ -546,28 +547,7 @@ namespace gm
     {
         if( map.mSize < 1 || map.mSize > kMaxPlanetMapSize )
             return;
-        float tintRed   = 1.0F;
-        float tintGreen = 1.0F;
-        float tintBlue  = 1.0F;
-        switch( planet.mType )
-        {
-            case PlanetType::Thea: break;
-            case PlanetType::Desert:
-                tintRed   = 1.0F;
-                tintGreen = 0.88F;
-                tintBlue  = 0.68F;
-                break;
-            case PlanetType::Vulcanic:
-                tintRed   = 1.0F;
-                tintGreen = 0.58F;
-                tintBlue  = 0.43F;
-                break;
-            case PlanetType::Ice:
-                tintRed   = 0.70F;
-                tintGreen = 0.87F;
-                tintBlue  = 1.0F;
-                break;
-        }
+        SDL_Texture* const atlas = mPlanetSurfaceAtlases[ static_cast<std::size_t>( planet.mType ) ];
         // The source grid fits inside the planet's compact world-space diameter.
         const double tileWorldSize = ( planet.mRadius * 2.0 ) / static_cast<double>( map.mSize );
         const Vec2   origin        = camera.worldToScreen( { planet.mPosition.mX - planet.mRadius, planet.mPosition.mY - planet.mRadius } );
@@ -577,13 +557,13 @@ namespace gm
             return static_cast<float>( std::round( start + index * tileWorldSize * camera.mZoom ) );
         };
 
-        constexpr float  kAtlasSide = static_cast<float>( kPlanetSurfaceAtlasGridSize * kPlanetTileGraphicSize );
-        const Vec2       center     = camera.worldToScreen( planet.mPosition );
-        const double     radius     = planet.mRadius * camera.mZoom;
-        const SDL_FColor tint{ tintRed, tintGreen, tintBlue, opacity };
+        constexpr float  kAtlasWidth  = static_cast<float>( kPlanetSurfaceAtlasColumns * kPlanetTileGraphicSize );
+        constexpr float  kAtlasHeight = static_cast<float>( kPlanetSurfaceAtlasRows * kPlanetTileGraphicSize );
+        const Vec2       center       = camera.worldToScreen( planet.mPosition );
+        const double     radius       = planet.mRadius * camera.mZoom;
+        const SDL_FColor tint{ 1.0F, 1.0F, 1.0F, opacity };
 
-        SDL_SetTextureColorModFloat( mPlanetSurfaceAtlas, tintRed, tintGreen, tintBlue );
-        SDL_SetTextureAlphaModFloat( mPlanetSurfaceAtlas, opacity );
+        SDL_SetTextureAlphaModFloat( atlas, opacity );
         for( int y = 0; y < map.mSize; ++y )
         {
             const float top    = tileEdge( origin.mY, y );
@@ -599,11 +579,11 @@ namespace gm
                     continue;
 
                 const SDL_FRect   destination{ left, top, right - left, bottom - top };
-                const std::size_t atlasIndex = tile.mSurfaceTileIndex < kPlanetSurfaceAtlasGridSize * kPlanetSurfaceAtlasGridSize
+                const std::size_t atlasIndex = tile.mSurfaceTileIndex < kPlanetSurfaceAtlasColumns * kPlanetSurfaceAtlasRows
                                                ? tile.mSurfaceTileIndex
                                                : 0;
-                const SDL_FRect   source{ static_cast<float>( ( atlasIndex % kPlanetSurfaceAtlasGridSize ) * kPlanetTileGraphicSize ),
-                                        static_cast<float>( ( atlasIndex / kPlanetSurfaceAtlasGridSize ) * kPlanetTileGraphicSize ),
+                const SDL_FRect   source{ static_cast<float>( ( atlasIndex % kPlanetSurfaceAtlasColumns ) * kPlanetTileGraphicSize ),
+                                        static_cast<float>( ( atlasIndex / kPlanetSurfaceAtlasColumns ) * kPlanetTileGraphicSize ),
                                         static_cast<float>( kPlanetTileGraphicSize ), static_cast<float>( kPlanetTileGraphicSize ) };
 
                 // The farthest corner decides whether the rim crosses this tile.
@@ -611,7 +591,7 @@ namespace gm
                 const double farY = std::max( std::abs( top - center.mY ), std::abs( bottom - center.mY ) );
                 if( std::hypot( farX, farY ) <= radius )
                 {
-                    SDL_RenderTexture( mRenderer, mPlanetSurfaceAtlas, &source, &destination );
+                    SDL_RenderTexture( mRenderer, atlas, &source, &destination );
                     continue;
                 }
                 const std::vector<SDL_FPoint> polygon = clippedToDisc( destination, center, radius );
@@ -620,19 +600,18 @@ namespace gm
                 std::vector<SDL_Vertex> vertices;
                 for( const SDL_FPoint& point : polygon )
                 {
-                    const SDL_FPoint texturePoint{ ( source.x + ( point.x - left ) / destination.w * source.w ) / kAtlasSide,
-                                                   ( source.y + ( point.y - top ) / destination.h * source.h ) / kAtlasSide };
+                    const SDL_FPoint texturePoint{ ( source.x + ( point.x - left ) / destination.w * source.w ) / kAtlasWidth,
+                                                   ( source.y + ( point.y - top ) / destination.h * source.h ) / kAtlasHeight };
                     vertices.push_back( { point, tint, texturePoint } );
                 }
                 std::vector<int> indices;
                 for( int i = 2; i < static_cast<int>( vertices.size() ); ++i )
                     indices.insert( indices.end(), { 0, i - 1, i } );
-                SDL_RenderGeometry( mRenderer, mPlanetSurfaceAtlas, vertices.data(), static_cast<int>( vertices.size() ), indices.data(),
+                SDL_RenderGeometry( mRenderer, atlas, vertices.data(), static_cast<int>( vertices.size() ), indices.data(),
                                     static_cast<int>( indices.size() ) );
             }
         }
-        SDL_SetTextureAlphaModFloat( mPlanetSurfaceAtlas, 1.0F );
-        SDL_SetTextureColorModFloat( mPlanetSurfaceAtlas, 1.0F, 1.0F, 1.0F );
+        SDL_SetTextureAlphaModFloat( atlas, 1.0F );
     }
 
     void Renderer::drawRange( const Vec2& centre, double radius, const SDL_Color& color )
@@ -950,7 +929,7 @@ namespace gm
             return false;
         }
         SDL_SetRenderVSync( mRenderer, 1 );
-        return loadPlanetSurfaceAtlas() && loadPlanetImages() && loadSprites() && loadInterface();
+        return loadPlanetSurfaceAtlases() && loadPlanetImages() && loadSprites() && loadInterface();
     }
 
     bool Renderer::loadBuildingSprite( const std::string& path, Sprite& building, Sprite& ruin )
@@ -1003,32 +982,35 @@ namespace gm
         return true;
     }
 
-    bool Renderer::loadPlanetSurfaceAtlas()
+    bool Renderer::loadPlanetSurfaceAtlases()
     {
-        constexpr std::string_view assetPath = "data/Images/Surfaces/PlanetSurfaceAtlas.bmp";
-        SDL_Surface*               surface   = SDL_LoadBMP( assetPath.data() );
-        if( !surface )
+        for( std::size_t index = 0; index < mPlanetSurfaceAtlases.size(); ++index )
         {
-            SDL_Log( "Could not load planet surface atlas %s: %s", assetPath.data(), SDL_GetError() );
-            return false;
-        }
-        constexpr int kAtlasSide = kPlanetSurfaceAtlasGridSize * kPlanetTileGraphicSize;
-        if( surface->w != kAtlasSide || surface->h != kAtlasSide )
-        {
-            SDL_Log( "Planet surface atlas has wrong dimensions" );
+            const std::string path = std::string( "data/Images/Surfaces/PlanetSurfaceAtlas" )
+                                     + planetTypeName( static_cast<PlanetType>( index ) ) + ".bmp";
+            SDL_Surface* surface = SDL_LoadBMP( path.c_str() );
+            if( !surface )
+            {
+                SDL_Log( "Could not load planet surface atlas %s: %s", path.c_str(), SDL_GetError() );
+                return false;
+            }
+            if( surface->w != kPlanetSurfaceAtlasColumns * kPlanetTileGraphicSize
+                || surface->h != kPlanetSurfaceAtlasRows * kPlanetTileGraphicSize )
+            {
+                SDL_Log( "Planet surface atlas %s has wrong dimensions", path.c_str() );
+                SDL_DestroySurface( surface );
+                return false;
+            }
+            SDL_SetSurfaceColorKey( surface, true, SDL_MapSurfaceRGB( surface, 255, 0, 255 ) );
+            mPlanetSurfaceAtlases[ index ] = SDL_CreateTextureFromSurface( mRenderer, surface );
             SDL_DestroySurface( surface );
-            return false;
+            if( !mPlanetSurfaceAtlases[ index ] )
+            {
+                SDL_Log( "Could not create a texture for %s: %s", path.c_str(), SDL_GetError() );
+                return false;
+            }
+            SDL_SetTextureScaleMode( mPlanetSurfaceAtlases[ index ], SDL_SCALEMODE_NEAREST );
         }
-        const Uint32 transparent = SDL_MapSurfaceRGB( surface, 255, 0, 255 );
-        SDL_SetSurfaceColorKey( surface, true, transparent );
-        mPlanetSurfaceAtlas = SDL_CreateTextureFromSurface( mRenderer, surface );
-        SDL_DestroySurface( surface );
-        if( !mPlanetSurfaceAtlas )
-        {
-            SDL_Log( "Could not create planet surface atlas texture: %s", SDL_GetError() );
-            return false;
-        }
-        SDL_SetTextureScaleMode( mPlanetSurfaceAtlas, SDL_SCALEMODE_NEAREST );
         return true;
     }
 
@@ -1116,9 +1098,12 @@ namespace gm
 
     void Renderer::shutdown()
     {
-        if( mPlanetSurfaceAtlas )
-            SDL_DestroyTexture( mPlanetSurfaceAtlas );
-        mPlanetSurfaceAtlas = nullptr;
+        for( SDL_Texture*& atlas : mPlanetSurfaceAtlases )
+        {
+            if( atlas )
+                SDL_DestroyTexture( atlas );
+            atlas = nullptr;
+        }
         for( SDL_Texture*& image : mPlanetImages )
         {
             if( image )

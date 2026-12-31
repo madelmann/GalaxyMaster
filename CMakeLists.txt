@@ -35,6 +35,7 @@ add_library(galaxy-logic STATIC
     src/world/Technologies.cpp
     src/world/Exploration.cpp
     src/world/Galaxy.cpp
+    src/world/PlanetGenerator.cpp
     src/world/PlanetMap.cpp
     src/world/Ships.cpp
     src/world/Placement.cpp

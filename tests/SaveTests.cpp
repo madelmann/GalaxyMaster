@@ -169,7 +169,7 @@ namespace gm::test
         {
             SavedMatch match = startedMatch();
             // Not a multiple of the interval in which the computer players decide.
-            play( match, 1500.75 );
+            play( match, 900.75 );
             std::string               error;
             std::optional<SavedMatch> loaded = decodeMatch( encodeMatch( match ), error );
             runner.check( loaded.has_value(), "a match in progress can be loaded" );

@@ -293,7 +293,7 @@ namespace gm::test
         {
             TestMatch              match;
             const Vec2             far{ match.mWorld.mHalfExtent.mX, match.mWorld.mHalfExtent.mY };
-            const Vec2             near = match.homeworld( kPlayer ).mPosition;
+            const Vec2             near = match.settlementPosition( match.homeworld( kPlayer ).mId );
             std::vector<Explosion> explosions;
             addExplosions( explosions, { { near, 1.0, kOpponent }, { far, 1.0, kOpponent } }, match.mWorld, kPlayer );
             runner.check( explosions.size() == 1 && explosions.front().mPosition.mX == near.mX, "only explosions in sight are shown" );

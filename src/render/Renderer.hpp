@@ -102,7 +102,7 @@ namespace gm
         // for research.
         void drawTradeRoutes( const GameContext& context );
         bool loadPlanetImages();
-        bool loadPlanetSurfaceAtlas();
+        bool loadPlanetSurfaceAtlases();
         // Copies what the player has explored into the fog texture.
         void updateFog( const ExploredMap& explored );
 
@@ -202,7 +202,7 @@ namespace gm
         InterfaceTextures             mInterface;
         std::array<float, 4>          mPlanetImageAspect{};
         std::array<SDL_Texture*, 4>   mPlanetImages{};
-        SDL_Texture*                  mPlanetSurfaceAtlas{ nullptr };
+        std::array<SDL_Texture*, 4>   mPlanetSurfaceAtlases{}; // By biome, all with the same layout.
         SDL_Renderer*                 mRenderer{ nullptr };
         float                         mScale{ 1.0F };
         std::array<SpeciesSprites, 4> mSpeciesSprites; // By home biome.

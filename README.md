@@ -5,7 +5,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 ## Current prototype
 
 - Procedurally generated 2D galaxy in three sizes, with a deterministic seed.
-- Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources.
+- Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources. Their surfaces have forms such as islands, a crater or a lava rift, with mountains; mountains and liquids cannot be built on.
 - Start screen with match settings; a running match is paused there and can be continued.
 - One player faction and up to three AI factions, each with a homeworld matching its species' biome.
 - Buildings alone decide what a planet produces: industry, research, credits or energy.
@@ -34,7 +34,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 - The view opens step by step: a match starts at the closest zoom, and scrolling ends at the edge of your homeworld. The first Starport opens the second zoom level and the minimap; both cover 40% of the galaxy's width and height around your homeworld. Deep Space Reconnaissance, which follows Spaceflight, opens the galaxy view and the whole galaxy. A message reports each step.
 - Your planets see 40 units beyond their rim. Enhanced Radar, which also follows Spaceflight, extends that by a third, so that you notice approaching ships earlier.
 - Camera panning and zooming.
-- The Command Centre is placed automatically near the centre of the homeworld at game start.
+- The Command Centre is placed automatically at game start, on a site with much room that differs from planet to planet.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Simulation update is time-based and separate from rendering.
 
@@ -47,9 +47,9 @@ This is a technical prototype, not a complete game. Known gaps:
 - Ships steer around obstacles as they meet them, without planning a path ahead, and six types of ships exist. The AI explores, colonizes, defends itself and raids nearby planets with them, but builds ships only at its homeworld.
 - Conquest is the only way to win so far; there is no multiplayer.
 
-The initial galaxy setup is chosen on the start screen and turned into a match by `createMatchSetup` (`src/core/MatchSetup.cpp`): small (17 planets), medium (33) or large (57), the player's home biome, zero to three opponents, their behaviour and difficulty, starting credits and the seed. The same settings always create the same galaxy. Opponents have other home biomes and start as far apart as possible, and every homeworld has at least 60% land. All surface tiles, including water/sand and grass/sand transitions, live in one complete-tile atlas. It contains 47 neighborhood shapes per transition pair. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlas after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
+The initial galaxy setup is chosen on the start screen and turned into a match by `createMatchSetup` (`src/core/MatchSetup.cpp`): small (17 planets), medium (33) or large (57), the player's home biome, zero to three opponents, their behaviour and difficulty, starting credits and the seed. The same settings always create the same galaxy. Opponents have other home biomes and start as far apart as possible, and every homeworld has at least 60% land. All surface tiles live in one complete-tile atlas for each biome. It contains 47 neighborhood shapes each for liquids, cover such as grass or snow, and mountains. The renderer makes one pass over the map and draws each tile once with the same opacity. Rebuild the atlases after changing source artwork with `python3 tools/generate_planet_surface_atlas.py` (requires Pillow).
 
-Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps scale with planet radius relative to the 32×32 homeworld; biome terrain patterns are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `data/config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (64 px), Level 2 at 16 px per tile, and Level 3, the galaxy view, with a homeworld 100 px wide. Levels 2 and 3 can be changed there with `zoom_level2_tile_pixels` and `zoom_level3_planet_pixels`. Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
+Planet surface grids support square sizes from **1×1 to 32×32 tiles**. Generated maps scale with planet radius relative to the 32×32 homeworld; forms and terrain are deterministic from the galaxy seed and planet ID. The legacy 48×48 loader remains available for importing old data. Zoom mode is set in `data/config.ini`: `continuous` zooms freely around the cursor, while `stepped` uses three levels—Level 1 at 100% tile size (64 px), Level 2 at 16 px per tile, and Level 3, the galaxy view, with a homeworld 100 px wide. Levels 2 and 3 can be changed there with `zoom_level2_tile_pixels` and `zoom_level3_planet_pixels`. Stepped transitions take one second, and further wheel input is ignored until the current transition is 75% complete. The image-to-tile blend fades the planet image and complete surface tiles with complementary opacity.
 
 ## Requirements (Ubuntu)
 

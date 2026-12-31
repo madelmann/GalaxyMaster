@@ -52,7 +52,7 @@ namespace gm
         // centre holds the colony and cannot be demolished.
         bool                           demolishAt( WorldState& world, std::uint32_t factionId, const Vec2& position );
         static const BuildingInstance* findBuildingAt( const WorldState& world, std::uint32_t factionId, const Vec2& position );
-        // The free site nearest the planet's centre, if the faction can order this
+        // The free site nearest the command centre, if the faction can order this
         // building there now.
         std::optional<Vec2> findBuildingSite( const WorldState& world, std::uint32_t factionId, std::uint32_t planetId,
                                               BuildingType type ) const;

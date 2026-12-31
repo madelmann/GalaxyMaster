@@ -1,4 +1,7 @@
 // library includes
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
 // project includes
@@ -6,6 +9,40 @@
 
 namespace gm
 {
+    namespace
+    {
+
+        constexpr int    kRoomDistance = 5;    // Tiles around the command centre that count as its room.
+        constexpr double kRoomShare    = 0.85; // Of the most room on the planet that a site needs.
+
+        std::uint32_t mixed( std::uint32_t value, std::uint32_t next )
+        {
+            value = ( value ^ next ) * 0x01000193U;
+            return value ^ ( value >> 15U );
+        }
+
+        // Usable tiles around this one.
+        int roomAround( const Planet& planet, const PlanetMap& map, int tileX, int tileY )
+        {
+            int room = 0;
+            for( int y = std::max( tileY - kRoomDistance, 0 ); y <= std::min( tileY + kRoomDistance, map.mSize - 1 ); ++y )
+            {
+                for( int x = std::max( tileX - kRoomDistance, 0 ); x <= std::min( tileX + kRoomDistance, map.mSize - 1 ); ++x )
+                    room += map.at( x, y ).mPassable && planetMapTileIsWithinPlanet( planet, map, x, y ) ? 1 : 0;
+            }
+            return room;
+        }
+
+    } // namespace
+
+    bool PlacementService::canPlaceCommandCenter( const Planet& planet, const PlanetMap& map,
+                                                  const std::vector<BuildingInstance>& existingBuildings ) const
+    {
+        SurfaceBuilding candidate;
+        candidate.mTileX = map.mSize / 2;
+        candidate.mTileY = map.mSize / 2;
+        return gm::findSurfaceBuildingPlacement( planet, map, candidate, existingBuildings );
+    }
 
     bool PlacementService::canPlaceSurfaceBuilding( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building,
                                                     const std::vector<BuildingInstance>& existingBuildings ) const
@@ -16,12 +53,37 @@ namespace gm
     std::optional<SurfaceBuilding> PlacementService::findCommandCenter( const Planet& planet, const PlanetMap& map,
                                                                         const std::vector<BuildingInstance>& existingBuildings ) const
     {
-        SurfaceBuilding candidate;
-        if( !gm::findSurfaceBuildingPlacement( planet, map, candidate, existingBuildings ) )
+        struct Site
         {
-            return std::nullopt;
+            SurfaceBuilding mBuilding;
+            int             mRoom{ 0 };
+        };
+        std::vector<Site> sites;
+        int               mostRoom = 0;
+        std::uint32_t     seed     = planet.mId;
+        for( int y = 0; y < map.mSize; ++y )
+        {
+            for( int x = 0; x < map.mSize; ++x )
+            {
+                seed = mixed( seed, map.at( x, y ).mSurfaceTileIndex );
+                Site site;
+                site.mBuilding.mTileX = x;
+                site.mBuilding.mTileY = y;
+                if( !gm::canPlaceSurfaceBuilding( planet, map, site.mBuilding, existingBuildings ) )
+                    continue;
+                site.mRoom = roomAround( planet, map, x, y );
+                mostRoom   = std::max( mostRoom, site.mRoom );
+                sites.push_back( site );
+            }
         }
-        return candidate;
+        std::erase_if( sites, [ mostRoom ]( const Site& site ) { return site.mRoom < kRoomShare * mostRoom; } );
+        const auto rank = [ seed ]( const Site& site ) {
+            return mixed( mixed( seed, static_cast<std::uint32_t>( site.mBuilding.mTileX ) ),
+                          static_cast<std::uint32_t>( site.mBuilding.mTileY ) );
+        };
+        const auto chosen = std::min_element( sites.begin(), sites.end(),
+                                              [ & ]( const Site& a, const Site& b ) { return rank( a ) < rank( b ); } );
+        return chosen == sites.end() ? std::nullopt : std::optional( chosen->mBuilding );
     }
 
 } // namespace gm

@@ -647,7 +647,7 @@ namespace gm::test
             Rival               other( AIProfile::Settler );
             TestMatch&          siege  = other.mMatch;
             const Planet&       home   = siege.homeworld( kOpponent );
-            const std::uint32_t raider = siege.addShip( kPlayer, ShipType::Fighter, home.mPosition );
+            const std::uint32_t raider = siege.addShip( kPlayer, ShipType::Fighter, siege.settlementPosition( home.mId ) );
             siege.mRules.execute( siege.mWorld, AttackPlanet{ kPlayer, { raider }, home.mId } );
             siege.mRules.updateCombat( siege.mWorld, 0.25 );
             runner.check( diplomacy::isAtWar( siege.mWorld, kPlayer, kOpponent ), "an attack on a planet does so as well" );
