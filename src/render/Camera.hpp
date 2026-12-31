@@ -1,0 +1,138 @@
+#pragma once
+
+// library includes
+#include <algorithm>
+#include <cmath>
+#include <array>
+
+// project includes
+#include "world/PlanetMap.hpp"
+#include "world/Ships.hpp"
+#include "world/Types.hpp"
+
+namespace gm
+{
+
+    inline constexpr double kHomeworldDiameterWorldUnits = 2.0 * kHomeworldRadius;
+    // Pixels per surface tile at the closest level, where the artwork is unscaled.
+    inline constexpr double kZoomLevel1 = ( kMaxPlanetMapSize * kPlanetTileGraphicSize ) / kHomeworldDiameterWorldUnits;
+    // Defaults of the settings in data/config.ini.
+    inline constexpr double kDefaultLevel2TilePixels   = 16.0;
+    inline constexpr double kDefaultLevel3PlanetPixels = 100.0;
+
+    // Camera zooms from the farthest level (3, the galaxy) to the closest (1). Level 2
+    // is given as pixels per surface tile, level 3 as the homeworld's width in pixels.
+    constexpr std::array<double, 3> cameraZoomLevels( double level2TilePixels, double level3PlanetPixels )
+    {
+        return { std::clamp( level3PlanetPixels, 40.0, 200.0 ) / kHomeworldDiameterWorldUnits,
+                 std::clamp( level2TilePixels, 8.0, 48.0 ) * kMaxPlanetMapSize / kHomeworldDiameterWorldUnits, kZoomLevel1 };
+    }
+
+    enum class ZoomMode
+    {
+        Continuous,
+        Stepped,
+    };
+
+    struct Camera
+    {
+        Vec2 mCenter{ 0.0, 0.0 };
+        // Ordered from farthest to closest.
+        std::array<double, 3> mZoomLevels{ cameraZoomLevels( kDefaultLevel2TilePixels, kDefaultLevel3PlanetPixels ) };
+        double                mZoom{ mZoomLevels[ 0 ] };
+        ZoomMode              mZoomMode{ ZoomMode::Stepped };
+        int                   mFarthestZoomLevel{ 0 }; // Index into mZoomLevels; the view cannot zoom out beyond it.
+        int                   mTargetZoomLevel{ 0 };   // Index into mZoomLevels.
+        double                mZoomTransitionStart{ mZoomLevels[ 0 ] };
+        double                mZoomTransitionTarget{ mZoomLevels[ 0 ] };
+        double                mZoomTransitionElapsed{ 1.0 };
+        Vec2                  mZoomAnchorScreen{};
+        bool                  mZoomTransitioning{ false };
+        int                   mScreenWidth{ 1280 };
+        int                   mScreenHeight{ 800 };
+
+        // Buildings can only be placed once surface tiles are fully visible. The
+        // tolerance absorbs rounding at the end of a zoom transition.
+        bool allowsBuildingPlacement() const
+        {
+            return mZoom >= mZoomLevels[ 1 ] * ( 1.0 - 1e-9 );
+        }
+        // The farthest level: planets are images and carry their overview.
+        bool showsGalaxy() const
+        {
+            return mZoom <= mZoomLevels[ 0 ] * ( 1.0 + 1e-9 );
+        }
+
+        // Whether the pointer moved far enough between two points of the world for a
+        // drag. Anything less is a click.
+        bool isDragged( const Vec2& from, const Vec2& to ) const
+        {
+            constexpr double kMinimumPixels = 6.0;
+            return std::hypot( to.mX - from.mX, to.mY - from.mY ) * mZoom >= kMinimumPixels;
+        }
+        // Ships are drawn about as wide as the space they take up, but keep a readable
+        // size when zoomed out, where the pictures of a group overlap. Between the two
+        // farthest levels they grow evenly with the planets.
+        double shipScreenSize( const Ship& ship ) const
+        {
+            constexpr double      kRegularRadius = 1.6;
+            const ShipDefinition* definition     = shipDefinition( ship.mType );
+            const double          picture        = definition ? definition->mPictureScale : 1.0;
+            // Large ships stay larger than the others at every zoom.
+            const double scale  = std::max( ship.mRadius / kRegularRadius, 1.0 );
+            const auto   sizeAt = [ &ship, picture, scale ]( double zoom ) {
+                return picture * std::clamp( 2.0 * ship.mRadius * zoom, 24.0 * scale, 96.0 * scale );
+            };
+            if( mZoom >= mZoomLevels[ 1 ] )
+                return sizeAt( mZoom );
+            const double range = mZoomLevels[ 1 ] - mZoomLevels[ 0 ];
+            const double share = range > 0.0 ? std::clamp( ( mZoom - mZoomLevels[ 0 ] ) / range, 0.0, 1.0 ) : 1.0;
+            return std::lerp( sizeAt( mZoomLevels[ 0 ] ), sizeAt( mZoomLevels[ 1 ] ), share );
+        }
+
+        // Moves the camera so that the view does not reach beyond this area, such as the
+        // galaxy. The covered pixels are hidden by the interface. An area smaller than the
+        // view is centred in it.
+        void keepInside( const Vec2& areaCenter, const Vec2& halfExtent, double coveredTop, double coveredBottom )
+        {
+            const auto limited = [ this ]( double center, double middle, double half, double screenSize, double coveredStart,
+                                           double coveredEnd ) {
+                const double minimum = middle - half + ( screenSize * 0.5 - coveredStart ) / mZoom;
+                const double maximum = middle + half - ( screenSize * 0.5 - coveredEnd ) / mZoom;
+                return minimum <= maximum ? std::clamp( center, minimum, maximum ) : ( minimum + maximum ) * 0.5;
+            };
+            mCenter.mX = limited( mCenter.mX, areaCenter.mX, halfExtent.mX, mScreenWidth, 0.0, 0.0 );
+            mCenter.mY = limited( mCenter.mY, areaCenter.mY, halfExtent.mY, mScreenHeight, coveredTop, coveredBottom );
+        }
+
+        // Moves the camera so that its centre is no farther than this from the point.
+        void keepNear( const Vec2& point, double distance )
+        {
+            const Vec2   offset = mCenter - point;
+            const double length = std::hypot( offset.mX, offset.mY );
+            if( length > distance )
+                mCenter = point + offset * ( distance / length );
+        }
+        // Closes the levels beyond this one. A view that is farther away moves in at once.
+        void limitZoom( int farthestLevel )
+        {
+            mFarthestZoomLevel   = farthestLevel;
+            mTargetZoomLevel     = std::max( mTargetZoomLevel, farthestLevel );
+            const double minimum = mZoomLevels[ static_cast<std::size_t>( farthestLevel ) ];
+            if( mZoom >= minimum )
+                return;
+            mZoom              = minimum;
+            mZoomTransitioning = false;
+        }
+
+        Vec2 screenToWorld( const Vec2& point ) const
+        {
+            return { mCenter.mX + ( point.mX - mScreenWidth * 0.5 ) / mZoom, mCenter.mY + ( point.mY - mScreenHeight * 0.5 ) / mZoom };
+        }
+        Vec2 worldToScreen( const Vec2& point ) const
+        {
+            return { ( point.mX - mCenter.mX ) * mZoom + mScreenWidth * 0.5, ( point.mY - mCenter.mY ) * mZoom + mScreenHeight * 0.5 };
+        }
+    };
+
+} // namespace gm

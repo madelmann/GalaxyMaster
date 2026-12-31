@@ -1,0 +1,218 @@
+#pragma once
+
+// library includes
+#include <SDL3/SDL.h>
+#include <array>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+// project includes
+#include "core/GameContext.hpp"
+#include "ui/SaveScreen.hpp"
+#include "ui/StartScreen.hpp"
+
+namespace gm
+{
+
+    class Renderer
+    {
+     public:
+        void draw( const GameContext& context );
+        void drawSaveScreen( const SaveScreen& screen, const SaveScreenState& state, PlanetType planetType, int screenWidth,
+                             int screenHeight );
+        void drawStartScreen( const StartScreen& screen, const StartScreenState& state, int screenWidth, int screenHeight );
+        bool initialize( SDL_Window* window );
+        // Enlarges the whole picture by this factor from the next frame on.
+        void setScale( int scale );
+        void shutdown();
+
+     private:
+        struct InterfaceTextures
+        {
+            SDL_Texture* mTop{ nullptr };
+            SDL_Texture* mTopRight{ nullptr };
+            SDL_Texture* mBottomLeft{ nullptr };
+            SDL_Texture* mBottomMiddle{ nullptr };
+            SDL_Texture* mBottomRight{ nullptr };
+            SDL_Texture* mButtonFrame{ nullptr };
+            SDL_Texture* mPlanetSelection{ nullptr };
+            SDL_Texture* mBuildingSelection{ nullptr };
+            SDL_Texture* mArrowLeft{ nullptr };
+            SDL_Texture* mArrowLeftHover{ nullptr };
+            SDL_Texture* mArrowRight{ nullptr };
+            SDL_Texture* mArrowRightHover{ nullptr };
+            SDL_Texture* mSmallText{ nullptr }; // Render target for drawSmallText.
+        };
+
+        // Pictures side by side, with smaller copies in rows below; made by
+        // tools/generate_sprites.py.
+        struct Sprite
+        {
+            SDL_Texture* mTexture{ nullptr };
+            float        mWidth{ 0.0F }; // Of one picture in full size.
+            float        mHeight{ 0.0F };
+        };
+
+        // How the buildings and ships of a species look.
+        struct SpeciesSprites
+        {
+            PlanetType                               mSpecies{ PlanetType::Thea };
+            std::unordered_map<BuildingType, Sprite> mBuildings;
+            std::unordered_map<BuildingType, Sprite> mRuins;
+            std::unordered_map<ShipType, Sprite>     mShips;
+        };
+
+        // --- Buildings ---
+        // The part of the screen that the building's footprint covers.
+        static SDL_FRect buildingArea( const Planet& planet, const PlanetMap& planetMap, const SurfaceBuilding& building,
+                                       const Camera& camera );
+        // Marks the buildings that the selected ships were sent to destroy.
+        void drawAttackTargets( const GameContext& context );
+        // Buildings stand on the lower edge of their area and may be taller. Returns the
+        // upper edge of the picture on the screen.
+        float drawBuilding( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize, float opacity,
+                            std::optional<std::array<float, 3>> colorMod );
+        void  drawBuildings( const GameContext& context );
+        void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
+                                        const Camera& camera, float tileScreenSize, float opacity );
+        void  drawPlacementPreview( const GameContext& context );
+        void  drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity );
+        // Where a defence hits, whether it is selected or being placed.
+        void drawWeaponRange( const GameContext& context, const Planet& planet, const SurfaceBuilding& building, BuildingType type );
+        // The part of the screen that the building's picture covers, given its footprint's.
+        static SDL_FRect pictureArea( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize );
+
+        // --- Explosions ---
+        void drawExplosions( const GameContext& context );
+        // A disc that fades out towards its rim.
+        void drawGlow( const SDL_FPoint& centre, float radius, const SDL_FColor& color, SDL_BlendMode blendMode );
+
+        // --- Galaxy and planets ---
+        void drawFog( const GameContext& context );
+        void drawGalaxyAndPlanets( const GameContext& context );
+        void drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity );
+        void drawStars( const Camera& camera );
+        // The line of one route, moved sideways by some pixels so that two routes between the
+        // same planets can both be seen. The ship on it is only a picture, not a unit.
+        void drawTradeRoute( const GameContext& context, const Planet& seller, const Planet& receiver, bool isRunning, SDL_FColor color,
+                             double offset );
+        // Lines between the partners of the player's trade routes, and between the homeworlds
+        // for research.
+        void drawTradeRoutes( const GameContext& context );
+        bool loadPlanetImages();
+        bool loadPlanetSurfaceAtlases();
+        // Copies what the player has explored into the fog texture.
+        void updateFog( const ExploredMap& explored );
+
+        // --- Interface: construction ---
+        void drawActionHint( const GameContext& context );
+        void drawBuildMenu( const GameContext& context );
+        void drawDetails( const GameContext& context, const std::string& text );
+
+        // --- Interface: diplomacy ---
+        void drawDiplomacyButtons( const GameContext& context );
+        // One button of the window or of a message.
+        void drawDiplomacyChoice( const GameContext& context, const InterfaceButton& button );
+        void drawDiplomacyWindow( const GameContext& context );
+        // First contacts, peace offers and news at the left edge.
+        void drawNotices( const GameContext& context );
+        // How everything of another faction is marked on the map.
+        static SDL_Color standingColor( const WorldState& world, std::uint32_t factionId );
+
+        // --- Interface: frame ---
+        void drawInterface( const GameContext& context );
+        void drawMinimap( const GameContext& context );
+        void drawTopBar( const GameContext& context );
+        bool loadInterface();
+        void unloadInterface();
+
+        // --- Interface: info box ---
+        void drawBuildingInfo( const GameContext& context, const Planet& planet, const BuildingInstance& building,
+                               const ConstructionOrder* order );
+        // Writes the first two names beside their cancel buttons.
+        void drawBuildQueue( const GameContext& context, const std::vector<std::string>& names );
+        void drawInfoBox( const GameContext& context );
+        void drawPlanetInfo( const GameContext& context, const Planet& planet );
+        void drawShipInfo( const GameContext& context, const Ship& ship );
+        void drawShipsInfo( const GameContext& context );
+
+        // --- Interface: map overlays ---
+        void drawBuildingSelection( const GameContext& context );
+        void drawPlanetOverviews( const GameContext& context );
+        void drawPlanetSelection( const GameContext& context );
+
+        // --- Interface: research ---
+        void drawResearchButton( const GameContext& context );
+        void drawResearchWindow( const GameContext& context );
+
+        // --- Interface: windows ---
+        void drawResultWindow( const GameContext& context );
+        void drawWindowFrame( const UiRect& window );
+
+        // --- Interface: text ---
+        void drawOutlinedText( float x, float y, const std::string& text, SDL_Color color );
+        void drawSmallText( float x, float y, const std::string& text, SDL_Color color );
+        void drawText( float x, float y, const std::string& text, SDL_Color color );
+        void drawTextButton( const InterfaceButton& button, const std::string& text, bool hovered, SDL_Color color );
+
+        // --- Interface: trade ---
+        void drawTradeButtons( const GameContext& context );
+        // The texts of a row on the page for selling, and on the page for buying.
+        void drawTradeOffer( const GameContext& context, const TradeRow& row, float y );
+        void drawTradePurchase( const GameContext& context, const TradeRow& row, float y );
+        // The tabs and the number of the page.
+        void drawTradePages( const GameContext& context );
+        void drawTradeWindow( const GameContext& context );
+
+        // --- Shapes ---
+        void drawCircle( float x, float y, float radius );
+        void drawLine( const Vec2& a, const Vec2& b );
+        // A tinted circle that stays visible on every ground.
+        void drawRange( const Vec2& centre, double radius, const SDL_Color& color );
+
+        // --- Ships ---
+        void drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity, bool isRepaired = false );
+        void drawSelectionBox( const GameContext& context );
+        void drawShips( const GameContext& context );
+        void drawShots( const GameContext& context );
+
+        // --- Sprites ---
+        // The special sites of all planets, with a frame around those that match the building
+        // about to be placed.
+        void drawSpecialSites( const GameContext& context );
+        void drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target );
+        // Draws the picture as large as possible in the middle of a button.
+        void drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness );
+        bool createSprite( SDL_Surface* surface, int pictures, Sprite& sprite );
+        bool loadSprite( const std::string& path, int pictures, Sprite& sprite );
+        // A building and its ruin, which is made from the same picture.
+        bool loadBuildingSprite( const std::string& path, Sprite& building, Sprite& ruin );
+        bool loadSprites();
+        // Lava needs a power source of another colour.
+        const Sprite& siteSprite( SiteKind kind, PlanetType type ) const;
+        // The look of the faction's species, or of the planet's buildings. Abandoned ones
+        // belong to no faction and keep the look of the last owner.
+        const SpeciesSprites& spritesOf( const WorldState& world, const Planet& planet ) const;
+        const SpeciesSprites& spritesOf( const WorldState& world, std::uint32_t factionId ) const;
+
+        // --- Start screen ---
+        void drawMenuButton( const UiRect& rect, const std::string& text, int scale, bool hovered, SDL_Color color );
+        // The stars, the title, a planet of this type and the empty window.
+        void drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight );
+        void drawScaledText( float centerX, float y, int scale, const std::string& text, SDL_Color color );
+
+        SDL_Texture*                  mFog{ nullptr }; // One pixel per explored cell.
+        InterfaceTextures             mInterface;
+        std::array<float, 4>          mPlanetImageAspect{};
+        std::array<SDL_Texture*, 4>   mPlanetImages{};
+        std::array<SDL_Texture*, 4>   mPlanetSurfaceAtlases{}; // By biome, all with the same layout.
+        Sprite                        mLavaPowerSource;
+        std::array<Sprite, 3>         mSiteSprites{}; // By SiteKind.
+        SDL_Renderer*                 mRenderer{ nullptr };
+        float                         mScale{ 1.0F };
+        std::array<SpeciesSprites, 4> mSpeciesSprites; // By home biome.
+    };
+
+} // namespace gm

@@ -1,0 +1,258 @@
+// library includes
+#include <algorithm>
+#include <optional>
+
+// project includes
+#include "TestMatch.hpp"
+#include "TestRunner.hpp"
+#include "core/Economy.hpp"
+#include "world/Buildings.hpp"
+#include "world/SpecialSites.hpp"
+#include "world/Technologies.hpp"
+
+namespace gm::test
+{
+    namespace
+    {
+
+        void testCancelling( TestRunner& runner )
+        {
+            TestMatch           match;
+            const std::uint32_t planetId = match.homeworld( kPlayer ).mId;
+            match.order( kPlayer, planetId, BuildingType::Windtrap );
+            match.order( kPlayer, planetId, BuildingType::DrillingTower );
+            match.advance( 2.0 );
+            const ConstructionOrder first  = match.queue( planetId )[ 0 ];
+            const std::uint32_t     second = match.queue( planetId )[ 1 ].mId;
+            const Vec2              site   = match.positionOf( planetId, first.mBuilding );
+
+            runner.check( !match.mRules.execute( match.mWorld, CancelConstruction{ kOpponent, planetId, first.mId } ),
+                          "an opponent cannot cancel the player's order" );
+            runner.check( match.mRules.execute( match.mWorld, CancelConstruction{ kPlayer, planetId, first.mId } ),
+                          "the player can cancel the order in progress" );
+            runner.check( match.queue( planetId ).size() == 1 && match.queue( planetId )[ 0 ].mId == second, "the next order moves up" );
+            runner.check( match.mRules.execute( match.mWorld, PlaceBuilding{ kPlayer, planetId, site, BuildingType::Windtrap } ),
+                          "a cancelled order frees its site" );
+            runner.check( !match.mRules.execute( match.mWorld, CancelConstruction{ kPlayer, planetId, first.mId } ),
+                          "an order cannot be cancelled twice" );
+        }
+
+        void testDemolishing( TestRunner& runner )
+        {
+            TestMatch              match;
+            const std::uint32_t    planetId = match.homeworld( kPlayer ).mId;
+            const BuildingInstance center   = match.mWorld.mBuildings[ planetId ].front();
+            const BuildingInstance windtrap = match.addBuilding( planetId, BuildingType::Windtrap );
+            const Vec2             site     = match.positionOf( planetId, windtrap );
+            const double           credits  = match.faction( kPlayer ).mResources.mCredits;
+
+            runner.check( !match.mRules.execute( match.mWorld, DemolishBuilding{ kPlayer, match.positionOf( planetId, center ) } ),
+                          "the command centre cannot be demolished" );
+            runner.check( !match.mRules.execute( match.mWorld, DemolishBuilding{ kOpponent, site } ),
+                          "an opponent cannot demolish the player's building" );
+            runner.check( match.mRules.execute( match.mWorld, DemolishBuilding{ kPlayer, site } ), "the player can demolish a building" );
+            runner.check( match.buildingCount( planetId, BuildingType::Windtrap ) == 0, "a demolished building is gone" );
+            runner.checkNear( match.faction( kPlayer ).mResources.mCredits, credits, "demolishing gives no refund" );
+
+            match.order( kPlayer, planetId, BuildingType::Windtrap );
+            const Vec2 unfinished = match.positionOf( planetId, match.queue( planetId )[ 0 ].mBuilding );
+            runner.check( match.mRules.execute( match.mWorld, DemolishBuilding{ kPlayer, unfinished } ) && match.queue( planetId ).empty(),
+                          "demolishing an unfinished building removes its order" );
+        }
+
+        void testProgress( TestRunner& runner )
+        {
+            TestMatch     match;
+            const Planet& planet  = match.homeworld( kPlayer );
+            const double  credits = match.faction( kPlayer ).mResources.mCredits;
+            const double  seconds = buildingDefinition( BuildingType::Windtrap )->mIndustryRequired
+                                   / economy::colonyOutput( match.mWorld, planet ).mIndustry;
+            runner.check( match.order( kPlayer, planet.mId, BuildingType::Windtrap ), "a building can be ordered" );
+            runner.check( match.order( kPlayer, planet.mId, BuildingType::Windtrap ), "a second one can wait in the queue" );
+            runner.checkNear( match.faction( kPlayer ).mResources.mCredits, credits, "ordering costs no credits" );
+            const std::uint32_t orderId = match.queue( planet.mId ).front().mId;
+
+            match.advance( seconds - 0.5 );
+            runner.check( match.buildingCount( planet.mId, BuildingType::Windtrap ) == 0, "a building is not finished early" );
+            runner.checkNear( match.queue( planet.mId ).back().mAccumulatedIndustry, 0.0, "a waiting order makes no progress" );
+            match.advance( 1.0 );
+            runner.check( match.buildingCount( planet.mId, BuildingType::Windtrap ) == 1, "industry finishes the building in time" );
+            runner.check( match.mWorld.findBuilding( planet.mId, orderId ) != nullptr, "a finished building keeps its ID" );
+            runner.check( match.queue( planet.mId ).size() == 1, "a finished order leaves the queue" );
+        }
+
+        void testRefusedOrders( TestRunner& runner )
+        {
+            TestMatch           match;
+            const std::uint32_t planetId = match.homeworld( kPlayer ).mId;
+            const Vec2          site     = *match.mRules.findBuildingSite( match.mWorld, kPlayer, planetId, BuildingType::TradingPost );
+            const auto place = [ & ]( std::uint32_t factionId, std::uint32_t namedPlanetId, const Vec2& position, BuildingType type ) {
+                return match.mRules.execute( match.mWorld, PlaceBuilding{ factionId, namedPlanetId, position, type } );
+            };
+
+            runner.check( !place( kOpponent, planetId, site, BuildingType::TradingPost ), "nobody can build on another player's planet" );
+            runner.check( !place( kPlayer, match.homeworld( kOpponent ).mId, site, BuildingType::TradingPost ),
+                          "the position must be on the named planet" );
+            // The iron mine has the trading post's footprint, so only the lock can refuse it.
+            runner.check( !place( kPlayer, planetId, site, BuildingType::IronMine ), "a locked building cannot be ordered" );
+            runner.check( !place( kPlayer, planetId, site, BuildingType::CommandCenter ), "a planet has only one command centre" );
+            const Vec2 center = match.positionOf( planetId, match.mWorld.mBuildings[ planetId ].front() );
+            runner.check( !place( kPlayer, planetId, center, BuildingType::TradingPost ), "buildings cannot overlap" );
+
+            // Water anywhere under the footprint blocks a site.
+            PlanetMap&      map = match.mWorld.mPlanetMaps.at( planetId );
+            const PlanetMap dry = map;
+            int             x   = 0;
+            int             y   = 0;
+            planetMapTileAtWorldPosition( match.homeworld( kPlayer ), map, site, x, y );
+            const TileOffset corner                          = buildingDefinition( BuildingType::TradingPost )->mSurface.mFootprint.front();
+            map.at( x + corner.mX, y + corner.mY ).mPassable = false;
+            runner.check( !place( kPlayer, planetId, site, BuildingType::TradingPost ), "water blocks a building" );
+            map = dry;
+
+            match.faction( kPlayer ).mResources.mCredits = 0.0;
+            runner.check( !place( kPlayer, planetId, site, BuildingType::TradingPost ), "a player without credits cannot build" );
+            match.faction( kPlayer ).mResources.mCredits = 1.0;
+            runner.check( place( kPlayer, planetId, site, BuildingType::TradingPost ), "with credits the same order is accepted" );
+            runner.check( !place( kPlayer, planetId, site, BuildingType::TradingPost ), "a queued order already occupies its site" );
+
+            while( match.queue( planetId ).size() < WorldRules::kMaxBuildQueueLength )
+            {
+                if( !match.order( kPlayer, planetId, BuildingType::TradingPost ) )
+                    break;
+            }
+            runner.check( WorldRules::isBuildQueueFull( match.mWorld, planetId ), "the queue can be filled" );
+            runner.check( !match.order( kPlayer, planetId, BuildingType::TradingPost ), "a full queue takes no more orders" );
+        }
+
+        void testPrices( TestRunner& runner )
+        {
+            TestMatch                 match;
+            const std::uint32_t       home     = match.homeworld( kPlayer ).mId;
+            const BuildingDefinition& refinery = *buildingDefinition( BuildingType::Refinery );
+            double&                   credits  = match.faction( kPlayer ).mResources.mCredits;
+            credits                            = refinery.mPrice * 2.0;
+            runner.check( !match.order( kPlayer, home, refinery.mType ) && credits == refinery.mPrice * 2.0,
+                          "a locked building costs nothing" );
+            match.faction( kPlayer ).mTechnologies = { Technology::Mining, Technology::HeavyIndustry };
+            credits                                = refinery.mPrice - 1.0;
+            runner.check( !match.order( kPlayer, home, refinery.mType ), "no building without the credits for its price" );
+            credits = refinery.mPrice;
+            runner.check( match.order( kPlayer, home, refinery.mType ), "the last credits can pay for a building" );
+            runner.checkNear( credits, 0.0, "the price is paid with the order" );
+            runner.check( match.mRules.execute( match.mWorld, CancelConstruction{ kPlayer, home, match.queue( home ).front().mId } ),
+                          "a paid building can be cancelled" );
+            runner.checkNear( credits, refinery.mPrice, "a cancelled building is refunded" );
+            credits = refinery.mPrice;
+
+            match.order( kPlayer, home, refinery.mType );
+            const Vec2 site = match.positionOf( home, match.queue( home ).front().mBuilding );
+            match.mRules.execute( match.mWorld, DemolishBuilding{ kPlayer, site } );
+            runner.checkNear( credits, refinery.mPrice, "demolishing an unfinished building refunds it too" );
+            credits = refinery.mPrice;
+
+            match.faction( kPlayer ).mShortcuts.mFreeOrders = true;
+            match.order( kPlayer, home, refinery.mType );
+            runner.checkNear( credits, refinery.mPrice, "with the debug shortcut a building is free" );
+            match.mRules.execute( match.mWorld, CancelConstruction{ kPlayer, home, match.queue( home ).front().mId } );
+            runner.checkNear( credits, refinery.mPrice, "and gives no refund" );
+        }
+
+        // Each shortcut works for its owner alone and does not bring another one along.
+        void testDebugShortcuts( TestRunner& runner )
+        {
+            constexpr double kStep = 1.0 / 60.0;
+            for( int shortcut = 0; shortcut < 5; ++shortcut )
+            {
+                TestMatch match;
+                Faction&  player  = match.faction( kPlayer );
+                player.mShortcuts = { shortcut == 1, shortcut == 2, shortcut == 3, shortcut == 4 };
+                const auto isOn = [ shortcut ]( int number, std::uint32_t factionId ) { return shortcut == number && factionId == kPlayer; };
+                for( const std::uint32_t factionId : { kPlayer, kOpponent } )
+                {
+                    Faction&            faction    = match.faction( factionId );
+                    const std::uint32_t planetId   = match.homeworld( factionId ).mId;
+                    const std::uint32_t starportId = match.addBuilding( planetId, BuildingType::Starport ).mId;
+                    faction.mTechnologies          = { Technology::Mining, Technology::Rocketry, Technology::Spaceflight };
+                    const double before            = faction.mResources.mCredits;
+                    runner.check( match.order( factionId, planetId, BuildingType::Windtrap )
+                                  && match.mRules.execute( match.mWorld, BuildShip{ factionId, planetId, starportId, ShipType::Scout } ),
+                                  "orders are given as usual" );
+                    runner.check( ( faction.mResources.mCredits == before ) == isOn( 4, factionId ), "only free orders cost nothing" );
+                    match.advance( kStep, kStep );
+                    runner.check( ( match.buildingCount( planetId, BuildingType::Windtrap ) == 1 ) == isOn( 1, factionId ),
+                                  "only instant buildings are completed at once" );
+                    runner.check( match.mWorld.mShipQueues.contains( starportId ) != isOn( 2, factionId ),
+                                  "only instant ships are completed at once" );
+
+                    faction.mTechnologies = {};
+                    runner.check( !match.mRules.execute( match.mWorld, SelectResearch{ factionId, Technology::Rocketry } ),
+                                  "no shortcut skips required technologies" );
+                    match.mRules.execute( match.mWorld, SelectResearch{ factionId, Technology::Mining } );
+                    runner.check( hasTechnology( faction, Technology::Mining ) == isOn( 3, factionId )
+                                  && faction.mCurrentResearch.has_value() != isOn( 3, factionId ) && faction.mResearchPoints == 0.0,
+                                  "only instant research is completed at once" );
+                }
+                runner.check( !match.order( kPlayer, match.homeworld( kPlayer ).mId, BuildingType::CommandCenter ),
+                              "all other rules still apply" );
+            }
+        }
+
+        void testSpecialSites( TestRunner& runner )
+        {
+            TestMatch           match;
+            const std::uint32_t planetId = match.homeworld( kPlayer ).mId;
+            const Planet&       planet   = match.homeworld( kPlayer );
+            PlanetMap&          map      = match.mWorld.mPlanetMaps.at( planetId );
+            const auto          siteOf   = [ & ]( SiteKind kind ) {
+                return *std::find_if( map.mSites.begin(), map.mSites.end(),
+                                                 [ kind ]( const SpecialSite& site ) { return site.mKind == kind; } );
+            };
+            const SpecialSite power   = siteOf( SiteKind::PowerSource );
+            const Vec2        middle  = planetMapTileCenter( planet, map, power.mTileX, power.mTileY );
+            const auto        preview = [ & ]( BuildingType type, const Vec2& position ) {
+                return *match.mRules.previewBuilding( match.mWorld, kPlayer, position, type );
+            };
+            runner.check( preview( BuildingType::Windtrap, middle ).mCanPlace, "a power plant can stand on a power source in the water" );
+            runner.check( !preview( BuildingType::TradingPost, middle ).mCanPlace
+                          && !preview( BuildingType::DrillingTower, middle ).mCanPlace,
+                          "other buildings cannot" );
+            // From every tile of the site the building moves to where it gets the bonus.
+            bool isMoved = true;
+            for( const TileOffset& offset : siteArea( power ).mFootprint )
+            {
+                const Vec2 position = planetMapTileCenter( planet, map, power.mTileX + offset.mX, power.mTileY + offset.mY );
+                isMoved = isMoved && matchingSite( map, preview( BuildingType::Windtrap, position ).mBuilding, SiteKind::PowerSource );
+            }
+            runner.check( isMoved, "a building moves onto the site under the pointer" );
+
+            runner.check( match.order( kPlayer, planetId, BuildingType::Windtrap )
+                          && matchingSite( map, match.queue( planetId ).front().mBuilding, SiteKind::PowerSource ),
+                          "a matching site is the first choice" );
+            // A building without a matching site leaves them free.
+            match.order( kPlayer, planetId, BuildingType::TradingPost );
+            const BuildingInstance& post = match.queue( planetId ).back().mBuilding;
+            runner.check( std::none_of( map.mSites.begin(), map.mSites.end(),
+                                        [ &post ]( const SpecialSite& site ) { return footprintsOverlap( post, siteArea( site ) ); } ),
+                          "other buildings keep special sites free" );
+            // Without the site the same place is just water.
+            const Vec2 taken = match.positionOf( planetId, match.queue( planetId ).front().mBuilding );
+            match.mWorld.mConstructionQueues.clear();
+            map.mSites.clear();
+            runner.check( !preview( BuildingType::Windtrap, taken ).mCanPlace, "elsewhere water blocks power plants, too" );
+        }
+
+    } // namespace
+
+    void testConstruction( TestRunner& runner )
+    {
+        testProgress( runner );
+        testRefusedOrders( runner );
+        testCancelling( runner );
+        testDebugShortcuts( runner );
+        testPrices( runner );
+        testDemolishing( runner );
+        testSpecialSites( runner );
+    }
+
+} // namespace gm::test

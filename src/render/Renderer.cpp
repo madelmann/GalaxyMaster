@@ -1,0 +1,1256 @@
+// library includes
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+// project includes
+#include "core/Trade.hpp"
+#include "core/WorldRules.hpp"
+#include "render/Renderer.hpp"
+#include "render/RuinPicture.hpp"
+#include "render/ShipGroups.hpp"
+#include "world/Buildings.hpp"
+#include "world/Exploration.hpp"
+#include "world/Ships.hpp"
+#include "world/SpecialSites.hpp"
+
+namespace gm
+{
+    namespace
+    {
+
+        // Zoom at which planet images start to turn into surfaces with buildings.
+        double surfaceFadeStart( const Camera& camera )
+        {
+            constexpr double kShareOfLevel2 = 0.47;
+            return std::max( camera.mZoomLevels[ 1 ] * kShareOfLevel2, camera.mZoomLevels[ 0 ] );
+        }
+
+        // Dark haze over everything the player has not explored.
+        constexpr SDL_Color kFogColor{ 34, 38, 52, 255 };
+        constexpr double    kShotSeconds               = 0.2;
+        constexpr int       kShipHeadings              = 8; // Pictures of a ship, clockwise from up.
+        constexpr int       kSpriteLevels              = 4; // Sizes in a sprite, each half as large as the one before.
+        constexpr int       kPlanetSurfaceAtlasColumns = 12;
+        constexpr int       kPlanetSurfaceAtlasRows    = 16;
+
+        // Cuts the part outside a disc off a rectangle. The disc is a polygon with
+        // fixed corners, so neighbouring tiles meet exactly along the rim.
+        std::vector<SDL_FPoint> clippedToDisc( const SDL_FRect& rect, const Vec2& center, double radius )
+        {
+            constexpr int           kSegments     = 256;
+            constexpr double        kSegmentAngle = 2.0 * std::numbers::pi / kSegments;
+            std::vector<SDL_FPoint> polygon{
+                { rect.x, rect.y }, { rect.x + rect.w, rect.y }, { rect.x + rect.w, rect.y + rect.h }, { rect.x, rect.y + rect.h }
+            };
+
+            // Only the sides of the disc that lie in the rectangle's direction matter.
+            const double middleX = rect.x + rect.w * 0.5 - center.mX;
+            const double middleY = rect.y + rect.h * 0.5 - center.mY;
+            const double middle  = std::atan2( middleY, middleX );
+            double       spread  = 0.0;
+            for( const SDL_FPoint& corner : polygon )
+            {
+                const double angle = std::atan2( corner.y - center.mY, corner.x - center.mX );
+                spread             = std::max( spread, std::abs( std::remainder( angle - middle, 2.0 * std::numbers::pi ) ) );
+            }
+            if( std::abs( middleX ) <= rect.w * 0.5 && std::abs( middleY ) <= rect.h * 0.5 )
+                spread = std::numbers::pi;
+
+            const int first = static_cast<int>( std::floor( ( middle - spread ) / kSegmentAngle ) );
+            const int last  = static_cast<int>( std::floor( ( middle + spread ) / kSegmentAngle ) );
+            // Distance of each side from the centre.
+            const double inner = radius * std::cos( kSegmentAngle * 0.5 );
+            for( int segment = first; segment <= last && !polygon.empty(); ++segment )
+            {
+                const double normal  = ( segment + 0.5 ) * kSegmentAngle;
+                const double normalX = std::cos( normal );
+                const double normalY = std::sin( normal );
+                const auto   outside = [ & ]( const SDL_FPoint& point ) {
+                    return ( point.x - center.mX ) * normalX + ( point.y - center.mY ) * normalY - inner;
+                };
+                std::vector<SDL_FPoint> kept;
+                for( std::size_t i = 0; i < polygon.size(); ++i )
+                {
+                    const SDL_FPoint& from     = polygon[ i ];
+                    const SDL_FPoint& to       = polygon[ ( i + 1 ) % polygon.size() ];
+                    const double      fromSide = outside( from );
+                    const double      toSide   = outside( to );
+                    if( fromSide <= 0.0 )
+                        kept.push_back( from );
+                    if( ( fromSide < 0.0 && toSide > 0.0 ) || ( fromSide > 0.0 && toSide < 0.0 ) )
+                    {
+                        const float share = static_cast<float>( fromSide / ( fromSide - toSide ) );
+                        kept.push_back( { from.x + ( to.x - from.x ) * share, from.y + ( to.y - from.y ) * share } );
+                    }
+                }
+                polygon = std::move( kept );
+            }
+            return polygon;
+        }
+
+    } // namespace
+
+    SDL_FRect Renderer::buildingArea( const Planet& planet, const PlanetMap& planetMap, const SurfaceBuilding& building,
+                                      const Camera& camera )
+    {
+        const float tileSize = static_cast<float>( planet.mRadius * 2.0 / planetMap.mSize * camera.mZoom );
+        const Vec2  pivot    = camera.worldToScreen( planetMapTileCenter( planet, planetMap, building.mTileX, building.mTileY ) );
+        const float width    = building.mVisualWidthTiles * tileSize;
+        const float height   = building.mVisualHeightTiles * tileSize;
+        return { static_cast<float>( pivot.mX ) + building.mVisualPivotOffsetXTiles * tileSize - width * 0.5F,
+                 static_cast<float>( pivot.mY ) + building.mVisualPivotOffsetYTiles * tileSize - height * 0.5F, width, height };
+    }
+
+    bool Renderer::createSprite( SDL_Surface* surface, int pictures, Sprite& sprite )
+    {
+        // All rows together are this many times as high as the first one.
+        const float rows = 2.0F - 1.0F / static_cast<float>( 1 << ( kSpriteLevels - 1 ) );
+        sprite.mWidth    = static_cast<float>( surface->w ) / static_cast<float>( pictures );
+        sprite.mHeight   = static_cast<float>( surface->h ) / rows;
+        sprite.mTexture  = SDL_CreateTextureFromSurface( mRenderer, surface );
+        if( !sprite.mTexture )
+        {
+            SDL_Log( "Could not create a sprite texture: %s", SDL_GetError() );
+            return false;
+        }
+        SDL_SetTextureBlendMode( sprite.mTexture, SDL_BLENDMODE_BLEND );
+        return true;
+    }
+
+    void Renderer::draw( const GameContext& context )
+    {
+        SDL_SetRenderDrawColor( mRenderer, 5, 8, 20, 255 );
+        SDL_RenderClear( mRenderer );
+        SDL_SetRenderScale( mRenderer, mScale, mScale );
+
+        updateFog( context.mWorld.localFaction().mExplored );
+        drawStars( context.mPresentation.mCamera );
+        drawGalaxyAndPlanets( context );
+        drawSpecialSites( context );
+        drawPlacementPreview( context );
+        drawBuildings( context );
+        drawBuildingSelection( context );
+        // Planets that are only partly explored disappear into the fog.
+        drawFog( context );
+        drawTradeRoutes( context );
+        drawAttackTargets( context );
+        drawPlanetSelection( context );
+        drawShips( context );
+        drawShots( context );
+        drawExplosions( context );
+        drawPlanetOverviews( context );
+        drawSelectionBox( context );
+        drawInterface( context );
+        SDL_RenderPresent( mRenderer );
+    }
+
+    void Renderer::drawAttackTargets( const GameContext& context )
+    {
+        const Camera&     camera = context.mPresentation.mCamera;
+        const WorldState& world  = context.mWorld;
+        if( !camera.allowsBuildingPlacement() )
+            return;
+        for( const std::uint32_t shipId : context.mInterface.mSelectedShipIds )
+        {
+            const Ship*             ship     = world.findShip( shipId );
+            const Planet*           planet   = ship ? world.findPlanet( ship->mAttackedPlanetId ) : nullptr;
+            const BuildingInstance* building = planet ? world.findBuilding( planet->mId, ship->mTargetBuildingId ) : nullptr;
+            const auto              mapIt    = planet ? world.mPlanetMaps.find( planet->mId ) : world.mPlanetMaps.end();
+            if( !building || mapIt == world.mPlanetMaps.end() )
+                continue;
+            const float     tileSize = static_cast<float>( planet->mRadius * 2.0 / mapIt->second.mSize * camera.mZoom );
+            const SDL_FRect area     = pictureArea( spritesOf( world, *planet ), building->mType,
+                                                    buildingArea( *planet, mapIt->second, *building, camera ), tileSize );
+            SDL_SetRenderDrawColor( mRenderer, 255, 95, 80, 255 );
+            for( const float distance : { 1.0F, 2.0F } )
+            {
+                const SDL_FRect frame{ area.x - distance, area.y - distance, area.w + 2.0F * distance, area.h + 2.0F * distance };
+                SDL_RenderRect( mRenderer, &frame );
+            }
+        }
+    }
+
+    float Renderer::drawBuilding( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize,
+                                  float opacity, std::optional<std::array<float, 3>> colorMod )
+    {
+        const auto it = sprites.mBuildings.find( type );
+        if( it == sprites.mBuildings.end() )
+            return area.y;
+        const Sprite&   sprite = it->second;
+        const SDL_FRect target = pictureArea( sprites, type, area, tileScreenSize );
+        if( colorMod )
+            SDL_SetTextureColorModFloat( sprite.mTexture, ( *colorMod )[ 0 ], ( *colorMod )[ 1 ], ( *colorMod )[ 2 ] );
+        SDL_SetTextureAlphaModFloat( sprite.mTexture, opacity );
+        drawSprite( sprite, 0, target );
+        SDL_SetTextureColorModFloat( sprite.mTexture, 1.0F, 1.0F, 1.0F );
+        SDL_SetTextureAlphaModFloat( sprite.mTexture, 1.0F );
+        return target.y;
+    }
+
+    void Renderer::drawBuildings( const GameContext& context )
+    {
+        const Faction&                          localFaction = context.mWorld.localFaction();
+        const std::unordered_set<std::uint32_t> discovered( localFaction.mDiscoveredPlanetIds.begin(),
+                                                            localFaction.mDiscoveredPlanetIds.end() );
+        for( const Planet& planet : context.mWorld.mGalaxy.planets() )
+        {
+            if( !discovered.contains( planet.mId ) )
+                continue;
+            const auto mapIt       = context.mWorld.mPlanetMaps.find( planet.mId );
+            const auto buildingsIt = context.mWorld.mBuildings.find( planet.mId );
+            if( mapIt == context.mWorld.mPlanetMaps.end() )
+                continue;
+            const PlanetMap& planetMap = mapIt->second;
+            if( planetMap.mSize < 1 || planetMap.mSize > kMaxPlanetMapSize )
+                continue;
+
+            const double fadeStart = surfaceFadeStart( context.mPresentation.mCamera );
+            // Buildings are complete well before the surface is.
+            const double fadeLength = ( context.mPresentation.mCamera.mZoomLevels[ 1 ] - fadeStart ) * 0.3;
+            if( context.mPresentation.mCamera.mZoom <= fadeStart )
+                continue;
+            const float buildingOpacity = static_cast<float>(
+            std::clamp( ( context.mPresentation.mCamera.mZoom - fadeStart ) / fadeLength, 0.0, 1.0 ) );
+            const float buildingScreenSize = static_cast<float>( ( planet.mRadius * 2.0 / planetMap.mSize )
+                                                                 * context.mPresentation.mCamera.mZoom );
+            // Marks the building that a click would demolish or repair.
+            const std::optional<DemolitionTarget>& target = context.mInterface.mDemolitionTarget;
+            const std::optional<RepairTarget>&     repair = context.mInterface.mRepairTarget;
+            const auto targetTint = [ & ]( const BuildingInstance& building ) -> std::optional<std::array<float, 3>> {
+                if( repair && repair->mBuildingId == building.mId && repair->mDamage > 0.0 )
+                    return std::array<float, 3>{ 0.6F, 0.9F, 1.0F };
+                if( !target || target->mBuildingId != building.mId || building.mType == BuildingType::CommandCenter )
+                    return std::nullopt;
+                return std::array<float, 3>{ 1.0F, 0.3F, 0.3F };
+            };
+            drawRuins( context, planet, planetMap, buildingOpacity );
+            // Unowned planets have no buildings yet.
+            if( buildingsIt != context.mWorld.mBuildings.end() )
+            {
+                // Buildings reach over the ones behind them, so the front ones come last.
+                std::vector<const BuildingInstance*> buildings;
+                for( const BuildingInstance& building : buildingsIt->second )
+                    buildings.push_back( &building );
+                const auto bottom = []( const BuildingInstance* building ) {
+                    return static_cast<float>( building->mTileY ) + building->mVisualPivotOffsetYTiles + building->mVisualHeightTiles * 0.5F;
+                };
+                std::stable_sort( buildings.begin(), buildings.end(),
+                                  [ & ]( const BuildingInstance* a, const BuildingInstance* b ) { return bottom( a ) < bottom( b ); } );
+                const SpeciesSprites& sprites = spritesOf( context.mWorld, planet );
+                std::vector<float>    upperEdges;
+                for( const BuildingInstance* building : buildings )
+                {
+                    upperEdges.push_back( drawBuilding( sprites, building->mType,
+                                                        buildingArea( planet, planetMap, *building, context.mPresentation.mCamera ),
+                                                        buildingScreenSize, buildingOpacity, targetTint( *building ) ) );
+                }
+
+                // Nothing covers the bars.
+                for( std::size_t i = 0; i < buildings.size(); ++i )
+                {
+                    const BuildingInstance& building = *buildings[ i ];
+                    if( const BuildingDefinition* definition = buildingDefinition( building.mType ) )
+                    {
+                        // Close above the picture, but inside the building's own area, so that it
+                        // is clear whose bar it is.
+                        const SDL_FRect area = buildingArea( planet, planetMap, building, context.mPresentation.mCamera );
+                        // Intact buildings need no bar.
+                        if( building.mDamage > 0.0 )
+                        {
+                            drawHitPoints( definition->mHitPoints - building.mDamage, definition->mHitPoints, area.x + area.w * 0.1F,
+                                           std::max( area.y + 2.0F, upperEdges[ i ] - 8.0F ), area.w * 0.8F, buildingOpacity,
+                                           building.mIsRepaired );
+                        }
+                    }
+                    // The progress of a ship shows on the Starport building it.
+                    const auto shipsIt = context.mWorld.mShipQueues.find( building.mId );
+                    if( building.mFactionId == context.mWorld.mLocalFactionId && shipsIt != context.mWorld.mShipQueues.end() )
+                    {
+                        const ShipOrder& order = shipsIt->second.front();
+                        drawConstructionProgress( planet, planetMap, order.mAccumulatedIndustry / order.mRequiredIndustry, building,
+                                                  context.mPresentation.mCamera, buildingScreenSize, buildingOpacity );
+                    }
+                }
+            }
+
+            const auto constructionIt = context.mWorld.mConstructionQueues.find( planet.mId );
+            if( constructionIt != context.mWorld.mConstructionQueues.end() )
+            {
+                for( const ConstructionOrder& order : constructionIt->second )
+                {
+                    const BuildingInstance& building = order.mBuilding;
+                    if( order.mFactionId != context.mWorld.mLocalFactionId )
+                    {
+                        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
+                        SDL_SetRenderDrawColor( mRenderer, 120, 120, 120, 90 );
+                        for( const TileOffset& offset : building.mFootprint )
+                        {
+                            const int  tileX      = building.mTileX + offset.mX;
+                            const int  tileY      = building.mTileY + offset.mY;
+                            const Vec2 tileScreen = context.mPresentation.mCamera.worldToScreen(
+                            planetMapTileCenter( planet, planetMap, tileX, tileY ) );
+                            const float     tileScreenSize = static_cast<float>( ( planet.mRadius * 2.0 / planetMap.mSize )
+                                                                                 * context.mPresentation.mCamera.mZoom );
+                            const SDL_FRect tileRect{ static_cast<float>( tileScreen.mX - tileScreenSize * 0.5F ),
+                                                      static_cast<float>( tileScreen.mY - tileScreenSize * 0.5F ), tileScreenSize,
+                                                      tileScreenSize };
+                            SDL_RenderFillRect( mRenderer, &tileRect );
+                        }
+                        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+                    }
+                    else
+                    {
+                        // Waiting orders are fainter than the one being built.
+                        const bool  inProgress = &order == &constructionIt->second.front();
+                        const float opacity    = inProgress ? 0.72F : 0.45F;
+                        drawBuilding( spritesOf( context.mWorld, order.mFactionId ), building.mType,
+                                      buildingArea( planet, planetMap, building, context.mPresentation.mCamera ), buildingScreenSize,
+                                      buildingOpacity * opacity,
+                                      targetTint( building ).value_or( std::array<float, 3>{ 0.55F, 0.55F, 0.55F } ) );
+                        if( inProgress )
+                        {
+                            drawConstructionProgress( planet, planetMap, order.mAccumulatedIndustry / order.mRequiredIndustry, building,
+                                                      context.mPresentation.mCamera, buildingScreenSize, buildingOpacity );
+                        }
+                    }
+                }
+            }
+            if( context.mPlacementPreview && context.mPlacementPreview->mCanPlace && context.mPlacementPreview->mPlanetId == planet.mId )
+            {
+                drawBuilding( spritesOf( context.mWorld, context.mWorld.mLocalFactionId ), context.mPlacementPreview->mType,
+                              buildingArea( planet, planetMap, context.mPlacementPreview->mBuilding, context.mPresentation.mCamera ),
+                              buildingScreenSize, buildingOpacity, std::nullopt );
+            }
+        }
+    }
+
+    void Renderer::drawCircle( float x, float y, float radius )
+    {
+        constexpr int segments  = 48;
+        float         previousX = x + radius;
+        float         previousY = y;
+        for( int i = 1; i <= segments; ++i )
+        {
+            const float angle = static_cast<float>( i ) * 6.28318530718F / static_cast<float>( segments );
+            const float nextX = x + std::cos( angle ) * radius;
+            const float nextY = y + std::sin( angle ) * radius;
+            SDL_RenderLine( mRenderer, previousX, previousY, nextX, nextY );
+            previousX = nextX;
+            previousY = nextY;
+        }
+    }
+
+    void Renderer::drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress,
+                                             const SurfaceBuilding& building, const Camera& camera, float tileScreenSize, float opacity )
+    {
+        const Vec2  pivot   = camera.worldToScreen( planetMapTileCenter( planet, planetMap, building.mTileX, building.mTileY ) );
+        const float centerX = static_cast<float>( pivot.mX ) + building.mVisualPivotOffsetXTiles * tileScreenSize;
+        const float centerY = static_cast<float>( pivot.mY ) + building.mVisualPivotOffsetYTiles * tileScreenSize;
+        const float width   = building.mVisualWidthTiles * tileScreenSize * 0.8F;
+        const float height  = std::clamp( tileScreenSize * 0.25F, 5.0F, 12.0F );
+
+        const SDL_FRect frame{ std::round( centerX - width * 0.5F ), std::round( centerY - height * 0.5F ), std::round( width ),
+                               std::round( height ) };
+        const SDL_FRect fill{ frame.x + 1.0F, frame.y + 1.0F, ( frame.w - 2.0F ) * static_cast<float>( std::clamp( progress, 0.0, 1.0 ) ),
+                              frame.h - 2.0F };
+        const Uint8     alpha = static_cast<Uint8>( opacity * 255.0F );
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
+        SDL_SetRenderDrawColor( mRenderer, 10, 12, 30, alpha );
+        SDL_RenderFillRect( mRenderer, &frame );
+        SDL_SetRenderDrawColor( mRenderer, 40, 200, 60, alpha );
+        SDL_RenderFillRect( mRenderer, &fill );
+        SDL_SetRenderDrawColor( mRenderer, 235, 238, 245, alpha );
+        SDL_RenderRect( mRenderer, &frame );
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+    }
+
+    void Renderer::drawFog( const GameContext& context )
+    {
+        const Camera&   camera    = context.mPresentation.mCamera;
+        const Vec2&     extent    = context.mWorld.mHalfExtent;
+        const Vec2      upperLeft = camera.worldToScreen( { -extent.mX, -extent.mY } );
+        const SDL_FRect galaxy{ static_cast<float>( upperLeft.mX ), static_cast<float>( upperLeft.mY ),
+                                static_cast<float>( 2.0 * extent.mX * camera.mZoom ), static_cast<float>( 2.0 * extent.mY * camera.mZoom ) };
+        // Only the visible cells are drawn. Close up, the whole texture would be tens of
+        // thousands of pixels wide, which stalls SDL's software renderer.
+        const ExploredMap& map      = context.mWorld.localFaction().mExplored;
+        const double       cellSize = map.mCellSize * camera.mZoom;
+        const auto         cellAt   = [ cellSize ]( double offset, int size ) {
+            return std::clamp( static_cast<int>( std::floor( offset / cellSize ) ), 0, size );
+        };
+        // One more cell on each side keeps the soft transitions at the screen's edge.
+        const int firstX = cellAt( -upperLeft.mX - cellSize, map.mWidth );
+        const int firstY = cellAt( -upperLeft.mY - cellSize, map.mHeight );
+        const int endX   = cellAt( camera.mScreenWidth - upperLeft.mX + 2.0 * cellSize, map.mWidth );
+        const int endY   = cellAt( camera.mScreenHeight - upperLeft.mY + 2.0 * cellSize, map.mHeight );
+        if( endX > firstX && endY > firstY )
+        {
+            const SDL_FRect source{ static_cast<float>( firstX ), static_cast<float>( firstY ), static_cast<float>( endX - firstX ),
+                                    static_cast<float>( endY - firstY ) };
+            const SDL_FRect target{ static_cast<float>( upperLeft.mX + firstX * cellSize ),
+                                    static_cast<float>( upperLeft.mY + firstY * cellSize ), static_cast<float>( source.w * cellSize ),
+                                    static_cast<float>( source.h * cellSize ) };
+            SDL_RenderTexture( mRenderer, mFog, &source, &target );
+        }
+
+        // Beyond the galaxy the fog never lifts. These areas reach one pixel into the
+        // texture, because its scaled border can leave a gap.
+        const float innerLeft   = galaxy.x + 1.0F;
+        const float innerTop    = galaxy.y + 1.0F;
+        const float innerRight  = galaxy.x + galaxy.w - 1.0F;
+        const float innerBottom = galaxy.y + galaxy.h - 1.0F;
+        const float width       = static_cast<float>( camera.mScreenWidth );
+        const float height      = static_cast<float>( camera.mScreenHeight );
+        SDL_SetRenderDrawColor( mRenderer, kFogColor.r, kFogColor.g, kFogColor.b, kFogColor.a );
+        for( const SDL_FRect& outside :
+             { SDL_FRect{ 0.0F, 0.0F, width, innerTop }, SDL_FRect{ 0.0F, 0.0F, innerLeft, height },
+               SDL_FRect{ 0.0F, innerBottom, width, height - innerBottom }, SDL_FRect{ innerRight, 0.0F, width - innerRight, height } } )
+        {
+            if( outside.w > 0.0F && outside.h > 0.0F )
+                SDL_RenderFillRect( mRenderer, &outside );
+        }
+    }
+
+    void Renderer::drawGalaxyAndPlanets( const GameContext& context )
+    {
+        const Galaxy&                           galaxy       = context.mWorld.mGalaxy;
+        const Camera&                           camera       = context.mPresentation.mCamera;
+        const Faction&                          localFaction = context.mWorld.localFaction();
+        const std::unordered_set<std::uint32_t> discovered( localFaction.mDiscoveredPlanetIds.begin(),
+                                                            localFaction.mDiscoveredPlanetIds.end() );
+        for( const Planet& planet : galaxy.planets() )
+        {
+            if( !discovered.contains( planet.mId ) )
+                continue;
+            const Vec2        screen          = camera.worldToScreen( planet.mPosition );
+            const double      diameter        = planet.mRadius * 2.0 * camera.mZoom;
+            const auto        mapIt           = context.mWorld.mPlanetMaps.find( planet.mId );
+            const PlanetMap*  planetMap       = mapIt == context.mWorld.mPlanetMaps.end() ? nullptr : &mapIt->second;
+            const std::size_t imageIndex      = static_cast<std::size_t>( planet.mType );
+            SDL_Texture*      planetImage     = mPlanetImages[ imageIndex ];
+            const double      imageAspect     = mPlanetImageAspect[ imageIndex ];
+            const float       imageHalfWidth  = static_cast<float>( std::max( diameter * imageAspect, 8.0 ) * 0.5 );
+            const float       imageHalfHeight = static_cast<float>( std::max( diameter, 8.0 ) * 0.5 );
+            if( screen.mX < -imageHalfWidth - 5 || screen.mY < -imageHalfHeight - 5 || screen.mX > camera.mScreenWidth + imageHalfWidth + 5
+                || screen.mY > camera.mScreenHeight + imageHalfHeight + 5 )
+                continue;
+
+            const float     imageWidth  = std::max( static_cast<float>( diameter * imageAspect ), 8.0F );
+            const float     imageHeight = std::max( static_cast<float>( diameter ), 8.0F );
+            const SDL_FRect imageRect{ static_cast<float>( screen.mX ) - imageWidth * 0.5F,
+                                       static_cast<float>( screen.mY ) - imageHeight * 0.5F, imageWidth, imageHeight };
+
+            if( planetMap && camera.mZoom < camera.mZoomLevels[ 1 ] )
+            {
+                const double fadeStart   = surfaceFadeStart( camera );
+                const float  tileOpacity = static_cast<float>(
+                std::clamp( ( camera.mZoom - fadeStart ) / ( camera.mZoomLevels[ 1 ] - fadeStart ), 0.0, 1.0 ) );
+                // Fade both representations with the same progress so coast tiles
+                // cannot appear ahead of the rest of the planetary surface.
+                const float imageOpacity = 1.0F - tileOpacity;
+                if( imageOpacity > 0.0F )
+                {
+                    SDL_SetTextureAlphaModFloat( planetImage, imageOpacity );
+                    SDL_RenderTexture( mRenderer, planetImage, nullptr, &imageRect );
+                }
+                SDL_SetTextureAlphaModFloat( planetImage, 1.0F );
+                // Do not submit surface tiles while fully in the planet-image view.
+                // Some backends still show keyed edge pixels when a texture is
+                // submitted with zero alpha, which leaks coast fragments in galaxy view.
+                if( tileOpacity > 0.0F )
+                {
+                    drawPlanetSurface( planet, *planetMap, camera, tileOpacity );
+                }
+                continue;
+            }
+
+            if( planetMap )
+            {
+                drawPlanetSurface( planet, *planetMap, camera, 1.0F );
+                continue;
+            }
+
+            SDL_RenderTexture( mRenderer, planetImage, nullptr, &imageRect );
+        }
+    }
+
+    // Shows how damaged a ship is; an undamaged one needs no bar.
+    void Renderer::drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity, bool isRepaired )
+    {
+        // Nothing can destroy a building without hit points.
+        if( maximum <= 0.0 )
+            return;
+        const float     share = static_cast<float>( std::clamp( hitPoints / maximum, 0.0, 1.0 ) );
+        const Uint8     alpha = static_cast<Uint8>( 255.0F * opacity );
+        const SDL_FRect back{ x, y, width, 6.0F };
+        const SDL_FRect bar{ back.x + 1.0F, back.y + 1.0F, ( back.w - 2.0F ) * share, back.h - 2.0F };
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
+        SDL_SetRenderDrawColor( mRenderer, 10, 12, 30, alpha );
+        SDL_RenderFillRect( mRenderer, &back );
+        if( isRepaired )
+            SDL_SetRenderDrawColor( mRenderer, 90, 190, 255, alpha );
+        else if( share > 0.5F )
+            SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, alpha );
+        else
+            SDL_SetRenderDrawColor( mRenderer, 255, 95, 80, alpha );
+        SDL_RenderFillRect( mRenderer, &bar );
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+    }
+
+    void Renderer::drawLine( const Vec2& a, const Vec2& b )
+    {
+        SDL_RenderLine( mRenderer, static_cast<float>( a.mX ), static_cast<float>( a.mY ), static_cast<float>( b.mX ),
+                        static_cast<float>( b.mY ) );
+    }
+
+    void Renderer::drawPlacementPreview( const GameContext& context )
+    {
+        if( !context.mPlacementPreview )
+            return;
+        const PlacementPreview& placementPreview = *context.mPlacementPreview;
+        const Planet*           previewPlanet    = context.mWorld.findPlanet( placementPreview.mPlanetId );
+        if( !previewPlanet )
+            return;
+        const auto previewMapIt = context.mWorld.mPlanetMaps.find( previewPlanet->mId );
+        if( previewMapIt == context.mWorld.mPlanetMaps.end() )
+            return;
+        const PlanetMap& previewMap = previewMapIt->second;
+        if( previewMap.mSize < 1 || previewMap.mSize > kMaxPlanetMapSize )
+            return;
+
+        const double tileWorldSize  = ( previewPlanet->mRadius * 2.0 ) / previewMap.mSize;
+        const float  tileScreenSize = static_cast<float>( tileWorldSize * context.mPresentation.mCamera.mZoom );
+        drawWeaponRange( context, *previewPlanet, placementPreview.mBuilding, placementPreview.mType );
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
+        const SDL_Color placementColor = placementPreview.mCanPlace ? SDL_Color{ 45, 230, 90, 112 } : SDL_Color{ 245, 45, 45, 140 };
+        SDL_SetRenderDrawColor( mRenderer, placementColor.r, placementColor.g, placementColor.b, placementColor.a );
+        for( const TileOffset& offset : placementPreview.mBuilding.mFootprint )
+        {
+            const int  tileX  = placementPreview.mBuilding.mTileX + offset.mX;
+            const int  tileY  = placementPreview.mBuilding.mTileY + offset.mY;
+            const Vec2 screen = context.mPresentation.mCamera.worldToScreen(
+            { previewPlanet->mPosition.mX - previewPlanet->mRadius + tileX * tileWorldSize,
+              previewPlanet->mPosition.mY - previewPlanet->mRadius + tileY * tileWorldSize } );
+            const SDL_FRect tileRect{ static_cast<float>( screen.mX ), static_cast<float>( screen.mY ), tileScreenSize, tileScreenSize };
+            SDL_RenderFillRect( mRenderer, &tileRect );
+        }
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+    }
+
+    void Renderer::drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity )
+    {
+        if( map.mSize < 1 || map.mSize > kMaxPlanetMapSize )
+            return;
+        SDL_Texture* const atlas = mPlanetSurfaceAtlases[ static_cast<std::size_t>( planet.mType ) ];
+        // The source grid fits inside the planet's compact world-space diameter.
+        const double tileWorldSize = ( planet.mRadius * 2.0 ) / static_cast<double>( map.mSize );
+        const Vec2   origin        = camera.worldToScreen( { planet.mPosition.mX - planet.mRadius, planet.mPosition.mY - planet.mRadius } );
+        // Neighbouring tiles share the same whole-pixel edge. Rounding position and
+        // size separately leaves seams on some render backends.
+        const auto tileEdge = [ & ]( double start, int index ) {
+            return static_cast<float>( std::round( start + index * tileWorldSize * camera.mZoom ) );
+        };
+
+        constexpr float  kAtlasWidth  = static_cast<float>( kPlanetSurfaceAtlasColumns * kPlanetTileGraphicSize );
+        constexpr float  kAtlasHeight = static_cast<float>( kPlanetSurfaceAtlasRows * kPlanetTileGraphicSize );
+        const Vec2       center       = camera.worldToScreen( planet.mPosition );
+        const double     radius       = planet.mRadius * camera.mZoom;
+        const SDL_FColor tint{ 1.0F, 1.0F, 1.0F, opacity };
+
+        SDL_SetTextureAlphaModFloat( atlas, opacity );
+        for( int y = 0; y < map.mSize; ++y )
+        {
+            const float top    = tileEdge( origin.mY, y );
+            const float bottom = tileEdge( origin.mY, y + 1 );
+            if( top > camera.mScreenHeight || bottom < 0.0F )
+                continue;
+            for( int x = 0; x < map.mSize; ++x )
+            {
+                const PlanetMapTile& tile  = map.at( x, y );
+                const float          left  = tileEdge( origin.mX, x );
+                const float          right = tileEdge( origin.mX, x + 1 );
+                if( left > camera.mScreenWidth || right < 0.0F )
+                    continue;
+
+                const SDL_FRect   destination{ left, top, right - left, bottom - top };
+                const std::size_t atlasIndex = tile.mSurfaceTileIndex < kPlanetSurfaceAtlasColumns * kPlanetSurfaceAtlasRows
+                                               ? tile.mSurfaceTileIndex
+                                               : 0;
+                const SDL_FRect   source{ static_cast<float>( ( atlasIndex % kPlanetSurfaceAtlasColumns ) * kPlanetTileGraphicSize ),
+                                        static_cast<float>( ( atlasIndex / kPlanetSurfaceAtlasColumns ) * kPlanetTileGraphicSize ),
+                                        static_cast<float>( kPlanetTileGraphicSize ), static_cast<float>( kPlanetTileGraphicSize ) };
+
+                // The farthest corner decides whether the rim crosses this tile.
+                const double farX = std::max( std::abs( left - center.mX ), std::abs( right - center.mX ) );
+                const double farY = std::max( std::abs( top - center.mY ), std::abs( bottom - center.mY ) );
+                if( std::hypot( farX, farY ) <= radius )
+                {
+                    SDL_RenderTexture( mRenderer, atlas, &source, &destination );
+                    continue;
+                }
+                const std::vector<SDL_FPoint> polygon = clippedToDisc( destination, center, radius );
+                if( polygon.size() < 3 )
+                    continue;
+                std::vector<SDL_Vertex> vertices;
+                for( const SDL_FPoint& point : polygon )
+                {
+                    const SDL_FPoint texturePoint{ ( source.x + ( point.x - left ) / destination.w * source.w ) / kAtlasWidth,
+                                                   ( source.y + ( point.y - top ) / destination.h * source.h ) / kAtlasHeight };
+                    vertices.push_back( { point, tint, texturePoint } );
+                }
+                std::vector<int> indices;
+                for( int i = 2; i < static_cast<int>( vertices.size() ); ++i )
+                    indices.insert( indices.end(), { 0, i - 1, i } );
+                SDL_RenderGeometry( mRenderer, atlas, vertices.data(), static_cast<int>( vertices.size() ), indices.data(),
+                                    static_cast<int>( indices.size() ) );
+            }
+        }
+        SDL_SetTextureAlphaModFloat( atlas, 1.0F );
+    }
+
+    void Renderer::drawRange( const Vec2& centre, double radius, const SDL_Color& color )
+    {
+        constexpr int   kSegments      = 96;
+        constexpr float kFillOpacity   = 0.14F;
+        constexpr float kLineOpacity   = 0.9F;
+        constexpr float kLineThickness = 2.0F;
+        const float     x              = static_cast<float>( centre.mX );
+        const float     y              = static_cast<float>( centre.mY );
+        const float     outer          = static_cast<float>( radius );
+        const float     inner          = std::max( outer - kLineThickness, 0.0F );
+        const auto      tinted         = [ &color ]( float opacity ) {
+            return SDL_FColor{ color.r / 255.0F, color.g / 255.0F, color.b / 255.0F, opacity };
+        };
+        const auto rim = [ x, y ]( int segment, float distance ) {
+            const float angle = static_cast<float>( segment ) * 6.28318530718F / static_cast<float>( kSegments );
+            return SDL_FPoint{ x + std::cos( angle ) * distance, y + std::sin( angle ) * distance };
+        };
+
+        std::vector<SDL_Vertex> triangles;
+        triangles.reserve( kSegments * 9 );
+        for( int i = 0; i < kSegments; ++i )
+        {
+            for( const SDL_FPoint& corner : { SDL_FPoint{ x, y }, rim( i, inner ), rim( i + 1, inner ) } )
+                triangles.push_back( { corner, tinted( kFillOpacity ), {} } );
+            for( const SDL_FPoint& corner :
+                 { rim( i, inner ), rim( i, outer ), rim( i + 1, outer ), rim( i, inner ), rim( i + 1, outer ), rim( i + 1, inner ) } )
+                triangles.push_back( { corner, tinted( kLineOpacity ), {} } );
+        }
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
+        SDL_RenderGeometry( mRenderer, nullptr, triangles.data(), static_cast<int>( triangles.size() ), nullptr, 0 );
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+    }
+
+    void Renderer::drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity )
+    {
+        const auto ruinsIt = context.mWorld.mRuins.find( planet.mId );
+        if( ruinsIt == context.mWorld.mRuins.end() )
+            return;
+        const Camera& camera   = context.mPresentation.mCamera;
+        const float   tileSize = static_cast<float>( planet.mRadius * 2.0 / planetMap.mSize * camera.mZoom );
+        for( const Ruin& ruin : ruinsIt->second )
+        {
+            const SpeciesSprites& sprites = mSpeciesSprites[ static_cast<std::size_t>( ruin.mSpecies ) ];
+            const auto            it      = sprites.mRuins.find( ruin.mType );
+            if( it == sprites.mRuins.end() )
+                continue;
+            SDL_SetTextureAlphaModFloat( it->second.mTexture, opacity );
+            drawSprite( it->second, 0, pictureArea( sprites, ruin.mType, buildingArea( planet, planetMap, ruin, camera ), tileSize ) );
+            SDL_SetTextureAlphaModFloat( it->second.mTexture, 1.0F );
+        }
+    }
+
+    void Renderer::drawSelectionBox( const GameContext& context )
+    {
+        const std::optional<SelectionBox>& box    = context.mInterface.mSelectionBox;
+        const Camera&                      camera = context.mPresentation.mCamera;
+        if( !box || !camera.isDragged( box->mStart, box->mEnd ) )
+            return;
+        const Vec2      a = camera.worldToScreen( box->mStart );
+        const Vec2      b = camera.worldToScreen( box->mEnd );
+        const SDL_FRect area{ static_cast<float>( std::min( a.mX, b.mX ) ), static_cast<float>( std::min( a.mY, b.mY ) ),
+                              static_cast<float>( std::abs( a.mX - b.mX ) ), static_cast<float>( std::abs( a.mY - b.mY ) ) };
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
+        SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, 30 );
+        SDL_RenderFillRect( mRenderer, &area );
+        SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+        SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, 255 );
+        SDL_RenderRect( mRenderer, &area );
+    }
+
+    void Renderer::drawShips( const GameContext& context )
+    {
+        const Camera&                     camera   = context.mPresentation.mCamera;
+        const WorldState&                 world    = context.mWorld;
+        const std::vector<std::uint32_t>& selected = context.mInterface.mSelectedShipIds;
+        for( const ShipGroup& group : shipGroups( world, camera ) )
+        {
+            const Ship&           ship    = *group.mShips.front();
+            const bool            own     = ship.mFactionId == world.mLocalFactionId;
+            const SpeciesSprites& sprites = spritesOf( world, ship.mFactionId );
+            const auto            sprite  = sprites.mShips.find( ship.mType );
+            if( sprite == sprites.mShips.end() )
+                continue;
+            const Vec2  screen = camera.worldToScreen( ship.mPosition );
+            const float x      = static_cast<float>( screen.mX );
+            const float y      = static_cast<float>( screen.mY );
+            const float size   = static_cast<float>( camera.shipScreenSize( ship ) );
+            if( !own )
+            {
+                const SDL_Color color = standingColor( world, ship.mFactionId );
+                SDL_SetRenderDrawColor( mRenderer, color.r, color.g, color.b, 255 );
+                drawCircle( x, y, size * 0.6F );
+            }
+            bool isSelected = false;
+            for( const Ship* member : group.mShips )
+            {
+                if( std::find( selected.begin(), selected.end(), member->mId ) == selected.end() )
+                    continue;
+                isSelected = true;
+                if( !member->mHasDestination )
+                    continue;
+                const Vec2 destination = camera.worldToScreen( member->mDestination );
+                SDL_SetRenderDrawColor( mRenderer, 100, 190, 240, 255 );
+                drawLine( camera.worldToScreen( member->mPosition ), destination );
+                drawCircle( static_cast<float>( destination.mX ), static_cast<float>( destination.mY ), 5.0F );
+            }
+            if( isSelected )
+            {
+                SDL_SetRenderDrawColor( mRenderer, 90, 230, 110, 255 );
+                drawCircle( x, y, size * 0.6F );
+            }
+
+            constexpr double kEighthTurn = 0.78539816339;
+            const int        turns = static_cast<int>( std::lround( std::atan2( ship.mHeading.mX, -ship.mHeading.mY ) / kEighthTurn ) );
+            const SDL_FRect  target{ x - size * 0.5F, y - size * 0.5F, size, size };
+            drawSprite( sprite->second, ( turns + kShipHeadings ) % kShipHeadings, target );
+            // A group shows the hull of all its ships together, and whether any is under repair.
+            double hitPoints  = 0.0;
+            double maximum    = 0.0;
+            bool   isRepaired = false;
+            for( const Ship* member : group.mShips )
+            {
+                const ShipDefinition* definition = shipDefinition( member->mType );
+                hitPoints += member->mHitPoints;
+                maximum += definition ? definition->mHitPoints : 0.0;
+                isRepaired = isRepaired || WorldRules::isUnderRepair( context.mWorld, *member );
+            }
+            drawHitPoints( hitPoints, maximum, target.x, target.y - 8.0F, target.w, 1.0F, isRepaired );
+            if( group.mShips.size() > 1 )
+            {
+                drawOutlinedText( std::round( target.x + target.w ), std::round( y ), std::to_string( group.mShips.size() ),
+                                  { 235, 240, 255, 255 } );
+            }
+            const std::string label = context.mStoredGroups.label( group.mShips );
+            if( !label.empty() )
+            {
+                constexpr float kGlyphSize = static_cast<float>( SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE );
+                const float     width      = static_cast<float>( label.size() ) * kGlyphSize;
+                drawOutlinedText( std::round( target.x - width ), std::round( target.y + target.h - kGlyphSize ), label,
+                                  { 255, 210, 70, 255 } );
+            }
+        }
+    }
+
+    void Renderer::drawShots( const GameContext& context )
+    {
+        const WorldState& world    = context.mWorld;
+        const Camera&     camera   = context.mPresentation.mCamera;
+        const auto        drawShot = [ & ]( const Vec2& shooter, const Vec2& hit ) {
+            if( !WorldRules::isInSight( world, world.mLocalFactionId, shooter )
+                && !WorldRules::isInSight( world, world.mLocalFactionId, hit ) )
+                return;
+            const Vec2 from = camera.worldToScreen( shooter );
+            const Vec2 to   = camera.worldToScreen( hit );
+            SDL_SetRenderDrawColor( mRenderer, 255, 90, 90, 255 );
+            for( const double offset : { -1.0, 1.0 } )
+                drawLine( from + Vec2{ offset, offset }, to + Vec2{ offset, offset } );
+            SDL_SetRenderDrawColor( mRenderer, 255, 225, 210, 255 );
+            drawLine( from, to );
+        };
+        // A shot shows for a moment after it was fired.
+        for( const auto& [ shipId, ship ] : world.mShips )
+        {
+            (void)shipId;
+            const ShipDefinition* definition = shipDefinition( ship.mType );
+            if( definition && definition->mWeaponRange > 0.0 && ship.mReloadSeconds > definition->mReloadSeconds - kShotSeconds )
+                drawShot( ship.mPosition, ship.mShotPosition );
+        }
+        for( const auto& [ planetId, buildings ] : world.mBuildings )
+        {
+            const Planet* planet = world.findPlanet( planetId );
+            const auto    mapIt  = world.mPlanetMaps.find( planetId );
+            if( !planet || planet->mOwnerFactionId == 0 || mapIt == world.mPlanetMaps.end() )
+                continue;
+            for( const BuildingInstance& building : buildings )
+            {
+                const BuildingDefinition* definition = buildingDefinition( building.mType );
+                if( definition && definition->mWeaponRange > 0.0 && building.mReloadSeconds > definition->mReloadSeconds - kShotSeconds )
+                    drawShot( planetMapTileCenter( *planet, mapIt->second, building.mTileX, building.mTileY ), building.mShotPosition );
+            }
+        }
+    }
+
+    void Renderer::drawSpecialSites( const GameContext& context )
+    {
+        const Camera& camera    = context.mPresentation.mCamera;
+        const double  fadeStart = surfaceFadeStart( camera );
+        if( camera.mZoom <= fadeStart )
+            return;
+        // They appear together with the surface.
+        const float               opacity = camera.mZoom >= camera.mZoomLevels[ 1 ]
+                                            ? 1.0F
+                                            : static_cast<float>( ( camera.mZoom - fadeStart ) / ( camera.mZoomLevels[ 1 ] - fadeStart ) );
+        const WorldState&         world   = context.mWorld;
+        const BuildingDefinition* placed  = context.mInterface.mBuildingPlacementType
+                                            ? buildingDefinition( *context.mInterface.mBuildingPlacementType )
+                                            : nullptr;
+        const Faction&            faction = world.localFaction();
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            const auto mapIt = world.mPlanetMaps.find( planet.mId );
+            if( mapIt == world.mPlanetMaps.end() || !hasDiscovered( faction, planet.mId ) )
+                continue;
+            for( const SpecialSite& site : mapIt->second.mSites )
+            {
+                const SDL_FRect area   = buildingArea( planet, mapIt->second, siteArea( site ), camera );
+                const Sprite&   sprite = siteSprite( site.mKind, planet.mType );
+                SDL_SetTextureAlphaModFloat( sprite.mTexture, opacity );
+                drawSprite( sprite, 0, area );
+                SDL_SetTextureAlphaModFloat( sprite.mTexture, 1.0F );
+                if( !placed || placed->mSurface.mMatchingSite != site.mKind || planet.mOwnerFactionId != faction.mId )
+                    continue;
+                // Only the corners, so that the preview stays visible.
+                const float length = area.w * 0.2F;
+                SDL_SetRenderDrawColor( mRenderer, 255, 255, 255, 255 );
+                for( const float inset : { 0.0F, 1.0F } )
+                {
+                    const float left   = area.x + inset;
+                    const float top    = area.y + inset;
+                    const float right  = area.x + area.w - 1.0F - inset;
+                    const float bottom = area.y + area.h - 1.0F - inset;
+                    for( const auto& [ x, y ] : { SDL_FPoint{ left, top }, { right, top }, { left, bottom }, { right, bottom } } )
+                    {
+                        SDL_RenderLine( mRenderer, x, y, x == left ? x + length : x - length, y );
+                        SDL_RenderLine( mRenderer, x, y, x, y == top ? y + length : y - length );
+                    }
+                }
+            }
+        }
+    }
+
+    void Renderer::drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target )
+    {
+        // The smallest copy that still has a pixel for each one on the screen.
+        SDL_FRect source{ 0.0F, 0.0F, sprite.mWidth, sprite.mHeight };
+        for( int level = 1; level < kSpriteLevels && source.w * 0.5F >= target.w * mScale; ++level )
+        {
+            source.y += source.h;
+            source.w *= 0.5F;
+            source.h *= 0.5F;
+        }
+        source.x = static_cast<float>( picture ) * source.w;
+        SDL_SetTextureScaleMode( sprite.mTexture, target.w * mScale > source.w ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR );
+        SDL_RenderTexture( mRenderer, sprite.mTexture, &source, &target );
+    }
+
+    void Renderer::drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness )
+    {
+        const float     scale  = ( button.w - 14.0F ) / std::max( sprite.mWidth, sprite.mHeight );
+        const float     width  = sprite.mWidth * scale;
+        const float     height = sprite.mHeight * scale;
+        const SDL_FRect target{ button.x + ( button.w - width ) * 0.5F, button.y + ( button.h - height ) * 0.5F, width, height };
+        SDL_SetTextureColorModFloat( sprite.mTexture, brightness, brightness, brightness );
+        drawSprite( sprite, picture, target );
+        SDL_SetTextureColorModFloat( sprite.mTexture, 1.0F, 1.0F, 1.0F );
+    }
+
+    void Renderer::drawStars( const Camera& camera )
+    {
+        SDL_SetRenderDrawColor( mRenderer, 45, 54, 75, 255 );
+        for( int x = 0; x < camera.mScreenWidth; x += 97 )
+        {
+            for( int y = 0; y < camera.mScreenHeight; y += 113 )
+            {
+                SDL_RenderPoint( mRenderer, static_cast<float>( ( x * 37 + y * 13 ) % camera.mScreenWidth ),
+                                 static_cast<float>( ( y * 19 + x * 7 ) % camera.mScreenHeight ) );
+            }
+        }
+    }
+
+    void Renderer::drawTradeRoute( const GameContext& context, const Planet& seller, const Planet& receiver, bool isRunning,
+                                   SDL_FColor color, double offset )
+    {
+        constexpr double kShipSpeed = 20.0; // World units per second.
+        constexpr double kShipSize  = 6.0;  // Pixels from its centre to the tip.
+
+        // From rim to rim.
+        const Camera& camera   = context.mPresentation.mCamera;
+        const Vec2    between  = receiver.mPosition - seller.mPosition;
+        const double  distance = std::hypot( between.mX, between.mY );
+        const double  length   = distance - seller.mRadius - receiver.mRadius;
+        if( length <= 0.0 )
+            return;
+        const Vec2 direction  = between * ( 1.0 / distance );
+        const Vec2 sideways   = Vec2{ -direction.mY, direction.mX } * offset;
+        const Vec2 start      = seller.mPosition + direction * seller.mRadius;
+        const auto toPosition = [ & ]( double travelled ) { return camera.worldToScreen( start + direction * travelled ) + sideways; };
+        const auto toByte     = []( float value ) { return static_cast<Uint8>( std::lround( value * 170.0F ) ); };
+        if( isRunning )
+            SDL_SetRenderDrawColor( mRenderer, toByte( color.r ), toByte( color.g ), toByte( color.b ), 255 );
+        else
+            SDL_SetRenderDrawColor( mRenderer, 70, 72, 90, 255 );
+        drawLine( toPosition( 0.0 ), toPosition( length ) );
+        if( !isRunning )
+            return;
+
+        const double travelled = std::fmod( context.mWorld.mElapsedSeconds * kShipSpeed, 2.0 * length );
+        const bool   returns   = travelled > length;
+        const Vec2   centre    = toPosition( returns ? 2.0 * length - travelled : travelled );
+        const Vec2   ahead     = direction * ( returns ? -kShipSize : kShipSize );
+        const Vec2   aside     = Vec2{ -ahead.mY, ahead.mX } * 0.6;
+        const auto   corner    = [ &color ]( const Vec2& position ) {
+            return SDL_Vertex{ { static_cast<float>( position.mX ), static_cast<float>( position.mY ) }, color, {} };
+        };
+        const std::array<SDL_Vertex, 3> ship{ corner( centre + ahead ), corner( centre - ahead + aside ), corner( centre - ahead - aside ) };
+        SDL_RenderGeometry( mRenderer, nullptr, ship.data(), static_cast<int>( ship.size() ), nullptr, 0 );
+    }
+
+    void Renderer::drawTradeRoutes( const GameContext& context )
+    {
+        constexpr SDL_FColor kIndustryColor{ 1.0F, 0.9F, 0.55F, 1.0F };
+        constexpr SDL_FColor kResearchColor{ 0.5F, 0.85F, 1.0F, 1.0F };
+        constexpr double     kResearchOffset = 5.0; // Pixels.
+
+        const WorldState& world = context.mWorld;
+        // Closer up they would only cross the view.
+        if( !context.mPresentation.mCamera.showsGalaxy() )
+            return;
+        const auto isInvolved = [ &world ]( const auto& route ) {
+            return route.mBuyerFactionId == world.mLocalFactionId || route.mSellerFactionId == world.mLocalFactionId;
+        };
+        // A partner's planet may still be unknown.
+        const auto isKnown = [ &world ]( const Planet* planet ) { return planet && hasDiscovered( world.localFaction(), planet->mId ); };
+
+        const std::vector<trade::RouteState> states = trade::routeStates( world );
+        for( std::size_t i = 0; i < states.size(); ++i )
+        {
+            const TradeRoute& route    = world.mTradeRoutes[ i ];
+            const Planet*     seller   = world.findPlanet( route.mSellerPlanetId );
+            const Planet*     receiver = world.findPlanet( route.mReceiverPlanetId );
+            if( isInvolved( route ) && isKnown( seller ) && isKnown( receiver ) )
+                drawTradeRoute( context, *seller, *receiver, states[ i ].mAmount > 0.0, kIndustryColor, 0.0 );
+        }
+        const std::vector<trade::RouteState> researchStates = trade::researchRouteStates( world );
+        for( std::size_t i = 0; i < researchStates.size(); ++i )
+        {
+            const ResearchRoute& route    = world.mResearchRoutes[ i ];
+            const Planet*        seller   = trade::seatOf( world, route.mSellerFactionId );
+            const Planet*        receiver = trade::seatOf( world, route.mBuyerFactionId );
+            if( isInvolved( route ) && isKnown( seller ) && isKnown( receiver ) )
+                drawTradeRoute( context, *seller, *receiver, researchStates[ i ].mAmount > 0.0, kResearchColor, kResearchOffset );
+        }
+    }
+
+    void Renderer::drawWeaponRange( const GameContext& context, const Planet& planet, const SurfaceBuilding& building, BuildingType type )
+    {
+        const Camera&             camera     = context.mPresentation.mCamera;
+        const BuildingDefinition* definition = buildingDefinition( type );
+        if( !definition || definition->mWeaponRange <= 0.0 )
+            return;
+        const Vec2 centre = camera.worldToScreen( WorldRules::buildingPosition( context.mWorld, planet, building ) );
+        drawRange( centre, definition->mWeaponRange * camera.mZoom, { 255, 110, 90, 255 } );
+    }
+
+    bool Renderer::initialize( SDL_Window* window )
+    {
+        mRenderer = SDL_CreateRenderer( window, nullptr );
+        if( !mRenderer )
+        {
+            SDL_Log( "SDL_CreateRenderer failed: %s", SDL_GetError() );
+            return false;
+        }
+        SDL_SetRenderVSync( mRenderer, 1 );
+        return loadPlanetSurfaceAtlases() && loadPlanetImages() && loadSprites() && loadInterface();
+    }
+
+    bool Renderer::loadBuildingSprite( const std::string& path, Sprite& building, Sprite& ruin )
+    {
+        SDL_Surface* loaded  = SDL_LoadBMP( path.c_str() );
+        SDL_Surface* surface = loaded ? SDL_ConvertSurface( loaded, SDL_PIXELFORMAT_RGBA32 ) : nullptr;
+        SDL_DestroySurface( loaded );
+        if( !surface )
+        {
+            SDL_Log( "Could not load sprite %s: %s", path.c_str(), SDL_GetError() );
+            return false;
+        }
+        bool isCreated = createSprite( surface, 1, building );
+        if( isCreated )
+        {
+            const auto pitch = static_cast<std::size_t>( surface->pitch );
+            ruinPicture( { static_cast<std::uint8_t*>( surface->pixels ), pitch * static_cast<std::size_t>( surface->h ) }, pitch,
+                         surface->w, static_cast<int>( std::lround( building.mHeight ) ), kSpriteLevels );
+            isCreated = createSprite( surface, 1, ruin );
+        }
+        SDL_DestroySurface( surface );
+        return isCreated;
+    }
+
+    bool Renderer::loadPlanetImages()
+    {
+        constexpr std::array<std::string_view, 4> filenames{ "thea.bmp", "desert.bmp", "vulcan.bmp", "ice.bmp" };
+
+        for( std::size_t index = 0; index < filenames.size(); ++index )
+        {
+            const std::string assetPath = "data/Planets/" + std::string( filenames[ index ] );
+            SDL_Surface*      surface   = SDL_LoadBMP( assetPath.c_str() );
+            if( !surface )
+            {
+                SDL_Log( "Could not load planet image %s: %s", assetPath.c_str(), SDL_GetError() );
+                return false;
+            }
+            mPlanetImageAspect[ index ] = static_cast<float>( surface->w ) / static_cast<float>( surface->h );
+            const Uint32 transparent    = SDL_MapSurfaceRGB( surface, 255, 0, 255 );
+            SDL_SetSurfaceColorKey( surface, true, transparent );
+            mPlanetImages[ index ] = SDL_CreateTextureFromSurface( mRenderer, surface );
+            SDL_DestroySurface( surface );
+            if( !mPlanetImages[ index ] )
+            {
+                SDL_Log( "Could not create texture for %s: %s", assetPath.c_str(), SDL_GetError() );
+                return false;
+            }
+            SDL_SetTextureScaleMode( mPlanetImages[ index ], SDL_SCALEMODE_NEAREST );
+        }
+        return true;
+    }
+
+    bool Renderer::loadPlanetSurfaceAtlases()
+    {
+        for( std::size_t index = 0; index < mPlanetSurfaceAtlases.size(); ++index )
+        {
+            const std::string path = std::string( "data/Images/Surfaces/PlanetSurfaceAtlas" )
+                                     + planetTypeName( static_cast<PlanetType>( index ) ) + ".bmp";
+            SDL_Surface* surface = SDL_LoadBMP( path.c_str() );
+            if( !surface )
+            {
+                SDL_Log( "Could not load planet surface atlas %s: %s", path.c_str(), SDL_GetError() );
+                return false;
+            }
+            if( surface->w != kPlanetSurfaceAtlasColumns * kPlanetTileGraphicSize
+                || surface->h != kPlanetSurfaceAtlasRows * kPlanetTileGraphicSize )
+            {
+                SDL_Log( "Planet surface atlas %s has wrong dimensions", path.c_str() );
+                SDL_DestroySurface( surface );
+                return false;
+            }
+            SDL_SetSurfaceColorKey( surface, true, SDL_MapSurfaceRGB( surface, 255, 0, 255 ) );
+            mPlanetSurfaceAtlases[ index ] = SDL_CreateTextureFromSurface( mRenderer, surface );
+            SDL_DestroySurface( surface );
+            if( !mPlanetSurfaceAtlases[ index ] )
+            {
+                SDL_Log( "Could not create a texture for %s: %s", path.c_str(), SDL_GetError() );
+                return false;
+            }
+            SDL_SetTextureScaleMode( mPlanetSurfaceAtlases[ index ], SDL_SCALEMODE_NEAREST );
+        }
+        return true;
+    }
+
+    bool Renderer::loadSprite( const std::string& path, int pictures, Sprite& sprite )
+    {
+        SDL_Surface* surface = SDL_LoadBMP( path.c_str() );
+        if( !surface )
+        {
+            SDL_Log( "Could not load sprite %s: %s", path.c_str(), SDL_GetError() );
+            return false;
+        }
+        const bool isCreated = createSprite( surface, pictures, sprite );
+        SDL_DestroySurface( surface );
+        return isCreated;
+    }
+
+    bool Renderer::loadSprites()
+    {
+        // Barracks have no picture, because they cannot be built yet.
+        const std::array<std::pair<BuildingType, std::string>, 15> buildings{ {
+        { BuildingType::CommandCenter, "commandcentre" },
+        { BuildingType::DrillingTower, "drillingtower" },
+        { BuildingType::IronMine, "ironmine" },
+        { BuildingType::Repair, "repairstation" },
+        { BuildingType::Starport, "starport" },
+        { BuildingType::Windtrap, "windtrap" },
+        { BuildingType::Laboratory, "laboratory" },
+        { BuildingType::TradingPost, "tradingpost" },
+        { BuildingType::RocketTower, "rockettower" },
+        { BuildingType::Refinery, "refinery" },
+        { BuildingType::FusionReactor, "fusionreactor" },
+        { BuildingType::ResearchCentre, "researchcentre" },
+        { BuildingType::LargeStarport, "largestarport" },
+        { BuildingType::CannonTower, "cannontower" },
+        { BuildingType::ShieldGenerator, "shieldgenerator" },
+        } };
+        const std::array<std::pair<ShipType, std::string>, 6>      ships{ {
+        { ShipType::Scout, "scout" },
+        { ShipType::ColonyShip, "colonyship" },
+        { ShipType::Fighter, "fighter" },
+        { ShipType::Bomber, "bomber" },
+        { ShipType::Destroyer, "destroyer" },
+        { ShipType::Battleship, "battleship" },
+        } };
+        // In the order of SiteKind.
+        const std::array<std::string, 3> sites{ "orevein", "powersource", "crystalfield" };
+        for( std::size_t i = 0; i < sites.size(); ++i )
+        {
+            if( !loadSprite( "data/Sprites/Sites/" + sites[ i ] + ".bmp", 1, mSiteSprites[ i ] ) )
+                return false;
+        }
+        if( !loadSprite( "data/Sprites/Sites/powersource_lava.bmp", 1, mLavaPowerSource ) )
+            return false;
+        // In the order of PlanetType, the home biome of the species.
+        const std::array<std::string, 4> folders{ "Thea", "Desert", "Vulcanic", "Ice" };
+        for( std::size_t i = 0; i < folders.size(); ++i )
+        {
+            const std::string folder      = "data/Sprites/" + folders[ i ] + "/";
+            mSpeciesSprites[ i ].mSpecies = static_cast<PlanetType>( i );
+            for( const auto& [ type, name ] : buildings )
+            {
+                SpeciesSprites& sprites = mSpeciesSprites[ i ];
+                if( !loadBuildingSprite( folder + name + ".bmp", sprites.mBuildings[ type ], sprites.mRuins[ type ] ) )
+                    return false;
+            }
+            for( const auto& [ type, name ] : ships )
+            {
+                if( !loadSprite( folder + name + ".bmp", kShipHeadings, mSpeciesSprites[ i ].mShips[ type ] ) )
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    SDL_FRect Renderer::pictureArea( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize )
+    {
+        constexpr float           kExtraHeightTiles = 0.75F;
+        const auto                it                = sprites.mBuildings.find( type );
+        const BuildingDefinition* definition        = buildingDefinition( type );
+        if( it == sprites.mBuildings.end() || !definition )
+            return area;
+        const Sprite& sprite = it->second;
+        const float   fitted = std::min( area.w / sprite.mWidth, ( area.h + kExtraHeightTiles * tileScreenSize ) / sprite.mHeight );
+        const float   scale  = fitted * pictureScale( *definition, sprites.mSpecies );
+        const float   width  = sprite.mWidth * scale;
+        const float   height = sprite.mHeight * scale;
+        return { area.x + ( area.w - width ) * 0.5F, area.y + area.h - height, width, height };
+    }
+
+    void Renderer::setScale( int scale )
+    {
+        mScale = static_cast<float>( scale );
+    }
+
+    void Renderer::shutdown()
+    {
+        for( SDL_Texture*& atlas : mPlanetSurfaceAtlases )
+        {
+            if( atlas )
+                SDL_DestroyTexture( atlas );
+            atlas = nullptr;
+        }
+        for( SDL_Texture*& image : mPlanetImages )
+        {
+            if( image )
+                SDL_DestroyTexture( image );
+            image = nullptr;
+        }
+        for( Sprite* sprite : { &mSiteSprites[ 0 ], &mSiteSprites[ 1 ], &mSiteSprites[ 2 ], &mLavaPowerSource } )
+        {
+            SDL_DestroyTexture( sprite->mTexture );
+            sprite->mTexture = nullptr;
+        }
+        for( SpeciesSprites& sprites : mSpeciesSprites )
+        {
+            for( const auto* buildings : { &sprites.mBuildings, &sprites.mRuins } )
+            {
+                for( const auto& [ type, sprite ] : *buildings )
+                {
+                    (void)type;
+                    SDL_DestroyTexture( sprite.mTexture );
+                }
+            }
+            for( const auto& [ type, sprite ] : sprites.mShips )
+            {
+                (void)type;
+                SDL_DestroyTexture( sprite.mTexture );
+            }
+            sprites = {};
+        }
+        if( mFog )
+            SDL_DestroyTexture( mFog );
+        mFog = nullptr;
+        unloadInterface();
+        if( mRenderer )
+            SDL_DestroyRenderer( mRenderer );
+        mRenderer = nullptr;
+    }
+
+    const Renderer::Sprite& Renderer::siteSprite( SiteKind kind, PlanetType type ) const
+    {
+        return kind == SiteKind::PowerSource && type == PlanetType::Vulcanic ? mLavaPowerSource
+                                                                             : mSiteSprites[ static_cast<std::size_t>( kind ) ];
+    }
+
+    const Renderer::SpeciesSprites& Renderer::spritesOf( const WorldState& world, const Planet& planet ) const
+    {
+        return spritesOf( world, planet.mOwnerFactionId != 0 ? planet.mOwnerFactionId : planet.mLastOwnerFactionId );
+    }
+
+    const Renderer::SpeciesSprites& Renderer::spritesOf( const WorldState& world, std::uint32_t factionId ) const
+    {
+        const Faction* faction = world.findFaction( factionId );
+        return mSpeciesSprites[ static_cast<std::size_t>( faction ? faction->mSpecies.mHomeworldType : PlanetType::Thea ) ];
+    }
+
+    void Renderer::updateFog( const ExploredMap& explored )
+    {
+        float width  = 0.0F;
+        float height = 0.0F;
+        if( mFog )
+            SDL_GetTextureSize( mFog, &width, &height );
+        if( !mFog || static_cast<int>( width ) != explored.mWidth || static_cast<int>( height ) != explored.mHeight )
+        {
+            if( mFog )
+                SDL_DestroyTexture( mFog );
+            mFog = SDL_CreateTexture( mRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, explored.mWidth, explored.mHeight );
+            if( !mFog )
+                return;
+            SDL_SetTextureBlendMode( mFog, SDL_BLENDMODE_BLEND );
+            SDL_SetTextureScaleMode( mFog, SDL_SCALEMODE_LINEAR );
+        }
+
+        // Averaging each cell with its neighbours gives the fog a soft edge.
+        std::vector<Uint8> pixels;
+        pixels.reserve( explored.mCells.size() * 4 );
+        for( int y = 0; y < explored.mHeight; ++y )
+        {
+            for( int x = 0; x < explored.mWidth; ++x )
+            {
+                int seen = 0;
+                for( int offsetY = -1; offsetY <= 1; ++offsetY )
+                {
+                    for( int offsetX = -1; offsetX <= 1; ++offsetX )
+                        seen += isExplored( explored, x + offsetX, y + offsetY ) ? 1 : 0;
+                }
+                pixels.insert( pixels.end(), { kFogColor.r, kFogColor.g, kFogColor.b, static_cast<Uint8>( 255 - 255 * seen / 9 ) } );
+            }
+        }
+        SDL_UpdateTexture( mFog, nullptr, pixels.data(), explored.mWidth * 4 );
+    }
+
+} // namespace gm

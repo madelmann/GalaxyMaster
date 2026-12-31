@@ -1,0 +1,21 @@
+kind	biome	terrain_a	terrain_b	source_art	preparation	status_or_note
+base	Thea	grass		Images/Surfaces/LegacyEarthTiles/17_Gras.bmp	copy	Existing full tile
+base	Thea	sand/beach		Images/Surfaces/LegacyEarthTiles/27_Sand.bmp	copy	Existing full tile
+base	Thea	water		Images/Surfaces/LegacyEarthTiles/26_Wasser.bmp	copy	Existing full tile
+transition	Thea	grass	sand/beach	Images/Surfaces/LegacyEarthTiles/17_Gras.bmp + 27_Sand.bmp	bake into complete tiles	Edges computed by tools/generate_planet_surface_atlas.py
+transition	Thea	sand/beach	water	Images/Surfaces/LegacyEarthTiles/27_Sand.bmp + 26_Wasser.bmp	bake into complete tiles	Edges computed by tools/generate_planet_surface_atlas.py
+base	Desert	dunes		Images/Surfaces/Tiles/Plain_Desert.bmp	copy	Existing full tile
+base	Desert	scrub		Images/Surfaces/Tiles/Desert/earth5.bmp + Desert/gras5.bmp	bake together as one tile	Existing desert ground and scrub art
+base	Desert	rock		Images/Surfaces/Tiles/Desert/earth5.bmp + Mountain_Desert variants	bake together as one tile	Use existing rock sprites over desert ground
+transition	Desert	dunes	scrub	Images/Surfaces/Tiles/Desert/earth1.bmp through earth9.bmp + gras1.bmp through gras9.bmp	bake into complete tiles	Existing desert edge families; orientation mapping needs review
+transition	Desert	dunes	rock	Images/Surfaces/Tiles/Mountain_Desert variants	bake over dune fill	Existing rock shapes; transition coverage needs review
+base	Vulcanic	basalt		Desert rock tile mapping	reuse	Temporary Desert art placeholder
+base	Vulcanic	ash		Images/Surfaces/Tiles/Plain_Desert.bmp	reuse	Temporary Desert art placeholder
+base	Vulcanic	lava		Images/Surfaces/Tiles/gras4/water.bmp	reuse with warm tint	Temporary tile placeholder; no bespoke art
+transition	Vulcanic	basalt	ash	Desert dunes-rock transition mapping	reuse	Temporary Desert transition placeholder
+transition	Vulcanic	basalt	lava	Desert dunes-rock transition mapping	reuse with warm tint	Temporary Desert transition placeholder
+base	Ice	snow		Images/Surfaces/Tiles/Plain_Ice.bmp	copy	Existing full ice tile
+base	Ice	bare ice		Images/Surfaces/Tiles/Plain_Ice.bmp	reuse with blue tint	Temporary existing-art variation
+base	Ice	frozen water		Images/Surfaces/Tiles/gras4/water.bmp	reuse with cool tint	Temporary water-tile placeholder
+transition	Ice	snow	bare ice	Images/Surfaces/Tiles/Plain_Ice_Gras[0].bmp through [12].bmp	bake into complete tiles	Existing ice transition family; confirm intended palette
+transition	Ice	bare ice	frozen water	Images/Surfaces/Tiles/gras4/sand1.bmp through sand8.bmp	bake using ice/water fills	Reuse shoreline shapes; recolor with ice palette

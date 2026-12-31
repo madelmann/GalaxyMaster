@@ -1,0 +1,184 @@
+index	row	column	kind	neighbor_mask
+0	0	0	legacy	
+1	0	1	legacy	
+2	0	2	legacy	
+3	0	3	legacy	
+4	0	4	legacy	
+5	0	5	legacy	
+6	0	6	legacy	
+7	0	7	legacy	
+8	0	8	legacy	
+9	0	9	legacy	
+10	0	10	legacy	
+11	0	11	legacy	
+12	1	0	legacy	
+13	1	1	legacy	
+14	1	2	legacy	
+15	1	3	legacy	
+16	1	4	legacy	
+17	1	5	cover	
+18	1	6	legacy	
+19	1	7	legacy	
+20	1	8	legacy	
+21	1	9	legacy	
+22	1	10	legacy	
+23	1	11	legacy	
+24	2	0	legacy	
+25	2	1	legacy	
+26	2	2	liquid	
+27	2	3	ground	
+28	2	4	legacy	
+29	2	5	legacy	
+30	2	6	legacy	
+31	2	7	legacy	
+32	2	8	legacy	
+33	2	9	legacy	
+34	2	10	legacy	
+35	2	11	legacy	
+36	3	0	legacy	
+37	3	1	legacy	
+38	3	2	legacy	
+39	3	3	legacy	
+40	3	4	legacy	
+41	3	5	legacy	
+42	3	6	liquid-ground	0
+43	3	7	liquid-ground	1
+44	3	8	liquid-ground	2
+45	3	9	liquid-ground	4
+46	3	10	liquid-ground	5
+47	3	11	liquid-ground	8
+48	4	0	liquid-ground	9
+49	4	1	liquid-ground	10
+50	4	2	liquid-ground	16
+51	4	3	liquid-ground	17
+52	4	4	liquid-ground	18
+53	4	5	liquid-ground	20
+54	4	6	liquid-ground	21
+55	4	7	liquid-ground	32
+56	4	8	liquid-ground	33
+57	4	9	liquid-ground	34
+58	4	10	liquid-ground	36
+59	4	11	liquid-ground	37
+60	5	0	liquid-ground	40
+61	5	1	liquid-ground	41
+62	5	2	liquid-ground	42
+63	5	3	liquid-ground	64
+64	5	4	liquid-ground	65
+65	5	5	liquid-ground	66
+66	5	6	liquid-ground	68
+67	5	7	liquid-ground	69
+68	5	8	liquid-ground	72
+69	5	9	liquid-ground	73
+70	5	10	liquid-ground	74
+71	5	11	liquid-ground	80
+72	6	0	liquid-ground	81
+73	6	1	liquid-ground	82
+74	6	2	liquid-ground	84
+75	6	3	liquid-ground	85
+76	6	4	liquid-ground	128
+77	6	5	liquid-ground	130
+78	6	6	liquid-ground	132
+79	6	7	liquid-ground	136
+80	6	8	liquid-ground	138
+81	6	9	liquid-ground	144
+82	6	10	liquid-ground	146
+83	6	11	liquid-ground	148
+84	7	0	liquid-ground	160
+85	7	1	liquid-ground	162
+86	7	2	liquid-ground	164
+87	7	3	liquid-ground	168
+88	7	4	liquid-ground	170
+89	7	5	cover-ground	0
+90	7	6	cover-ground	1
+91	7	7	cover-ground	2
+92	7	8	cover-ground	4
+93	7	9	cover-ground	5
+94	7	10	cover-ground	8
+95	7	11	cover-ground	9
+96	8	0	cover-ground	10
+97	8	1	cover-ground	16
+98	8	2	cover-ground	17
+99	8	3	cover-ground	18
+100	8	4	cover-ground	20
+101	8	5	cover-ground	21
+102	8	6	cover-ground	32
+103	8	7	cover-ground	33
+104	8	8	cover-ground	34
+105	8	9	cover-ground	36
+106	8	10	cover-ground	37
+107	8	11	cover-ground	40
+108	9	0	cover-ground	41
+109	9	1	cover-ground	42
+110	9	2	cover-ground	64
+111	9	3	cover-ground	65
+112	9	4	cover-ground	66
+113	9	5	cover-ground	68
+114	9	6	cover-ground	69
+115	9	7	cover-ground	72
+116	9	8	cover-ground	73
+117	9	9	cover-ground	74
+118	9	10	cover-ground	80
+119	9	11	cover-ground	81
+120	10	0	cover-ground	82
+121	10	1	cover-ground	84
+122	10	2	cover-ground	85
+123	10	3	cover-ground	128
+124	10	4	cover-ground	130
+125	10	5	cover-ground	132
+126	10	6	cover-ground	136
+127	10	7	cover-ground	138
+128	10	8	cover-ground	144
+129	10	9	cover-ground	146
+130	10	10	cover-ground	148
+131	10	11	cover-ground	160
+132	11	0	cover-ground	162
+133	11	1	cover-ground	164
+134	11	2	cover-ground	168
+135	11	3	cover-ground	170
+136	11	4	mountain	0
+137	11	5	mountain	1
+138	11	6	mountain	2
+139	11	7	mountain	4
+140	11	8	mountain	5
+141	11	9	mountain	8
+142	11	10	mountain	9
+143	11	11	mountain	10
+144	12	0	mountain	16
+145	12	1	mountain	17
+146	12	2	mountain	18
+147	12	3	mountain	20
+148	12	4	mountain	21
+149	12	5	mountain	32
+150	12	6	mountain	33
+151	12	7	mountain	34
+152	12	8	mountain	36
+153	12	9	mountain	37
+154	12	10	mountain	40
+155	12	11	mountain	41
+156	13	0	mountain	42
+157	13	1	mountain	64
+158	13	2	mountain	65
+159	13	3	mountain	66
+160	13	4	mountain	68
+161	13	5	mountain	69
+162	13	6	mountain	72
+163	13	7	mountain	73
+164	13	8	mountain	74
+165	13	9	mountain	80
+166	13	10	mountain	81
+167	13	11	mountain	82
+168	14	0	mountain	84
+169	14	1	mountain	85
+170	14	2	mountain	128
+171	14	3	mountain	130
+172	14	4	mountain	132
+173	14	5	mountain	136
+174	14	6	mountain	138
+175	14	7	mountain	144
+176	14	8	mountain	146
+177	14	9	mountain	148
+178	14	10	mountain	160
+179	14	11	mountain	162
+180	15	0	mountain	164
+181	15	1	mountain	168
+182	15	2	mountain	170
