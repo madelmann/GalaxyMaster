@@ -7,7 +7,7 @@ Status labels: **Decided** = explicitly agreed; **Proposed** = suggestion only; 
 ## 1. High-level concept
 **Decided:** Galaxy Master is a space-based RTS inspired by Anno 1602, but with a stronger focus on exploration, expansion, fleets, and real-time combat than on trade and complex production chains. The intended loop is to establish a home base, explore a galaxy, discover and settle additional planets, develop a simple economy, produce ships, and defeat rival factions militarily.
 
-At match start and whenever a faction successfully colonizes or conquers a planet, ownership changes on the planet and a command centre is placed automatically. **Decided (2026-12-31):** It has no fixed place such as the middle, because then all settled planets would look alike. The game picks one of the sites with much room around them; which one depends on the surface.
+At match start and whenever a faction successfully colonizes or conquers a planet, ownership changes on the planet and a command centre is placed automatically. **Decided (2026-12-31):** It has no fixed place such as the middle, because then all settled planets would look alike. The game picks one of the sites with much room around them; which one depends on the surface. Special sites (section 3) stay free. Every planet has room for a command centre.
 
 The project deliberately starts with a low complexity target. The first objective is a small, complete, playable game loop.
 
@@ -62,7 +62,16 @@ The project deliberately starts with a low complexity target. The first objectiv
   - **Power source**, in water, lava or frozen water: Windtrap, Fusion Reactor.
   - **Crystal field**, on open land: Laboratory, Research Centre.
   - Mountains and liquids stay blocked. Only the matching building can be placed there, and only on a marked site; otherwise every shore would be a bonus. Crystal fields can be built over with anything.
-  - The number of sites varies by chance: 0 to 2 on small planets, 0 to 3 on medium ones and 2 to 5 on large ones and on homeworlds. **Decided:** Homeworlds roll independently of each other, so that one player can start with more sites than another. The table says how the kinds are spread on a homeworld with five; one with fewer lacks some of them. On other planets it says how likely each kind is, and a kind that is missing there never occurs:
+  - The number of sites varies by chance. Homeworlds roll independently of each other, so that one player can start with more sites than another.
+
+| Planet | Width of the surface | Sites |
+|---|---|---|
+| Small | below 20 tiles | 0 to 2 |
+| Medium | 20 to 27 tiles | 0 to 3 |
+| Large | 28 to 32 tiles | 2 to 5 |
+| Homeworld | 32 tiles | 2 to 5 |
+
+  - Each biome has kinds of its own. The table says how the kinds are spread on a homeworld with five; one with fewer lacks some of them. On other planets it says how likely each kind is, and a kind that is missing there never occurs:
 
 | Biome | Ore veins | Power sources | Crystal fields |
 |---|---|---|---|
@@ -71,6 +80,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 | Vulcanic | 3 | 2 | – |
 | Ice | 1 | 3 | 1 |
 
+  - **Current behaviour:** While the player places a matching building, white corners mark the sites, and the building moves onto the site under the pointer. The info box of the building shows the bonus.
   - **Current behaviour:** A planet that is rich in industry, energy or research has at least one site of that kind and more sites within its range. Where a form lacks the mountain or liquid for a site, it gets a small one. Computer players use matching sites first and keep the others free.
   - **Current behaviour:** Crystal fields speed up the start. In matches between computer players the first Starport stood after 7.9 minutes on Desert, 8.9 on Thea, 9.4 on Ice and 9.7 on Vulcanic on average. **Open:** Whether that is a wanted trait or has to be balanced.
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
@@ -115,16 +125,16 @@ The project deliberately starts with a low complexity target. The first objectiv
 - Every ground feature is represented by a terrain tile. Vegetation is not a separate surface overlay; scrub and oasis ground, if present, are terrain types.
 - Thea uses grass, sand/beach, and water. Allowed adjacent pairs are grass–sand and sand–water; grass and water do not touch directly.
 - Mountains stand on the most common ground of their biome: grass, dunes, basalt or snow. The rock of Desert is its mountains.
-- Desert uses dunes, scrub, and rock. Allowed adjacent pairs are dunes–scrub and dunes–rock; scrub and rock do not touch directly.
+- Desert uses dunes, scrub, and rock, and quicksand as proposed below. Allowed adjacent pairs are dunes–scrub, dunes–rock and dunes–quicksand; the others do not touch directly.
 - Vulcanic uses basalt, ash, and lava. Allowed adjacent pairs are basalt–ash and basalt–lava; ash and lava do not touch directly. Bespoke Vulcanic art is deferred.
 - Ice uses snow, bare ice, and frozen water. Allowed adjacent pairs are snow–bare ice and bare ice–frozen water; snow and frozen water do not touch directly.
 - Each allowed terrain pair has its own complete-tile transition set. Missing artwork may use a temporary existing tile as a placeholder. Terrain graphics are baked into atlas tiles and rendered in the same single tile pass; runtime does not layer coast or vegetation graphics over terrain.
 
 **Decided:** Every planet has an overall form, and chance only varies its details. All biomes share the same nine forms: continent, strait, islands, inland sea, coast, rivers, ridges, crater and volcano. The biome gives them their character: what fills the low ground, how much of it there is, how many mountains there are, and which special sites (section 3) are typical. Mountains form ranges instead of single spots. Mountains and liquids are blocked for buildings.
 
-**Proposed:** On Desert the low ground is quicksand, so that the shared forms work there without water. It covers half as much as the water on Thea.
+**Proposed:** On Desert the low ground is quicksand, so that the shared forms work there without water. It covers half as much as the water on Thea, blocks buildings like water and never holds a power source.
 
-**Current behaviour:** The form sets the share of liquid, at most 36% of the surface. Ice has the most, Desert the least; Vulcanic has the most mountains, Ice the fewest. About half of a planet or more is always buildable, on homeworlds at least 60%. Small planets often have no mountains. Apart from Thea the ground is recoloured artwork, and the mountains are drawn by a script.
+**Current behaviour:** The form sets the share of liquid, at most 36% of the surface apart from small lakes that are added for a power source. Ice has the most, Desert the least; Vulcanic has the most mountains, Ice the fewest. About half of a planet or more is always buildable, on homeworlds at least 60%. Small planets often have no mountains, unless they have an ore vein. Apart from Thea the ground is recoloured artwork, and the mountains are drawn by a script.
 
 **Proposed:** Planet types are data/configuration where practical, describing visuals, environmental properties, terrain distribution, and possible resources.
 
@@ -144,10 +154,10 @@ The project deliberately starts with a low complexity target. The first objectiv
 
 | Species | Strengths (first draft) | Typical special sites on its biome (section 3) |
 |---|---|---|
-| Thea (Earth-like) | All-rounder; trade and diplomacy | Some mountains and some water |
-| Desert (Dune-like) | Frugal; fast, so good scouts and early expansion | Rocks for industry, crystal fields for research |
-| Vulcanic | Industry and weapons | Many mountains for industry, lava for energy |
-| Ice | Research and energy | Much frozen water for energy, few mountains |
+| Thea (Earth-like) | All-rounder; trade and diplomacy | Some of every kind |
+| Desert (Dune-like) | Frugal; fast, so good scouts and early expansion | Mostly crystal fields for research, rocks for industry, no energy |
+| Vulcanic | Industry and weapons | Mostly mountains for industry, lava for energy, no research |
+| Ice | Research and energy | Mostly frozen water for energy, few mountains and crystal fields |
 
 **Proposed:** "Frugal" for the desert species means that its buildings use less energy.
 
@@ -160,7 +170,7 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 ## 6. Starting conditions
 **Decided:** Every species/player starts on its own home planet and explores the galaxy from there.
 
-**Current behaviour:** Each faction starts with a command centre and credits, without ships; the start screen offers 500, 1,000 or 2,500 credits. The homeworld is fully visible.
+**Current behaviour:** Each faction starts with a command centre and credits, without ships; the start screen offers 500, 1,000 or 2,500 credits. The homeworld is fully visible. All homeworlds have the same size, base energy and natural richness, but each has a surface of its own with two to five special sites (section 3).
 
 **Proposed:** The starting setup may include a small base, initial resources, and a limited number of ships.
 
@@ -273,7 +283,7 @@ The path to the spaceport costs 3,000 research and the spaceport 1,500 industry.
 | 10 laboratories, little industry | 4.2 min | about 6 min |
 | Up to 20 laboratories | 4.2 min | about 7 min |
 
-In matches between computer players, simulated on 2026-12-31 with the current rules, the first Starport stood after about 10 minutes and the first colony after 12 to 15.
+In matches between computer players, simulated on 2026-12-31 with special sites, the first Starport stood after about 8 to 10 minutes and the first colony after 10 to 12, depending on the biome (section 3).
 
 **Prototype behaviour:** The colony ship is already available with Spaceflight, until Colonization exists as a technology.
 

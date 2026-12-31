@@ -163,7 +163,7 @@ Decisions that the code contradicts, found on 2026-12-31. Delete an entry once i
 ### Developed differently, accepted
 Not conflicts, only so that nobody "repairs" them:
 - Colony ships come with Spaceflight, before any weapons in space. The first idea was to research weapons first. Section 11 of `GAME_DESIGN.md` still plans a technology of its own for them.
-- Conquest needs a colony ship, and the slow start stays (both decided on 2026-12-30). In the simulation the first Starport stood after about 10 minutes, the upper end of the plan, and the first colony after 12 to 15.
+- Conquest needs a colony ship, and the slow start stays (both decided on 2026-12-30). In the simulation the first Starport stood after about 8 to 10 minutes, depending on the biome, and the first colony after 10 to 12.
 - Added without being in the first concept: opening the view step by step, prices set by the seller, research exchange with resale, difficulty, repairs, ruins, stored ship groups.
 
 ## Next steps
