@@ -6,26 +6,32 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 // project includes
 #include "TestRunner.hpp"
-#include "world/PlanetMap.hpp"
+#include "world/Placement.hpp"
+#include "world/PlanetGenerator.hpp"
 
 namespace gm::test
 {
     namespace
     {
 
-        constexpr int kGrass     = 17;
-        constexpr int kWater     = 26;
-        constexpr int kSand      = 27;
-        constexpr int kAtlasGrid = 12;
-        constexpr int kTile      = kPlanetTileGraphicSize;
+        constexpr int         kCover        = 17;
+        constexpr int         kLiquid       = 26;
+        constexpr int         kGround       = 27;
+        constexpr int         kMountain     = 136; // The first of its tiles, all rock.
+        constexpr int         kAtlasColumns = 12;
+        constexpr int         kAtlasRows    = 16;
+        constexpr int         kTile         = kPlanetTileGraphicSize;
+        constexpr std::size_t kBiomes       = 4;
 
         // Neighbours clockwise from north, as in the atlas manifest.
         constexpr std::array<std::array<int, 2>, 8> kNeighbors{
@@ -34,23 +40,43 @@ namespace gm::test
 
         struct Transition
         {
-            int mTarget{ 0 }; // Tile index of the terrain that reaches into the sand.
+            int mTarget{ 0 }; // Tile index of the terrain that reaches into the ground.
             int mMask{ 0 };
         };
 
-        std::vector<PlanetMap> createMaps()
+        struct Sample
         {
-            std::vector<PlanetMap> maps;
-            for( std::uint32_t seed = 1; seed <= 30; ++seed )
+            PlanetType mType{ PlanetType::Thea };
+            PlanetForm mForm{ PlanetForm::Continent };
+            PlanetMap  mMap;
+        };
+
+        std::vector<PlanetForm> allForms()
+        {
+            std::vector<PlanetForm> forms;
+            for( int form = 0; form < kPlanetFormCount; ++form )
+                forms.push_back( static_cast<PlanetForm>( form ) );
+            return forms;
+        }
+
+        // Every form on every biome, in several sizes.
+        std::vector<Sample> createSamples()
+        {
+            std::vector<Sample> samples;
+            for( std::size_t type = 0; type < kBiomes; ++type )
             {
-                for( std::size_t type = 0; type < 4; ++type )
+                for( const PlanetForm form : allForms() )
                 {
-                    PlanetMap map;
-                    if( generatePlanetMap( map, static_cast<PlanetType>( type ), seed * 7919U, seed % 2 == 0 ? 32 : 20 ) )
-                        maps.push_back( map );
+                    for( std::uint32_t seed = 1; seed <= 24; ++seed )
+                    {
+                        Sample    sample{ static_cast<PlanetType>( type ), form, {} };
+                        const int size = std::array{ 32, 20, 14 }[ seed % 3 ];
+                        if( generatePlanetMap( sample.mMap, sample.mType, form, seed * 7919U, size ) )
+                            samples.push_back( sample );
+                    }
                 }
             }
-            return maps;
+            return samples;
         }
 
         // Reads which neighbours each transition tile was drawn for.
@@ -67,32 +93,39 @@ namespace gm::test
                 std::string              field;
                 while( std::getline( stream, field, '\t' ) )
                     fields.push_back( field );
-                if( fields.size() >= 5 && ( fields[ 3 ] == "water-sand" || fields[ 3 ] == "grass-sand" ) )
-                    transitions[ std::stoi( fields[ 0 ] ) ] = { fields[ 3 ] == "water-sand" ? kWater : kGrass, std::stoi( fields[ 4 ] ) };
+                if( fields.size() < 5 )
+                    continue;
+                if( fields[ 3 ] == "liquid-ground" || fields[ 3 ] == "cover-ground" )
+                    transitions[ std::stoi( fields[ 0 ] ) ] = { fields[ 3 ] == "liquid-ground" ? kLiquid : kCover,
+                                                                std::stoi( fields[ 4 ] ) };
+                else if( fields[ 3 ] == "mountain" )
+                    transitions[ std::stoi( fields[ 0 ] ) ] = { kMountain, std::stoi( fields[ 4 ] ) };
             }
             return transitions;
         }
 
         // The atlas as 8-bit red, green and blue values from top to bottom; empty if
         // the file is not the expected uncompressed 24-bit bitmap.
-        std::vector<std::uint8_t> loadAtlas()
+        std::vector<std::uint8_t> loadAtlas( PlanetType type )
         {
-            constexpr int kSide = kAtlasGrid * kTile;
-            std::ifstream file( std::string( GALAXY_DATA_DIR ) + "/Images/Surfaces/PlanetSurfaceAtlas.bmp", std::ios::binary );
+            constexpr int kWidth  = kAtlasColumns * kTile;
+            constexpr int kHeight = kAtlasRows * kTile;
+            std::ifstream file( std::string( GALAXY_DATA_DIR ) + "/Images/Surfaces/PlanetSurfaceAtlas" + planetTypeName( type ) + ".bmp",
+                                std::ios::binary );
             const std::vector<std::uint8_t> data( ( std::istreambuf_iterator<char>( file ) ), std::istreambuf_iterator<char>() );
-            const std::size_t               size = static_cast<std::size_t>( kSide * kSide * 3 );
+            const std::size_t               size = static_cast<std::size_t>( kWidth * kHeight * 3 );
             if( data.size() < size + 54 || data[ 28 ] != 24 )
                 return {};
             const std::size_t         start = data.size() - size;
             std::vector<std::uint8_t> pixels( size );
-            for( int y = 0; y < kSide; ++y )
+            for( int y = 0; y < kHeight; ++y )
             {
-                for( int x = 0; x < kSide; ++x )
+                for( int x = 0; x < kWidth; ++x )
                 {
                     for( int channel = 0; channel < 3; ++channel )
                     {
-                        pixels[ static_cast<std::size_t>( ( y * kSide + x ) * 3 + channel ) ] =
-                        data[ start + static_cast<std::size_t>( ( ( kSide - 1 - y ) * kSide + x ) * 3 + 2 - channel ) ];
+                        pixels[ static_cast<std::size_t>( ( y * kWidth + x ) * 3 + channel ) ] =
+                        data[ start + static_cast<std::size_t>( ( ( kHeight - 1 - y ) * kWidth + x ) * 3 + 2 - channel ) ];
                     }
                 }
             }
@@ -106,9 +139,9 @@ namespace gm::test
             constexpr int kPatchLength = 16;
             constexpr int kPatchDepth  = 3;
             const auto    pixel        = [ & ]( int tile, int along, int across, int channel ) {
-                const int x = tile % kAtlasGrid * kTile + ( below ? along : across );
-                const int y = tile / kAtlasGrid * kTile + ( below ? across : along );
-                return static_cast<double>( atlas[ static_cast<std::size_t>( ( y * kAtlasGrid * kTile + x ) * 3 + channel ) ] );
+                const int x = tile % kAtlasColumns * kTile + ( below ? along : across );
+                const int y = tile / kAtlasColumns * kTile + ( below ? across : along );
+                return static_cast<double>( atlas[ static_cast<std::size_t>( ( y * kAtlasColumns * kTile + x ) * 3 + channel ) ] );
             };
             double worst = 0.0;
             for( int start = 0; start < kTile; start += kPatchLength )
@@ -129,15 +162,19 @@ namespace gm::test
             return worst;
         }
 
-        void testBorders( TestRunner& runner, const std::vector<PlanetMap>& maps )
+        void testBorders( TestRunner& runner, const std::vector<Sample>& samples, PlanetType type )
         {
-            const std::vector<std::uint8_t> atlas = loadAtlas();
-            runner.check( !atlas.empty(), "the surface atlas can be read" );
+            const std::vector<std::uint8_t> atlas = loadAtlas( type );
+            const std::string               biome = std::string( " on " ) + planetTypeName( type );
+            runner.check( !atlas.empty(), "the surface atlas can be read" + biome );
             if( atlas.empty() )
                 return;
             std::set<std::tuple<int, int, bool>> pairs;
-            for( const PlanetMap& map : maps )
+            for( const Sample& sample : samples )
             {
+                if( sample.mType != type )
+                    continue;
+                const PlanetMap& map = sample.mMap;
                 for( int y = 0; y < map.mSize; ++y )
                 {
                     for( int x = 0; x < map.mSize; ++x )
@@ -150,13 +187,13 @@ namespace gm::test
                 }
             }
             // The grain of the artwork stays well below this; a wrong tile or a
-            // different shade of sand lies far above.
+            // different shade of ground lies far above.
             constexpr double kTolerance = 60.0;
             for( const auto& [ first, second, below ] : pairs )
             {
                 const double mismatch = borderMismatch( atlas, first, second, below );
                 runner.check( mismatch < kTolerance, "tiles " + std::to_string( first ) + " and " + std::to_string( second )
-                                                     + ( below ? " match one above the other" : " match side by side" ) );
+                                                     + ( below ? " match one above the other" : " match side by side" ) + biome );
             }
         }
 
@@ -188,63 +225,152 @@ namespace gm::test
             }
         }
 
-        void testTransitions( TestRunner& runner, const std::vector<PlanetMap>& maps )
+        // Every form leaves enough room to play, whatever the seed.
+        void testForms( TestRunner& runner, const std::vector<Sample>& samples )
+        {
+            constexpr double                                    kMinimumLand = 0.45;
+            const PlacementService                              placement;
+            std::map<PlanetForm, int>                           liquids;
+            std::map<PlanetType, int>                           liquidsOn;
+            std::map<PlanetForm, int>                           mountains;
+            std::map<PlanetType, int>                           mountainsOn;
+            std::map<PlanetType, int>                           totals;
+            std::map<PlanetForm, std::set<std::pair<int, int>>> sites;
+            bool                                                hasLand  = true;
+            bool                                                hasSite  = true;
+            bool                                                isSteady = true;
+            for( const Sample& sample : samples )
+            {
+                Planet planet;
+                planet.mId     = 1;
+                planet.mRadius = kHomeworldRadius * sample.mMap.mSize / kMaxPlanetMapSize;
+                int land       = 0;
+                int total      = 0;
+                for( int y = 0; y < sample.mMap.mSize; ++y )
+                {
+                    for( int x = 0; x < sample.mMap.mSize; ++x )
+                    {
+                        if( !planetMapTileIsWithinPlanet( planet, sample.mMap, x, y ) )
+                            continue;
+                        ++total;
+                        land += sample.mMap.at( x, y ).mPassable ? 1 : 0;
+                        const int  index      = sample.mMap.at( x, y ).mSurfaceTileIndex;
+                        const bool isMountain = index >= kMountain;
+                        ++totals[ sample.mType ];
+                        liquids[ sample.mForm ] += index == kLiquid ? 1 : 0;
+                        liquidsOn[ sample.mType ] += index == kLiquid ? 1 : 0;
+                        mountains[ sample.mForm ] += isMountain ? 1 : 0;
+                        mountainsOn[ sample.mType ] += isMountain ? 1 : 0;
+                    }
+                }
+                hasLand                                     = hasLand && land >= kMinimumLand * total;
+                const std::optional<SurfaceBuilding> centre = placement.findCommandCenter( planet, sample.mMap, {} );
+                const std::optional<SurfaceBuilding> again  = placement.findCommandCenter( planet, sample.mMap, {} );
+                hasSite  = hasSite && centre && placement.canPlaceCommandCenter( planet, sample.mMap, {} );
+                isSteady = isSteady && centre && again && centre->mTileX == again->mTileX && centre->mTileY == again->mTileY;
+                if( centre && sample.mMap.mSize == kMaxPlanetMapSize )
+                    sites[ sample.mForm ].insert( { centre->mTileX, centre->mTileY } );
+            }
+            runner.check( hasLand, "every form leaves enough land" );
+            runner.check( hasSite, "every planet has a site for a command centre" );
+            runner.check( isSteady, "it is always the same for the same planet" );
+            for( const PlanetForm form : allForms() )
+            {
+                runner.check( mountains[ form ] > 0, "every form has mountains" );
+                runner.check( liquids[ form ] > 0, "every form has liquid" );
+                runner.check( sites[ form ].size() >= 16, "command centres stand in different places" );
+            }
+            // The biomes share their forms, but not what they are like.
+            const auto share = [ & ]( std::map<PlanetType, int>& counts, PlanetType type ) {
+                return static_cast<double>( counts[ type ] ) / totals[ type ];
+            };
+            runner.check( share( liquidsOn, PlanetType::Ice ) > share( liquidsOn, PlanetType::Thea )
+                          && share( liquidsOn, PlanetType::Thea ) > share( liquidsOn, PlanetType::Desert ),
+                          "ice has the most liquid and desert the least" );
+            runner.check( share( mountainsOn, PlanetType::Vulcanic ) > share( mountainsOn, PlanetType::Thea )
+                          && share( mountainsOn, PlanetType::Thea ) > share( mountainsOn, PlanetType::Ice ),
+                          "volcanic planets have the most mountains and ice the fewest" );
+        }
+
+        void testTransitions( TestRunner& runner, const std::vector<Sample>& samples )
         {
             const std::map<int, Transition> manifest = loadManifest();
-            runner.check( manifest.size() == 94, "the manifest lists all transition tiles" );
-            int missing  = 0;
-            int invented = 0;
-            int touching = 0;
+            runner.check( manifest.size() == 141, "the manifest lists all transition tiles" );
+            // What the tile consists of, apart from what reaches into it.
+            const auto kindOf = [ & ]( int index ) {
+                const auto it = manifest.find( index );
+                if( it != manifest.end() )
+                    return it->second.mTarget == kMountain ? kMountain : kGround;
+                return index;
+            };
             int blocked  = 0;
-            for( const PlanetMap& map : maps )
+            int invented = 0;
+            int missing  = 0;
+            int mixed    = 0;
+            int touching = 0;
+            for( const Sample& sample : samples )
             {
+                const PlanetMap& map = sample.mMap;
                 for( int y = 0; y < map.mSize; ++y )
                 {
                     for( int x = 0; x < map.mSize; ++x )
                     {
                         const int  index = map.at( x, y ).mSurfaceTileIndex;
+                        const int  kind  = kindOf( index );
                         const auto it    = manifest.find( index );
                         // An unlisted tile must be one of the plain fills.
                         const Transition transition = it == manifest.end() ? Transition{} : it->second;
-                        blocked += map.at( x, y ).mPassable == ( index == kWater ) ? 1 : 0;
+                        blocked += map.at( x, y ).mPassable == ( kind == kLiquid || kind == kMountain ) ? 1 : 0;
                         const auto isDrawn = [ & ]( std::size_t direction ) {
                             return ( transition.mMask & ( 1 << ( direction % 8 ) ) ) != 0;
                         };
+                        std::set<int> around;
                         for( std::size_t direction = 0; direction < 8; ++direction )
                         {
-                            const int  nx       = x + kNeighbors[ direction ][ 0 ];
-                            const int  ny       = y + kNeighbors[ direction ][ 1 ];
-                            const bool onMap    = nx >= 0 && ny >= 0 && nx < map.mSize && ny < map.mSize;
-                            const int  neighbor = onMap ? map.at( nx, ny ).mSurfaceTileIndex : kSand;
-                            const bool differs  = neighbor == kWater || neighbor == kGrass;
-                            if( index == kWater || index == kGrass )
+                            const int nx = x + kNeighbors[ direction ][ 0 ];
+                            const int ny = y + kNeighbors[ direction ][ 1 ];
+                            if( nx < 0 || ny < 0 || nx >= map.mSize || ny >= map.mSize )
                             {
-                                touching += differs && neighbor != index ? 1 : 0;
+                                invented += isDrawn( direction ) ? 1 : 0;
                                 continue;
                             }
+                            const int neighbor = kindOf( map.at( nx, ny ).mSurfaceTileIndex );
+                            if( neighbor != kind )
+                                around.insert( neighbor );
+                            touching += ( kind == kLiquid && neighbor != kLiquid && neighbor != kGround ) ? 1 : 0;
+                            // Mountains bring their own foot, and plain fills never have a transition.
+                            const bool needsOne = kind == kMountain ? neighbor != kMountain
+                                                                    : kind == kGround && ( neighbor == kLiquid || neighbor == kCover );
                             // A side covers both of its corners.
                             const bool covered = isDrawn( direction )
                                                  || ( direction % 2 == 1 && ( isDrawn( direction + 7 ) || isDrawn( direction + 1 ) ) );
-                            missing += differs && !( covered && neighbor == transition.mTarget ) ? 1 : 0;
-                            invented += isDrawn( direction ) && neighbor != transition.mTarget ? 1 : 0;
+                            const bool fits = kind == kMountain || neighbor == transition.mTarget;
+                            missing += needsOne && !( covered && fits ) ? 1 : 0;
+                            invented += isDrawn( direction ) && !needsOne ? 1 : 0;
                         }
+                        // A mountain is drawn for one kind of land only, the same on the whole planet.
+                        const int land = sample.mType == PlanetType::Thea || sample.mType == PlanetType::Ice ? kCover : kGround;
+                        mixed += kind == kMountain && !around.empty() && around != std::set<int>{ land } ? 1 : 0;
                     }
                 }
             }
             runner.check( missing == 0, "every neighbouring terrain has a transition, corners included" );
             runner.check( invented == 0, "no transition leads to terrain that is not there" );
-            runner.check( touching == 0, "grass and water never touch directly" );
-            runner.check( blocked == 0, "water is the only terrain that blocks" );
+            runner.check( touching == 0, "liquid only touches open ground" );
+            runner.check( mixed == 0, "mountains stand on the land they are drawn for" );
+            runner.check( blocked == 0, "liquid and mountains block, all other terrain does not" );
         }
 
     } // namespace
 
     void testTerrain( TestRunner& runner )
     {
-        const std::vector<PlanetMap> maps = createMaps();
-        runner.check( maps.size() == 120, "maps can be generated" );
-        testTransitions( runner, maps );
-        testBorders( runner, maps );
+        const std::vector<Sample> samples = createSamples();
+        runner.check( samples.size() == kBiomes * kPlanetFormCount * 24, "maps can be generated" );
+        testForms( runner, samples );
+        testTransitions( runner, samples );
+        for( std::size_t type = 0; type < kBiomes; ++type )
+            testBorders( runner, samples, static_cast<PlanetType>( type ) );
         testBuildableArea( runner );
     }
 

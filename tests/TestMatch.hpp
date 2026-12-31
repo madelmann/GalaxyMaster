@@ -41,6 +41,8 @@ namespace gm::test
         bool order( std::uint32_t factionId, std::uint32_t planetId, BuildingType type );
         // World position of a building's pivot tile.
         Vec2 positionOf( std::uint32_t planetId, const SurfaceBuilding& building ) const;
+        // World position of the planet's command centre.
+        Vec2 settlementPosition( std::uint32_t planetId ) const;
         // Lets every faction discover the whole galaxy.
         void revealGalaxy();
         // An unowned, discovered planet the player could colonize.

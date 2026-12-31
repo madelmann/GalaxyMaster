@@ -50,11 +50,12 @@ Decided by the user on 2026-12-29. Where `AGENTS.md`, `README.md`, `GAME_DESIGN.
 
 ## Current state
 
-As of commit `edc4bdf`, compared with the code on 2026-12-31. The rules library and the tests were built and all 15 test areas passed. The game itself was not played for this summary.
+As of 2026-12-31, compared with the code. The game and the tests were built and all 15 test areas passed. The start of a match was looked at on all four biomes; it was not played for this summary.
 
 **Working**
 - Start screen with galaxy size, home biome, opponents, their behaviour and difficulty, starting credits and seed
 - View that opens step by step, exploration with fog, minimap, groups of ships
+- Planet surfaces with nine forms shared by all biomes, mountains and three terrain types per biome; command centres in different places
 - Buildings, energy, industry, research with nine technologies, repairs, ruins
 - Six types of ships from the small and the large Starport, with counters among the four warships
 - Combat with selectable targets, conquest with a colony ship, victory by conquest
@@ -69,7 +70,6 @@ As of commit `edc4bdf`, compared with the code on 2026-12-31. The rules library 
 - Faction traits beyond looks and biome tolerance
 - Defensive ground troops (Barracks are defined but not offered)
 - Research victory and diplomatic path
-- Terrain types of the desert, volcanic and ice planets, see "Conflicts"
 - Colonization, Adaptation and the final project in the technology tree
 - Space bar for the newest message, messages about finished buildings and research, sounds
 - Multiplayer
@@ -94,7 +94,6 @@ This section only holds what is not in `GAME_DESIGN.md` in full yet. Economy, tr
 
   Models: the Guardian of Orion and the Antarans in Master of Orion, the fallen empires in Stellaris.
 - **Diplomatic path:** diplomacy alone does not win. The central planet must be taken with the player's own ships, and its civilization always defends itself with full force.
-- **Special sites:** a building gets a bonus when it stands on a matching site, for example a mine on a mountain more industry, a power plant in water more energy. It can also be built elsewhere, but yields less there. This keeps decisions on the ground and makes planets differ and worth competing for.
 - **Conquering a planet (2026-12-30):** stays as implemented. Warships destroy the command centre and all defences, then a colony ship founds a new command centre.
 - **Home planet (2026-12-30):** keeps its implemented size and is visible from the start.
 - **Slow start (2026-12-30):** it has proved to have its good sides and stays. The earlier wish for a Starport after 4 to 6 minutes no longer applies; `GAME_DESIGN.md` plans 5 to 10.
@@ -147,7 +146,8 @@ Noted on the user's request, but to be thought over again later. Do not build an
 - How the homeworlds are spread around the centre, so that nobody has a clear advantage.
 - What is at the centre until the civilization is built: an empty place or an unreachable planet.
 - Whether the slow start still needs more decisions, so that it does not become waiting. Special sites are meant to help here.
-- How large the bonus of a site is. Mountains do not exist in the terrain yet, and water is blocked for buildings. How ground troops cope with buildings in water or lava is open.
+- How large the bonus of a site is, and which sites are typical for which biome in numbers. First idea: +50%. How ground troops cope with buildings in water, lava or mountains.
+- Whether the player should choose the site of a new command centre. So far the game does.
 - How destroyers fare against the three ground troops.
 - Whether energy can be traded too. So far only industry and research can.
 - Whether a trade route can be disrupted, for example by a blockade of one of the planets.
@@ -158,8 +158,7 @@ Decisions that the code contradicts, found on 2026-12-31. Delete an entry once i
 
 1. **Centre of the galaxy.** Decided: reserved for the central civilization. Code: the player's homeworld is always at (0, 0) (`Galaxy::generate`, `createMatchSetup`). Opponents get the planets farthest from the other homeworlds, neutral planets what is left. Nothing keeps the centre free.
 2. **Length of a match.** Decided: 60 to 120 minutes. Nothing in the code brings a match to an end; the awakening of the central civilization is meant to do that and is missing. In simulated matches between computer players, 43% with two factions and 3% with four were decided within 120 minutes; see "Simulation of planet size and number".
-3. **Terrain.** Decided in `GAME_DESIGN.md`, section 4: three terrain types per biome. Code: `generatePlanetMap` only knows grass, sand and water. Only Thea has its three types. Desert is a single type without rock or scrub; the volcanic and the ice planet have one kind of ground and one blocked liquid.
-4. **Special sites.** Decided: for example a power plant in water, and energy from lava or frozen water. Code: all of these are blocked for buildings, and there are no mountains, rocks or crystal fields. Conflict 3 has to be solved first.
+3. **Special sites.** Decided, see section 3 of `GAME_DESIGN.md`, but missing in the code. The terrain for them exists since 2026-12-31.
 
 ### Developed differently, accepted
 Not conflicts, only so that nobody "repairs" them:
@@ -170,7 +169,7 @@ Not conflicts, only so that nobody "repairs" them:
 ## Next steps
 
 1. Correct the start position (conflict 1): the player's homeworld moves away from the centre, and no homeworld or neutral planet is placed there. The first view, the limited view around the homeworld and the tests depend on the position.
-2. The missing terrain types per biome (conflict 3), then special sites on them (conflict 4).
+2. Special sites (conflict 3): place them in `PlanetGenerator`, allow the matching buildings there, raise their output, show them, and teach the computer players to use them. They have to be saved with the match.
 3. Make the small planets larger, then play it and decide about ground troops.
 4. Talk about the postponed points on the central civilization, then build it. The length of a match depends on it.
 5. Faction traits (section 5 of `GAME_DESIGN.md`) and the missing notifications.
@@ -185,6 +184,11 @@ Newest first; keep about the last five entries.
 - Corrected outdated passages in `GAME_DESIGN.md`, `ARCHITECTURE.md`, `AGENTS.md` and `README.md`: zoom behaviour, scope of the first milestone, multiplayer, galaxy setup, implemented technologies. Moved the faction traits to section 5 of `GAME_DESIGN.md`.
 - Talked about ground troops: the user sees no reason for them on small planets and feared that larger planets make a match too long. The simulation does not confirm this fear.
 - Discarded: fewer but larger planets. In the simulation more matches ended in a stalemate.
+- Planned the surfaces instead of leaving them to chance: before, Thea had 0 to 76% water and Desert was empty. Built forms with mountains and an atlas for each biome.
+- Decided by the user: all biomes share the same forms and differ in what fills them and in their special sites. Discarded: forms of their own for each biome; with only two each they repeated too often.
+- Discarded: a fixed site for the command centre in the middle of the planet. All settled planets would look alike.
+- In 120 simulated matches with two factions each, 26% were decided within 120 minutes, 39% with the old surfaces. An earlier version of the forms had 29%, so the effect is probably real. Where the command centre stands hardly mattered. The reason is not known.
+- `PlanetSurfaceTerrainMapping.tsv` is an older plan for the artwork that nothing uses any more.
 
 ### 2026-12-30
 - Compared the concept with `GAME_DESIGN.md`, `ARCHITECTURE.md` and the code. Corrected sections 3 and 8 of `GAME_DESIGN.md`, added the alien biome to sections 4 and 5, and removed from this file what had been transferred.

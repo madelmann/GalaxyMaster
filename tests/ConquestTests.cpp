@@ -96,8 +96,11 @@ namespace gm::test
             const Vec2             centre  = match.positionOf( siege.mPlanetId, match.mWorld.mBuildings.at( siege.mPlanetId ).front() );
             const auto             offset  = [ & ]() { return match.positionOf( siege.mPlanetId, moved ) - centre; };
             const double           range   = shipDefinition( ShipType::Fighter )->mWeaponRange;
-            while( moved.mTileX > 0 && std::hypot( offset().mX, offset().mY ) <= range )
-                --moved.mTileX;
+            // Towards the farther rim, and also out of reach from the tower that is built next.
+            const int size = match.mWorld.mPlanetMaps.at( siege.mPlanetId ).mSize;
+            const int step = match.mWorld.mBuildings.at( siege.mPlanetId ).front().mTileX * 2 < size ? 1 : -1;
+            while( moved.mTileX > 0 && moved.mTileX + 1 < size && std::hypot( offset().mX, offset().mY ) <= range + 6.0 )
+                moved.mTileX += step;
             runner.check( std::hypot( offset().mX, offset().mY ) > range, "the test puts the target out of reach" );
             Ship& passing          = *match.mWorld.findShip( ships.front() );
             passing.mPosition      = centre;
@@ -211,10 +214,10 @@ namespace gm::test
             const auto firstShot = []( ShipType attacker ) {
                 Siege               siege;
                 TestMatch&          match  = siege.mMatch;
-                const Planet&       planet = siege.planet();
-                const std::uint32_t id     = match.addShip( kPlayer, attacker, planet.mPosition );
+                const Vec2          centre = match.settlementPosition( siege.mPlanetId );
+                const std::uint32_t id     = match.addShip( kPlayer, attacker, centre );
                 siege.attack( kPlayer, { id } );
-                match.mWorld.findShip( id )->mPosition = planet.mPosition;
+                match.mWorld.findShip( id )->mPosition = centre;
                 match.mRules.updateCombat( match.mWorld, 0.01 );
                 double damage = 0.0;
                 for( const BuildingInstance& building : match.mWorld.mBuildings.at( siege.mPlanetId ) )

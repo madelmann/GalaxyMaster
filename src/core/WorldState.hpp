@@ -55,7 +55,9 @@ namespace gm
         const Ship*    findShip( std::uint32_t shipId ) const;
         // Finds a completed building, or the order of an unfinished one. A building
         // keeps its ID when it is completed.
-        const BuildingInstance*  findBuilding( std::uint32_t planetId, std::uint32_t buildingId ) const;
+        const BuildingInstance* findBuilding( std::uint32_t planetId, std::uint32_t buildingId ) const;
+        // The oldest completed building of this type on the planet.
+        const BuildingInstance*  findBuildingOfType( std::uint32_t planetId, BuildingType type ) const;
         const ConstructionOrder* findOrder( std::uint32_t planetId, std::uint32_t orderId ) const;
         bool                     hasBuilding( std::uint32_t planetId, BuildingType type ) const;
         Faction&                 localFaction();

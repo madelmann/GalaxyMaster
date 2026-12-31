@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the single 12x12 atlas used to draw every planet surface tile."""
+"""Build the atlases used to draw planet surfaces: one for each biome, all with the same layout."""
 
 import math
 import random
@@ -10,12 +10,15 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 SURFACES = ROOT / "data/Images/Surfaces"
 LEGACY = SURFACES / "LegacyEarthTiles"
-OUTPUT = SURFACES / "PlanetSurfaceAtlas.bmp"
 MANIFEST = SURFACES / "PlanetSurfaceAtlas.tsv"
 TILE = 64
-GRID = 12
-WATER_SAND_OFFSET = 42
-GRASS_SAND_OFFSET = WATER_SAND_OFFSET + 47
+COLUMNS = 12
+ROWS = 16
+# Must match the constants in PlanetGenerator.cpp.
+COVER, LIQUID, GROUND = 17, 26, 27
+LIQUID_OFFSET = 42
+COVER_OFFSET = LIQUID_OFFSET + 47
+MOUNTAIN_OFFSET = COVER_OFFSET + 47
 
 LEGACY_TILES = (
     "00_Terrain.bmp", "01_Diag_Gras_1.bmp", "02_Diag_Gras_2.bmp", "03_Diag_Gras_3.bmp",
@@ -29,10 +32,7 @@ LEGACY_TILES = (
     "33_Sand_6.bmp", "34_Sand_7.bmp", "35_Sand_8.bmp", "36_test.bmp", "37_test2.bmp",
     "38_test3.bmp", "39_itest.bmp", "40_itest2.bmp", "41_itest3.bmp",
 )
-# The transitions use the same fills as the open ground, so colours always match.
-GRASS_TILE, WATER_TILE, SAND_TILE = LEGACY_TILES[17], LEGACY_TILES[26], LEGACY_TILES[27]
-
-# Neighbour bits, clockwise from north; must match kNeighborOffsets in PlanetMap.cpp.
+# Neighbour bits, clockwise from north; must match kNeighborOffsets in PlanetGenerator.cpp.
 DIRECTIONS = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
 
 
@@ -86,54 +86,123 @@ def neighbour_distance(mask: int, x: int, y: int, reach: float) -> float:
     return reach - math.sqrt(total)
 
 
-atlas = Image.new("RGB", (GRID * TILE, GRID * TILE), (255, 0, 255))
-manifest = ["index\trow\tcolumn\tkind\tneighbor_mask\tsource"]
+Color = tuple[int, int, int]
+Pixels = list[Color]
 
-for index, filename in enumerate(LEGACY_TILES):
-    row, column = divmod(index, GRID)
-    source = LEGACY / filename
-    image = Image.open(source).convert("RGB")
+
+def load(path: Path) -> Pixels:
+    image = Image.open(path)
     if image.size != (TILE, TILE):
-        raise ValueError(f"Expected a {TILE}x{TILE} source tile: {source}")
-    atlas.paste(image, (column * TILE, row * TILE))
-    manifest.append(f"{index}\t{row}\t{column}\tbase\t\tLegacyEarthTiles/{filename}")
+        raise ValueError(f"Expected a {TILE}x{TILE} source tile: {path}")
+    return pixels(image)
 
 
-def add_transition_tiles(kind: str, offset: int, target_name: str, seed: int, border: float, reach: float,
-                         wobble: float, softness: float, speckle: float) -> None:
-    """Draw sand tiles into which the target terrain extends by about border pixels.
-
-    """
-    # Outside these limits the terrain would no longer join up at the tile borders.
-    variation = wobble + softness + speckle
-    if variation >= border or border + variation >= reach:
-        raise ValueError(f"The {kind} border varies too much for its position")
-    base_pixels = pixels(Image.open(LEGACY / SAND_TILE))
-    target_pixels = pixels(Image.open(LEGACY / target_name))
-    broad, fine = tiling_noise(seed, 3), tiling_noise(seed + 1, 8)
-    rng = random.Random(seed + 2)
-    grain = [rng.uniform(-speckle, speckle) for _ in range(TILE * TILE)]
-    for tile_slot, mask in enumerate(MASKS):
-        index = offset + tile_slot
-        row, column = divmod(index, GRID)
-        tile = Image.new("RGB", (TILE, TILE))
-        output = tile.load()
-        for i in range(TILE * TILE):
-            x, y = i % TILE, i // TILE
-            distance = neighbour_distance(mask, x, y, reach) + wobble * (0.7 * broad[i] + 0.3 * fine[i]) + grain[i]
-            coverage = max(0.0, min(1.0, 0.5 + (border - distance) / (2.0 * softness)))
-            coverage = coverage * coverage * (3.0 - 2.0 * coverage)
-            output[x, y] = tuple(round(a * (1.0 - coverage) + b * coverage)
-                                 for a, b in zip(base_pixels[i], target_pixels[i]))
-        atlas.paste(tile, (column * TILE, row * TILE))
-        source = f"LegacyEarthTiles/{SAND_TILE},LegacyEarthTiles/{target_name}"
-        manifest.append(f"{index}\t{row}\t{column}\t{kind}\t{mask}\t{source}")
+def recolored(source: Pixels, dark: Color, light: Color) -> Pixels:
+    """Keeps the grain of the artwork, but between these two colours."""
+    brightness = [sum(pixel) / 3.0 for pixel in source]
+    ordered = sorted(brightness)
+    low, high = ordered[len(ordered) // 50], ordered[-len(ordered) // 50]
+    result = []
+    for value in brightness:
+        share = max(0.0, min(1.0, (value - low) / max(high - low, 1.0)))
+        result.append(tuple(round(a + (b - a) * share) for a, b in zip(dark, light)))
+    return result
 
 
-add_transition_tiles("water-sand", WATER_SAND_OFFSET, WATER_TILE, 11, border=20.0, reach=44.0, wobble=11.0, softness=7.0, speckle=0.0)
-add_transition_tiles("grass-sand", GRASS_SAND_OFFSET, GRASS_TILE, 23, border=28.0, reach=58.0, wobble=7.0, softness=2.0, speckle=9.0)
+def rock(seed: int, dark: Color, light: Color) -> Pixels:
+    """Ridges that repeat every tile, lit from the upper left."""
+    layers = [(tiling_noise(seed + i, cells), weight) for i, (cells, weight) in enumerate(((3, 1.0), (6, 0.45), (16, 0.12)))]
+    height = [sum(weight * (1.0 - abs(noise[i])) for noise, weight in layers) for i in range(TILE * TILE)]
+    result = []
+    for i in range(TILE * TILE):
+        x, y = i % TILE, i // TILE
+        behind = height[(y + 2) % TILE * TILE + (x + 2) % TILE]
+        before = height[(y - 2) % TILE * TILE + (x - 2) % TILE]
+        share = max(0.0, min(1.0, 0.45 + 0.9 * (behind - before) + 0.35 * (height[i] - 1.0)))
+        result.append(tuple(round(a + (b - a) * share) for a, b in zip(dark, light)))
+    return result
 
-atlas.save(OUTPUT)
-MANIFEST.write_text("\n".join(manifest) + "\n", encoding="utf-8")
-print(f"Wrote {OUTPUT} ({atlas.width}x{atlas.height}, {len(manifest) - 1} tiles)")
-print(f"Wrote {MANIFEST}")
+
+class Atlas:
+    """The tiles of one biome."""
+
+    def __init__(self) -> None:
+        self.image = Image.new("RGB", (COLUMNS * TILE, ROWS * TILE), (255, 0, 255))
+
+    def add(self, index: int, tile: Pixels) -> None:
+        image = Image.new("RGB", (TILE, TILE))
+        image.putdata(tile)
+        row, column = divmod(index, COLUMNS)
+        self.image.paste(image, (column * TILE, row * TILE))
+
+    def add_transitions(self, kind: str, offset: int, base: Pixels, target: Pixels, seed: int, border: float, reach: float,
+                        wobble: float, softness: float, speckle: float, shadow: float = 0.0) -> None:
+        """Draw base tiles into which the target terrain extends by about border pixels.
+
+        A shadow darkens the base next to it, so that a mountain rises from the ground.
+        """
+        # Outside these limits the terrain would no longer join up at the tile borders.
+        variation = wobble + softness + speckle
+        if variation >= border or border + variation >= reach:
+            raise ValueError(f"The {kind} border varies too much for its position")
+        broad, fine = tiling_noise(seed, 3), tiling_noise(seed + 1, 8)
+        rng = random.Random(seed + 2)
+        grain = [rng.uniform(-speckle, speckle) for _ in range(TILE * TILE)]
+        for tile_slot, mask in enumerate(MASKS):
+            tile = []
+            for i in range(TILE * TILE):
+                distance = neighbour_distance(mask, i % TILE, i // TILE, reach) + wobble * (0.7 * broad[i] + 0.3 * fine[i]) + grain[i]
+                coverage = max(0.0, min(1.0, 0.5 + (border - distance) / (2.0 * softness)))
+                coverage = coverage * coverage * (3.0 - 2.0 * coverage)
+                light = 1.0 - shadow * max(0.0, 1.0 - max(distance - border, 0.0) / 12.0) if mask else 1.0
+                tile.append(tuple(round(a * light * (1.0 - coverage) + b * coverage) for a, b in zip(base[i], target[i])))
+            self.add(offset + tile_slot, tile)
+
+
+def main() -> None:
+    legacy = [load(LEGACY / filename) for filename in LEGACY_TILES]
+    grass, water, sand = legacy[COVER], legacy[LIQUID], legacy[GROUND]
+    # For each biome: liquid, open ground, cover, the dark and light colour of its rock, and
+    # whether its mountains stand on cover. Only Thea has artwork of its own; the others
+    # recolour it. The liquid of Desert is quicksand.
+    biomes = {
+        "Thea": (water, sand, grass, (68, 62, 56), (138, 129, 116), True),
+        "Desert": (recolored(water, (206, 178, 128), (244, 228, 190)), recolored(sand, (150, 104, 52), (196, 146, 84)), recolored(grass, (88, 84, 36), (138, 128, 66)),
+                   (66, 36, 20), (158, 98, 58), False),
+        "Vulcanic": (recolored(water, (176, 40, 6), (255, 150, 30)), recolored(sand, (66, 48, 44), (96, 72, 64)),
+                     recolored(sand, (40, 37, 38), (64, 60, 60)), (20, 15, 16), (112, 74, 62), False),
+        "Ice": (recolored(water, (42, 92, 140), (84, 146, 190)), recolored(sand, (132, 172, 200), (176, 208, 226)),
+                recolored(sand, (208, 222, 232), (246, 250, 253)), (118, 136, 156), (200, 215, 228), True),
+    }
+    for biome, (liquid, ground, cover, dark, light, on_cover) in biomes.items():
+        atlas = Atlas()
+        if biome == "Thea":
+            for index, tile in enumerate(legacy):
+                atlas.add(index, tile)
+        for index, tile in ((COVER, cover), (LIQUID, liquid), (GROUND, ground)):
+            atlas.add(index, tile)
+        atlas.add_transitions("liquid", LIQUID_OFFSET, ground, liquid, 11, border=20.0, reach=44.0, wobble=11.0, softness=7.0,
+                              speckle=0.0)
+        atlas.add_transitions("cover", COVER_OFFSET, ground, cover, 23, border=28.0, reach=58.0, wobble=7.0, softness=2.0,
+                              speckle=9.0)
+        # The other way round: mountain tiles into which the land around them extends.
+        atlas.add_transitions("mountain", MOUNTAIN_OFFSET, rock(41, dark, light), cover if on_cover else ground, 37, border=13.0,
+                              reach=34.0, wobble=8.0, softness=1.5, speckle=1.0, shadow=0.45)
+        output = SURFACES / f"PlanetSurfaceAtlas{biome}.bmp"
+        atlas.image.save(output)
+        print(f"Wrote {output} ({atlas.image.width}x{atlas.image.height})")
+
+    manifest = ["index\trow\tcolumn\tkind\tneighbor_mask"]
+    rows = [(index, "legacy", "") for index in range(len(LEGACY_TILES)) if index not in (COVER, LIQUID, GROUND)]
+    rows += [(COVER, "cover", ""), (LIQUID, "liquid", ""), (GROUND, "ground", "")]
+    for kind, offset in (("liquid-ground", LIQUID_OFFSET), ("cover-ground", COVER_OFFSET), ("mountain", MOUNTAIN_OFFSET)):
+        rows += [(offset + slot, kind, mask) for slot, mask in enumerate(MASKS)]
+    for index, kind, mask in sorted(rows):
+        row, column = divmod(index, COLUMNS)
+        manifest.append(f"{index}\t{row}\t{column}\t{kind}\t{mask}")
+    MANIFEST.write_text("\n".join(manifest) + "\n", encoding="utf-8")
+    print(f"Wrote {MANIFEST}")
+
+
+if __name__ == "__main__":
+    main()

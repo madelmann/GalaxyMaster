@@ -43,7 +43,6 @@ namespace gm
     // Whether both cover a common tile.
     bool footprintsOverlap( const SurfaceBuilding& a, const SurfaceBuilding& b );
     bool loadPlanetMap( const std::filesystem::path& path, PlanetMap& map, std::string& error );
-    bool generatePlanetMap( PlanetMap& map, PlanetType type, std::uint32_t seed, int size = kMaxPlanetMapSize );
     bool planetMapTileIsWithinPlanet( const Planet& planet, const PlanetMap& map, int tileX, int tileY );
     bool planetMapCoordinatesAtWorldPosition( const Planet& planet, const PlanetMap& map, const Vec2& position, int& tileX, int& tileY );
     bool planetMapTileAtWorldPosition( const Planet& planet, const PlanetMap& map, const Vec2& position, int& tileX, int& tileY );
@@ -51,6 +50,7 @@ namespace gm
     int  planetMapSizeForRadius( double radius );
     bool canPlaceSurfaceBuilding( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building,
                                   const std::vector<BuildingInstance>& existingBuildings );
+    // Moves the building to the free site nearest to where it is.
     bool findSurfaceBuildingPlacement( const Planet& planet, const PlanetMap& map, SurfaceBuilding& building,
                                        const std::vector<BuildingInstance>& existingBuildings );
 

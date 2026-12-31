@@ -14,6 +14,7 @@
 #include "navigation/Movement.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
+#include "world/PlanetGenerator.hpp"
 #include "world/Ships.hpp"
 #include "world/Technologies.hpp"
 
@@ -863,7 +864,7 @@ namespace gm
         {
             return false;
         }
-        return mPlacementService.findCommandCenter( *planet, mapIt->second, occupiedSites( world, planetId ) ).has_value();
+        return mPlacementService.canPlaceCommandCenter( *planet, mapIt->second, occupiedSites( world, planetId ) );
     }
 
     bool WorldRules::colonizePlanet( WorldState& world, std::uint32_t planetId, std::uint32_t factionId )
@@ -879,7 +880,7 @@ namespace gm
         {
             const auto mapIt = world.mPlanetMaps.find( planetId );
             if( mapIt == world.mPlanetMaps.end()
-                || !mPlacementService.findCommandCenter( *planet, mapIt->second, world.mBuildings[ planetId ] ) )
+                || !mPlacementService.canPlaceCommandCenter( *planet, mapIt->second, world.mBuildings[ planetId ] ) )
             {
                 return false;
             }
@@ -966,6 +967,13 @@ namespace gm
             return std::nullopt;
         }
         SurfaceBuilding site = definition->mSurface;
+        site.mTileX          = mapIt->second.mSize / 2;
+        site.mTileY          = mapIt->second.mSize / 2;
+        if( const BuildingInstance* centre = world.findBuildingOfType( planetId, BuildingType::CommandCenter ) )
+        {
+            site.mTileX = centre->mTileX;
+            site.mTileY = centre->mTileY;
+        }
         if( !findSurfaceBuildingPlacement( *planet, mapIt->second, site, occupiedSites( world, planetId ) ) )
         {
             return std::nullopt;
@@ -1022,7 +1030,7 @@ namespace gm
                 error = "Could not generate surface map.";
                 return false;
             }
-            // A homeworld that is mostly water would leave no room to play.
+            // A homeworld that is mostly water and mountains would leave no room to play.
             const bool isSettled = std::any_of(
             setup.mFactions.begin(), setup.mFactions.end(),
             [ &planet ]( const MatchFactionSetup& faction ) { return faction.mHomeworldId == planet.mId; } );

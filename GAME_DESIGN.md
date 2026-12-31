@@ -7,7 +7,7 @@ Status labels: **Decided** = explicitly agreed; **Proposed** = suggestion only; 
 ## 1. High-level concept
 **Decided:** Galaxy Master is a space-based RTS inspired by Anno 1602, but with a stronger focus on exploration, expansion, fleets, and real-time combat than on trade and complex production chains. The intended loop is to establish a home base, explore a galaxy, discover and settle additional planets, develop a simple economy, produce ships, and defeat rival factions militarily.
 
-At match start and whenever a faction successfully colonizes or conquers a planet, ownership changes on the planet and a command centre is placed automatically in the centre of the planet. If the exact centre or some of the surrounding footprint is impassable or occupied, the placement searches outward for the nearest valid location near the centre.
+At match start and whenever a faction successfully colonizes or conquers a planet, ownership changes on the planet and a command centre is placed automatically. **Decided (2026-12-31):** It has no fixed place such as the middle, because then all settled planets would look alike. The game picks one of the sites with much room around them; which one depends on the surface.
 
 The project deliberately starts with a low complexity target. The first objective is a small, complete, playable game loop.
 
@@ -57,7 +57,13 @@ The project deliberately starts with a low complexity target. The first objectiv
 - **Queues share the industry.** A planet's building queue and the queue of each of its Starports progress at the same time and split the planet's industry evenly. More Starports therefore build more ships in parallel, but not more in total.
 - **Time is a resource.** Credits cannot speed up construction directly; only more industry on the planet makes it faster. The one way to get it for credits is to buy industry from another faction, at most as much as the planet produces itself.
 - **Energy** is managed locally on each planet. Power buildings add energy and completed buildings use it. If demand exceeds supply, all output of the planet slows down in proportion (supply ÷ demand), but not its upkeep; no building is disabled, and a shortage does not prevent construction. **Decided:** Large buildings use so much energy that a planet needs power plants for them.
-- **Special sites (decided, not implemented yet):** A building yields more on a matching site, for example a mine on a mountain or a power plant in water. It can also be built elsewhere, but yields less there. Each biome has typical sites.
+- **Special sites (decided, not implemented yet):** A building yields more on a matching site. It can also be built elsewhere, but yields less there. Each biome has typical sites (section 5). A site only raises the output; there are still no raw materials.
+  - **Ore vein**, in the mountains: Drilling Tower, Iron Mine, Refinery.
+  - **Power source**, in water, lava or frozen water: power plants.
+  - **Crystal field**, on open land: laboratories.
+  - Mountains and liquids stay blocked. Only the matching building can be placed there, and only on a marked site; otherwise every shore would be a bonus.
+  - **Proposed:** A site covers 3×3 tiles, because the larger buildings would not fit on a smaller one in mountains or liquids.
+  - Large planets have about four or five sites, small ones one or two. Rich planets have more of them, so that their richness becomes visible. All homeworlds have the same number.
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
 - There are no Anno-style production chains, goods circulation or transport logistics.
 
@@ -99,12 +105,17 @@ The project deliberately starts with a low complexity target. The first objectiv
 **Decided for the first draft:**
 - Every ground feature is represented by a terrain tile. Vegetation is not a separate surface overlay; scrub and oasis ground, if present, are terrain types.
 - Thea uses grass, sand/beach, and water. Allowed adjacent pairs are grass–sand and sand–water; grass and water do not touch directly.
+- Mountains stand on the most common ground of their biome: grass, dunes, basalt or snow. The rock of Desert is its mountains.
 - Desert uses dunes, scrub, and rock. Allowed adjacent pairs are dunes–scrub and dunes–rock; scrub and rock do not touch directly.
-- Vulcanic uses basalt, ash, and lava. Allowed adjacent pairs are basalt–ash and basalt–lava; ash and lava do not touch directly. The first draft may reuse Desert artwork as a visual placeholder; bespoke Vulcanic art is deferred.
+- Vulcanic uses basalt, ash, and lava. Allowed adjacent pairs are basalt–ash and basalt–lava; ash and lava do not touch directly. Bespoke Vulcanic art is deferred.
 - Ice uses snow, bare ice, and frozen water. Allowed adjacent pairs are snow–bare ice and bare ice–frozen water; snow and frozen water do not touch directly.
 - Each allowed terrain pair has its own complete-tile transition set. Missing artwork may use a temporary existing tile as a placeholder. Terrain graphics are baked into atlas tiles and rendered in the same single tile pass; runtime does not layer coast or vegetation graphics over terrain.
 
-**Current behaviour:** Only Thea has its three terrain types. Desert has a single one. Vulcanic and Ice have one kind of ground and one liquid. Water, lava and frozen water are blocked for buildings, so that the special sites there (section 3) cannot be used yet.
+**Decided:** Every planet has an overall form, and chance only varies its details. All biomes share the same nine forms: continent, strait, islands, inland sea, coast, rivers, ridges, crater and volcano. The biome gives them their character: what fills the low ground, how much of it there is, how many mountains there are, and which special sites (section 3) are typical. Mountains form ranges instead of single spots. Mountains and liquids are blocked for buildings.
+
+**Proposed:** On Desert the low ground is quicksand, so that the shared forms work there without water. It covers half as much as the water on Thea.
+
+**Current behaviour:** The form sets the share of liquid, at most 36% of the surface. Ice has the most, Desert the least; Vulcanic has the most mountains, Ice the fewest. About half of a planet or more is always buildable, on homeworlds at least 60%. Small planets often have no mountains. Apart from Thea the ground is recoloured artwork, and the mountains are drawn by a script.
 
 **Proposed:** Planet types are data/configuration where practical, describing visuals, environmental properties, terrain distribution, and possible resources.
 

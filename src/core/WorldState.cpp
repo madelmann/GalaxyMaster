@@ -17,6 +17,19 @@ namespace gm
         return nullptr;
     }
 
+    const BuildingInstance* WorldState::findBuildingOfType( std::uint32_t planetId, BuildingType type ) const
+    {
+        const auto it = mBuildings.find( planetId );
+        if( it == mBuildings.end() )
+            return nullptr;
+        for( const BuildingInstance& building : it->second )
+        {
+            if( building.mType == type )
+                return &building;
+        }
+        return nullptr;
+    }
+
     Faction* WorldState::findFaction( std::uint32_t factionId )
     {
         const auto it = mFactions.find( factionId );
@@ -66,15 +79,7 @@ namespace gm
 
     bool WorldState::hasBuilding( std::uint32_t planetId, BuildingType type ) const
     {
-        const auto it = mBuildings.find( planetId );
-        if( it == mBuildings.end() )
-            return false;
-        for( const BuildingInstance& building : it->second )
-        {
-            if( building.mType == type )
-                return true;
-        }
-        return false;
+        return findBuildingOfType( planetId, type ) != nullptr;
     }
 
     Faction& WorldState::localFaction()
