@@ -1,8 +1,47 @@
 # Galaxy Master 0.1
 
-A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS project.
+A space-based real-time strategy game inspired by Anno 1602, with more weight on exploration, expansion, fleets and combat than on trade and production chains. It is a rewrite in C++20 and SDL3 of an older Delphi project.
 
-## Current prototype
+![The homeworld with its buildings, special sites, the build menu and the minimap](docs/screenshots/homeworld.png)
+
+## Status
+
+The first milestone, a playable single-player game against the computer, is in progress. A match can be played from the first building to victory by conquest. Balancing is not finished, and multiplayer, planned as the heart of the game, has not been started.
+
+**Playable today**
+
+- Galaxies in three sizes with four planet biomes, nine surface forms and special sites
+- Buildings, energy, industry, credits and research with nine technologies
+- Exploration with fog of war, colonization and six types of ships
+- Combat with counters among the warships, and conquest of planets
+- Diplomacy, trade, neutral planets and up to three computer opponents
+- Saving and loading
+
+**Still to come**
+
+- A central planet with its own civilization, the common goal of a match
+- Strengths for each faction beyond its looks
+- Ground troops for defence
+- Research victory and a diplomatic path
+- Multiplayer
+
+The game rules and ideas are described in [GAME_DESIGN.md](GAME_DESIGN.md), the technical decisions in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Screenshots
+
+| Galaxy view | Attack on an enemy colony |
+|---|---|
+| ![Galaxy view with colonies, fleets and the output of each own planet](docs/screenshots/galaxy.png) | ![Fighters attacking a colony on an ice planet](docs/screenshots/battle.png) |
+| **Research** | **Diplomacy** |
+| ![Research window with the technologies](docs/screenshots/research.png) | ![Diplomacy window with the factions met so far](docs/screenshots/diplomacy.png) |
+
+<p align="center">
+  <img src="docs/screenshots/start-screen.png" width="60%" alt="Start screen with the match settings">
+</p>
+
+The screenshots were taken on 2026-12-31. In them, the computer also plays the human side.
+
+## Features in detail
 
 - Procedurally generated 2D galaxy in three sizes, with a deterministic seed.
 - Four planet biomes: Thea, Desert, Vulcanic and Ice, each with a matching image, random size and resources. Their surfaces share nine forms such as islands, rivers or a crater, filled with water, quicksand, lava or ice, and have mountains; mountains and liquids cannot be built on.
@@ -40,7 +79,7 @@ A small, deliberately limited C++20 / SDL3 foundation for the Galaxy Master RTS 
 
 Every generated planet receives a deterministic prototype surface from its biome, galaxy seed, and radius. Planet sizes use proportionally sized square maps, so smaller planets have fewer buildable and navigable surface cells while retaining the same close-up tile scale. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles at 47% of the Level 2 zoom; tiles are fully visible at Level 2. Zooming back out reveals the image in reverse. Buildings fade in during the first third of this transition. The command centre has a 3×3 footprint; footprint cells are defined independently of a sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked or off-planet; zooming out to the galaxy view ends placement.
 
-This is a technical prototype, not a complete game. Known gaps:
+Known gaps:
 
 - Barracks are defined but not offered in the build menu.
 - The technology tree is still small; the rest of the tree is a draft in `GAME_DESIGN.md`.
