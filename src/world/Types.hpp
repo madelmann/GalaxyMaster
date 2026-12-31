@@ -80,6 +80,22 @@ namespace gm
         double mIndustryPrice{ kDefaultTradePrice }; // Credits that it asks per point.
     };
 
+    // What makes a place special, see world/SpecialSites.hpp.
+    enum class SiteKind : std::uint8_t
+    {
+        OreVein,      // In mountains, for industry.
+        PowerSource,  // In liquid, for energy.
+        CrystalField, // On open land, for research.
+    };
+
+    // Covers three by three tiles.
+    struct SpecialSite
+    {
+        SiteKind mKind{ SiteKind::OreVein };
+        int      mTileX{ 0 }; // The one in the middle.
+        int      mTileY{ 0 };
+    };
+
     struct TileOffset
     {
         int mX{ 0 };
@@ -95,6 +111,7 @@ namespace gm
         float mVisualPivotOffsetXTiles{ 0.0F };
         float mVisualPivotOffsetYTiles{ 0.0F };
         std::vector<TileOffset> mFootprint{ { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } };
+        std::optional<SiteKind> mMatchingSite{}; // Where it can stand even on blocked ground. Only set in definitions.
     };
 
     enum class BuildingType : std::uint8_t

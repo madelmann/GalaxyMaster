@@ -43,6 +43,7 @@ namespace gm::test
                           "every player takes part" + context );
 
             std::set<std::uint32_t> homeworlds;
+            const std::size_t       homeworldSites = match.mWorld.mPlanetMaps.at( match.homeworld( kPlayer ).mId ).mSites.size();
             std::set<PlanetType>    biomes;
             for( const auto& [ factionId, faction ] : match.mWorld.mFactions )
             {
@@ -57,6 +58,8 @@ namespace gm::test
                               || ( home.mRadius == kHomeworldRadius && home.mBaseEnergy == kHomeworldBaseEnergy
                                    && home.mIndustryRichness == 1.0 && home.mResearchRichness == 1.0 ),
                               "homeworlds are equally good" + context );
+                runner.check( faction.mIsNeutral || match.mWorld.mPlanetMaps.at( home.mId ).mSites.size() == homeworldSites,
+                              "homeworlds have equally many special sites" + context );
                 runner.check( landShare( home, match.mWorld.mPlanetMaps.at( home.mId ) ) >= 0.6, "homeworlds are mostly land" + context );
                 runner.check( match.buildingCount( home.mId, BuildingType::CommandCenter ) == 1,
                               "homeworlds have a command centre" + context );

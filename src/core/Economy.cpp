@@ -1,10 +1,12 @@
 // library includes
 #include <algorithm>
+#include <cmath>
 
 // project includes
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
 #include "world/Ships.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm::economy
 {
@@ -57,17 +59,19 @@ namespace gm::economy
             output.mEnergySupply = planet.mBaseEnergy;
 
             const auto buildingsIt = world.mBuildings.find( planet.mId );
-            if( buildingsIt != world.mBuildings.end() )
+            const auto mapIt       = world.mPlanetMaps.find( planet.mId );
+            if( buildingsIt != world.mBuildings.end() && mapIt != world.mPlanetMaps.end() )
             {
                 for( const BuildingInstance& building : buildingsIt->second )
                 {
                     const BuildingDefinition* definition = buildingDefinition( building.mType );
                     if( !definition )
                         continue;
-                    output.mIndustry += definition->mOutput.mIndustry;
-                    output.mResearch += definition->mOutput.mResearch;
-                    output.mCredits += definition->mOutput.mCredits;
-                    output.mEnergySupply += definition->mEnergySupply;
+                    const double factor = siteFactor( mapIt->second, building, definition->mSurface.mMatchingSite );
+                    output.mIndustry += factor * definition->mOutput.mIndustry;
+                    output.mResearch += factor * definition->mOutput.mResearch;
+                    output.mCredits += factor * definition->mOutput.mCredits;
+                    output.mEnergySupply += energySupply( world, planet, building );
                     output.mEnergyDemand += definition->mEnergyDemand;
                     output.mUpkeep += definition->mUpkeep;
                 }
@@ -88,14 +92,19 @@ namespace gm::economy
 
     } // namespace
 
-    BuildingOutput buildingOutput( const WorldState& world, const Planet& planet, const BuildingDefinition& definition )
+    BuildingOutput buildingOutput( const WorldState& world, const Planet& planet, const BuildingInstance& building )
     {
+        const BuildingDefinition* definition = buildingDefinition( building.mType );
+        const auto                mapIt      = world.mPlanetMaps.find( planet.mId );
+        if( !definition || mapIt == world.mPlanetMaps.end() )
+            return {};
+        const double       factor = siteFactor( mapIt->second, building, definition->mSurface.mMatchingSite );
         const Faction*     owner  = world.findFaction( planet.mOwnerFactionId );
         const PlanetYield  yield  = owner ? planetYield( owner->mSpecies, planet ) : PlanetYield{};
         const ColonyOutput colony = colonyOutput( world, planet );
-        return { definition.mOutput.mIndustry * yield.mIndustry * colony.mEfficiency,
-                 definition.mOutput.mResearch * yield.mResearch * colony.mEfficiency,
-                 definition.mOutput.mCredits * yield.mCredits * colony.mEnergyShare };
+        return { factor * definition->mOutput.mIndustry * yield.mIndustry * colony.mEfficiency,
+                 factor * definition->mOutput.mResearch * yield.mResearch * colony.mEfficiency,
+                 factor * definition->mOutput.mCredits * yield.mCredits * colony.mEnergyShare };
     }
 
     ColonyOutput colonyOutput( const WorldState& world, const Planet& planet )
@@ -120,6 +129,16 @@ namespace gm::economy
                 output.mResearch += fundedOutput( world, planet ).mResearch * share;
         }
         return output;
+    }
+
+    int energySupply( const WorldState& world, const Planet& planet, const BuildingInstance& building )
+    {
+        const BuildingDefinition* definition = buildingDefinition( building.mType );
+        const auto                mapIt      = world.mPlanetMaps.find( planet.mId );
+        if( !definition || mapIt == world.mPlanetMaps.end() )
+            return 0;
+        return static_cast<int>(
+        std::lround( siteFactor( mapIt->second, building, definition->mSurface.mMatchingSite ) * definition->mEnergySupply ) );
     }
 
     PlanetYield planetYield( const Species& species, const Planet& planet )

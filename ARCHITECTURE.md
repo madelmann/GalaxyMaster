@@ -47,6 +47,8 @@ Building footprints are logical tile sets. Visual sprite pivots are separate off
 
 `world/PlanetGenerator` creates the maps. `sampleForm` describes each `PlanetForm` by a height, whose lowest points are filled with liquid, and by where mountains rise. `BiomeTraits` changes the share of liquid and the width of the mountains for each biome, so that all biomes can share the forms. All biomes share four kinds of terrain (liquid, open ground, cover, mountain) with fixed distances between them, so that every tile needs at most one transition. Maps are stored in saved games as tile indices; the indices of older files keep their meaning.
 
+Special sites are part of `PlanetMap` and saved with it. `generatePlanetMap` places the numbers that `siteCounts` in `world/SpecialSites` derives from the planet, each as far from the others as possible. `SurfaceBuilding::mMatchingSite` in the building definitions says which site a building needs; `canPlaceSurfaceBuilding` allows it on blocked ground there, and `Economy` asks `siteFactor` for the bonus, so nothing about it is stored with the building. `isMovedOntoSite` moves a building under the pointer to where it gets the bonus, `PlacementService::findSite` does the same for computer players. The pictures come from `tools/generate_site_sprites.py`.
+
 `PlacementService::findCommandCenter` picks among the sites with much room around them by a hash of the surface, so the result needs no storage. Everything that starts at the settlement, such as the building sites of the AI and the camera, asks for the command centre instead of the middle of the planet.
 
 **Open:** Final artwork for Desert, Vulcanic, Ice and all mountains.

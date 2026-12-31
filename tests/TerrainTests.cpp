@@ -18,6 +18,7 @@
 #include "TestRunner.hpp"
 #include "world/Placement.hpp"
 #include "world/PlanetGenerator.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm::test
 {
@@ -59,6 +60,13 @@ namespace gm::test
             return forms;
         }
 
+        SiteCounts countsFor( PlanetType type, int size )
+        {
+            Planet planet;
+            planet.mType = type;
+            return siteCounts( planet, size );
+        }
+
         // Every form on every biome, in several sizes.
         std::vector<Sample> createSamples()
         {
@@ -71,7 +79,7 @@ namespace gm::test
                     {
                         Sample    sample{ static_cast<PlanetType>( type ), form, {} };
                         const int size = std::array{ 32, 20, 14 }[ seed % 3 ];
-                        if( generatePlanetMap( sample.mMap, sample.mType, form, seed * 7919U, size ) )
+                        if( generatePlanetMap( sample.mMap, sample.mType, form, seed * 7919U, size, countsFor( sample.mType, size ) ) )
                             samples.push_back( sample );
                     }
                 }
@@ -236,9 +244,10 @@ namespace gm::test
             std::map<PlanetType, int>                           mountainsOn;
             std::map<PlanetType, int>                           totals;
             std::map<PlanetForm, std::set<std::pair<int, int>>> sites;
-            bool                                                hasLand  = true;
-            bool                                                hasSite  = true;
-            bool                                                isSteady = true;
+            bool                                                hasLand    = true;
+            bool                                                hasSite    = true;
+            bool                                                isSteady   = true;
+            bool                                                wastesSite = false;
             for( const Sample& sample : samples )
             {
                 Planet planet;
@@ -266,12 +275,18 @@ namespace gm::test
                 hasLand                                     = hasLand && land >= kMinimumLand * total;
                 const std::optional<SurfaceBuilding> centre = placement.findCommandCenter( planet, sample.mMap, {} );
                 const std::optional<SurfaceBuilding> again  = placement.findCommandCenter( planet, sample.mMap, {} );
+                wastesSite                                  = wastesSite
+                             || ( centre
+                                  && std::any_of( sample.mMap.mSites.begin(), sample.mMap.mSites.end(), [ & ]( const SpecialSite& site ) {
+                                         return footprintsOverlap( *centre, siteArea( site ) );
+                                     } ) );
                 hasSite  = hasSite && centre && placement.canPlaceCommandCenter( planet, sample.mMap, {} );
                 isSteady = isSteady && centre && again && centre->mTileX == again->mTileX && centre->mTileY == again->mTileY;
                 if( centre && sample.mMap.mSize == kMaxPlanetMapSize )
                     sites[ sample.mForm ].insert( { centre->mTileX, centre->mTileY } );
             }
             runner.check( hasLand, "every form leaves enough land" );
+            runner.check( !wastesSite, "it does not stand on a special site" );
             runner.check( hasSite, "every planet has a site for a command centre" );
             runner.check( isSteady, "it is always the same for the same planet" );
             for( const PlanetForm form : allForms() )
@@ -290,6 +305,59 @@ namespace gm::test
             runner.check( share( mountainsOn, PlanetType::Vulcanic ) > share( mountainsOn, PlanetType::Thea )
                           && share( mountainsOn, PlanetType::Thea ) > share( mountainsOn, PlanetType::Ice ),
                           "volcanic planets have the most mountains and ice the fewest" );
+        }
+
+        void testSpecialSites( TestRunner& runner, const std::vector<Sample>& samples )
+        {
+            bool isComplete = true;
+            bool isOnGround = true;
+            bool isSeparate = true;
+            int  larger     = 0;
+            int  smaller    = 0;
+            for( const Sample& sample : samples )
+            {
+                const PlanetMap& map = sample.mMap;
+                Planet           planet;
+                planet.mRadius = kHomeworldRadius * map.mSize / kMaxPlanetMapSize;
+                // Small planets may lack the room for one of theirs.
+                const auto expected = static_cast<std::size_t>( countsFor( sample.mType, map.mSize ).total() );
+                isComplete = isComplete && ( map.mSize == kMaxPlanetMapSize ? map.mSites.size() == expected : !map.mSites.empty() );
+                ( map.mSize == kMaxPlanetMapSize ? larger : smaller ) += static_cast<int>( map.mSites.size() );
+                for( const SpecialSite& site : map.mSites )
+                {
+                    for( const TileOffset& offset : siteArea( site ).mFootprint )
+                    {
+                        const int  x        = site.mTileX + offset.mX;
+                        const int  y        = site.mTileY + offset.mY;
+                        const bool isInside = planetMapTileIsWithinPlanet( planet, map, x, y );
+                        const int  index    = isInside ? map.at( x, y ).mSurfaceTileIndex : 0;
+                        const bool fits     = site.mKind == SiteKind::PowerSource ? index == kLiquid
+                                              : site.mKind == SiteKind::OreVein   ? index >= kMountain
+                                                                                  : isInside && map.at( x, y ).mPassable;
+                        isOnGround          = isOnGround && isInside && fits;
+                    }
+                    isSeparate = isSeparate
+                                 && std::count_if( map.mSites.begin(), map.mSites.end(),
+                                                   [ &site ]( const SpecialSite& other ) {
+                                                       return footprintsOverlap( siteArea( site ), siteArea( other ) );
+                                                   } )
+                                    == 1;
+                }
+            }
+            runner.check( isComplete, "full-sized planets have all their special sites, small ones at least one" );
+            runner.check( isOnGround, "ore lies in mountains, power sources in liquid and crystals on land" );
+            runner.check( isSeparate, "special sites do not overlap" );
+            runner.check( larger > smaller, "larger planets have more of them" );
+
+            const int full = kMaxPlanetMapSize;
+            for( std::size_t type = 1; type < kBiomes; ++type )
+                runner.check( countsFor( static_cast<PlanetType>( type ), full ).total() == countsFor( PlanetType::Thea, full ).total(),
+                              "every biome has equally many special sites" );
+            Planet rich;
+            rich.mIndustryRichness = 1.4;
+            runner.check( siteCounts( rich, full ).mOreVeins > countsFor( PlanetType::Thea, full ).mOreVeins
+                          && siteCounts( rich, full ).mCrystalFields == countsFor( PlanetType::Thea, full ).mCrystalFields,
+                          "a planet rich in industry has more ore veins" );
         }
 
         void testTransitions( TestRunner& runner, const std::vector<Sample>& samples )
@@ -368,6 +436,7 @@ namespace gm::test
         const std::vector<Sample> samples = createSamples();
         runner.check( samples.size() == kBiomes * kPlanetFormCount * 24, "maps can be generated" );
         testForms( runner, samples );
+        testSpecialSites( runner, samples );
         testTransitions( runner, samples );
         for( std::size_t type = 0; type < kBiomes; ++type )
             testBorders( runner, samples, static_cast<PlanetType>( type ) );

@@ -38,6 +38,8 @@ namespace gm
         template <>
         constexpr ShipType kLastValue<ShipType> = ShipType::Destroyer;
         template <>
+        constexpr SiteKind kLastValue<SiteKind> = SiteKind::CrystalField;
+        template <>
         constexpr Technology kLastValue<Technology> = Technology::EnhancedRadar;
 
         // Either collects bytes or reads them. Reading beyond the end or an invalid value
@@ -158,6 +160,7 @@ namespace gm
         void transfer( SaveStream& stream, Ship& ship );
         void transfer( SaveStream& stream, ShipOrder& order );
         void transfer( SaveStream& stream, Sighting& sighting );
+        void transfer( SaveStream& stream, SpecialSite& site );
         void transfer( SaveStream& stream, Species& species );
         void transfer( SaveStream& stream, std::string& text );
         void transfer( SaveStream& stream, TileOffset& offset );
@@ -426,6 +429,8 @@ namespace gm
                 for( int x = 0; x < map.mSize; ++x )
                     transfer( stream, map.at( x, y ) );
             }
+            if( stream.version() >= 13 )
+                transfer( stream, map.mSites );
         }
 
         void transfer( SaveStream& stream, PlanetMapTile& tile )
@@ -484,6 +489,11 @@ namespace gm
         void transfer( SaveStream& stream, Sighting& sighting )
         {
             transferAll( stream, sighting.mType, sighting.mSeconds );
+        }
+
+        void transfer( SaveStream& stream, SpecialSite& site )
+        {
+            transferAll( stream, site.mKind, site.mTileX, site.mTileY );
         }
 
         void transfer( SaveStream& stream, Species& species )

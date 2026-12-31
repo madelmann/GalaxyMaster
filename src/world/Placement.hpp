@@ -24,6 +24,10 @@ namespace gm
         // that planets develop differently, but it is always the same for the same planet.
         std::optional<SurfaceBuilding> findCommandCenter( const Planet& planet, const PlanetMap& map,
                                                           const std::vector<BuildingInstance>& existingBuildings ) const;
+        // The best site for a building, starting from where it is: a matching special site,
+        // then the nearest one that does not waste a special site, then any.
+        std::optional<SurfaceBuilding> findSite( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building,
+                                                 const std::vector<BuildingInstance>& existingBuildings ) const;
     };
 
 } // namespace gm

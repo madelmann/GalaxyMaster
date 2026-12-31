@@ -6,6 +6,7 @@
 
 // project includes
 #include "world/Placement.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm
 {
@@ -59,8 +60,7 @@ namespace gm
             int             mRoom{ 0 };
         };
         std::vector<Site> sites;
-        int               mostRoom = 0;
-        std::uint32_t     seed     = planet.mId;
+        std::uint32_t     seed = planet.mId;
         for( int y = 0; y < map.mSize; ++y )
         {
             for( int x = 0; x < map.mSize; ++x )
@@ -72,10 +72,20 @@ namespace gm
                 if( !gm::canPlaceSurfaceBuilding( planet, map, site.mBuilding, existingBuildings ) )
                     continue;
                 site.mRoom = roomAround( planet, map, x, y );
-                mostRoom   = std::max( mostRoom, site.mRoom );
                 sites.push_back( site );
             }
         }
+        // It would only waste a special site.
+        const auto isWasteful = [ &map ]( const Site& site ) {
+            return std::any_of( map.mSites.begin(), map.mSites.end(), [ &site ]( const SpecialSite& special ) {
+                return footprintsOverlap( site.mBuilding, siteArea( special ) );
+            } );
+        };
+        if( !std::all_of( sites.begin(), sites.end(), isWasteful ) )
+            std::erase_if( sites, isWasteful );
+        int mostRoom = 0;
+        for( const Site& site : sites )
+            mostRoom = std::max( mostRoom, site.mRoom );
         std::erase_if( sites, [ mostRoom ]( const Site& site ) { return site.mRoom < kRoomShare * mostRoom; } );
         const auto rank = [ seed ]( const Site& site ) {
             return mixed( mixed( seed, static_cast<std::uint32_t>( site.mBuilding.mTileX ) ),
@@ -84,6 +94,37 @@ namespace gm
         const auto chosen = std::min_element( sites.begin(), sites.end(),
                                               [ & ]( const Site& a, const Site& b ) { return rank( a ) < rank( b ); } );
         return chosen == sites.end() ? std::nullopt : std::optional( chosen->mBuilding );
+    }
+
+    std::optional<SurfaceBuilding> PlacementService::findSite( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building,
+                                                               const std::vector<BuildingInstance>& existingBuildings ) const
+    {
+        const auto distance = [ &building ]( const SurfaceBuilding& candidate ) {
+            const int x = candidate.mTileX - building.mTileX;
+            const int y = candidate.mTileY - building.mTileY;
+            return x * x + y * y;
+        };
+        std::optional<SurfaceBuilding> best;
+        std::vector<BuildingInstance>  taken = existingBuildings;
+        for( const SpecialSite& site : map.mSites )
+        {
+            SurfaceBuilding candidate = building;
+            candidate.mTileX          = site.mTileX;
+            candidate.mTileY          = site.mTileY;
+            const bool isOnSite       = isMovedOntoSite( planet, map, candidate, existingBuildings )
+                                  || ( matchingSite( map, candidate, building.mMatchingSite )
+                                       && gm::canPlaceSurfaceBuilding( planet, map, candidate, existingBuildings ) );
+            if( isOnSite && ( !best || distance( candidate ) < distance( *best ) ) )
+                best = candidate;
+            taken.push_back( siteArea( site ) );
+        }
+        if( best )
+            return best;
+        SurfaceBuilding elsewhere = building;
+        if( gm::findSurfaceBuildingPlacement( planet, map, elsewhere, taken ) )
+            return elsewhere;
+        elsewhere = building;
+        return gm::findSurfaceBuildingPlacement( planet, map, elsewhere, existingBuildings ) ? std::optional( elsewhere ) : std::nullopt;
     }
 
 } // namespace gm

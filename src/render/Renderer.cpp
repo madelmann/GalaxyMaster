@@ -19,6 +19,7 @@
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm
 {
@@ -133,6 +134,7 @@ namespace gm
         updateFog( context.mWorld.localFaction().mExplored );
         drawStars( context.mPresentation.mCamera );
         drawGalaxyAndPlanets( context );
+        drawSpecialSites( context );
         drawPlacementPreview( context );
         drawBuildings( context );
         drawBuildingSelection( context );
@@ -797,6 +799,54 @@ namespace gm
         }
     }
 
+    void Renderer::drawSpecialSites( const GameContext& context )
+    {
+        const Camera& camera    = context.mPresentation.mCamera;
+        const double  fadeStart = surfaceFadeStart( camera );
+        if( camera.mZoom <= fadeStart )
+            return;
+        // They appear together with the surface.
+        const float               opacity = camera.mZoom >= camera.mZoomLevels[ 1 ]
+                                            ? 1.0F
+                                            : static_cast<float>( ( camera.mZoom - fadeStart ) / ( camera.mZoomLevels[ 1 ] - fadeStart ) );
+        const WorldState&         world   = context.mWorld;
+        const BuildingDefinition* placed  = context.mInterface.mBuildingPlacementType
+                                            ? buildingDefinition( *context.mInterface.mBuildingPlacementType )
+                                            : nullptr;
+        const Faction&            faction = world.localFaction();
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            const auto mapIt = world.mPlanetMaps.find( planet.mId );
+            if( mapIt == world.mPlanetMaps.end() || !hasDiscovered( faction, planet.mId ) )
+                continue;
+            for( const SpecialSite& site : mapIt->second.mSites )
+            {
+                const SDL_FRect area   = buildingArea( planet, mapIt->second, siteArea( site ), camera );
+                const Sprite&   sprite = siteSprite( site.mKind, planet.mType );
+                SDL_SetTextureAlphaModFloat( sprite.mTexture, opacity );
+                drawSprite( sprite, 0, area );
+                SDL_SetTextureAlphaModFloat( sprite.mTexture, 1.0F );
+                if( !placed || placed->mSurface.mMatchingSite != site.mKind || planet.mOwnerFactionId != faction.mId )
+                    continue;
+                // Only the corners, so that the preview stays visible.
+                const float length = area.w * 0.2F;
+                SDL_SetRenderDrawColor( mRenderer, 255, 255, 255, 255 );
+                for( const float inset : { 0.0F, 1.0F } )
+                {
+                    const float left   = area.x + inset;
+                    const float top    = area.y + inset;
+                    const float right  = area.x + area.w - 1.0F - inset;
+                    const float bottom = area.y + area.h - 1.0F - inset;
+                    for( const auto& [ x, y ] : { SDL_FPoint{ left, top }, { right, top }, { left, bottom }, { right, bottom } } )
+                    {
+                        SDL_RenderLine( mRenderer, x, y, x == left ? x + length : x - length, y );
+                        SDL_RenderLine( mRenderer, x, y, x, y == top ? y + length : y - length );
+                    }
+                }
+            }
+        }
+    }
+
     void Renderer::drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target )
     {
         // The smallest copy that still has a pixel for each one on the screen.
@@ -1055,6 +1105,15 @@ namespace gm
         { ShipType::Destroyer, "destroyer" },
         { ShipType::Battleship, "battleship" },
         } };
+        // In the order of SiteKind.
+        const std::array<std::string, 3> sites{ "orevein", "powersource", "crystalfield" };
+        for( std::size_t i = 0; i < sites.size(); ++i )
+        {
+            if( !loadSprite( "data/Sprites/Sites/" + sites[ i ] + ".bmp", 1, mSiteSprites[ i ] ) )
+                return false;
+        }
+        if( !loadSprite( "data/Sprites/Sites/powersource_lava.bmp", 1, mLavaPowerSource ) )
+            return false;
         // In the order of PlanetType, the home biome of the species.
         const std::array<std::string, 4> folders{ "Thea", "Desert", "Vulcanic", "Ice" };
         for( std::size_t i = 0; i < folders.size(); ++i )
@@ -1110,6 +1169,11 @@ namespace gm
                 SDL_DestroyTexture( image );
             image = nullptr;
         }
+        for( Sprite* sprite : { &mSiteSprites[ 0 ], &mSiteSprites[ 1 ], &mSiteSprites[ 2 ], &mLavaPowerSource } )
+        {
+            SDL_DestroyTexture( sprite->mTexture );
+            sprite->mTexture = nullptr;
+        }
         for( SpeciesSprites& sprites : mSpeciesSprites )
         {
             for( const auto* buildings : { &sprites.mBuildings, &sprites.mRuins } )
@@ -1134,6 +1198,12 @@ namespace gm
         if( mRenderer )
             SDL_DestroyRenderer( mRenderer );
         mRenderer = nullptr;
+    }
+
+    const Renderer::Sprite& Renderer::siteSprite( SiteKind kind, PlanetType type ) const
+    {
+        return kind == SiteKind::PowerSource && type == PlanetType::Vulcanic ? mLavaPowerSource
+                                                                             : mSiteSprites[ static_cast<std::size_t>( kind ) ];
     }
 
     const Renderer::SpeciesSprites& Renderer::spritesOf( const WorldState& world, const Planet& planet ) const

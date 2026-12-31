@@ -8,6 +8,7 @@
 #include "ui/Text.hpp"
 #include "world/Buildings.hpp"
 #include "world/Ships.hpp"
+#include "world/SpecialSites.hpp"
 
 namespace gm
 {
@@ -87,6 +88,8 @@ namespace gm
             std::snprintf( upkeep, sizeof( upkeep ), "costs %.2f Cr/s", definition.mUpkeep );
             add( upkeep );
         }
+        if( definition.mSurface.mMatchingSite )
+            add( "+" + percent( kSiteBonus ) + " on a special site: " + siteName( *definition.mSurface.mMatchingSite ) );
         return text;
     }
 

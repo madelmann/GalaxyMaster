@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 // project includes
 #include "world/Types.hpp"
@@ -29,6 +30,7 @@ namespace gm
     {
         int                                                              mSize{ kMaxPlanetMapSize };
         std::array<PlanetMapTile, kMaxPlanetMapSize * kMaxPlanetMapSize> mTiles{};
+        std::vector<SpecialSite>                                         mSites;
 
         PlanetMapTile& at( int x, int y )
         {

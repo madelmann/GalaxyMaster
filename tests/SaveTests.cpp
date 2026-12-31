@@ -204,6 +204,9 @@ namespace gm::test
                 runner.check( loaded->mWorld.mBuildings.at( match.mWorld.mBuildings.begin()->first ).front().mIsRepaired
                               == ( version >= 10 ),
                               "no building is under repair if that is missing, " + name );
+                const bool hasSites = std::any_of( loaded->mWorld.mPlanetMaps.begin(), loaded->mWorld.mPlanetMaps.end(),
+                                                   []( const auto& entry ) { return !entry.second.mSites.empty(); } );
+                runner.check( hasSites == ( version >= 13 ), "no special sites if they are missing, " + name );
                 runner.check( loaded->mStoredGroups[ 3 ].size() == ( version >= 12 ? 2U : 0U ), "no groups if they are missing, " + name );
             }
         }

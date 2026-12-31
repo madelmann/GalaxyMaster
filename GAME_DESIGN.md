@@ -57,17 +57,26 @@ The project deliberately starts with a low complexity target. The first objectiv
 - **Queues share the industry.** A planet's building queue and the queue of each of its Starports progress at the same time and split the planet's industry evenly. More Starports therefore build more ships in parallel, but not more in total.
 - **Time is a resource.** Credits cannot speed up construction directly; only more industry on the planet makes it faster. The one way to get it for credits is to buy industry from another faction, at most as much as the planet produces itself.
 - **Energy** is managed locally on each planet. Power buildings add energy and completed buildings use it. If demand exceeds supply, all output of the planet slows down in proportion (supply ÷ demand), but not its upkeep; no building is disabled, and a shortage does not prevent construction. **Decided:** Large buildings use so much energy that a planet needs power plants for them.
-- **Special sites (decided, not implemented yet):** A building yields more on a matching site. It can also be built elsewhere, but yields less there. Each biome has typical sites (section 5). A site only raises the output; there are still no raw materials.
+- **Special sites (decided):** A building yields 50% more on a matching site and its normal output everywhere else. A site covers 3×3 tiles, so that every matching building fits. It only raises the output; there are still no raw materials.
   - **Ore vein**, in the mountains: Drilling Tower, Iron Mine, Refinery.
-  - **Power source**, in water, lava or frozen water: power plants.
-  - **Crystal field**, on open land: laboratories.
-  - Mountains and liquids stay blocked. Only the matching building can be placed there, and only on a marked site; otherwise every shore would be a bonus.
-  - **Proposed:** A site covers 3×3 tiles, because the larger buildings would not fit on a smaller one in mountains or liquids.
-  - Large planets have about four or five sites, small ones one or two. Rich planets have more of them, so that their richness becomes visible. All homeworlds have the same number.
+  - **Power source**, in water, lava or frozen water: Windtrap, Fusion Reactor.
+  - **Crystal field**, on open land: Laboratory, Research Centre.
+  - Mountains and liquids stay blocked. Only the matching building can be placed there, and only on a marked site; otherwise every shore would be a bonus. Crystal fields can be built over with anything.
+  - Every biome has five sites on a planet of full size, and so has every homeworld:
+
+| Biome | Ore veins | Power sources | Crystal fields |
+|---|---|---|---|
+| Thea | 2 | 2 | 1 |
+| Desert | 2 | – | 3 |
+| Vulcanic | 3 | 2 | – |
+| Ice | 1 | 3 | 1 |
+
+  - **Current behaviour:** Smaller planets have two or three sites. A planet that is rich in industry, energy or research has one more of that kind, if its biome has it at all. Where a form lacks the mountain or liquid for a site, it gets a small one. Computer players use matching sites first and keep the others free.
+  - **Current behaviour:** Crystal fields speed up the start. In matches between computer players the first Starport stood after 7.5 minutes on Desert, 8.7 on Thea, 8.8 on Ice and 9.6 on Vulcanic. **Open:** Whether that is a wanted trait or has to be balanced.
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
 - There are no Anno-style production chains, goods circulation or transport logistics.
 
-**Open:** Balance of all numbers above; storage limits; how large the bonus of a special site is and which terrain counts as one.
+**Open:** Balance of all numbers above; storage limits.
 
 ## 4. Galaxy and planets
 

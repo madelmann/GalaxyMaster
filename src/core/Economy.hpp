@@ -53,9 +53,11 @@ namespace gm::economy
     const char* suitabilityName( Suitability value );
     PlanetYield planetYield( const Species& species, const Planet& planet );
 
-    // What one building of this kind yields on the planet right now.
-    BuildingOutput buildingOutput( const WorldState& world, const Planet& planet, const BuildingDefinition& definition );
+    // What this building yields right now, or would yield if it is not completed yet. A
+    // special site counts.
+    BuildingOutput buildingOutput( const WorldState& world, const Planet& planet, const BuildingInstance& building );
     ColonyOutput   colonyOutput( const WorldState& world, const Planet& planet );
     EmpireOutput   empireOutput( const WorldState& world, std::uint32_t factionId );
+    int            energySupply( const WorldState& world, const Planet& planet, const BuildingInstance& building );
 
 } // namespace gm::economy

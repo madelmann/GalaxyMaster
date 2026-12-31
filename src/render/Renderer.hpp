@@ -179,6 +179,9 @@ namespace gm
         void drawShots( const GameContext& context );
 
         // --- Sprites ---
+        // The special sites of all planets, with a frame around those that match the building
+        // about to be placed.
+        void drawSpecialSites( const GameContext& context );
         void drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target );
         // Draws the picture as large as possible in the middle of a button.
         void drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness );
@@ -187,6 +190,8 @@ namespace gm
         // A building and its ruin, which is made from the same picture.
         bool loadBuildingSprite( const std::string& path, Sprite& building, Sprite& ruin );
         bool loadSprites();
+        // Lava needs a power source of another colour.
+        const Sprite& siteSprite( SiteKind kind, PlanetType type ) const;
         // The look of the faction's species, or of the planet's buildings. Abandoned ones
         // belong to no faction and keep the look of the last owner.
         const SpeciesSprites& spritesOf( const WorldState& world, const Planet& planet ) const;
@@ -203,6 +208,8 @@ namespace gm
         std::array<float, 4>          mPlanetImageAspect{};
         std::array<SDL_Texture*, 4>   mPlanetImages{};
         std::array<SDL_Texture*, 4>   mPlanetSurfaceAtlases{}; // By biome, all with the same layout.
+        Sprite                        mLavaPowerSource;
+        std::array<Sprite, 3>         mSiteSprites{}; // By SiteKind.
         SDL_Renderer*                 mRenderer{ nullptr };
         float                         mScale{ 1.0F };
         std::array<SpeciesSprites, 4> mSpeciesSprites; // By home biome.
