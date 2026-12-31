@@ -37,7 +37,7 @@ namespace gm
     // The tiles of a site as a footprint, for example to keep other buildings away.
     BuildingInstance siteArea( const SpecialSite& site );
     // A random number and mix that suits the biome, with more of what the planet is rich in.
-    // Smaller planets may have none. With the same seed all homeworlds have equally many.
+    // Smaller planets may have none. Homeworlds only get kinds that are typical for them.
     SiteCounts  siteCounts( const Planet& planet, int size, std::uint32_t seed );
     const char* siteName( SiteKind kind );
 

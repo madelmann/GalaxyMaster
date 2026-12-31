@@ -43,7 +43,6 @@ namespace gm::test
                           "every player takes part" + context );
 
             std::set<std::uint32_t> homeworlds;
-            const std::size_t       homeworldSites = match.mWorld.mPlanetMaps.at( match.homeworld( kPlayer ).mId ).mSites.size();
             std::set<PlanetType>    biomes;
             for( const auto& [ factionId, faction ] : match.mWorld.mFactions )
             {
@@ -58,8 +57,8 @@ namespace gm::test
                               || ( home.mRadius == kHomeworldRadius && home.mBaseEnergy == kHomeworldBaseEnergy
                                    && home.mIndustryRichness == 1.0 && home.mResearchRichness == 1.0 ),
                               "homeworlds are equally good" + context );
-                runner.check( faction.mIsNeutral || match.mWorld.mPlanetMaps.at( home.mId ).mSites.size() == homeworldSites,
-                              "homeworlds have equally many special sites" + context );
+                const std::size_t sites = match.mWorld.mPlanetMaps.at( home.mId ).mSites.size();
+                runner.check( faction.mIsNeutral || ( sites >= 2 && sites <= 5 ), "homeworlds have two to five special sites" + context );
                 runner.check( landShare( home, match.mWorld.mPlanetMaps.at( home.mId ) ) >= 0.6, "homeworlds are mostly land" + context );
                 runner.check( match.buildingCount( home.mId, BuildingType::CommandCenter ) == 1,
                               "homeworlds have a command centre" + context );
@@ -206,6 +205,25 @@ namespace gm::test
                           "the choice goes once around" );
         }
 
+        // Every homeworld rolls its special sites on its own.
+        void testIndependentSites( TestRunner& runner )
+        {
+            int equal     = 0;
+            int different = 0;
+            for( std::uint32_t seed = 1; seed <= 30; ++seed )
+            {
+                MatchOptions options;
+                options.mGalaxySeed = seed;
+                options.mGalaxySize = GalaxySize::Small;
+                TestMatch  match( options );
+                const auto sites = [ &match ]( std::uint32_t factionId ) {
+                    return match.mWorld.mPlanetMaps.at( match.homeworld( factionId ).mId ).mSites.size();
+                };
+                ++( sites( kPlayer ) == sites( kOpponent ) ? equal : different );
+            }
+            runner.check( equal > 0 && different > equal, "homeworlds do not depend on each other for their special sites" );
+        }
+
         void testLayout( TestRunner& runner )
         {
             constexpr int kSmallestWidth  = 800;
@@ -232,6 +250,7 @@ namespace gm::test
     void testMatchSetup( TestRunner& runner )
     {
         testDifficulty( runner );
+        testIndependentSites( runner );
         testLayout( runner );
         testProfiles( runner );
         testNeutralPace( runner );

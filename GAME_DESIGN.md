@@ -62,7 +62,7 @@ The project deliberately starts with a low complexity target. The first objectiv
   - **Power source**, in water, lava or frozen water: Windtrap, Fusion Reactor.
   - **Crystal field**, on open land: Laboratory, Research Centre.
   - Mountains and liquids stay blocked. Only the matching building can be placed there, and only on a marked site; otherwise every shore would be a bonus. Crystal fields can be built over with anything.
-  - The number of sites varies by chance: 0 to 2 on small planets, 0 to 3 on medium ones and 2 to 5 on large ones and on homeworlds. All homeworlds of a match have equally many. The table says how the kinds are spread on a homeworld with five; one with fewer lacks some of them. On other planets it says how likely each kind is, and a kind that is missing there never occurs:
+  - The number of sites varies by chance: 0 to 2 on small planets, 0 to 3 on medium ones and 2 to 5 on large ones and on homeworlds. **Decided:** Homeworlds roll independently of each other, so that one player can start with more sites than another. The table says how the kinds are spread on a homeworld with five; one with fewer lacks some of them. On other planets it says how likely each kind is, and a kind that is missing there never occurs:
 
 | Biome | Ore veins | Power sources | Crystal fields |
 |---|---|---|---|
@@ -72,7 +72,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 | Ice | 1 | 3 | 1 |
 
   - **Current behaviour:** A planet that is rich in industry, energy or research has at least one site of that kind and more sites within its range. Where a form lacks the mountain or liquid for a site, it gets a small one. Computer players use matching sites first and keep the others free.
-  - **Current behaviour:** Crystal fields speed up the start. In matches between computer players the first Starport stood after 7.8 minutes on Desert, 9.0 on Thea, 9.1 on Ice and 9.6 on Vulcanic on average. **Open:** Whether that is a wanted trait or has to be balanced.
+  - **Current behaviour:** Crystal fields speed up the start. In matches between computer players the first Starport stood after 7.9 minutes on Desert, 8.9 on Thea, 9.4 on Ice and 9.7 on Vulcanic on average. **Open:** Whether that is a wanted trait or has to be balanced.
 - Planets differ in natural richness (industry and research, 80–140%) and in base energy, which multiply or support what the buildings do there.
 - There are no Anno-style production chains, goods circulation or transport logistics.
 

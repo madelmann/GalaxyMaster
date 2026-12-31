@@ -354,19 +354,16 @@ namespace gm::test
             constexpr std::pair<int, int>      kNothingYet{ 100, -1 };
             std::pair<int, int>                homes = kNothingYet;
             std::map<int, std::pair<int, int>> others;
-            bool                               isFair    = true;
             bool                               isTypical = true;
             bool                               isRicher  = true;
             for( std::uint32_t seed = 1; seed <= 200; ++seed )
             {
                 Planet home;
-                home.mIsHomeworld   = true;
-                const int homeTotal = siteCounts( home, kMaxPlanetMapSize, seed ).total();
-                addTo( homes, homeTotal );
+                home.mIsHomeworld = true;
                 for( std::size_t type = 0; type < kBiomes; ++type )
                 {
                     home.mType = static_cast<PlanetType>( type );
-                    isFair     = isFair && siteCounts( home, kMaxPlanetMapSize, seed ).total() == homeTotal;
+                    addTo( homes, siteCounts( home, kMaxPlanetMapSize, seed ).total() );
                     for( const int size : { 14, 20, kMaxPlanetMapSize } )
                     {
                         Planet planet;
@@ -385,7 +382,6 @@ namespace gm::test
                     }
                 }
             }
-            runner.check( isFair, "all homeworlds of a match have equally many special sites" );
             runner.check( isTypical, "planets only have the kinds of their biome" );
             runner.check( isRicher, "rich planets have what they are rich in, and not fewer sites" );
             runner.check( others.at( 14 ).first == 0 && others.at( 20 ).first == 0, "smaller planets may have none" );

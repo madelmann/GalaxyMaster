@@ -1026,7 +1026,7 @@ namespace gm
             PlanetMap        map;
             std::uint32_t    mapSeed = setup.mGalaxy.mSeed ^ ( planet.mId * 0x9E3779B9U );
             const int        mapSize = planetMapSizeForRadius( planet.mRadius );
-            const SiteCounts sites   = siteCounts( planet, mapSize, planet.mIsHomeworld ? setup.mGalaxy.mSeed : mapSeed );
+            const SiteCounts sites   = siteCounts( planet, mapSize, mapSeed );
             if( !generatePlanetMap( map, planet.mType, mapSeed, mapSize, sites ) )
             {
                 error = "Could not generate surface map.";
