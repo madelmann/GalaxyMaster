@@ -1,0 +1,12 @@
+Ground textures from ambientCG (https://ambientcg.com) by Lennart Demes
+
+Licence: Creative Commons CC0 1.0 Universal, https://docs.ambientcg.com/license
+Free to use, change and pass on, also commercially. Credit is not required.
+
+Each of these files is named after its asset (https://ambientcg.com/view?id=<name>). It is the colour
+map of the 1K-JPG download, shrunk to 64x64 pixels with Pillow's LANCZOS filter.
+tools/generate_planet_surface_atlas.py makes the planet surfaces from them.
+
+Water.png: "Animated water texture 128px" by YCbCr, also CC0
+https://opengameart.org/content/animated-water-texture-128px
+It is frame 0028.png, shrunk to 64x64 pixels in the same way.

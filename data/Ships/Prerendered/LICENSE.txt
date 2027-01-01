@@ -1,0 +1,10 @@
+"prerendered spaceships" by RetroMessiah
+https://retromessiah.itch.io/prerendered-spaceships
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Free to use, change and pass on, also commercially. The author must be credited and
+changes must be named.
+
+The PNG files are ten of the sheets with eight directions, unchanged. The game uses them
+shrunk, brightened and recoloured for each species, see tools/generate_sprites.py.

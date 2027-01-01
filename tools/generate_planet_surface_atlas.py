@@ -10,6 +10,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 SURFACES = ROOT / "data/Images/Surfaces"
 LEGACY = SURFACES / "LegacyEarthTiles"
+TERRAIN = SURFACES / "Terrain"  # See LICENSE.txt there for the source of these textures.
 MANIFEST = SURFACES / "PlanetSurfaceAtlas.tsv"
 TILE = 64
 COLUMNS = 12
@@ -97,16 +98,44 @@ def load(path: Path) -> Pixels:
     return pixels(image)
 
 
-def recolored(source: Pixels, dark: Color, light: Color) -> Pixels:
-    """Keeps the grain of the artwork, but between these two colours."""
-    brightness = [sum(pixel) / 3.0 for pixel in source]
-    ordered = sorted(brightness)
-    low, high = ordered[len(ordered) // 50], ordered[-len(ordered) // 50]
-    result = []
-    for value in brightness:
-        share = max(0.0, min(1.0, (value - low) / max(high - low, 1.0)))
-        result.append(tuple(round(a + (b - a) * share) for a, b in zip(dark, light)))
-    return result
+def grain(name: str, contrast: float, saturation: float = 1.0, flatten: float = 0.6) -> list[list[float]]:
+    """How a ground texture deviates from its mean colour; contrast is the standard deviation of its brightness.
+
+    Flatten removes a share of the large blotches, which would show how the tile repeats.
+    """
+    image = load(TERRAIN / f"{name}.png")
+    frequencies = [math.exp(-(k / 2.2) ** 2) for k in range(-TILE // 2, TILE // 2)]
+    kernel = [sum(weight * math.cos(2.0 * math.pi * k * n / TILE) for k, weight in enumerate(frequencies, -TILE // 2)) / TILE
+              for n in range(TILE)]
+    channels = []
+    for channel in range(3):
+        values = [pixel[channel] for pixel in image]
+        mean = sum(values) / len(values)
+        # A blur that wraps around the borders, so that the tile stays seamless.
+        rows = [sum(kernel[(x - i) % TILE] * values[y * TILE + i] for i in range(TILE)) for y in range(TILE) for x in range(TILE)]
+        blurred = [sum(kernel[(y - i) % TILE] * rows[i * TILE + x] for i in range(TILE)) for y in range(TILE) for x in range(TILE)]
+        channels.append([value - mean - flatten * (blur - mean) for value, blur in zip(values, blurred)])
+    brightness = [sum(pixel) / 3.0 for pixel in zip(*channels)]
+    scale = contrast / math.sqrt(sum(value * value for value in brightness) / len(brightness))
+    return [[(light + (value - light) * saturation) * scale for value in pixel] for light, pixel in zip(brightness, zip(*channels))]
+
+
+def quantized(color: list[float]) -> Color:
+    """Fewer shades suit the pixel art of the buildings."""
+    return tuple(max(0, min(255, round(value / 6.0) * 6)) for value in color)
+
+
+def textured(name: str, color: Color, contrast: float, saturation: float = 1.0, flatten: float = 0.6) -> Pixels:
+    """A ground texture with this mean colour."""
+    strength = [0.5 + 0.5 * value / (sum(color) / 3.0) for value in color]
+    return [quantized([mean + offset * factor for mean, offset, factor in zip(color, pixel, strength)])
+            for pixel in grain(name, contrast, saturation, flatten)]
+
+
+def mountain(name: str, dark: Color, light: Color, contrast: float) -> Pixels:
+    """Ridges between these two colours with the grain of a rock texture, which alone would look flat."""
+    return [quantized([a + b for a, b in zip(ridge, pixel)])
+            for ridge, pixel in zip(rock(41, dark, light), grain(name, contrast, 0.5, 1.0))]
 
 
 def rock(seed: int, dark: Color, light: Color) -> Pixels:
@@ -161,32 +190,32 @@ class Atlas:
 
 def main() -> None:
     legacy = [load(LEGACY / filename) for filename in LEGACY_TILES]
-    grass, water, sand = legacy[COVER], legacy[LIQUID], legacy[GROUND]
-    # For each biome: liquid, open ground, cover, the dark and light colour of its rock, and
-    # whether its mountains stand on cover. Only Thea has artwork of its own; the others
-    # recolour it. The liquid of Desert is quicksand.
+    # For each biome: liquid, open ground, cover, mountain, and whether its mountains stand on
+    # cover. The liquid of Desert is quicksand.
     biomes = {
-        "Thea": (water, sand, grass, (68, 62, 56), (138, 129, 116), True),
-        "Desert": (recolored(water, (206, 178, 128), (244, 228, 190)), recolored(sand, (150, 104, 52), (196, 146, 84)), recolored(grass, (88, 84, 36), (138, 128, 66)),
-                   (66, 36, 20), (158, 98, 58), False),
-        "Vulcanic": (recolored(water, (176, 40, 6), (255, 150, 30)), recolored(sand, (66, 48, 44), (96, 72, 64)),
-                     recolored(sand, (40, 37, 38), (64, 60, 60)), (20, 15, 16), (112, 74, 62), False),
-        "Ice": (recolored(water, (42, 92, 140), (84, 146, 190)), recolored(sand, (132, 172, 200), (176, 208, 226)),
-                recolored(sand, (208, 222, 232), (246, 250, 253)), (118, 136, 156), (200, 215, 228), True),
+        "Thea": (textured("Water", (48, 104, 152), 8.0), textured("Ground080", (196, 172, 120), 9.0),
+                 textured("Grass005", (92, 126, 44), 11.0), mountain("Rock061", (66, 62, 56), (150, 142, 128), 9.0), True),
+        "Desert": (textured("Ground093C", (232, 208, 160), 7.0), textured("Ground097", (200, 148, 88), 11.0, flatten=0.3),
+                   textured("Ground102", (142, 126, 62), 13.0), mountain("Rock061", (74, 38, 22), (184, 112, 68), 11.0), False),
+        "Vulcanic": (textured("Lava004", (226, 84, 22), 34.0), textured("Ground095A", (88, 66, 58), 9.0),
+                     textured("Rock062", (54, 50, 52), 9.0, 0.5), mountain("Rock061", (24, 16, 18), (122, 78, 66), 10.0), False),
+        "Ice": (textured("Ice003", (70, 128, 172), 20.0), textured("Ice004", (160, 196, 218), 16.0, 0.5),
+                textured("Snow006", (232, 240, 246), 4.0), mountain("Rock061", (118, 136, 156), (204, 219, 232), 9.0), True),
     }
-    for biome, (liquid, ground, cover, dark, light, on_cover) in biomes.items():
+    for biome, (liquid, ground, cover, peak, on_cover) in biomes.items():
         atlas = Atlas()
         if biome == "Thea":
             for index, tile in enumerate(legacy):
                 atlas.add(index, tile)
         for index, tile in ((COVER, cover), (LIQUID, liquid), (GROUND, ground)):
             atlas.add(index, tile)
-        atlas.add_transitions("liquid", LIQUID_OFFSET, ground, liquid, 11, border=20.0, reach=44.0, wobble=11.0, softness=7.0,
-                              speckle=0.0)
+        # Lava keeps a sharper edge, so that it does not look washed out.
+        atlas.add_transitions("liquid", LIQUID_OFFSET, ground, liquid, 11, border=20.0, reach=44.0, wobble=11.0,
+                              softness=4.0 if biome == "Vulcanic" else 7.0, speckle=0.0)
         atlas.add_transitions("cover", COVER_OFFSET, ground, cover, 23, border=28.0, reach=58.0, wobble=7.0, softness=2.0,
                               speckle=9.0)
         # The other way round: mountain tiles into which the land around them extends.
-        atlas.add_transitions("mountain", MOUNTAIN_OFFSET, rock(41, dark, light), cover if on_cover else ground, 37, border=13.0,
+        atlas.add_transitions("mountain", MOUNTAIN_OFFSET, peak, cover if on_cover else ground, 37, border=13.0,
                               reach=34.0, wobble=8.0, softness=1.5, speckle=1.0, shadow=0.45)
         output = SURFACES / f"PlanetSurfaceAtlas{biome}.bmp"
         atlas.image.save(output)

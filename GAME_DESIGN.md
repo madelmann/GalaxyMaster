@@ -134,7 +134,7 @@ The project deliberately starts with a low complexity target. The first objectiv
 
 **Decided (2026-12-31):** On Desert the low ground is quicksand, so that the shared forms work there without water. It covers half as much as the water on Thea, blocks buildings like water and never holds a power source.
 
-**Current behaviour:** The form sets the share of liquid, at most 36% of the surface apart from small lakes that are added for a power source. Ice has the most, Desert the least; Vulcanic has the most mountains, Ice the fewest. About half of a planet or more is always buildable, on homeworlds at least 60%. Small planets often have no mountains, unless they have an ore vein. Apart from Thea the ground is recoloured artwork, and the mountains are drawn by a script.
+**Current behaviour:** The form sets the share of liquid, at most 36% of the surface apart from small lakes that are added for a power source. Ice has the most, Desert the least; Vulcanic has the most mountains, Ice the fewest. About half of a planet or more is always buildable, on homeworlds at least 60%. Small planets often have no mountains, unless they have an ore vein. The ground of all biomes is made from free photo textures, reduced to few shades; the mountains are ridges drawn by a script with a rock texture on them.
 
 **Proposed:** Planet types are data/configuration where practical, describing visuals, environmental properties, terrain distribution, and possible resources.
 

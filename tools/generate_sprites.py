@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Convert the building and ship artwork into the sprites the game loads.
 
-The original packs are not part of the repository. Copy them into data/ to run
-this script again:
-  data/Pixel_Worlds_SciFi_Space_Props    buildings
-  data/Ships/FireBird                    fighter
-  data/Ships/Interstellar Spaceship      colony ship
+The ships are made from data/Ships. The pack with the buildings is not part of the
+repository. Copy it to data/Pixel_Worlds_SciFi_Space_Props to make them again; without
+it the script only makes the ships.
 
 A sprite is a 32-bit BMP with transparency. Its first row holds the pictures side
 by side: one for a building, eight for a ship, clockwise and starting with the bow
@@ -14,26 +12,27 @@ because the game would lose too much detail by shrinking them itself. The number
 rows must match kSpriteLevels in src/render/Renderer.cpp. Requires Pillow.
 
 Every species has a folder with the same file names. Thea and Vulcanic share one set of
-buildings in different colours, and so do Desert and Ice.
+buildings and ships in different colours, and so do Desert and Ice.
 
 Everything in data/Sprites/Prepared is proposed artwork that the game does not load
 yet. To use a picture, move its entry to the sprites the game loads.
 """
 import colorsys
-import math
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 PROPS = DATA / "Pixel_Worlds_SciFi_Space_Props"
+PRERENDERED = DATA / "Ships" / "Prerendered"  # See LICENSE.txt there.
 OUTPUT = DATA / "Sprites"
 
 LEVELS = 4
 STEP = 2 ** (LEVELS - 1)  # Sizes must stay whole numbers on every level.
 SHIP_SIZE = 128
 HEADINGS = 8
-CAMERA_TILT = 0.62  # Height to width ratio of the ground in the ships' pictures.
+SHEET_COLUMNS = 3
+SHEET_CELL = 180
 
 BUILDINGS = {
     "cannontower": "Military_Base/anti_air_turret",
@@ -69,6 +68,23 @@ ALIEN_BUILDINGS = {
     "starport": "Buildings/alien_portal_gate_arch",
     "tradingpost": "Buildings/alien_market_stall_organic",
     "windtrap": "Buildings/alien_energy_pylon",
+}
+
+# The scout is not listed, it is the original one in every species.
+SHIPS = {
+    "fighter": "terrok2",
+    "bomber": "terrok1",
+    "destroyer": "colony2",
+    "battleship": "terrok3",
+    "colonyship": "colony1",
+}
+
+ALIEN_SHIPS = {
+    "fighter": "kelvor1",
+    "bomber": "kelvor3",
+    "destroyer": "kelvor2",
+    "battleship": "colony4",
+    "colonyship": "colony3",
 }
 
 # Proposed, not loaded by the game yet.
@@ -142,12 +158,14 @@ def centred(image, size):
     return image.crop((x, y, x + size, y + size)).resize((SHIP_SIZE, SHIP_SIZE), Image.Resampling.BOX)
 
 
-def ship(pattern, first):
-    """Load the eight directions, of which number `first` points up."""
-    images = [
-        Image.open(DATA / "Ships" / pattern.format((first - 1 + i) % HEADINGS + 1)).convert("RGBA")
-        for i in range(HEADINGS)
-    ]
+def ship(name):
+    """Load the eight directions, clockwise from the bow pointing up."""
+    sheet = Image.open(PRERENDERED / f"{name}.png").convert("RGBA")
+    images = []
+    for index in range(HEADINGS):
+        row, column = divmod(index, SHEET_COLUMNS)
+        left, top = column * SHEET_CELL, row * SHEET_CELL
+        images.append(sheet.crop((left, top, left + SHEET_CELL, top + SHEET_CELL)))
     return same_size(images)
 
 
@@ -155,35 +173,6 @@ def same_size(images):
     boxes = [image.getbbox() for image in images]
     size = max(max(box[2] - box[0], box[3] - box[1]) for box in boxes) + 8
     return [centred(image, size) for image in images]
-
-
-def joined(core, flank, scale, offset, setback):
-    """Join two hulls, around a third one if there is a core, because the packs have too
-    few ships that can be seen from all directions."""
-    width = round(SHIP_SIZE * scale)
-    pictures = []
-    for index in range(HEADINGS):
-        angle = math.radians(index * 360 / HEADINGS)
-        forward_x, forward_y = math.sin(angle), -math.cos(angle)
-        side = flank[index].resize((width, width), Image.Resampling.LANCZOS)
-        hulls = [(0, 0, core[index])] if core else []
-        for sign in (-1, 1):
-            x = -sign * offset * forward_y - setback * forward_x
-            y = sign * offset * forward_x - setback * forward_y
-            hulls.append((x, y * CAMERA_TILT, side))
-        canvas = Image.new("RGBA", (2 * SHIP_SIZE, 2 * SHIP_SIZE))
-        # What is farther down the picture is closer and covers the others.
-        for x, y, hull in sorted(hulls, key=lambda entry: entry[1]):
-            canvas.alpha_composite(hull, (round(SHIP_SIZE + x - hull.width / 2), round(SHIP_SIZE + y - hull.height / 2)))
-        pictures.append(canvas)
-    return same_size(pictures)
-
-
-def brightened(image):
-    """The colony ship is almost black and would vanish in space."""
-    red, green, blue, alpha = image.split()
-    curve = [min(255, round((value / 255) ** 0.5 * 300)) for value in range(256)]
-    return Image.merge("RGBA", (red.point(curve), green.point(curve), blue.point(curve), alpha))
 
 
 def recoloured(image, colour):
@@ -209,19 +198,36 @@ def vulcanic_building_colour(hue, saturation, value):
     return 0.0, min(saturation * 1.1, 1.0), value * 0.85
 
 
-def vulcanic_ship_colour(hue, saturation, value):
-    """Gold hull with red lights; dark grey or red would vanish in space or over the
-    species' own planets."""
-    if value > 0.75 and saturation > 0.3:
-        return 0.0, 0.85, 1.0
-    return 0.12, 0.6, min(value * 1.2, 1.0)
+def has_accent(name, red, green, blue):
+    """Whether a colour of the artwork belongs to the parts painted in the accent colour: the
+    blue panels of the terrok ships, the bare metal between the brown wings of the kelvor
+    ships, and the domes and pipes of the colony ships, a little warmer than their hull."""
+    hue, saturation, _ = colorsys.rgb_to_hsv(red / 255, green / 255, blue / 255)
+    if name.startswith("terrok"):
+        return saturation > 0.25 and 0.45 < hue < 0.75
+    if name.startswith("kelvor"):
+        return saturation < 0.3
+    return saturation > 0.08 and hue < 0.25
 
 
-def desert_ship_colour(hue, saturation, value):
-    """Teal hull with orange lights, like the buildings."""
-    if value > 0.75 and saturation > 0.3:
-        return 0.08, 0.85, 1.0
-    return 0.49, 0.7, value * 1.05
+def painted(image, name, hull, accent):
+    """A prerendered ship in the colours of a species; hull and accent are pairs of hue and saturation."""
+    # Judging by the surroundings of a pixel keeps the painted parts free of speckles.
+    surroundings = image.convert("RGB").filter(ImageFilter.MedianFilter(5)).load()
+    # The originals are so dark that they would vanish in space, the colony ships most of all.
+    gain = 1.55 if name.startswith("colony") else 1.25
+    result = image.copy()
+    pixels = result.load()
+    for y in range(result.height):
+        for x in range(result.width):
+            *color, alpha = pixels[x, y]
+            if alpha == 0:
+                continue
+            is_accent = has_accent(name, *surroundings[x, y])
+            value = (max(color) / 255) ** 0.65 * gain * (1.15 if is_accent else 1.0)
+            red, green, blue = colorsys.hsv_to_rgb(*(accent if is_accent else hull), min(value, 1.0))
+            pixels[x, y] = (round(red * 255), round(green * 255), round(blue * 255), alpha)
+    return result
 
 
 def ice_building_colour(hue, saturation, value):
@@ -229,12 +235,6 @@ def ice_building_colour(hue, saturation, value):
     if hue < 0.2 or hue > 0.9:
         return 0.5, saturation * 0.75, min(value * 1.1, 1.0)
     return 0.62, saturation * 0.8, min(value * 1.15, 1.0)
-
-
-def ice_ship_colour(hue, saturation, value):
-    if value > 0.75 and saturation > 0.3:
-        return 0.5, 0.6, 1.0
-    return 0.61, 0.6, min(value * 1.2, 1.0)
 
 
 def freighter():
@@ -264,45 +264,52 @@ def scout():
     return pictures
 
 
-def green_scout_as(colour):
+def scout_paint(hull, accent):
     """The scout is green all over; its lights are the bright, saturated parts."""
-    return lambda hue, saturation, value: colour(hue, saturation if value > 0.75 else 0.2, min(value * 1.3, 1.0))
+    return lambda hue, saturation, value: (*accent, 1.0) if value > 0.75 and saturation > 0.3 else (*hull, min(value * 1.5, 1.0))
 
 
-def main():
+def save_buildings():
     def unchanged(*hsv):
         return hsv
 
-    firebird = ship("FireBird/512/Isometric/Firebird_Isometric_dir{}.png", 4)
-    interstellar = ship("Interstellar Spaceship/512/Isometric/interstellar_Isometric_dir{}.png", 8)
-    interstellar = [brightened(image) for image in interstellar]
-    trident = joined(firebird, firebird, 0.7, 40, 16)
-    carrier = joined(firebird, interstellar, 0.75, 36, 12)
-    bomber = joined(interstellar, firebird, 0.7, 38, 14)
-    # Folder: buildings and their colour, fighter, battleship, colony ship, colour of the ships.
     species = {
-        "Thea": (BUILDINGS, unchanged, firebird, trident, interstellar, unchanged),
-        "Vulcanic": (BUILDINGS, vulcanic_building_colour, firebird, trident, interstellar, vulcanic_ship_colour),
-        "Desert": (ALIEN_BUILDINGS, unchanged, interstellar, carrier, freighter(), desert_ship_colour),
-        "Ice": (ALIEN_BUILDINGS, ice_building_colour, interstellar, carrier, freighter(), ice_ship_colour),
+        "Thea": (BUILDINGS, unchanged),
+        "Vulcanic": (BUILDINGS, vulcanic_building_colour),
+        "Desert": (ALIEN_BUILDINGS, unchanged),
+        "Ice": (ALIEN_BUILDINGS, ice_building_colour),
     }
-    for folder, (buildings, building_colour, fighter, large, settler, ship_colour) in species.items():
+    for folder, (buildings, colour) in species.items():
         for name, source in buildings.items():
-            save([recoloured(building(source), building_colour)], OUTPUT / folder / f"{name}.bmp")
-        scout_colour = unchanged if ship_colour is unchanged else green_scout_as(ship_colour)
-        save([recoloured(image, scout_colour) for image in scout()], OUTPUT / folder / "scout.bmp")
-        save([recoloured(image, ship_colour) for image in fighter], OUTPUT / folder / "fighter.bmp")
-        destroyer = joined(None, fighter, 0.85, 24, 0)
-        save([recoloured(image, ship_colour) for image in destroyer], OUTPUT / folder / "destroyer.bmp")
-        save([recoloured(image, ship_colour) for image in bomber], OUTPUT / folder / "bomber.bmp")
-        save([recoloured(image, ship_colour) for image in large], OUTPUT / folder / "battleship.bmp")
-        save([recoloured(image, ship_colour) for image in settler], OUTPUT / folder / "colonyship.bmp")
+            save([recoloured(building(source), colour)], OUTPUT / folder / f"{name}.bmp")
 
     prepared = OUTPUT / "Prepared"
     for group, sprites in PREPARED.items():
         for name, source in sprites.items():
             save([building(source)], prepared / group / f"{name}.bmp")
     save(freighter(), prepared / "Ships" / "freighter.bmp")
+
+
+def save_ships():
+    # Hue and saturation of the hull and of its panels or lights, like the buildings.
+    species = {
+        "Thea": (SHIPS, (0.58, 0.06), (0.07, 0.8)),
+        "Vulcanic": (SHIPS, (0.12, 0.6), (0.0, 0.85)),
+        "Desert": (ALIEN_SHIPS, (0.49, 0.65), (0.08, 0.85)),
+        "Ice": (ALIEN_SHIPS, (0.61, 0.6), (0.5, 0.55)),
+    }
+    for folder, (ships, hull, accent) in species.items():
+        save([recoloured(image, scout_paint(hull, accent)) for image in scout()], OUTPUT / folder / "scout.bmp")
+        for name, source in ships.items():
+            save([painted(image, source, hull, accent) for image in ship(source)], OUTPUT / folder / f"{name}.bmp")
+
+
+def main():
+    save_ships()
+    if PROPS.exists():
+        save_buildings()
+    else:
+        print(f"Skipped the buildings, {PROPS.relative_to(DATA.parent)} is missing")
 
 
 if __name__ == "__main__":
