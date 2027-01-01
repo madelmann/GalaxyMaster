@@ -47,6 +47,9 @@ namespace gm
     // the galaxy, and back.
     Vec2 gridToGalaxy( const Vec2& offset );
     Vec2 galaxyToGrid( const Vec2& offset );
+    // How far apart two positions are along the surface. Buildings measure their ranges like
+    // this, and so do ships that fire at them; on the screen such a range is an ellipse.
+    double surfaceDistance( const Vec2& a, const Vec2& b );
     // Whether both cover a common tile.
     bool footprintsOverlap( const SurfaceBuilding& a, const SurfaceBuilding& b );
     bool loadPlanetMap( const std::filesystem::path& path, PlanetMap& map, std::string& error );

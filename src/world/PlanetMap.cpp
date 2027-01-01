@@ -212,4 +212,10 @@ namespace gm
         return centerX * centerX + centerY * centerY <= allowedCenterRadius * allowedCenterRadius;
     }
 
+    double surfaceDistance( const Vec2& a, const Vec2& b )
+    {
+        const Vec2 offset = galaxyToGrid( a - b );
+        return std::hypot( offset.mX, offset.mY );
+    }
+
 } // namespace gm

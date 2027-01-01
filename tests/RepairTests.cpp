@@ -238,6 +238,13 @@ namespace gm::test
             attack( 1.0 );
             runner.check( ship.mAttackedPlanetId == prey.mId, "without a Repair Station the AI fights to the end" );
             match.addBuilding( home.mId, BuildingType::Repair );
+            // The surface is only half as high as it is wide.
+            const Vec2 start                           = ship.mPosition;
+            match.mWorld.findShip( shipId )->mPosition = home.mPosition + Vec2{ 0.0, home.mRadius + 40.0 };
+            attack( 1.0 );
+            runner.check( isRetreating(), "a retreat from below ends above the surface too" );
+            match.mWorld.findShip( shipId )->mPosition       = start;
+            match.mWorld.findShip( shipId )->mHasDestination = false;
             attack( kHull * 0.9 );
             runner.check( ship.mAttackedPlanetId == prey.mId, "slightly damaged warships of the AI fight on" );
             attack( 1.0 );

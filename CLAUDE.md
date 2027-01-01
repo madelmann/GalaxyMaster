@@ -181,7 +181,7 @@ Newest first; keep about the last five entries.
 
 ### 2027-01-01, isometric planets
 - Branch `feature/isometric-view`, decided by the user: only the surface of a planet is isometric, because the buildings are drawn that way. Galaxy, camera, minimap and fog stay as they are.
-- The tile grid stays square. `gridToGalaxy` and `galaxyToGrid` in `PlanetMap.cpp` turn and squash it within its planet, so buildings also fight and repair from where they are seen. Distances between buildings and ships are therefore different from before; the balance was not checked.
+- The tile grid stays square. `gridToGalaxy` and `galaxyToGrid` in `PlanetMap.cpp` turn and squash it within its planet, so buildings also fight and repair from where they are seen. Decided by the user: ranges of buildings are ellipses on that surface (`surfaceDistance`), also for ships that fire at them, so a tower covers the same share of the ground as before. The balance was not checked.
 - The game computes each surface as one picture from ground textures (`src/render/Landscape.cpp`), all planets in the background from the start of a match.
 - Decided by the user: the game does not leave computed pictures or other data waste on the player's disk. Do not propose a cache there.
 - Discarded: an isometric galaxy. Minimap and fog no longer fitted. Discarded: pictures computed beforehand, which only worked for one seed.

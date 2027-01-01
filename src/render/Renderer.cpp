@@ -663,7 +663,8 @@ namespace gm
         };
         const auto rim = [ x, y ]( int segment, float distance ) {
             const float angle = static_cast<float>( segment ) * 6.28318530718F / static_cast<float>( kSegments );
-            return SDL_FPoint{ x + std::cos( angle ) * distance, y + std::sin( angle ) * distance };
+            const Vec2  point = gridToGalaxy( Vec2{ std::cos( angle ), std::sin( angle ) } * distance );
+            return SDL_FPoint{ x + static_cast<float>( point.mX ), y + static_cast<float>( point.mY ) };
         };
 
         std::vector<SDL_Vertex> triangles;
