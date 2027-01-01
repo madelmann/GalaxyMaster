@@ -117,9 +117,12 @@ namespace gm
             return recipes[ static_cast<std::size_t>( type ) ];
         }
 
+        // Of the picture that this thread is computing.
+        thread_local int sThreads = 1;
+
         void inParallel( int count, const std::function<void( int )>& work )
         {
-            const int                threads = std::clamp( static_cast<int>( std::thread::hardware_concurrency() ) - 1, 1, 12 );
+            const int                threads = sThreads;
             std::vector<std::thread> workers;
             for( int worker = 0; worker < threads; ++worker )
             {
@@ -482,7 +485,7 @@ namespace gm
 
     LandscapePicture reducedPicture( const LandscapePicture& picture )
     {
-        constexpr int    kFactor = 4;
+        constexpr int    kFactor = kPictureReduction;
         LandscapePicture result;
         result.mWidth  = picture.mWidth / kFactor;
         result.mHeight = picture.mHeight / kFactor;
@@ -511,8 +514,10 @@ namespace gm
         return result;
     }
 
-    LandscapePicture renderLandscape( const PlanetMap& map, PlanetType type, const LandscapeTextures& textures, std::uint32_t seed )
+    LandscapePicture renderLandscape( const PlanetMap& map, PlanetType type, const LandscapeTextures& textures, std::uint32_t seed,
+                                      int threads )
     {
+        sThreads              = std::max( threads, 1 );
         const Recipe&  recipe = recipeOf( type );
         const Material ground( textures.mGround, recipe.mGround );
         const Material cover( textures.mCover, recipe.mCover );

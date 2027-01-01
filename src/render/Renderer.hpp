@@ -4,18 +4,17 @@
 #include <SDL3/SDL.h>
 #include <array>
 #include <cstdint>
-#include <future>
-#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 // project includes
 #include "core/GameContext.hpp"
 #include "render/Font.hpp"
 #include "render/InterfaceStyle.hpp"
-#include "render/Landscape.hpp"
+#include "render/LandscapeQueue.hpp"
 #include "ui/OptionsScreen.hpp"
 #include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
@@ -26,6 +25,7 @@ namespace gm
     class Renderer
     {
      public:
+        Renderer();
         void draw( const GameContext& context );
         void drawOptionsScreen( const OptionsScreen& screen, const OptionsScreenState& state, const std::vector<OptionsRow>& rows,
                                 PlanetType planetType, int screenWidth, int screenHeight );
@@ -66,17 +66,17 @@ namespace gm
         // Writes the lines of the info box from top to bottom.
         class InfoLines;
 
-        struct LandscapePictures
-        {
-            LandscapePicture mFull;
-            LandscapePicture mReduced;
-        };
-
+        // A planet's surface. The reduced picture is always there, the full one only for
+        // planets that were on the screen lately, or while there is room.
         struct Landscape
         {
-            std::shared_future<std::shared_ptr<const LandscapePictures>> mPending;
-            SDL_Texture*                                                 mFull{ nullptr };
-            SDL_Texture*                                                 mReduced{ nullptr };
+            SDL_Texture* mFull{ nullptr };
+            std::size_t  mFullBytes{ 0 };
+            SDL_Texture* mReduced{ nullptr };
+            Uint64       mLastUse{ 0 };
+            Uint64       mReadyAt{ 0 };
+            bool         mFadesIn{ false };
+            bool         mNeedsFull{ false }; // Since the last frame.
         };
 
         struct InterfaceTextures
@@ -136,8 +136,13 @@ namespace gm
         void drawTile( const Planet& planet, const PlanetMap& map, const Camera& camera, int tileX, int tileY, const SDL_Color& color );
         void drawBuildingShadow( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize,
                                  float opacity );
-        // The picture of a planet's surface. Nothing while it is still being computed in the background.
-        SDL_Texture* landscapeOf( const Planet& planet, const PlanetMap& map, bool isReduced );
+        void dropLandscapes( const std::unordered_set<std::uint64_t>& kept );
+        // 0 until the surface is computed, then it grows to 1.
+        float landscapeOpacity( const Planet& planet, const PlanetMap& map ) const;
+        void  limitLandscapes();
+        // Has the surfaces of all planets of the match computed in the background.
+        void         prepareLandscapes( const GameContext& context );
+        void         storeLandscape( const LandscapeQueue::Result& result, bool isInView, bool fadesIn );
         SDL_Texture* pictureTexture( const LandscapePicture& picture );
         void         drawStars( const Camera& camera );
         // The line of one route, moved sideways by some pixels so that two routes between the
@@ -148,7 +153,6 @@ namespace gm
         // for research.
         void drawTradeRoutes( const GameContext& context );
         bool loadPlanetImages();
-        bool loadPlanetSurfaceAtlases();
         // Copies what the player has explored into the fog texture.
         void updateFog( const ExploredMap& explored );
 
@@ -264,20 +268,20 @@ namespace gm
         // The stars, a planet of this type and the empty window.
         void drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight );
 
-        SDL_Texture*                                                 mFog{ nullptr }; // One pixel per explored cell.
-        Font                                                         mFont;
-        Sprite                                                       mIcons;
-        InterfaceTextures                                            mInterface;
-        std::array<float, 4>                                         mPlanetImageAspect{};
-        std::array<SDL_Texture*, 4>                                  mPlanetImages{};
-        std::unordered_map<std::uint64_t, Landscape>                 mLandscapes;             // By a hash of the surface.
-        std::shared_future<std::shared_ptr<const LandscapePictures>> mLandscapeWork;          // The latest one.
-        std::array<SDL_Texture*, 4>                                  mPlanetSurfaceAtlases{}; // By biome, all with the same layout.
-        Sprite                                                       mLavaPowerSource;
-        std::array<Sprite, 3>                                        mSiteSprites{}; // By SiteKind.
-        SDL_Renderer*                                                mRenderer{ nullptr };
-        float                                                        mScale{ 1.0F };
-        std::array<SpeciesSprites, 4>                                mSpeciesSprites; // By home biome.
+        SDL_Texture*                                 mFog{ nullptr }; // One pixel per explored cell.
+        Font                                         mFont;
+        Sprite                                       mIcons;
+        InterfaceTextures                            mInterface;
+        std::array<float, 4>                         mPlanetImageAspect{};
+        std::array<SDL_Texture*, 4>                  mPlanetImages{};
+        std::unordered_map<std::uint64_t, Landscape> mLandscapes; // By the key of the surface.
+        LandscapeQueue                               mLandscapeQueue;
+        std::unordered_set<std::uint64_t>            mSurfaceKeys; // Of the current match.
+        Sprite                                       mLavaPowerSource;
+        std::array<Sprite, 3>                        mSiteSprites{}; // By SiteKind.
+        SDL_Renderer*                                mRenderer{ nullptr };
+        float                                        mScale{ 1.0F };
+        std::array<SpeciesSprites, 4>                mSpeciesSprites; // By home biome.
     };
 
 } // namespace gm

@@ -51,7 +51,9 @@ Special sites are part of `PlanetMap` and saved with it. `generatePlanetMap` pla
 
 `PlacementService::findCommandCenter` picks among the sites with much room around them by a hash of the surface, so the result needs no storage. Everything that starts at the settlement, such as the building sites of the AI and the camera, asks for the command centre instead of the middle of the planet.
 
-Planet surfaces are isometric, the galaxy is not. The tile grid stays square; `gridToGalaxy` and `galaxyToGrid` in `world/PlanetMap` place it in the galaxy as a disc turned by 45 degrees and half as high. Everything that stands on a planet gets its position from `planetMapTileCenter`, so drawing, input and combat agree. `render/Landscape` computes each surface as one picture without SDL; `Renderer::landscapeOf` runs it in the background and keeps the textures. The tile atlases are drawn until the picture is ready.
+Planet surfaces are isometric, the galaxy is not. The tile grid stays square; `gridToGalaxy` and `galaxyToGrid` in `world/PlanetMap` place it in the galaxy as a disc turned by 45 degrees and half as high. Everything that stands on a planet gets its position from `planetMapTileCenter`, so drawing, input and combat agree. `render/Landscape` computes each surface as one picture without SDL; `LandscapeQueue` does this in the background for all planets of a match: the planet in view first, then discovered ones, then the others by their distance from home. The match only waits for the planet in view when it starts. `Renderer` keeps a reduced picture of every planet and at most 256 MB of full ones, those seen last; a dropped one is computed again when it is needed. Until a surface is ready, the image of the planet stays. Nothing of this is written to the disk.
+
+The tile atlases are no longer drawn, but the terrain tests still use them.
 
 `tools/generate_planet_surface_atlas.py` makes the atlases from the textures in `data/Images/Surfaces/Terrain`; the colours of each biome are set there.
 

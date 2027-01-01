@@ -38,8 +38,10 @@ namespace gm
     // File names without extension: cover, ground, liquid, rock. The liquid is empty for Thea.
     std::array<const char*, 4> landscapeTextureNames( PlanetType type );
     // Draws a whole planet as seen in the isometric view, with a tile edge of 64 units. The
-    // planet's centre is in the middle of the picture. Works on several threads.
-    LandscapePicture renderLandscape( const PlanetMap& map, PlanetType type, const LandscapeTextures& textures, std::uint32_t seed );
+    // planet's centre is in the middle of the picture. The number of threads does not change it.
+    LandscapePicture     renderLandscape( const PlanetMap& map, PlanetType type, const LandscapeTextures& textures, std::uint32_t seed,
+                                          int threads );
+    inline constexpr int kPictureReduction = 4;
     // A copy of a quarter of the width, for views from farther away.
     LandscapePicture reducedPicture( const LandscapePicture& picture );
 
