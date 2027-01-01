@@ -16,6 +16,8 @@ namespace gm
         // width follows the window's height, so it feels alike on every screen.
         constexpr double kEdgeScrollShare         = 0.02;
         constexpr double kMinimumEdgeScrollPixels = 12.0;
+        // How much faster the keys scroll while Shift is held.
+        constexpr double kFastScrollFactor = 2.0;
 
         // The position may lie outside the minimap while dragging.
         Vec2 minimapShare( const BottomPanel& bottomPanel, const Vec2& position )
@@ -288,17 +290,22 @@ namespace gm
             result.mViewCommands.emplace_back( CenterCamera{ minimapShare( bottomPanel, inputState.mMousePosition ) } );
 
         Vec2 pan = edgeScrollDirection( camera, bottomPanel, inputState );
+        Vec2 keys{};
         if( keyBindings.isHeld( KeyAction::ScrollLeft, inputState ) )
-            pan.mX -= 1.0;
+            keys.mX -= 1.0;
         if( keyBindings.isHeld( KeyAction::ScrollRight, inputState ) )
-            pan.mX += 1.0;
+            keys.mX += 1.0;
         if( keyBindings.isHeld( KeyAction::ScrollUp, inputState ) )
-            pan.mY -= 1.0;
+            keys.mY -= 1.0;
         if( keyBindings.isHeld( KeyAction::ScrollDown, inputState ) )
-            pan.mY += 1.0;
+            keys.mY += 1.0;
+        const bool scrollsByKey = keys.mX != 0.0 || keys.mY != 0.0;
+        pan                     = pan + keys;
         // Keyboard and edge scrolling together are not faster than one of them.
         pan.mX = std::clamp( pan.mX, -1.0, 1.0 );
         pan.mY = std::clamp( pan.mY, -1.0, 1.0 );
+        if( scrollsByKey && inputState.mKeyShift )
+            pan = pan * kFastScrollFactor;
         if( pan.mX != 0.0 || pan.mY != 0.0 )
         {
             result.mViewCommands.emplace_back( PanCamera{ pan } );

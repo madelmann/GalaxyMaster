@@ -305,6 +305,23 @@ namespace gm::test
             runner.check( scrolls( { 60.0, 0.0 } ), "the map still scrolls at the top, away from the buttons" );
         }
 
+        void testFastScrolling( TestRunner& runner )
+        {
+            Scene      scene;
+            const auto pan = [ & ]() {
+                const InputResult result = scene.process();
+                const PanCamera*  moved = result.mViewCommands.size() == 1 ? std::get_if<PanCamera>( &result.mViewCommands[ 0 ] ) : nullptr;
+                return moved ? moved->mDirection.mX : 0.0;
+            };
+            scene.mInput.mKeysHeld[ static_cast<std::size_t>( NeutralKey::D ) ] = true;
+            const double usual                                                  = pan();
+            scene.mInput.mKeyShift                                              = true;
+            runner.checkNear( pan(), usual * 2.0, "the keys scroll faster with Shift" );
+            scene.mInput.mKeysHeld[ static_cast<std::size_t>( NeutralKey::D ) ] = false;
+            scene.mInput.mMousePosition                                         = { 1279.0, 300.0 };
+            runner.checkNear( pan(), usual, "the window edge does not" );
+        }
+
         void testEscape( TestRunner& runner )
         {
             Scene scene;
@@ -985,6 +1002,7 @@ namespace gm::test
         testScrapping( runner );
         testEdgeScrolling( runner );
         testExtendingSelection( runner );
+        testFastScrolling( runner );
         testEscape( runner );
         testMinimap( runner );
         testMinimapAccess( runner );
