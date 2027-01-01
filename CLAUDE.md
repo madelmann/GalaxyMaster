@@ -185,6 +185,7 @@ Newest first; keep about the last five entries.
 - New planet images for all four biomes and new water for Thea on the same branch. The old `desert.bmp` carried a Vecteezy watermark and must not come back.
 - Discarded: the original colours of the water texture. They were too bright and made the repetition obvious.
 - The screenshots in `docs/screenshots/` show the old look.
+- New ships on the branch `feature/new-ships`, as a draft the user has not confirmed yet. They replace Firebird and Interstellar, whose licences were unclear, and the ships joined from several hulls. Fighter and destroyer of Desert and Ice look alike, because the pack has only three ships in that style.
 
 ### 2026-12-31
 - The planet surfaces and special sites were merged into `main` through pull requests. It now holds the C++ game.

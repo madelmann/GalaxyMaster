@@ -202,14 +202,14 @@ The planet images in `data/Planets` are Terrestrial 02, Arid 02, Magma 02 and Gl
 
 ## Building and ship graphics
 
-The game loads the sprites in `data/Sprites`. `python3 tools/generate_sprites.py` (requires Pillow) makes them from the original artwork packs, which are not part of the repository; the script lists where to put them. To give a building or ship another picture, change its source there and run the script again.
+The game loads the sprites in `data/Sprites`. `python3 tools/generate_sprites.py` (requires Pillow) makes them. The artwork of the ships is in `data/Ships`; the pack with the buildings is not part of the repository, and the script says where to put it. To give a building or ship another picture, change its source there and run the script again.
 
 - The special sites in `data/Sprites/Sites` are drawn by `python3 tools/generate_site_sprites.py` (requires Pillow).
 - Buildings come from the Pixel Worlds pack. Its licence is in `data/Sprites/LICENSE.txt`: use in games is allowed, passing on the image files on their own is not.
-- The fighter (Firebird) and colony ship (Interstellar) came without a licence file. Clarify their licences before publishing the game.
-- The packs have no larger ship that can be seen from all directions, so the script joins several hulls into the bomber, the destroyer and the battleship.
-- The scout is the original Galaxy Master sprite.
-- Every species has its own look in a folder named after its home biome: Thea white and orange, Vulcanic the same buildings in dark grey and red with gold ships, Desert alien in teal and orange, Ice alien in blue and cyan. All factions of a match have different species, so they always look different.
+- All ships except the scout are made from [prerendered spaceships](https://retromessiah.itch.io/prerendered-spaceships) by RetroMessiah, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and changed here: shrunk, brightened and recoloured. Whoever passes on the game must keep this credit; see `data/Ships/Prerendered/LICENSE.txt`.
+- Thea and Vulcanic share one set of ships, Desert and Ice the other, each in the colours of the species.
+- The scout is the original Galaxy Master sprite, recoloured for every species.
+- Every species has its own look in a folder named after its home biome: Thea white and orange, Vulcanic the same buildings in dark grey and red with gold and red ships, Desert alien in teal and orange, Ice alien in blue and cyan. All factions of a match have different species, so they always look different.
 - `data/Sprites/Prepared` holds proposed graphics that the game does not use yet.
 
 ## Design notes
