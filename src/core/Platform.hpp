@@ -62,6 +62,10 @@ namespace gm
         // --- Input ---
         Vec2 toScreen( float windowX, float windowY ) const;
 
+        // --- Window ---
+        // Gives the window the size on a scaled desktop that it would have without scaling.
+        void enlargeForDesktop( int width, int height );
+
         // Missing graphics leave a null entry, which shows the system's cursor.
         std::array<SDL_Cursor*, kCursorShapeCount> mCursors{};
         int                                        mCursorScale{ 0 }; // 0 until they are loaded.

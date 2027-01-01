@@ -60,6 +60,21 @@ namespace gm
 
     } // namespace
 
+    void Platform::enlargeForDesktop( int width, int height )
+    {
+        // Through X11 and on Windows a window is measured in real pixels, so a scaled
+        // desktop shows it too small. Elsewhere the desktop has enlarged it already.
+        const float density = SDL_GetWindowPixelDensity( mWindow );
+        const float factor  = density > 0.0F ? SDL_GetWindowDisplayScale( mWindow ) / density : 1.0F;
+        SDL_Rect    usable{};
+        if( factor <= 1.0F || !SDL_GetDisplayUsableBounds( SDL_GetDisplayForWindow( mWindow ), &usable ) )
+            return;
+        SDL_SetWindowSize( mWindow, std::min( static_cast<int>( std::lround( static_cast<float>( width ) * factor ) ), usable.w ),
+                           std::min( static_cast<int>( std::lround( static_cast<float>( height ) * factor ) ), usable.h ) );
+        SDL_SetWindowPosition( mWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED );
+        SDL_SyncWindow( mWindow );
+    }
+
     Vec2 Platform::getMouseScreenPosition() const
     {
         float x = 0.0F;
@@ -101,6 +116,7 @@ namespace gm
         if( !mWindow )
             return false;
         SDL_SetWindowMinimumSize( mWindow, kMinimumScreenWidth, kMinimumScreenHeight );
+        enlargeForDesktop( width, height );
         if( fullscreen )
             toggleFullscreen();
         updateScale();
@@ -290,12 +306,13 @@ namespace gm
         // Follow the desktop's own scaling if that is larger, but always leave room
         // for the whole interface.
         const float density    = SDL_GetWindowPixelDensity( mWindow );
+        const float enlarged   = SDL_GetWindowDisplayScale( mWindow );
         const int   forSize    = std::min( width / kScaleStepWidth, height / kScaleStepHeight );
-        const int   forDesktop = static_cast<int>( std::lround( density ) );
+        const int   forDesktop = static_cast<int>( std::lround( enlarged ) );
         const int   largest    = std::min( width / kMinimumScreenWidth, height / kMinimumScreenHeight );
         mScale                 = std::max( std::min( mWantedScale > 0 ? mWantedScale : std::max( forSize, forDesktop ), largest ), 1 );
 
-        // The desktop already enlarges cursors by its own scaling.
+        // Where the window has a higher density than pixels, the desktop already enlarges cursors.
         const int cursorScale = std::max( static_cast<int>( std::lround( mScale / std::max( density, 1.0F ) ) ), 1 );
         if( cursorScale != mCursorScale )
         {
