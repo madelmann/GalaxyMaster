@@ -507,6 +507,12 @@ namespace gm
         }
     }
 
+    void Game::executeCommand( const SetGameSpeed& command )
+    {
+        if( mSettings.mIsDebugMode )
+            mSettings.mGameSpeed = command.mSpeed;
+    }
+
     void Game::executeCommand( const ShowTradePage& command )
     {
         mInterface.mFirstTradeRow = std::nullopt;

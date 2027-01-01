@@ -20,8 +20,9 @@ namespace gm
 
         // In the order of KeyAction.
         constexpr std::array<std::string_view, kKeyActionCount> kKeyNames{
-            "key_scroll_up", "key_scroll_left", "key_scroll_down",     "key_scroll_right", "key_reset_camera", "key_research",
-            "key_diplomacy", "key_trade",       "key_previous_planet", "key_next_planet",  "key_quicksave",    "key_quickload",
+            "key_scroll_up", "key_scroll_left", "key_scroll_down", "key_scroll_right",    "key_reset_camera",
+            "key_research",  "key_diplomacy",   "key_trade",       "key_previous_planet", "key_next_planet",
+            "key_quicksave", "key_quickload",   "key_speed_1x",    "key_speed_2x",        "key_speed_3x",
         };
 
         // In the order of their enumerations.

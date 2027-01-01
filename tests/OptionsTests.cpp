@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -38,6 +39,25 @@ namespace gm::test
                           && usual.actionOf( NeutralKey::F9 ) == KeyAction::QuickLoad,
                           "F5 and F9 save and load quickly" );
             runner.check( !usual.actionOf( NeutralKey::F11 ), "F11 is free" );
+
+            const BottomPanel panel;
+            const Camera      camera;
+            for( const auto& [ key, speed ] : { std::pair{ NeutralKey::F1, 1 }, { NeutralKey::F2, 2 }, { NeutralKey::F3, 3 } } )
+            {
+                InputState input;
+                input.mKeyEvents.push_back( { key } );
+                const std::vector<ViewCommand> commands = processInput( camera, panel, {}, usual, 1, input ).mViewCommands;
+                const SetGameSpeed*            chosen   = commands.size() == 1 ? std::get_if<SetGameSpeed>( &commands[ 0 ] ) : nullptr;
+                runner.check( chosen && chosen->mSpeed == speed, "F1 to F3 set the game speed" );
+                runner.check( std::ranges::find( kGameSpeeds, speed ) != kGameSpeeds.end(), "the options know this speed" );
+            }
+            const auto listsSpeed = []( bool isDebugMode ) {
+                Settings settings;
+                settings.mIsDebugMode              = isDebugMode;
+                const std::vector<OptionsRow> rows = optionsRows( OptionsTab::Controls, settings );
+                return std::ranges::any_of( rows, []( const OptionsRow& row ) { return row.mKeyAction == KeyAction::GameSpeed1; } );
+            };
+            runner.check( listsSpeed( true ) && !listsSpeed( false ), "only debug mode lists the keys for the speed" );
         }
 
         void testFiles( TestRunner& runner )

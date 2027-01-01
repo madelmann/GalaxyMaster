@@ -66,6 +66,9 @@ namespace gm
       { NeutralKey::Period, NeutralKey::None },
       { NeutralKey::F5, NeutralKey::None },
       { NeutralKey::F9, NeutralKey::None },
+      { NeutralKey::F1, NeutralKey::None },
+      { NeutralKey::F2, NeutralKey::None },
+      { NeutralKey::F3, NeutralKey::None },
       } }
     {
     }

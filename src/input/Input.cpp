@@ -109,6 +109,9 @@ namespace gm
                 case KeyAction::NextPlanet: result.mViewCommands.emplace_back( CyclePlanets{ 1 } ); break;
                 case KeyAction::QuickSave: result.mViewCommands.emplace_back( QuickSave{} ); break;
                 case KeyAction::QuickLoad: result.mViewCommands.emplace_back( QuickLoad{} ); break;
+                case KeyAction::GameSpeed1: result.mViewCommands.emplace_back( SetGameSpeed{ 1 } ); break;
+                case KeyAction::GameSpeed2: result.mViewCommands.emplace_back( SetGameSpeed{ 2 } ); break;
+                case KeyAction::GameSpeed3: result.mViewCommands.emplace_back( SetGameSpeed{ 3 } ); break;
                 // These work as long as they are held, see below.
                 case KeyAction::ScrollUp:
                 case KeyAction::ScrollLeft:

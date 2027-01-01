@@ -23,7 +23,7 @@ namespace gm
     // What can be chosen, in this order.
     inline constexpr std::array<int, 5> kAutosaveMinutes{ 0, 2, 5, 10, 20 };
     inline constexpr std::array<int, 4> kInterfaceScales{ 0, 1, 2, 3 };
-    inline constexpr std::array<int, 4> kGameSpeeds{ 1, 2, 4, 8 };
+    inline constexpr std::array<int, 5> kGameSpeeds{ 1, 2, 3, 4, 8 };
 
     // What the player can change on the options screen and the start screen.
     struct Settings

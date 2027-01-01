@@ -49,6 +49,11 @@ namespace gm
     {
         std::size_t mDigit{ 0 };
     };
+    // Only has an effect in debug mode.
+    struct SetGameSpeed
+    {
+        int mSpeed{ 1 };
+    };
     struct CancelAction
     {
     };
@@ -174,6 +179,6 @@ namespace gm
                  ToggleDemolition, ToggleRepair, ToggleResearchWindow, ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude,
                  AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade, AdjustOffer, AdjustPrice, AdjustResearchTrade,
                  AdjustResearchOffer, AdjustResearchPrice, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera,
-                 ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick>;
+                 ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick, SetGameSpeed>;
 
 } // namespace gm

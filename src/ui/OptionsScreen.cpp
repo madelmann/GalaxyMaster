@@ -153,6 +153,9 @@ namespace gm
             case KeyAction::NextPlanet: return "Next planet";
             case KeyAction::QuickSave: return "Quicksave";
             case KeyAction::QuickLoad: return "Load the quicksave";
+            case KeyAction::GameSpeed1: return "Game speed 1x";
+            case KeyAction::GameSpeed2: return "Game speed 2x";
+            case KeyAction::GameSpeed3: return "Game speed 3x";
         }
         return {};
     }
@@ -359,8 +362,8 @@ namespace gm
                     plannedSlider( "Brightness", 50 ),
                     plannedChoice( "Colour-blind mode", "Off" ),
                 };
-            case OptionsTab::Controls:
-                return {
+            case OptionsTab::Controls: {
+                std::vector<OptionsRow> rows{
                     heading( "Camera" ),
                     keys( settings, KeyAction::ScrollUp ),
                     keys( settings, KeyAction::ScrollLeft ),
@@ -381,6 +384,13 @@ namespace gm
                     keys( settings, KeyAction::QuickSave ),
                     keys( settings, KeyAction::QuickLoad ),
                 };
+                if( settings.mIsDebugMode )
+                {
+                    rows.insert( rows.end(), { heading( "Debug" ), keys( settings, KeyAction::GameSpeed1 ),
+                                               keys( settings, KeyAction::GameSpeed2 ), keys( settings, KeyAction::GameSpeed3 ) } );
+                }
+                return rows;
+            }
             case OptionsTab::Multiplayer: return {};
             case OptionsTab::Debug:
                 return {

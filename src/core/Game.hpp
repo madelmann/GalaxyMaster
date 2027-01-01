@@ -153,6 +153,7 @@ namespace gm
         void executeCommand( const RecallGroup& );
         void executeCommand( const ResetCamera& );
         void executeCommand( const SelectAt& );
+        void executeCommand( const SetGameSpeed& );
         void executeCommand( const ShowTradePage& );
         void executeCommand( const StoreGroup& );
         void executeCommand( const ToggleBuildingPlacement& );
