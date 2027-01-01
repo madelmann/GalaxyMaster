@@ -377,6 +377,8 @@ namespace gm
         bool mInstantShips{ false };
         bool mInstantResearch{ false };
         bool mFreeOrders{ false }; // Buildings and ships cost no credits; their upkeep stays.
+
+        bool operator==( const DebugShortcuts& ) const = default;
     };
 
     struct Faction

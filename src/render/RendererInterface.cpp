@@ -1518,7 +1518,7 @@ namespace gm
         };
 
         return mFont.load( "data/Fonts/Oxanium-SemiBold.ttf" )
-               && loadSprite( "data/Images/Interface/Icons.bmp", static_cast<int>( Icon::Menu ) + 1, mIcons )
+               && loadSprite( "data/Images/Interface/Icons.bmp", static_cast<int>( Icon::Debug ) + 1, mIcons )
                && loadTexture( "PlanetSelection.bmp", mInterface.mPlanetSelection, { 255, 0, 255, 255 } )
                && loadTexture( "Selection.bmp", mInterface.mBuildingSelection, { 0, 0, 0, 255 } );
     }

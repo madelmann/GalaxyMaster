@@ -1,0 +1,206 @@
+// library includes
+#include <algorithm>
+#include <array>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+// project includes
+#include "TestRunner.hpp"
+#include "core/Settings.hpp"
+#include "ui/OptionsScreen.hpp"
+#include "ui/StartScreen.hpp"
+#include "ui/Text.hpp"
+
+namespace gm::test
+{
+    namespace
+    {
+
+        constexpr int kSmallestWidth  = 800;
+        constexpr int kSmallestHeight = 600;
+
+        constexpr std::array<OptionsTab, 6> kAllTabs{ OptionsTab::Gameplay, OptionsTab::Audio,       OptionsTab::Video,
+                                                      OptionsTab::Controls, OptionsTab::Multiplayer, OptionsTab::Debug };
+
+        bool hasTab( const OptionsScreen& screen, OptionsTab tab )
+        {
+            return std::ranges::find( screen.tabs(), tab, &OptionsTabPlace::mTab ) != screen.tabs().end();
+        }
+
+        void testFiles( TestRunner& runner )
+        {
+            const std::filesystem::path folder = std::filesystem::temp_directory_path() / "galaxy-master-options-test";
+            const std::filesystem::path path   = folder / "settings.ini";
+            std::filesystem::remove_all( folder );
+
+            const Settings defaults;
+            runner.check( loadSettings( defaults, path ) == defaults, "without a file the defaults apply" );
+            Settings changed              = defaults;
+            changed.mZoomMode             = ZoomMode::Stepped;
+            changed.mZoomLevel2TilePixels = 30;
+            changed.mFullscreen           = !defaults.mFullscreen;
+            // Two actions that swap their keys, and one that takes another's.
+            changed.mKeyBindings.bind( KeyAction::ToggleResearch, 0, NeutralKey::F );
+            changed.mKeyBindings.bind( KeyAction::ToggleDiplomacy, 0, NeutralKey::R );
+            changed.mKeyBindings.bind( KeyAction::ScrollUp, 1, NeutralKey::T );
+            runner.check( saveSettings( changed, defaults, path ) && loadSettings( defaults, path ) == changed,
+                          "changed settings are read as they were written" );
+            runner.check( !readConfig( path ).contains( "zoom_level3_planet_pixels" ), "only what differs is written" );
+            runner.check( !saveSettings( changed, defaults, {} ), "without a folder nothing is written" );
+
+            std::ofstream( path, std::ios::app ) << "debug_mode=yes\ndebug_free_orders=yes\nzoom_level3_planet_pixels=9999\n"
+                                                    "key_trade=Nonsense,\n";
+            const Settings edited = loadSettings( defaults, path );
+            runner.check( !edited.mIsDebugMode && !edited.activeShortcuts().mFreeOrders, "only config.ini can switch on debug mode" );
+            runner.check( edited.mZoomLevel3PlanetPixels == static_cast<int>( kMaximumLevel3PlanetPixels ), "numbers stay in their range" );
+            runner.check( edited.mKeyBindings == changed.mKeyBindings, "an unknown key changes nothing" );
+
+            std::ofstream( path ) << "debug_mode = yes\ndebug_free_orders=yes\n";
+            runner.check( loadDefaultSettings( path ).activeShortcuts().mFreeOrders, "config.ini switches it on" );
+            std::filesystem::remove_all( folder );
+        }
+
+        void testKeyBindings( TestRunner& runner )
+        {
+            KeyBindings bindings;
+            for( std::size_t i = 0; i < kKeyActionCount; ++i )
+            {
+                const KeyAction action = static_cast<KeyAction>( i );
+                runner.check( bindings.actionOf( bindings.key( action, 0 ) ) == action, "every action has a key of its own" );
+            }
+            runner.check( bindings.bind( KeyAction::ToggleTrade, 1, NeutralKey::F ) == KeyAction::ToggleDiplomacy,
+                          "taking a key tells who had it" );
+            runner.check( bindings.actionOf( NeutralKey::F ) == KeyAction::ToggleTrade
+                          && bindings.key( KeyAction::ToggleDiplomacy, 0 ) == NeutralKey::None,
+                          "a key has only one action" );
+            runner.check( !bindings.bind( KeyAction::ToggleTrade, 0, NeutralKey::F )
+                          && bindings.key( KeyAction::ToggleTrade, 1 ) == NeutralKey::None,
+                          "a key moves within its action" );
+            runner.check( !canBind( NeutralKey::Escape ) && !canBind( NeutralKey::F11 ) && !canBind( NeutralKey::Digit5 )
+                          && canBind( NeutralKey::G ),
+                          "some keys always keep their meaning" );
+            for( std::size_t i = 1; i < kNeutralKeyCount; ++i )
+            {
+                const NeutralKey key = static_cast<NeutralKey>( i );
+                runner.check( !keyName( key ).empty() && keyFromName( keyName( key ) ) == key, "every key has a name of its own" );
+            }
+            InputState input;
+            input.mKeysHeld[ static_cast<std::size_t>( NeutralKey::Up ) ] = true;
+            runner.check( KeyBindings{}.isHeld( KeyAction::ScrollUp, input ) && !KeyBindings{}.isHeld( KeyAction::ScrollDown, input ),
+                          "the second key works like the first" );
+        }
+
+        void testLayout( TestRunner& runner )
+        {
+            const Settings settings;
+            for( const OptionsTab tab : kAllTabs )
+            {
+                const std::vector<OptionsRow> rows = optionsRows( tab, settings );
+                OptionsScreen                 screen;
+                std::size_t                   seen = 0; // Rows that were shown so far, in order.
+                for( std::size_t first = 0; first <= rows.size(); ++first )
+                {
+                    screen.layout( kSmallestWidth, kSmallestHeight, true, rows, first );
+                    for( const OptionsRowPlace& place : screen.rows() )
+                    {
+                        seen += place.mRow == seen ? 1 : 0;
+                        runner.check( place.mRect.mY + place.mRect.mHeight <= screen.footerTop(), "rows end above the buttons" );
+                    }
+                }
+                runner.check( seen == rows.size(), "scrolling reaches every row" );
+                const UiRect& window = screen.windowRect();
+                runner.check( window.mX >= 0.0F && window.mY >= 0.0F && window.mX + window.mWidth <= kSmallestWidth
+                              && window.mY + window.mHeight <= kSmallestHeight,
+                              "the options fit into the smallest window" );
+                runner.check( screen.tabs().back().mRect.mX + screen.tabs().back().mRect.mWidth <= window.mX + window.mWidth,
+                              "all tabs fit beside each other" );
+                for( const OptionsButton& button : screen.buttons() )
+                {
+                    if( button.mAction != OptionsAction::Switch && button.mAction != OptionsAction::MoveSlider
+                        && button.mAction != OptionsAction::ChangeKey )
+                        continue;
+                    runner.check( !rows[ button.mRow ].mIsPlaceholder, "placeholders cannot be clicked" );
+                }
+                const auto defaults = std::ranges::find( screen.buttons(), OptionsAction::Defaults, &OptionsButton::mAction );
+                for( const OptionsRow& row : rows )
+                    runner.check( window.mX + 20.0F + static_cast<float>( row.mDescription.size() ) * kDetailColumnWidth
+                                  < defaults->mRect.mX,
+                                  "descriptions end before the buttons" );
+            }
+        }
+
+        void testSettings( TestRunner& runner )
+        {
+            const Settings defaults;
+            for( const OptionsTab tab : kAllTabs )
+            {
+                Settings                      settings = defaults;
+                const std::vector<OptionsRow> rows     = optionsRows( tab, settings );
+                for( const OptionsRow& row : rows )
+                {
+                    if( !row.mSetting )
+                        continue;
+                    const Settings before = settings;
+                    if( row.mKind == OptionsRowKind::Slider )
+                        setSliderShare( settings, *row.mSetting, 1.0F );
+                    else
+                        switchSetting( settings, *row.mSetting );
+                    runner.check( !( settings == before ), "every row changes its setting" );
+                }
+                if( tab == OptionsTab::Controls )
+                    settings.mKeyBindings.bind( KeyAction::QuickSave, 0, NeutralKey::K );
+                resetTab( settings, defaults, tab );
+                runner.check( settings == defaults, "the defaults of a tab restore all of its settings" );
+            }
+            for( const float share : { 0.0F, 0.5F, 1.0F } )
+            {
+                Settings settings;
+                setSliderShare( settings, Setting::GalaxyZoom, share );
+                for( const OptionsRow& row : optionsRows( OptionsTab::Gameplay, settings ) )
+                {
+                    if( row.mSetting == Setting::GalaxyZoom )
+                        runner.checkNear( row.mShare, share, "a slider stays where it was put" );
+                }
+            }
+        }
+
+        void testTabs( TestRunner& runner )
+        {
+            OptionsScreen screen;
+            screen.layout( kSmallestWidth, kSmallestHeight, false, {}, 0 );
+            runner.check( !hasTab( screen, OptionsTab::Debug ), "without debug mode there is no tab for it" );
+            runner.check( hasTab( screen, OptionsTab::Multiplayer )
+                          && std::ranges::none_of( screen.buttons(),
+                                                   []( const OptionsButton& button ) { return button.mTab == OptionsTab::Multiplayer; } ),
+                          "multiplayer is shown, but cannot be opened yet" );
+            screen.layout( kSmallestWidth, kSmallestHeight, true, {}, 0 );
+            runner.check( hasTab( screen, OptionsTab::Debug ), "debug mode has a tab" );
+
+            StartScreen start;
+            for( const bool isRunning : { false, true } )
+            {
+                start.layout( kSmallestWidth, kSmallestHeight, isRunning );
+                for( const StartAction action : { StartAction::Options, StartAction::Multiplayer } )
+                {
+                    const auto it = std::ranges::find( start.buttons(), action, &StartButton::mAction );
+                    runner.check( it != start.buttons().end()
+                                  && start.hitTest( it->mRect.mX + 1.0F, it->mRect.mY + 1.0F ).has_value() != isLocked( action ),
+                                  "the start screen opens the options, but not multiplayer" );
+                }
+            }
+        }
+
+    } // namespace
+
+    void testOptions( TestRunner& runner )
+    {
+        testFiles( runner );
+        testKeyBindings( runner );
+        testLayout( runner );
+        testSettings( runner );
+        testTabs( runner );
+    }
+
+} // namespace gm::test

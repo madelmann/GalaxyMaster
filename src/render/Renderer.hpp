@@ -12,6 +12,7 @@
 #include "core/GameContext.hpp"
 #include "render/Font.hpp"
 #include "render/InterfaceStyle.hpp"
+#include "ui/OptionsScreen.hpp"
 #include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
 
@@ -22,6 +23,8 @@ namespace gm
     {
      public:
         void draw( const GameContext& context );
+        void drawOptionsScreen( const OptionsScreen& screen, const OptionsScreenState& state, const std::vector<OptionsRow>& rows,
+                                PlanetType planetType, int screenWidth, int screenHeight );
         void drawSaveScreen( const SaveScreen& screen, const SaveScreenState& state, PlanetType planetType, int screenWidth,
                              int screenHeight );
         void drawStartScreen( const StartScreen& screen, const StartScreenState& state, int screenWidth, int screenHeight );
@@ -31,6 +34,8 @@ namespace gm
         void shutdown();
 
      private:
+        static constexpr float kSoonTagWidth = 36.0F;
+
         // The order of the pictures in Icons.bmp; made by tools/generate_interface_icons.py.
         enum class Icon
         {
@@ -45,6 +50,12 @@ namespace gm
             Previous,
             Next,
             Menu,
+            Gameplay,
+            Audio,
+            Video,
+            Controls,
+            Multiplayer,
+            Debug,
         };
 
         // Writes the lines of the info box from top to bottom.
@@ -191,6 +202,11 @@ namespace gm
         // A tinted circle that stays visible on every ground.
         void drawRange( const Vec2& centre, double radius, const SDL_Color& color );
 
+        // --- Options screen ---
+        void drawOptionsRow( const OptionsScreenState& state, const OptionsRow& row, const OptionsRowPlace& place );
+        // Marks what the game does not have yet.
+        void drawSoonTag( float x, float centerY );
+
         // --- Ships ---
         void drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity, bool isRepaired = false );
         void drawSelectionBox( const GameContext& context );
@@ -219,7 +235,8 @@ namespace gm
         // --- Start screen ---
         void drawCenteredText( float centerX, float y, const std::string& text, SDL_Color color, TextSize size = TextSize::Normal );
         void drawMenuButton( const UiRect& rect, const std::string& text, TextSize size, bool hovered, SDL_Color color );
-        // The stars, the title, a planet of this type and the empty window.
+        void drawMenuTitle( const UiRect& window );
+        // The stars, a planet of this type and the empty window.
         void drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight );
 
         SDL_Texture*                  mFog{ nullptr }; // One pixel per explored cell.

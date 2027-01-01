@@ -20,63 +20,42 @@ namespace gm
         constexpr int kScaleStepWidth  = 900;
         constexpr int kScaleStepHeight = 1000;
 
+        // The key that is the given number of steps after the first one of a group.
+        NeutralKey keyAfter( NeutralKey first, SDL_Keycode steps )
+        {
+            return static_cast<NeutralKey>( static_cast<SDL_Keycode>( first ) + steps );
+        }
+
         NeutralKey mapKey( SDL_Keycode key )
         {
-            if( key == SDLK_ESCAPE )
-                return NeutralKey::Escape;
-            if( key == SDLK_HOME )
-                return NeutralKey::Home;
-            if( key == SDLK_0 )
-                return NeutralKey::Digit0;
-            if( key == SDLK_1 )
-                return NeutralKey::Digit1;
-            if( key == SDLK_2 )
-                return NeutralKey::Digit2;
-            if( key == SDLK_3 )
-                return NeutralKey::Digit3;
-            if( key == SDLK_4 )
-                return NeutralKey::Digit4;
-            if( key == SDLK_5 )
-                return NeutralKey::Digit5;
-            if( key == SDLK_6 )
-                return NeutralKey::Digit6;
-            if( key == SDLK_7 )
-                return NeutralKey::Digit7;
-            if( key == SDLK_8 )
-                return NeutralKey::Digit8;
-            if( key == SDLK_9 )
-                return NeutralKey::Digit9;
-            if( key == SDLK_COMMA )
-                return NeutralKey::Comma;
-            if( key == SDLK_PERIOD )
-                return NeutralKey::Period;
-            if( key == SDLK_F5 )
-                return NeutralKey::F5;
-            if( key == SDLK_F9 )
-                return NeutralKey::F9;
-            if( key == SDLK_R )
-                return NeutralKey::R;
-            if( key == SDLK_F )
-                return NeutralKey::F;
-            if( key == SDLK_T )
-                return NeutralKey::T;
-            if( key == SDLK_A )
-                return NeutralKey::A;
-            if( key == SDLK_D )
-                return NeutralKey::D;
-            if( key == SDLK_W )
-                return NeutralKey::W;
-            if( key == SDLK_S )
-                return NeutralKey::S;
-            if( key == SDLK_LEFT )
-                return NeutralKey::Left;
-            if( key == SDLK_RIGHT )
-                return NeutralKey::Right;
-            if( key == SDLK_UP )
-                return NeutralKey::Up;
-            if( key == SDLK_DOWN )
-                return NeutralKey::Down;
-            return NeutralKey::None;
+            if( key >= SDLK_0 && key <= SDLK_9 )
+                return keyAfter( NeutralKey::Digit0, key - SDLK_0 );
+            if( key >= SDLK_A && key <= SDLK_Z )
+                return keyAfter( NeutralKey::A, key - SDLK_A );
+            if( key >= SDLK_F1 && key <= SDLK_F12 )
+                return keyAfter( NeutralKey::F1, key - SDLK_F1 );
+            switch( key )
+            {
+                case SDLK_ESCAPE: return NeutralKey::Escape;
+                case SDLK_LEFT: return NeutralKey::Left;
+                case SDLK_RIGHT: return NeutralKey::Right;
+                case SDLK_UP: return NeutralKey::Up;
+                case SDLK_DOWN: return NeutralKey::Down;
+                case SDLK_HOME: return NeutralKey::Home;
+                case SDLK_END: return NeutralKey::End;
+                case SDLK_PAGEUP: return NeutralKey::PageUp;
+                case SDLK_PAGEDOWN: return NeutralKey::PageDown;
+                case SDLK_INSERT: return NeutralKey::Insert;
+                case SDLK_DELETE: return NeutralKey::Delete;
+                case SDLK_SPACE: return NeutralKey::Space;
+                case SDLK_TAB: return NeutralKey::Tab;
+                case SDLK_RETURN: return NeutralKey::Enter;
+                case SDLK_BACKSPACE: return NeutralKey::Backspace;
+                case SDLK_COMMA: return NeutralKey::Comma;
+                case SDLK_PERIOD: return NeutralKey::Period;
+                case SDLK_MINUS: return NeutralKey::Minus;
+                default: return NeutralKey::None;
+            }
         }
 
     } // namespace
@@ -231,17 +210,17 @@ namespace gm
         const SDL_WindowFlags focus = SDL_WINDOW_MOUSE_FOCUS | SDL_WINDOW_INPUT_FOCUS;
         state.mPointerInWindow      = mWindow && ( SDL_GetWindowFlags( mWindow ) & focus ) == focus;
 
-        const bool* keys   = SDL_GetKeyboardState( nullptr );
-        state.mKeyControl  = ( SDL_GetModState() & SDL_KMOD_CTRL ) != 0;
-        state.mKeyShift    = ( SDL_GetModState() & SDL_KMOD_SHIFT ) != 0;
-        state.mKeyA        = keys[ SDL_SCANCODE_A ] != 0;
-        state.mKeyD        = keys[ SDL_SCANCODE_D ] != 0;
-        state.mKeyW        = keys[ SDL_SCANCODE_W ] != 0;
-        state.mKeyS        = keys[ SDL_SCANCODE_S ] != 0;
-        state.mKeyLeft     = keys[ SDL_SCANCODE_LEFT ] != 0;
-        state.mKeyRight    = keys[ SDL_SCANCODE_RIGHT ] != 0;
-        state.mKeyUp       = keys[ SDL_SCANCODE_UP ] != 0;
-        state.mKeyDownHeld = keys[ SDL_SCANCODE_DOWN ] != 0;
+        state.mKeyControl = ( SDL_GetModState() & SDL_KMOD_CTRL ) != 0;
+        state.mKeyShift   = ( SDL_GetModState() & SDL_KMOD_SHIFT ) != 0;
+        // By the letters on the keys, like the events.
+        int         count = 0;
+        const bool* held  = SDL_GetKeyboardState( &count );
+        for( int i = 0; i < count; ++i )
+        {
+            if( held[ i ] )
+                state.mKeysHeld[ static_cast<std::size_t>(
+                mapKey( SDL_GetKeyFromScancode( static_cast<SDL_Scancode>( i ), SDL_KMOD_NONE, false ) ) ) ] = true;
+        }
         return state;
     }
 

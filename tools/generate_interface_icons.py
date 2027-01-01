@@ -18,7 +18,7 @@ OUTPUT = SOURCE.parent / "Icons.bmp"
 SIZE = 96  # Must stay a whole number on every level.
 LEVELS = 4
 ICONS = ("coins", "trending-up", "flask-conical", "handshake", "arrow-left-right", "wrench", "trash-2", "hammer",
-         "chevron-left", "chevron-right", "menu")
+         "chevron-left", "chevron-right", "menu", "gamepad-2", "volume-2", "monitor", "keyboard", "users", "bug")
 
 
 def icon(name: str, size: int) -> Image.Image:

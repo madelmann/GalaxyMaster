@@ -10,6 +10,7 @@
 #include "core/MatchSetup.hpp"
 #include "core/Platform.hpp"
 #include "core/SaveFolder.hpp"
+#include "core/Settings.hpp"
 #include "core/WorldRules.hpp"
 #include "core/WorldState.hpp"
 #include "input/Input.hpp"
@@ -18,6 +19,7 @@
 #include "render/Renderer.hpp"
 #include "render/ShipGroups.hpp"
 #include "ui/BottomPanel.hpp"
+#include "ui/OptionsScreen.hpp"
 #include "ui/QuickSelection.hpp"
 #include "ui/ResultScreen.hpp"
 #include "ui/SaveScreen.hpp"
@@ -32,8 +34,7 @@ namespace gm
     class Game
     {
      public:
-        // The debug shortcuts only apply to the local player.
-        bool initialize( const Camera& cameraSettings, bool fullscreen, const DebugShortcuts& debugShortcuts );
+        bool initialize( const Settings& defaults );
         int  run();
         void shutdown();
 
@@ -44,6 +45,7 @@ namespace gm
             Match,  // The simulation only runs on this screen.
             Result, // The end of the match, shown on top of the paused map.
             Saves,  // The list of saved games.
+            Options,
         };
 
         // --- Camera ---
@@ -70,6 +72,13 @@ namespace gm
         void submit( const GameCommand& command );
         void updateMatch( const InputState& inputState, double deltaSeconds );
         void updateResultScreen( const InputState& inputState, double deltaSeconds );
+
+        // --- Options ---
+        void activate( const OptionsButton& button, const std::vector<OptionsRow>& rows );
+        // The next key that is pressed becomes the one the player has clicked.
+        void chooseKey( const InputState& inputState );
+        void openOptionsScreen();
+        void updateOptionsScreen( const InputState& inputState );
 
         // --- Saved games ---
         // Overwrites the autosave with the running match, unless that has been decided.
@@ -148,9 +157,9 @@ namespace gm
         void executeCommand( const ZoomCameraContinuous& );
         void executeCommand( const ZoomCameraStepped& );
 
-        double         mAutosaveSeconds{ 0.0 }; // Since the last autosave.
-        BottomPanel    mBottomPanel;
-        DebugShortcuts mDebugShortcuts;
+        double      mAutosaveSeconds{ 0.0 }; // Since the last autosave.
+        BottomPanel mBottomPanel;
+        Settings    mDefaultSettings; // From data/config.ini.
         // Where the pointer was, and the screen size, when the window last changed.
         Vec2                   mEdgeScrollPointer;
         bool                   mEdgeScrollReady{ false };
@@ -160,6 +169,8 @@ namespace gm
         std::vector<NeutralAI> mNeutralAIs;
         NoticeLog              mNoticeLog;
         std::vector<Notice>    mNotices; // Shown in this frame.
+        OptionsScreen          mOptionsScreen;
+        OptionsScreenState     mOptionsState;
         Platform               mPlatform;
         PresentationState      mPresentation;
         Renderer               mRenderer;
@@ -170,6 +181,7 @@ namespace gm
         SaveScreenState        mSaveState;
         Screen                 mScreen{ Screen::Start };
         MatchResult            mShownResult{ MatchResult::Open }; // The result the player has already seen.
+        Settings               mSettings;
         double                 mSimulationAccumulator{ 0.0 };
         StartScreen            mStartScreen;
         StartScreenState       mStartState;

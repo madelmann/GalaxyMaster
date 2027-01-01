@@ -35,6 +35,7 @@ namespace gm
         const UiRect& window  = screen.windowRect();
         const float   centerX = window.mX + window.mWidth * 0.5F;
         drawMenuWindow( window, planetType, screenWidth, screenHeight );
+        drawMenuTitle( window );
         const bool isSaving = state.mMode == SaveScreenMode::Save;
         drawCenteredText( centerX, window.mY + 24.0F, isSaving ? "Save the match" : "Load a match", kTextColor, TextSize::Large );
 

@@ -23,6 +23,11 @@ namespace gm
         drawCenteredText( rect.mX + rect.mWidth * 0.5F, rect.mY + ( rect.mHeight - textHeight( size ) ) * 0.5F, text, color, size );
     }
 
+    void Renderer::drawMenuTitle( const UiRect& window )
+    {
+        drawCenteredText( window.mX + window.mWidth * 0.5F, window.mY - 62.0F, "GALAXY MASTER", kTextColor, TextSize::Title );
+    }
+
     void Renderer::drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight )
     {
         SDL_SetRenderDrawColor( mRenderer, 5, 8, 20, 255 );
@@ -41,8 +46,6 @@ namespace gm
                                 planetHeight };
         SDL_RenderTexture( mRenderer, mPlanetImages[ imageIndex ], nullptr, &planet );
 
-        drawCenteredText( window.mX + window.mWidth * 0.5F, window.mY - 62.0F, "GALAXY MASTER", kTextColor, TextSize::Title );
-
         const SDL_FRect frame{ window.mX, window.mY, window.mWidth, window.mHeight };
         SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
         drawFilledRect( frame, { kPanelColor.r, kPanelColor.g, kPanelColor.b, 225 } );
@@ -56,6 +59,7 @@ namespace gm
         const UiRect& window  = screen.windowRect();
         const float   centerX = window.mX + window.mWidth * 0.5F;
         drawMenuWindow( window, state.mOptions.mHomeworldType, screenWidth, screenHeight );
+        drawMenuTitle( window );
 
         for( const StartOptionRow& row : screen.rows() )
         {
@@ -101,6 +105,18 @@ namespace gm
                 case StartAction::Quit: text = "Quit"; break;
                 case StartAction::SaveMatch: text = "Save"; break;
                 case StartAction::LoadMatch: text = "Load"; break;
+                case StartAction::Options: text = "Options"; break;
+                case StartAction::Multiplayer: text = "Multiplayer"; break;
+            }
+            if( isLocked( button.mAction ) )
+            {
+                constexpr float kGap  = 8.0F;
+                const float     left  = rect.x + ( rect.w - textWidth( text, TextSize::Large ) - kGap - kSoonTagWidth ) * 0.5F;
+                const float     textY = rect.y + ( rect.h - textHeight( TextSize::Large ) ) * 0.5F;
+                drawButtonShape( rect, kButtonMutedColor, kPanelLineColor );
+                drawText( left, textY, text, kDisabledColor, TextSize::Large );
+                drawSoonTag( left + textWidth( text, TextSize::Large ) + kGap, rect.y + rect.h * 0.5F );
+                continue;
             }
             const bool confirming = state.mConfirming == button.mAction;
             const bool small      = button.mAction == StartAction::RandomSeed || button.mAction == StartAction::ToggleFullscreen;
