@@ -20,6 +20,7 @@ namespace gm
         constexpr float kSteepness  = 0.87F; // How high a unit of height appears.
         constexpr int   kSideMargin = 20;
         constexpr int   kTopMargin  = 90;
+        constexpr float kCliffDepth = 22.0F; // How far the front edge reaches below the surface.
 
         struct Color
         {
@@ -470,6 +471,15 @@ namespace gm
             return relief;
         }
 
+        void writePixel( LandscapePicture& picture, int x, int y, const Color& color, float alpha )
+        {
+            std::uint8_t* const pixel = &picture.mPixels[ static_cast<std::size_t>( y * picture.mWidth + x ) * 4 ];
+            pixel[ 0 ]                = static_cast<std::uint8_t>( std::clamp( color.mR, 0.0F, 255.0F ) );
+            pixel[ 1 ]                = static_cast<std::uint8_t>( std::clamp( color.mG, 0.0F, 255.0F ) );
+            pixel[ 2 ]                = static_cast<std::uint8_t>( std::clamp( color.mB, 0.0F, 255.0F ) );
+            pixel[ 3 ]                = static_cast<std::uint8_t>( alpha * 255.0F );
+        }
+
     } // namespace
 
     std::array<const char*, 4> landscapeTextureNames( PlanetType type )
@@ -565,6 +575,7 @@ namespace gm
         const Field grains  = layeredNoise( size, 6, seed + 80, 2 );
         const Field waves   = layeredNoise( size, 14, seed + 90, 3 );
         const Field glints  = layeredNoise( size, 7, seed + 95, 2 );
+        const Field ridges  = layeredNoise( size, 24, seed + 60, 3 );
         const Field floes   = type == PlanetType::Ice ? layeredNoise( size, 40, seed + 30, 5 ) : Field( 2 );
 
         // The highest point near each tile, where the search for the visible ground starts.
@@ -599,20 +610,65 @@ namespace gm
                     if( x >= 0 && y >= 0 && x < map.mSize && y < map.mSize )
                         start = std::max( start, highest.at( x, y ) );
                 }
-                // From above until the line of sight meets the ground.
-                float z = std::ceil( start );
-                float u = baseU;
-                float v = baseV;
-                for( ; z > 0.0F; z -= 1.0F )
+                // The line of sight is above the planet only between two heights: coming from the
+                // front it enters there and leaves at the back.
+                constexpr float kShift  = kSteepness / kTurn; // Per unit of height.
+                const float     centreU = baseU - extent * 0.5F;
+                const float     centreV = baseV - extent * 0.5F;
+                const float     limit   = extent * 0.5F;
+                const float     half    = ( centreU + centreV ) * 0.5F / kShift;
+                const float square = half * half - ( centreU * centreU + centreV * centreV - limit * limit ) * 0.5F / ( kShift * kShift );
+                if( square < 0.0F )
+                    continue;
+                const float entry  = std::sqrt( square ) - half;
+                const float exit   = -std::sqrt( square ) - half;
+                const float radius = static_cast<float>( map.mSize ) * 0.5F;
+
+                // In front the ground ends in a cliff, which goes on below the surface.
+                const float frontU = baseU + entry * kShift;
+                const float frontV = baseV + entry * kShift;
+                const float edge   = height.between( frontU / kSpacing, frontV / kSpacing );
+                if( entry <= edge )
                 {
-                    u = baseU + z * kSteepness / kTurn;
-                    v = baseV + z * kSteepness / kTurn;
-                    if( height.between( u / kSpacing, v / kSpacing ) >= z )
-                        break;
+                    const float normalU = ( frontU - extent * 0.5F ) / limit;
+                    const float normalV = ( frontV - extent * 0.5F ) / limit;
+                    const float facing  = std::clamp( ( normalU + normalV ) * kTurn, 0.0F, 1.0F );
+                    const float along   = std::atan2( normalV, normalU ) * limit;
+                    const float ragged  = std::clamp( ridges.between( frontU / kSpacing, frontV / kSpacing ), -1.0F, 1.0F );
+                    const float depth   = ( kCliffDepth + 4.0F * ragged ) * std::sqrt( facing );
+                    const float alpha   = std::clamp( entry + depth, 0.0F, 1.0F );
+                    if( alpha <= 0.0F )
+                        continue;
+                    const float sunny = std::max( normalU * kLightX + normalV * kLightY, 0.0F );
+                    const float lower = ramp( edge - entry, 0.0F, edge + depth );
+                    Color       color = rock.at( along, entry * 2.2F, 1.4F ) * ( ( 0.55F + 0.55F * sunny ) * ( 1.0F - 0.6F * lower ) );
+                    // Liquids run a little over the edge.
+                    const float flowing = ramp( relief.mLiquid.between( frontU / kSpacing, frontV / kSpacing ), 0.485F, 0.515F )
+                                          * ramp( entry, -6.0F - 2.0F * ragged, -3.0F );
+                    if( flowing > 0.0F )
+                    {
+                        const Color flow = type == PlanetType::Thea || type == PlanetType::Ice
+                                           ? mixed( recipe.mShallow, recipe.mDeep, 0.5F )
+                                           : liquid.at( along, entry * 2.2F, 1.3F );
+                        color            = mixed( color, flow * 0.75F, flowing );
+                    }
+                    writePixel( picture, px, py, color, alpha );
+                    continue;
                 }
+
+                // From above until the line of sight meets the ground.
+                const float lowest = std::max( exit, 0.0F );
+                float       z      = std::min( std::ceil( start ), entry );
+                while( z > lowest && height.between( ( baseU + z * kShift ) / kSpacing, ( baseV + z * kShift ) / kSpacing ) < z )
+                    z -= 1.0F;
+                z             = std::max( z, lowest );
+                const float u = baseU + z * kShift;
+                const float v = baseV + z * kShift;
+                if( height.between( u / kSpacing, v / kSpacing ) < z - 1.0F )
+                    continue;
                 const float distance = std::hypot( u - extent * 0.5F, v - extent * 0.5F ) / kTile;
-                const float radius   = static_cast<float>( map.mSize ) * 0.5F;
-                const float alpha    = ramp( -distance, -radius, -( radius - 0.03F ) );
+                // Soft at the back; in front the cliff goes on.
+                const float alpha = u + v > extent ? 1.0F : ramp( -distance, -radius, -( radius - 0.03F ) );
                 if( alpha <= 0.0F )
                     continue;
 
@@ -685,11 +741,7 @@ namespace gm
                 }
                 color = mixed( color, water * ( 1.0F - 0.35F * shadow ), wet ) * ( 1.0F - 0.35F * ramp( distance, radius - 3.0F, radius ) );
 
-                std::uint8_t* const pixel = &picture.mPixels[ static_cast<std::size_t>( py * picture.mWidth + px ) * 4 ];
-                pixel[ 0 ]                = static_cast<std::uint8_t>( std::clamp( color.mR, 0.0F, 255.0F ) );
-                pixel[ 1 ]                = static_cast<std::uint8_t>( std::clamp( color.mG, 0.0F, 255.0F ) );
-                pixel[ 2 ]                = static_cast<std::uint8_t>( std::clamp( color.mB, 0.0F, 255.0F ) );
-                pixel[ 3 ]                = static_cast<std::uint8_t>( alpha * 255.0F );
+                writePixel( picture, px, py, color, alpha );
             }
         } );
         return picture;

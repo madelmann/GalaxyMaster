@@ -65,6 +65,11 @@ namespace gm::test
                 runner.check( picture.mPixels.size() == static_cast<std::size_t>( picture.mWidth * picture.mHeight ) * 4,
                               "a picture has four bytes per pixel" );
                 runner.check( alphaAt( picture, picture.mWidth / 2, picture.mHeight / 2 ) == 255, "the planet's middle is covered" );
+                const int front = picture.mHeight / 2 + static_cast<int>( kSize * kPlanetTileGraphicSize * 0.25 );
+                runner.check( alphaAt( picture, picture.mWidth / 2, front - 1 ) == 255
+                              && alphaAt( picture, picture.mWidth / 2, front + 8 ) == 255,
+                              "the front edge ends in a cliff without a gap" );
+                runner.check( alphaAt( picture, picture.mWidth / 2, front + 40 ) == 0, "the cliff ends soon" );
                 runner.check( alphaAt( picture, 0, 0 ) == 0, "the space around the planet stays visible" );
                 runner.check( renderLandscape( map, type, textures, 5, 3 ).mPixels == picture.mPixels,
                               "the number of threads does not change a picture" );

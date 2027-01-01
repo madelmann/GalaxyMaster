@@ -186,6 +186,7 @@ Newest first; keep about the last five entries.
 - Decided by the user: the game does not leave computed pictures or other data waste on the player's disk. Do not propose a cache there.
 - Discarded: an isometric galaxy. Minimap and fog no longer fitted. Discarded: pictures computed beforehand, which only worked for one seed.
 - Clicks on buildings go by the visible pixels of the frontmost picture (`Renderer::buildingTileAt`, `Game::pointedPosition`), because pictures reach beyond their tiles. The rules still only know tiles.
+- The front edge of a planet ends in a cliff, which is part of the picture and reaches about 22 units below the surface. It closes the dark gap between the ground and the marked range. The rules do not know it.
 - Open: mountains do not cover what stands behind them, water does not move, and the tile atlases with their script and tests are only left over from the old surfaces.
 
 ### 2027-01-01
