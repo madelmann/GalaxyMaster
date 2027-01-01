@@ -114,7 +114,11 @@ namespace gm
         // --- Galaxy and planets ---
         void drawFog( const GameContext& context );
         void drawGalaxyAndPlanets( const GameContext& context );
+        void drawOnGround( const Planet& planet, const PlanetMap& map, const Camera& camera, const SpecialSite& site, const Sprite& sprite );
         void drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity );
+        void drawTile( const Planet& planet, const PlanetMap& map, const Camera& camera, int tileX, int tileY, const SDL_Color& color );
+        // The finished isometric picture of a planet, if there is one. Loaded when it is first needed.
+        SDL_Texture* landscapeOf( const Planet& planet, const PlanetMap& map );
         void drawStars( const Camera& camera );
         // The line of one route, moved sideways by some pixels so that two routes between the
         // same planets can both be seen. The ship on it is only a picture, not a unit.
@@ -246,6 +250,7 @@ namespace gm
         InterfaceTextures             mInterface;
         std::array<float, 4>          mPlanetImageAspect{};
         std::array<SDL_Texture*, 4>   mPlanetImages{};
+        std::unordered_map<std::uint64_t, SDL_Texture*> mLandscapes; // By a hash of the surface.
         std::array<SDL_Texture*, 4>   mPlanetSurfaceAtlases{}; // By biome, all with the same layout.
         Sprite                        mLavaPowerSource;
         std::array<Sprite, 3>         mSiteSprites{}; // By SiteKind.

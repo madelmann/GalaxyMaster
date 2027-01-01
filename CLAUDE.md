@@ -179,6 +179,11 @@ Not conflicts, only so that nobody "repairs" them:
 
 Newest first; keep about the last five entries.
 
+### 2027-01-01, isometric draft
+- Branch `feature/isometric-view`: a quick draft to judge the look, not meant for `main` as it is. The world stays flat and square; only `Camera::worldToScreen` and `screenToWorld` turn and squash the view.
+- Each planet is one rendered picture, only for seed 20261227 with a medium galaxy and one opponent. Other matches show the old tiles from the same angle.
+- Open: tests are not adapted and were not run, the minimap's frame and the change to the planet's sphere do not fit, buildings have no shadows, and mountains do not cover what stands behind them.
+
 ### 2027-01-01
 - Options screen with tabs, chosen by the user from two drafts. Placeholders are locked and marked SOON, so are Multiplayer on the start screen and its tab. Debug mode can only be switched on in `config.ini`; its tab is hidden otherwise. `feature/new-interface` has only the screen; `feature/options` makes the settings work that were quick to build.
 - Everything the player sets is kept for the next start, also the choices on the start screen except the seed: `Game::saveChangedSettings` notices every change by itself. The background of all menus belongs to the start screen and must not move.
