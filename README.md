@@ -194,6 +194,10 @@ src/
 tests/         Checks of everything that works without a window
 ```
 
+## Planet surface graphics
+
+`python3 tools/generate_planet_surface_atlas.py` (requires Pillow) makes the surface of each biome from the textures in `data/Images/Surfaces/Textures`. All of them are public domain (CC0), most come from ambientCG, see `LICENSE.txt` there.
+
 ## Building and ship graphics
 
 The game loads the sprites in `data/Sprites`. `python3 tools/generate_sprites.py` (requires Pillow) makes them from the original artwork packs, which are not part of the repository; the script lists where to put them. To give a building or ship another picture, change its source there and run the script again.

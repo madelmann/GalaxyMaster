@@ -51,7 +51,9 @@ Special sites are part of `PlanetMap` and saved with it. `generatePlanetMap` pla
 
 `PlacementService::findCommandCenter` picks among the sites with much room around them by a hash of the surface, so the result needs no storage. Everything that starts at the settlement, such as the building sites of the AI and the camera, asks for the command centre instead of the middle of the planet.
 
-**Open:** Final artwork for Desert, Vulcanic, Ice and all mountains.
+`tools/generate_planet_surface_atlas.py` makes the atlases from the textures in `data/Images/Surfaces/Textures`; the colours of each biome are set there.
+
+**Open:** Several variants of each ground, so that the tiles repeat less visibly.
 
 ## 6. Coordinates, geometry, and movement
 **Decided:**
