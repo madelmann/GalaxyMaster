@@ -10,6 +10,9 @@
 
 // project includes
 #include "core/GameContext.hpp"
+#include "render/Font.hpp"
+#include "render/InterfaceStyle.hpp"
+#include "ui/OptionsScreen.hpp"
 #include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
 
@@ -20,6 +23,8 @@ namespace gm
     {
      public:
         void draw( const GameContext& context );
+        void drawOptionsScreen( const OptionsScreen& screen, const OptionsScreenState& state, const std::vector<OptionsRow>& rows,
+                                PlanetType planetType, int screenWidth, int screenHeight );
         void drawSaveScreen( const SaveScreen& screen, const SaveScreenState& state, PlanetType planetType, int screenWidth,
                              int screenHeight );
         void drawStartScreen( const StartScreen& screen, const StartScreenState& state, int screenWidth, int screenHeight );
@@ -29,21 +34,37 @@ namespace gm
         void shutdown();
 
      private:
+        static constexpr float kSoonTagWidth = 36.0F;
+
+        // The order of the pictures in Icons.bmp; made by tools/generate_interface_icons.py.
+        enum class Icon
+        {
+            Credits,
+            Income,
+            Research,
+            Diplomacy,
+            Trade,
+            Repair,
+            Demolish,
+            Industry,
+            Previous,
+            Next,
+            Menu,
+            Gameplay,
+            Audio,
+            Video,
+            Controls,
+            Multiplayer,
+            Debug,
+        };
+
+        // Writes the lines of the info box from top to bottom.
+        class InfoLines;
+
         struct InterfaceTextures
         {
-            SDL_Texture* mTop{ nullptr };
-            SDL_Texture* mTopRight{ nullptr };
-            SDL_Texture* mBottomLeft{ nullptr };
-            SDL_Texture* mBottomMiddle{ nullptr };
-            SDL_Texture* mBottomRight{ nullptr };
-            SDL_Texture* mButtonFrame{ nullptr };
             SDL_Texture* mPlanetSelection{ nullptr };
             SDL_Texture* mBuildingSelection{ nullptr };
-            SDL_Texture* mArrowLeft{ nullptr };
-            SDL_Texture* mArrowLeftHover{ nullptr };
-            SDL_Texture* mArrowRight{ nullptr };
-            SDL_Texture* mArrowRightHover{ nullptr };
-            SDL_Texture* mSmallText{ nullptr }; // Render target for drawSmallText.
         };
 
         // Pictures side by side, with smaller copies in rows below; made by
@@ -151,11 +172,20 @@ namespace gm
         void drawResultWindow( const GameContext& context );
         void drawWindowFrame( const UiRect& window );
 
+        // --- Interface: shapes ---
+        // A box with two cut corners.
+        void drawButtonShape( const SDL_FRect& area, SDL_Color fill, SDL_Color line );
+        void drawFilledRect( const SDL_FRect& area, SDL_Color color );
+        void drawIcon( Icon icon, float x, float y, float size, SDL_Color color );
+
         // --- Interface: text ---
         void drawOutlinedText( float x, float y, const std::string& text, SDL_Color color );
-        void drawSmallText( float x, float y, const std::string& text, SDL_Color color );
-        void drawText( float x, float y, const std::string& text, SDL_Color color );
-        void drawTextButton( const InterfaceButton& button, const std::string& text, bool hovered, SDL_Color color );
+        // From the upper left corner of the line; see textHeight.
+        void drawText( float x, float y, const std::string& text, SDL_Color color, TextSize size = TextSize::Normal );
+        // An emphasized button asks for the player's attention.
+        void  drawTextButton( const InterfaceButton& button, const std::string& text, bool hovered, SDL_Color color,
+                              std::optional<Icon> icon = std::nullopt, bool isEmphasized = false );
+        float textWidth( const std::string& text, TextSize size = TextSize::Normal ) const;
 
         // --- Interface: trade ---
         void drawTradeButtons( const GameContext& context );
@@ -171,6 +201,11 @@ namespace gm
         void drawLine( const Vec2& a, const Vec2& b );
         // A tinted circle that stays visible on every ground.
         void drawRange( const Vec2& centre, double radius, const SDL_Color& color );
+
+        // --- Options screen ---
+        void drawOptionsRow( const OptionsScreenState& state, const OptionsRow& row, const OptionsRowPlace& place );
+        // Marks what the game does not have yet.
+        void drawSoonTag( float x, float centerY );
 
         // --- Ships ---
         void drawHitPoints( double hitPoints, double maximum, float x, float y, float width, float opacity, bool isRepaired = false );
@@ -198,12 +233,15 @@ namespace gm
         const SpeciesSprites& spritesOf( const WorldState& world, std::uint32_t factionId ) const;
 
         // --- Start screen ---
-        void drawMenuButton( const UiRect& rect, const std::string& text, int scale, bool hovered, SDL_Color color );
-        // The stars, the title, a planet of this type and the empty window.
+        void drawCenteredText( float centerX, float y, const std::string& text, SDL_Color color, TextSize size = TextSize::Normal );
+        void drawMenuButton( const UiRect& rect, const std::string& text, TextSize size, bool hovered, SDL_Color color );
+        void drawMenuTitle( const UiRect& window );
+        // The stars, a planet of this type and the empty window.
         void drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight );
-        void drawScaledText( float centerX, float y, int scale, const std::string& text, SDL_Color color );
 
         SDL_Texture*                  mFog{ nullptr }; // One pixel per explored cell.
+        Font                          mFont;
+        Sprite                        mIcons;
         InterfaceTextures             mInterface;
         std::array<float, 4>          mPlanetImageAspect{};
         std::array<SDL_Texture*, 4>   mPlanetImages{};

@@ -1,45 +1,15 @@
 #pragma once
 
 // library includes
+#include <array>
 #include <vector>
 
 // project includes
+#include "input/Key.hpp"
 #include "world/Types.hpp"
 
 namespace gm
 {
-
-    enum class NeutralKey
-    {
-        None,
-        Escape,
-        Home,
-        Digit0, // The digits have to stay in order.
-        Digit1,
-        Digit2,
-        Digit3,
-        Digit4,
-        Digit5,
-        Digit6,
-        Digit7,
-        Digit8,
-        Digit9,
-        A,
-        D,
-        W,
-        S,
-        Left,
-        Right,
-        Up,
-        Down,
-        R,
-        F,
-        T,
-        Comma,
-        Period,
-        F5,
-        F9,
-    };
 
     enum class NeutralMouseButton
     {
@@ -75,14 +45,7 @@ namespace gm
         std::vector<NeutralMouseWheelEvent>  mMouseWheel;
         bool                                 mKeyControl{ false };
         bool                                 mKeyShift{ false };
-        bool                                 mKeyA{ false };
-        bool                                 mKeyD{ false };
-        bool                                 mKeyW{ false };
-        bool                                 mKeyS{ false };
-        bool                                 mKeyLeft{ false };
-        bool                                 mKeyRight{ false };
-        bool                                 mKeyUp{ false };
-        bool                                 mKeyDownHeld{ false };
+        std::array<bool, kNeutralKeyCount>   mKeysHeld{};
         Vec2                                 mMousePosition{};
         bool                                 mLeftButtonHeld{ false };
         Vec2                                 mLeftButtonPressedAt{};    // Where the held button went down.

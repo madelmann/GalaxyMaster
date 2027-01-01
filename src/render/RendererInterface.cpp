@@ -29,72 +29,25 @@ namespace gm
     namespace
     {
 
-        constexpr float kGlyphSize = static_cast<float>( SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE );
+        constexpr float kIconSize = 12.0F;
+        constexpr float kIconGap  = 4.0F;
 
-        constexpr float kSmallTextMaxWidth = 256.0F;
+        // The values at the left end of the top bar.
+        constexpr float kTopSlotLeft  = 12.0F;
+        constexpr float kTopSlotWidth = 92.0F;
 
-        // Slot geometry inside interface_top.bmp.
-        constexpr std::array<float, 3> kTopSlotX{ 6.0F, 86.0F, 166.0F };
-        constexpr float                kTopSlotWidth = 74.0F;
+        // The info box at the left end of the panel, and the title bar beside it.
+        constexpr float kInfoWidth      = 150.0F;
+        constexpr float kTitleBarHeight = 29.0F;
 
-        // Usable black area inside interface_minimap.bmp, relative to the panel.
+        // Texts of the info box, relative to the panel.
         constexpr float kInfoLeft       = 14.0F;
         constexpr float kInfoRight      = 137.0F;
         constexpr float kInfoTop        = 16.0F;
         constexpr float kInfoLineHeight = 12.0F;
         constexpr float kQueueTop       = 95.0F;
 
-        constexpr SDL_Color kTextColor{ 235, 238, 245, 255 };
-        constexpr SDL_Color kLabelColor{ 140, 150, 185, 255 };
-        constexpr SDL_Color kOwnColor{ 90, 230, 110, 255 };
-        constexpr SDL_Color kWarningColor{ 255, 95, 80, 255 };
-        constexpr SDL_Color kDisabledColor{ 75, 82, 115, 255 };
-        constexpr SDL_Color kNoticeColor{ 255, 210, 70, 255 };
-        constexpr SDL_Color kFriendColor{ 95, 185, 255, 255 };
-
-        float textWidth( const std::string& text );
-
         std::string standingText( const WorldState& world, std::uint32_t factionId );
-
-        // Writes the lines of the info box from top to bottom.
-        class InfoLines
-        {
-         public:
-            InfoLines( SDL_Renderer* renderer, const UiRect& panel )
-            : mLeft( panel.mX + kInfoLeft )
-            , mRenderer( renderer )
-            , mRight( panel.mX + kInfoRight )
-            , mY( panel.mY + kInfoTop )
-            {
-            }
-
-            void gap()
-            {
-                mY += 3.0F;
-            }
-            void line( const std::string& text, SDL_Color color )
-            {
-                draw( mLeft, text, color );
-                mY += kInfoLineHeight;
-            }
-            void valueLine( const std::string& label, const std::string& value, SDL_Color color = kTextColor )
-            {
-                draw( mRight - textWidth( value ), value, color );
-                line( label, kLabelColor );
-            }
-
-         private:
-            void draw( float x, const std::string& text, SDL_Color color )
-            {
-                SDL_SetRenderDrawColor( mRenderer, color.r, color.g, color.b, color.a );
-                SDL_RenderDebugText( mRenderer, x, mY, text.c_str() );
-            }
-
-            float         mLeft;
-            SDL_Renderer* mRenderer;
-            float         mRight;
-            float         mY;
-        };
 
         // What the planet can spend on construction, including what it buys.
         double constructionIndustry( const WorldState& world, const Planet& planet )
@@ -136,11 +89,6 @@ namespace gm
             return text.front() == '-' ? text : "+" + text;
         }
 
-        float textWidth( const std::string& text )
-        {
-            return static_cast<float>( text.size() ) * kGlyphSize;
-        }
-
         // How the player and this faction stand to each other.
         std::string standingText( const WorldState& world, std::uint32_t factionId )
         {
@@ -162,6 +110,39 @@ namespace gm
 
     } // namespace
 
+    class Renderer::InfoLines
+    {
+     public:
+        InfoLines( Renderer& renderer, const UiRect& panel )
+        : mLeft( panel.mX + kInfoLeft )
+        , mRenderer( renderer )
+        , mRight( panel.mX + kInfoRight )
+        , mY( panel.mY + kInfoTop )
+        {
+        }
+
+        void gap()
+        {
+            mY += 3.0F;
+        }
+        void line( const std::string& text, SDL_Color color )
+        {
+            mRenderer.drawText( mLeft, mY, text, color );
+            mY += kInfoLineHeight;
+        }
+        void valueLine( const std::string& label, const std::string& value, SDL_Color color = kTextColor )
+        {
+            mRenderer.drawText( mRight - mRenderer.textWidth( value ), mY, value, color );
+            line( label, kLabelColor );
+        }
+
+     private:
+        float     mLeft;
+        Renderer& mRenderer;
+        float     mRight;
+        float     mY;
+    };
+
     // Explains what a click on the world would do. Hovered buttons describe
     // themselves in the same place, so they take precedence.
     void Renderer::drawActionHint( const GameContext& context )
@@ -171,10 +152,10 @@ namespace gm
         {
             if( button.mAction == InterfaceAction::Demolish )
                 drawTextButton( button, "Demolish", isHovered( interface, button ),
-                                interface.mMode == InterfaceMode::Demolish ? kNoticeColor : kTextColor );
+                                interface.mMode == InterfaceMode::Demolish ? kNoticeColor : kTextColor, Icon::Demolish );
             else if( button.mAction == InterfaceAction::Repair )
                 drawTextButton( button, "Repair", isHovered( interface, button ),
-                                interface.mMode == InterfaceMode::Repair ? kNoticeColor : kTextColor );
+                                interface.mMode == InterfaceMode::Repair ? kNoticeColor : kTextColor, Icon::Repair );
         }
 
         const bool describedByButton = interface.mHoveredButton
@@ -262,7 +243,7 @@ namespace gm
         const BuildingDefinition* definition = buildingDefinition( building.mType );
         if( !definition )
             return;
-        InfoLines info( mRenderer, context.mBottomPanel.panelRect() );
+        InfoLines info( *this, context.mBottomPanel.panelRect() );
         info.line( definition->mName, kOwnColor );
         if( order )
         {
@@ -456,7 +437,10 @@ namespace gm
                                                                                                                        : 0.0 );
             const bool                affordable = resources.mCredits >= price;
             const bool                disabled   = queueFull || resources.isExhausted() || !affordable || ( tooFarAway && !buildsShip );
-            SDL_RenderTexture( mRenderer, mInterface.mButtonFrame, nullptr, &frame );
+            drawButtonShape( frame, hovered && !disabled ? kButtonColor : kButtonMutedColor,
+                             active    ? kNoticeColor
+                             : hovered ? kAccentColor
+                                       : kButtonLineColor );
 
             const float brightness = disabled ? 0.35F : 1.0F;
             if( button.mBuildingType )
@@ -470,32 +454,19 @@ namespace gm
                 if( const auto sprite = sprites.mShips.find( *button.mShipType ); sprite != sprites.mShips.end() )
                     drawSpriteIcon( sprite->second, kShipIconHeading, frame, brightness );
             }
-            if( active || hovered )
-            {
-                if( active )
-                    SDL_SetRenderDrawColor( mRenderer, 255, 210, 70, 255 );
-                else
-                    SDL_SetRenderDrawColor( mRenderer, 110, 130, 220, 255 );
-                const SDL_FRect outline{ frame.x - 1.0F, frame.y - 1.0F, frame.w + 2.0F, frame.h + 2.0F };
-                SDL_RenderRect( mRenderer, &outline );
-            }
-
-            // Small buttons have no room for the units.
-            const bool      isNarrow   = frame.w < 56.0F;
             const SDL_Color priceColor = disabled ? kLabelColor : kTextColor;
-            std::string     cost;
+            const auto      drawCost   = [ & ]( float y, Icon icon, const std::string& amount, SDL_Color color ) {
+                const float left = frame.x + ( frame.w - kIconSize - kIconGap - textWidth( amount ) ) * 0.5F;
+                drawIcon( icon, left, frame.y + frame.h + y - 2.0F, kIconSize, disabled ? kLabelColor : kNoticeColor );
+                drawText( left + kIconSize + kIconGap, frame.y + frame.h + y, amount, color );
+            };
             if( ship || definition )
             {
-                cost = std::to_string( ship ? ship->mIndustryRequired : definition->mIndustryRequired ) + ( isNarrow ? "" : " ind" );
+                const int industry = ship ? ship->mIndustryRequired : definition->mIndustryRequired;
+                drawCost( price > 0.0 ? 4.0F : 8.0F, Icon::Industry, std::to_string( industry ), priceColor );
                 if( price > 0.0 )
-                {
-                    const std::string priceText = decimal( price ) + ( isNarrow ? "" : " Cr" );
-                    drawText( std::round( frame.x + ( frame.w - textWidth( priceText ) ) * 0.5F ), frame.y + frame.h + 13.0F, priceText,
-                              affordable ? priceColor : kWarningColor );
-                }
+                    drawCost( 18.0F, Icon::Credits, decimal( price ), affordable ? priceColor : kWarningColor );
             }
-            drawText( std::round( frame.x + ( frame.w - textWidth( cost ) ) * 0.5F ), frame.y + frame.h + ( price > 0.0 ? 2.0F : 5.0F ),
-                      cost, priceColor );
 
             if( !hovered )
                 continue;
@@ -548,7 +519,7 @@ namespace gm
             if( index == 0 )
                 drawText( left, textY, name, kTextColor );
             else
-                drawSmallText( left, textY + 1.0F, name, kLabelColor );
+                drawText( left, textY, name, kLabelColor, TextSize::Small );
             const bool hovered = isHovered( context.mInterface, button );
             drawTextButton( button, "x", hovered, kWarningColor );
             if( hovered )
@@ -559,19 +530,46 @@ namespace gm
         }
         if( names.size() > 2 )
         {
-            drawSmallText( left, panel.mY + 124.0F, "+" + std::to_string( names.size() - 2 ) + " more", kLabelColor );
+            drawText( left, panel.mY + 124.0F, "+" + std::to_string( names.size() - 2 ) + " more", kLabelColor, TextSize::Small );
         }
+    }
+
+    void Renderer::drawButtonShape( const SDL_FRect& area, SDL_Color fill, SDL_Color line )
+    {
+        // The upper right and the lower left corner are cut off.
+        const float                     cut   = std::min( { 6.0F, std::floor( area.w * 0.2F ), std::floor( area.h * 0.3F ) } );
+        const float                     right = area.x + area.w - 1.0F;
+        const float                     below = area.y + area.h - 1.0F;
+        const std::array<SDL_FPoint, 7> outline{ {
+        { area.x, area.y },
+        { right - cut, area.y },
+        { right, area.y + cut },
+        { right, below },
+        { area.x + cut, below },
+        { area.x, below - cut },
+        { area.x, area.y },
+        } };
+        const SDL_FColor                color{ static_cast<float>( fill.r ) / 255.0F, static_cast<float>( fill.g ) / 255.0F,
+                                static_cast<float>( fill.b ) / 255.0F, static_cast<float>( fill.a ) / 255.0F };
+        std::array<SDL_Vertex, 6>       vertices{};
+        for( std::size_t i = 0; i < vertices.size(); ++i )
+            vertices[ i ] = { outline[ i ], color, {} };
+        constexpr std::array<int, 12> kTriangles{ 0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5 };
+        SDL_RenderGeometry( mRenderer, nullptr, vertices.data(), static_cast<int>( vertices.size() ), kTriangles.data(),
+                            static_cast<int>( kTriangles.size() ) );
+        SDL_SetRenderDrawColor( mRenderer, line.r, line.g, line.b, line.a );
+        SDL_RenderLines( mRenderer, outline.data(), static_cast<int>( outline.size() ) );
     }
 
     void Renderer::drawDetails( const GameContext& context, const std::string& text )
     {
-        constexpr float                kLineHeight = 10.0F;
+        constexpr float                kLineHeight = 12.0F;
         const UiRect&                  area        = context.mBottomPanel.detailsRect();
-        const std::vector<std::string> lines       = wrapText( text, static_cast<std::size_t>( area.mWidth / kGlyphSize ), kDetailLines );
-        float                          y = area.mY + ( area.mHeight - kLineHeight * static_cast<float>( lines.size() ) ) / 2.0F + 1.0F;
+        const std::vector<std::string> lines = wrapText( text, static_cast<std::size_t>( area.mWidth / kDetailColumnWidth ), kDetailLines );
+        float                          y     = area.mY + ( area.mHeight - kLineHeight * static_cast<float>( lines.size() ) ) / 2.0F + 2.0F;
         for( const std::string& line : lines )
         {
-            drawOutlinedText( area.mX, y, line, kTextColor );
+            drawText( area.mX, y, line, kTextColor );
             y += kLineHeight;
         }
     }
@@ -585,7 +583,7 @@ namespace gm
             // The second one appears in the panel while a planet of a known faction is selected.
             const bool inTopBar = button.mRect.mY < context.mBottomPanel.topBarRect().mHeight;
             drawTextButton( button, inTopBar ? "Diplomacy (F)" : "Relations with owner", isHovered( context.mInterface, button ),
-                            kTextColor );
+                            kTextColor, Icon::Diplomacy );
         }
     }
 
@@ -705,6 +703,18 @@ namespace gm
         }
     }
 
+    void Renderer::drawFilledRect( const SDL_FRect& area, SDL_Color color )
+    {
+        SDL_SetRenderDrawColor( mRenderer, color.r, color.g, color.b, color.a );
+        SDL_RenderFillRect( mRenderer, &area );
+    }
+
+    void Renderer::drawIcon( Icon icon, float x, float y, float size, SDL_Color color )
+    {
+        SDL_SetTextureColorMod( mIcons.mTexture, color.r, color.g, color.b );
+        drawSprite( mIcons, static_cast<int>( icon ), { std::round( x ), std::round( y ), size, size } );
+    }
+
     void Renderer::drawInfoBox( const GameContext& context )
     {
         const WorldState& world = context.mWorld;
@@ -764,17 +774,13 @@ namespace gm
         drawTopBar( context );
         drawMinimap( context );
 
-        const UiRect& panel      = context.mBottomPanel.panelRect();
-        float         leftWidth  = 0.0F;
-        float         rightWidth = 0.0F;
-        SDL_GetTextureSize( mInterface.mBottomLeft, &leftWidth, nullptr );
-        SDL_GetTextureSize( mInterface.mBottomRight, &rightWidth, nullptr );
-        const SDL_FRect left{ panel.mX, panel.mY, leftWidth, panel.mHeight };
-        const SDL_FRect middle{ panel.mX + leftWidth, panel.mY, std::max( panel.mWidth - leftWidth - rightWidth, 0.0F ), panel.mHeight };
-        const SDL_FRect right{ panel.mX + panel.mWidth - rightWidth, panel.mY, rightWidth, panel.mHeight };
-        SDL_RenderTexture( mRenderer, mInterface.mBottomMiddle, nullptr, &middle );
-        SDL_RenderTexture( mRenderer, mInterface.mBottomRight, nullptr, &right );
-        SDL_RenderTexture( mRenderer, mInterface.mBottomLeft, nullptr, &left );
+        const UiRect& panel = context.mBottomPanel.panelRect();
+        const float   right = panel.mX + panel.mWidth;
+        drawFilledRect( { panel.mX, panel.mY, panel.mWidth, panel.mHeight }, kPanelColor );
+        drawFilledRect( { panel.mX + kInfoWidth, panel.mY, right - panel.mX - kInfoWidth, kTitleBarHeight }, kButtonMutedColor );
+        drawFilledRect( { panel.mX, panel.mY, panel.mWidth, 1.0F }, kButtonLineColor );
+        drawFilledRect( { panel.mX + kInfoWidth, panel.mY + kTitleBarHeight, right - panel.mX - kInfoWidth, 1.0F }, kPanelLineColor );
+        drawFilledRect( { panel.mX + kInfoWidth, panel.mY, 1.0F, panel.mHeight }, kPanelLineColor );
 
         drawInfoBox( context );
         drawBuildMenu( context );
@@ -851,13 +857,9 @@ namespace gm
         SDL_SetRenderDrawColor( mRenderer, kNoticeColor.r, kNoticeColor.g, kNoticeColor.b, 255 );
         SDL_RenderRect( mRenderer, &view );
 
-        // Bevelled frame in the greys of the panel graphics.
-        for( const auto& [ distance, grey ] : { std::pair<float, Uint8>{ 1.0F, 70 }, { 2.0F, 150 }, { 3.0F, 215 }, { 4.0F, 60 } } )
-        {
-            const SDL_FRect frame{ area.x - distance, area.y - distance, area.w + 2.0F * distance, area.h + 2.0F * distance };
-            SDL_SetRenderDrawColor( mRenderer, grey, grey, grey, 255 );
-            SDL_RenderRect( mRenderer, &frame );
-        }
+        const SDL_FRect frame{ area.x - 1.0F, area.y - 1.0F, area.w + 2.0F, area.h + 2.0F };
+        SDL_SetRenderDrawColor( mRenderer, kButtonLineColor.r, kButtonLineColor.g, kButtonLineColor.b, 255 );
+        SDL_RenderRect( mRenderer, &frame );
     }
 
     void Renderer::drawNotices( const GameContext& context )
@@ -871,12 +873,13 @@ namespace gm
             const SDL_Color color = notice.mType == NoticeType::Urgent || notice.mType == NoticeType::Alert ? kWarningColor
                                     : notice.mType == NoticeType::Info                                      ? kTextColor
                                                                                                             : kNoticeColor;
-            drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 7.0F, notice.mText, color );
+            drawFilledRect( { rects[ i ].mX, rects[ i ].mY, 3.0F, rects[ i ].mHeight }, color );
+            drawText( rects[ i ].mX + 10.0F, rects[ i ].mY + 7.0F, notice.mText, color );
             const std::uint32_t planetId = notice.mSubject.mPlanetId;
             std::string         place    = planetId != 0 ? "Planet " + std::to_string( planetId ) : "";
             if( other )
                 place = planetId != 0 ? place + ", " + other->mName : factionLabel( *other );
-            drawText( rects[ i ].mX + 8.0F, rects[ i ].mY + 20.0F, place, kTextColor );
+            drawText( rects[ i ].mX + 10.0F, rects[ i ].mY + 21.0F, place, kTextColor );
         }
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {
@@ -906,7 +909,7 @@ namespace gm
     void Renderer::drawPlanetInfo( const GameContext& context, const Planet& planet )
     {
         const WorldState& world = context.mWorld;
-        InfoLines         info( mRenderer, context.mBottomPanel.panelRect() );
+        InfoLines         info( *this, context.mBottomPanel.panelRect() );
         const bool        own     = planet.mOwnerFactionId == world.mLocalFactionId;
         const Species&    species = world.localFaction().mSpecies;
         info.line( "Planet " + std::to_string( planet.mId ), own ? kOwnColor : kTextColor );
@@ -963,7 +966,7 @@ namespace gm
             return;
         constexpr float kLineHeight = 11.0F;
         constexpr float kPadding    = 4.0F;
-        constexpr float kWidth      = 12.0F * kGlyphSize + 2.0F * kPadding;
+        constexpr float kWidth      = 96.0F + 2.0F * kPadding;
         constexpr float kHeight     = 4.0F * kLineHeight + 2.0F * kPadding - 3.0F;
 
         for( const Planet& planet : context.mWorld.mGalaxy.planets() )
@@ -1022,7 +1025,8 @@ namespace gm
         const Faction&                           faction      = context.mWorld.localFaction();
         const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
         std::string                              text         = "Choose research (R)";
-        SDL_Color                                color        = kNoticeColor;
+        SDL_Color                                color        = kEmphasisTextColor;
+        bool                                     needsChoice  = false;
         if( faction.mTechnologies.size() == technologies.size() )
         {
             text  = "All research completed";
@@ -1033,14 +1037,18 @@ namespace gm
             const TechnologyDefinition* definition = technologyDefinition( *faction.mCurrentResearch );
             if( !definition )
                 return;
-            text  = "Research: " + definition->mName + " " + researchProgress( faction, *definition );
+            text  = definition->mName + " " + researchProgress( faction, *definition );
             color = kTextColor;
+        }
+        else
+        {
+            needsChoice = true;
         }
         for( const InterfaceButton& button : context.mBottomPanel.buttons() )
         {
             if( button.mAction != InterfaceAction::ToggleResearch )
                 continue;
-            drawTextButton( button, text, isHovered( context.mInterface, button ), color );
+            drawTextButton( button, text, isHovered( context.mInterface, button ), color, Icon::Research, needsChoice );
         }
     }
 
@@ -1089,7 +1097,14 @@ namespace gm
             }
 
             // Only rows that can be picked react to the pointer.
-            drawTextButton( button, "", available && isHovered( context.mInterface, button ), kTextColor );
+            const bool hovered = available && isHovered( context.mInterface, button );
+            drawButtonShape( { button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight },
+                             hovered     ? kButtonHoverColor
+                             : available ? kButtonColor
+                                         : kButtonMutedColor,
+                             current     ? kNoticeColor
+                             : available ? kAccentColor
+                                         : kPanelLineColor );
             const float left  = button.mRect.mX + 8.0F;
             const float right = button.mRect.mX + button.mRect.mWidth - 8.0F;
             drawText( left, button.mRect.mY + 7.0F, definition->mName, available ? kTextColor : kLabelColor );
@@ -1112,31 +1127,23 @@ namespace gm
         if( !victory )
             text = winner ? winner->mName + " has conquered the galaxy." : "You have lost your last planet and colony ship.";
         const float centerX = window.mX + window.mWidth * 0.5F;
-        drawScaledText( centerX, window.mY + 24.0F, 5, victory ? "VICTORY" : "DEFEAT", victory ? kOwnColor : kWarningColor );
-        drawScaledText( centerX, window.mY + 84.0F, 1, text, kTextColor );
+        drawCenteredText( centerX, window.mY + 24.0F, victory ? "VICTORY" : "DEFEAT", victory ? kOwnColor : kWarningColor, TextSize::Title );
+        drawCenteredText( centerX, window.mY + 84.0F, text, kTextColor );
         const int         seconds = static_cast<int>( world.mElapsedSeconds );
         const std::string rest    = std::to_string( seconds % 60 );
-        drawScaledText( centerX, window.mY + 104.0F, 1,
-                        "Match time " + std::to_string( seconds / 60 ) + ":" + ( rest.size() < 2 ? "0" : "" ) + rest, kLabelColor );
+        drawCenteredText( centerX, window.mY + 104.0F,
+                          "Match time " + std::to_string( seconds / 60 ) + ":" + ( rest.size() < 2 ? "0" : "" ) + rest, kLabelColor );
 
         for( const ResultButton& button : context.mResult->mScreen.buttons() )
         {
-            const SDL_FRect rect{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
-            if( context.mResult->mHoveredAction == button.mAction )
-                SDL_SetRenderDrawColor( mRenderer, 60, 75, 150, 255 );
-            else
-                SDL_SetRenderDrawColor( mRenderer, 30, 36, 72, 255 );
-            SDL_RenderFillRect( mRenderer, &rect );
-            SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
-            SDL_RenderRect( mRenderer, &rect );
             const std::string name = button.mAction == ResultAction::MainMenu ? "Main menu" : victory ? "Keep playing" : "Keep watching";
-            drawScaledText( rect.x + rect.w * 0.5F, rect.y + ( rect.h - 2.0F * kGlyphSize ) * 0.5F, 2, name, kTextColor );
+            drawMenuButton( button.mRect, name, TextSize::Large, context.mResult->mHoveredAction == button.mAction, kTextColor );
         }
     }
 
     void Renderer::drawShipInfo( const GameContext& context, const Ship& ship )
     {
-        InfoLines info( mRenderer, context.mBottomPanel.panelRect() );
+        InfoLines info( *this, context.mBottomPanel.panelRect() );
         info.line( ship.mName, kOwnColor );
         info.line( ship.mTargetShipId != 0 || ship.mAttackedPlanetId != 0  ? "Attacking"
                    : ship.mTargetPlanetId != 0                             ? "To planet " + std::to_string( ship.mTargetPlanetId )
@@ -1183,7 +1190,7 @@ namespace gm
             speed = total == 0 ? ship->mSpeed : std::min( speed, ship->mSpeed );
             ++total;
         }
-        InfoLines info( mRenderer, context.mBottomPanel.panelRect() );
+        InfoLines info( *this, context.mBottomPanel.panelRect() );
         info.line( std::to_string( total ) + " ships", kOwnColor );
         info.gap();
         for( const auto& [ type, count ] : counts )
@@ -1194,64 +1201,51 @@ namespace gm
         info.valueLine( "Credits", signedDecimal( -upkeep ) + "/s" );
     }
 
-    void Renderer::drawSmallText( float x, float y, const std::string& text, SDL_Color color )
+    void Renderer::drawText( float x, float y, const std::string& text, SDL_Color color, TextSize size )
     {
-        // The built-in pixel font loses whole rows when it is drawn at a smaller
-        // scale, so draw it at full size first and shrink the result smoothly.
-        constexpr float kScale = 0.85F;
-        SDL_SetRenderTarget( mRenderer, mInterface.mSmallText );
-        SDL_SetRenderDrawColor( mRenderer, 0, 0, 0, 0 );
-        SDL_RenderClear( mRenderer );
-        drawText( 0.0F, 0.0F, text, color );
-        SDL_SetRenderTarget( mRenderer, nullptr );
-
-        const SDL_FRect source{ 0.0F, 0.0F, std::min( textWidth( text ), kSmallTextMaxWidth ), kGlyphSize };
-        const SDL_FRect destination{ x, y, source.w * kScale, source.h * kScale };
-        SDL_RenderTexture( mRenderer, mInterface.mSmallText, &source, &destination );
+        const float baseline = y + ( textHeight( size ) + mFont.capHeight( fontSize( size ) ) ) * 0.5F;
+        mFont.draw( mRenderer, x, baseline, text, fontSize( size ), mScale, color );
     }
 
-    void Renderer::drawText( float x, float y, const std::string& text, SDL_Color color )
-    {
-        SDL_SetRenderDrawColor( mRenderer, color.r, color.g, color.b, color.a );
-        SDL_RenderDebugText( mRenderer, x, y, text.c_str() );
-    }
-
-    void Renderer::drawTextButton( const InterfaceButton& button, const std::string& text, bool hovered, SDL_Color color )
+    void Renderer::drawTextButton( const InterfaceButton& button, const std::string& text, bool hovered, SDL_Color color,
+                                   std::optional<Icon> icon, bool isEmphasized )
     {
         const SDL_FRect rect{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
-        if( hovered )
-            SDL_SetRenderDrawColor( mRenderer, 60, 75, 150, 255 );
+        if( isEmphasized )
+            drawButtonShape( rect, hovered ? kEmphasisHoverColor : kEmphasisColor, kEmphasisHoverColor );
         else
-            SDL_SetRenderDrawColor( mRenderer, 30, 36, 72, 255 );
-        SDL_RenderFillRect( mRenderer, &rect );
-        SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
-        SDL_RenderRect( mRenderer, &rect );
-        drawText( std::round( rect.x + ( rect.w - textWidth( text ) ) * 0.5F ), std::round( rect.y + ( rect.h - kGlyphSize ) * 0.5F ), text,
-                  color );
+            drawButtonShape( rect, hovered ? kButtonHoverColor : kButtonColor, hovered ? kAccentColor : kButtonLineColor );
+        const float iconWidth = icon ? kIconSize + kIconGap : 0.0F;
+        const float left      = rect.x + ( rect.w - iconWidth - textWidth( text ) ) * 0.5F;
+        if( icon )
+            drawIcon( *icon, left, rect.y + ( rect.h - kIconSize ) * 0.5F, kIconSize, isEmphasized ? kEmphasisTextColor : kAccentColor );
+        drawText( left + iconWidth, rect.y + ( rect.h - textHeight( TextSize::Normal ) ) * 0.5F, text, color );
     }
 
     void Renderer::drawTopBar( const GameContext& context )
     {
-        const UiRect& bar       = context.mBottomPanel.topBarRect();
-        float         leftWidth = 0.0F;
-        SDL_GetTextureSize( mInterface.mTop, &leftWidth, nullptr );
-        const SDL_FRect left{ bar.mX, bar.mY, leftWidth, bar.mHeight };
-        const SDL_FRect rest{ bar.mX + leftWidth, bar.mY, std::max( bar.mWidth - leftWidth, 0.0F ), bar.mHeight };
-        SDL_RenderTexture( mRenderer, mInterface.mTopRight, nullptr, &rest );
-        SDL_RenderTexture( mRenderer, mInterface.mTop, nullptr, &left );
+        const UiRect& bar = context.mBottomPanel.topBarRect();
+        drawFilledRect( { bar.mX, bar.mY, bar.mWidth, bar.mHeight }, kPanelColor );
+        drawFilledRect( { bar.mX, bar.mY + bar.mHeight - 1.0F, bar.mWidth, 1.0F }, kButtonLineColor );
 
-        const Faction&              faction    = context.mWorld.localFaction();
-        const economy::EmpireOutput output     = economy::empireOutput( context.mWorld, faction.mId );
-        const double                income     = output.mCredits + trade::creditBalance( context.mWorld, faction.mId );
-        const auto                  valueColor = []( double value ) { return value < 0.0 ? kWarningColor : kTextColor; };
-        const auto                  drawSlot   = [ & ]( std::size_t slot, const std::string& text, SDL_Color color ) {
-            drawOutlinedText( std::round( bar.mX + kTopSlotX[ slot ] + ( kTopSlotWidth - textWidth( text ) ) * 0.5F ), bar.mY + 6.0F, text,
-                                                 color );
+        const Faction&              faction  = context.mWorld.localFaction();
+        const economy::EmpireOutput output   = economy::empireOutput( context.mWorld, faction.mId );
+        const double                income   = output.mCredits + trade::creditBalance( context.mWorld, faction.mId );
+        float                       x        = bar.mX + kTopSlotLeft;
+        const auto                  drawSlot = [ & ]( Icon icon, const std::string& text, SDL_Color color ) {
+            drawIcon( icon, x, bar.mY + 5.0F, kIconSize, kAccentColor );
+            drawText( x + kIconSize + kIconGap, bar.mY + 7.0F, text, color );
+            x += kTopSlotWidth;
         };
-        drawSlot( 0, credits( faction.mResources.mCredits ), faction.mResources.isExhausted() ? kWarningColor : kTextColor );
-        drawSlot( 1, signedDecimal( income ) + "/s", valueColor( income ) );
-        drawSlot( 2, std::to_string( static_cast<long>( faction.mResearchPoints ) ) + " RP", kTextColor );
+        drawSlot( Icon::Credits, credits( faction.mResources.mCredits ), faction.mResources.isExhausted() ? kWarningColor : kTextColor );
+        drawSlot( Icon::Income, signedDecimal( income ) + "/s", income < 0.0 ? kWarningColor : kOwnColor );
+        drawSlot( Icon::Research, std::to_string( static_cast<long>( faction.mResearchPoints ) ) + " RP", kTextColor );
         drawResearchButton( context );
+        for( const InterfaceButton& button : context.mBottomPanel.buttons() )
+        {
+            if( button.mAction == InterfaceAction::OpenMenu )
+                drawTextButton( button, "Menu", isHovered( context.mInterface, button ), kTextColor, Icon::Menu );
+        }
     }
 
     void Renderer::drawTradeButtons( const GameContext& context )
@@ -1262,7 +1256,8 @@ namespace gm
                 continue;
             // The second one appears in the panel while a trading partner is selected.
             const bool inTopBar = button.mRect.mY < context.mBottomPanel.topBarRect().mHeight;
-            drawTextButton( button, inTopBar ? "Trade (T)" : "Trade with this planet", isHovered( context.mInterface, button ), kTextColor );
+            drawTextButton( button, inTopBar ? "Trade (T)" : "Trade with this planet", isHovered( context.mInterface, button ), kTextColor,
+                            Icon::Trade );
         }
     }
 
@@ -1495,15 +1490,14 @@ namespace gm
     void Renderer::drawWindowFrame( const UiRect& window )
     {
         const SDL_FRect frame{ window.mX, window.mY, window.mWidth, window.mHeight };
-        SDL_SetRenderDrawColor( mRenderer, 12, 14, 34, 255 );
-        SDL_RenderFillRect( mRenderer, &frame );
-        SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
+        drawFilledRect( frame, kPanelColor );
+        SDL_SetRenderDrawColor( mRenderer, kButtonLineColor.r, kButtonLineColor.g, kButtonLineColor.b, 255 );
         SDL_RenderRect( mRenderer, &frame );
     }
 
     bool Renderer::loadInterface()
     {
-        const auto loadTexture = [ & ]( const std::string& name, SDL_Texture*& texture, std::optional<SDL_Color> colorKey = std::nullopt ) {
+        const auto loadTexture = [ & ]( const std::string& name, SDL_Texture*& texture, SDL_Color colorKey ) {
             const std::string path    = "data/Images/Interface/" + name;
             SDL_Surface*      surface = SDL_LoadBMP( path.c_str() );
             if( !surface )
@@ -1511,10 +1505,7 @@ namespace gm
                 SDL_Log( "Could not load interface image %s: %s", path.c_str(), SDL_GetError() );
                 return false;
             }
-            if( colorKey )
-            {
-                SDL_SetSurfaceColorKey( surface, true, SDL_MapSurfaceRGB( surface, colorKey->r, colorKey->g, colorKey->b ) );
-            }
+            SDL_SetSurfaceColorKey( surface, true, SDL_MapSurfaceRGB( surface, colorKey.r, colorKey.g, colorKey.b ) );
             texture = SDL_CreateTextureFromSurface( mRenderer, surface );
             SDL_DestroySurface( surface );
             if( !texture )
@@ -1526,27 +1517,10 @@ namespace gm
             return true;
         };
 
-        mInterface.mSmallText = SDL_CreateTexture( mRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
-                                                   static_cast<int>( kSmallTextMaxWidth ), static_cast<int>( kGlyphSize ) );
-        if( !mInterface.mSmallText )
-        {
-            SDL_Log( "Could not create small text texture: %s", SDL_GetError() );
-            return false;
-        }
-        SDL_SetTextureBlendMode( mInterface.mSmallText, SDL_BLENDMODE_BLEND );
-        SDL_SetTextureScaleMode( mInterface.mSmallText, SDL_SCALEMODE_LINEAR );
-
-        return loadTexture( "interface_top.bmp", mInterface.mTop ) && loadTexture( "interface_topright.bmp", mInterface.mTopRight )
-               && loadTexture( "interface_minimap.bmp", mInterface.mBottomLeft )
-               && loadTexture( "interface_bottommiddle.bmp", mInterface.mBottomMiddle )
-               && loadTexture( "interface_bottomright.bmp", mInterface.mBottomRight )
-               && loadTexture( "button_rahmen.bmp", mInterface.mButtonFrame )
-               && loadTexture( "PlanetSelection.bmp", mInterface.mPlanetSelection, SDL_Color{ 255, 0, 255, 255 } )
-               && loadTexture( "Selection.bmp", mInterface.mBuildingSelection, SDL_Color{ 0, 0, 0, 255 } )
-               && loadTexture( "button_left_normal.bmp", mInterface.mArrowLeft, SDL_Color{ 0, 0, 0, 255 } )
-               && loadTexture( "button_left_hover.bmp", mInterface.mArrowLeftHover, SDL_Color{ 0, 0, 0, 255 } )
-               && loadTexture( "button_right_normal.bmp", mInterface.mArrowRight, SDL_Color{ 0, 0, 0, 255 } )
-               && loadTexture( "button_right_hover.bmp", mInterface.mArrowRightHover, SDL_Color{ 0, 0, 0, 255 } );
+        return mFont.load( "data/Fonts/Oxanium-SemiBold.ttf" )
+               && loadSprite( "data/Images/Interface/Icons.bmp", static_cast<int>( Icon::Debug ) + 1, mIcons )
+               && loadTexture( "PlanetSelection.bmp", mInterface.mPlanetSelection, { 255, 0, 255, 255 } )
+               && loadTexture( "Selection.bmp", mInterface.mBuildingSelection, { 0, 0, 0, 255 } );
     }
 
     SDL_Color Renderer::standingColor( const WorldState& world, std::uint32_t factionId )
@@ -1560,16 +1534,20 @@ namespace gm
         }
     }
 
+    float Renderer::textWidth( const std::string& text, TextSize size ) const
+    {
+        return mFont.width( text, fontSize( size ) );
+    }
+
     void Renderer::unloadInterface()
     {
-        for( SDL_Texture* texture :
-             { mInterface.mTop, mInterface.mTopRight, mInterface.mBottomLeft, mInterface.mBottomMiddle, mInterface.mBottomRight,
-               mInterface.mButtonFrame, mInterface.mPlanetSelection, mInterface.mBuildingSelection, mInterface.mArrowLeft,
-               mInterface.mArrowLeftHover, mInterface.mArrowRight, mInterface.mArrowRightHover, mInterface.mSmallText } )
+        for( SDL_Texture* texture : { mIcons.mTexture, mInterface.mPlanetSelection, mInterface.mBuildingSelection } )
         {
             if( texture )
                 SDL_DestroyTexture( texture );
         }
+        mFont.unload();
+        mIcons     = {};
         mInterface = {};
     }
 

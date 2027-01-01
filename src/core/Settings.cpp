@@ -1,0 +1,182 @@
+// library includes
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstddef>
+#include <fstream>
+#include <string_view>
+#include <system_error>
+
+// project includes
+#include "core/Settings.hpp"
+
+namespace gm
+{
+    namespace
+    {
+
+        constexpr std::string_view kYes = "yes";
+        constexpr std::string_view kNo  = "no";
+
+        // In the order of KeyAction.
+        constexpr std::array<std::string_view, kKeyActionCount> kKeyNames{
+            "key_scroll_up", "key_scroll_left", "key_scroll_down",     "key_scroll_right", "key_reset_camera", "key_research",
+            "key_diplomacy", "key_trade",       "key_previous_planet", "key_next_planet",  "key_quicksave",    "key_quickload",
+        };
+
+        std::string_view trim( std::string_view value );
+
+        // Two names with a comma between them; either can be missing.
+        void readKeys( KeyBindings& bindings, KeyAction action, std::string_view text )
+        {
+            std::array<NeutralKey, kKeysPerAction> keys{};
+            for( NeutralKey& key : keys )
+            {
+                const std::size_t      end  = std::min( text.find( ',' ), text.size() );
+                const std::string_view name = trim( text.substr( 0, end ) );
+                key                         = keyFromName( name );
+                // Leave the action alone if anything about its line is wrong.
+                if( !name.empty() && !canBind( key ) )
+                    return;
+                text.remove_prefix( std::min( end + 1, text.size() ) );
+            }
+            for( std::size_t slot = 0; slot < keys.size(); ++slot )
+                bindings.bind( action, slot, NeutralKey::None );
+            for( std::size_t slot = 0; slot < keys.size(); ++slot )
+                bindings.bind( action, slot, keys[ slot ] );
+        }
+
+        void readNumber( int& number, std::string_view text, double minimum, double maximum )
+        {
+            int        value  = 0;
+            const auto result = std::from_chars( text.data(), text.data() + text.size(), value );
+            if( result.ec == std::errc{} )
+                number = std::clamp( value, static_cast<int>( minimum ), static_cast<int>( maximum ) );
+        }
+
+        void readSwitch( bool& isOn, std::string_view text )
+        {
+            if( text == kYes || text == kNo )
+                isOn = text == kYes;
+        }
+
+        std::string_view trim( std::string_view value )
+        {
+            constexpr std::string_view kWhitespace = " \t\r\n";
+            const std::size_t          first       = value.find_first_not_of( kWhitespace );
+            if( first == std::string_view::npos )
+                return {};
+            return value.substr( first, value.find_last_not_of( kWhitespace ) - first + 1 );
+        }
+
+    } // namespace
+
+    void applyConfig( Settings& settings, const ConfigValues& values )
+    {
+        const auto read = [ &values ]( std::string_view name, const auto& use ) {
+            if( const auto it = values.find( std::string( name ) ); it != values.end() )
+                use( std::string_view( it->second ) );
+        };
+        read( "zoom_mode", [ & ]( std::string_view text ) {
+            if( text == "stepped" || text == "continuous" )
+                settings.mZoomMode = text == "stepped" ? ZoomMode::Stepped : ZoomMode::Continuous;
+        } );
+        read( "zoom_level2_tile_pixels", [ & ]( std::string_view text ) {
+            readNumber( settings.mZoomLevel2TilePixels, text, kMinimumLevel2TilePixels, kMaximumLevel2TilePixels );
+        } );
+        read( "zoom_level3_planet_pixels", [ & ]( std::string_view text ) {
+            readNumber( settings.mZoomLevel3PlanetPixels, text, kMinimumLevel3PlanetPixels, kMaximumLevel3PlanetPixels );
+        } );
+        read( "fullscreen", [ & ]( std::string_view text ) { readSwitch( settings.mFullscreen, text ); } );
+        DebugShortcuts& shortcuts = settings.mDebugShortcuts;
+        read( "debug_instant_buildings", [ & ]( std::string_view text ) { readSwitch( shortcuts.mInstantBuildings, text ); } );
+        read( "debug_instant_ships", [ & ]( std::string_view text ) { readSwitch( shortcuts.mInstantShips, text ); } );
+        read( "debug_instant_research", [ & ]( std::string_view text ) { readSwitch( shortcuts.mInstantResearch, text ); } );
+        read( "debug_free_orders", [ & ]( std::string_view text ) { readSwitch( shortcuts.mFreeOrders, text ); } );
+        for( std::size_t i = 0; i < kKeyNames.size(); ++i )
+            read( kKeyNames[ i ], [ & ]( std::string_view text ) { readKeys( settings.mKeyBindings, static_cast<KeyAction>( i ), text ); } );
+    }
+
+    Settings loadDefaultSettings( const std::filesystem::path& path )
+    {
+        Settings           settings;
+        const ConfigValues values = readConfig( path );
+        applyConfig( settings, values );
+        const auto debugMode  = values.find( "debug_mode" );
+        settings.mIsDebugMode = debugMode != values.end() && debugMode->second == kYes;
+        return settings;
+    }
+
+    Settings loadSettings( const Settings& defaults, const std::filesystem::path& path )
+    {
+        Settings settings = defaults;
+        applyConfig( settings, readConfig( path ) );
+        return settings;
+    }
+
+    ConfigValues readConfig( const std::filesystem::path& path )
+    {
+        ConfigValues  values;
+        std::ifstream file( path );
+        std::string   line;
+        while( std::getline( file, line ) )
+        {
+            const std::string_view view      = trim( line );
+            const std::size_t      separator = view.find( '=' );
+            if( view.empty() || view.front() == '#' || separator == std::string_view::npos )
+                continue;
+            // The first line with a name counts.
+            values.emplace( trim( view.substr( 0, separator ) ), trim( view.substr( separator + 1 ) ) );
+        }
+        return values;
+    }
+
+    bool saveSettings( const Settings& settings, const Settings& defaults, const std::filesystem::path& path )
+    {
+        if( path.empty() )
+            return false;
+        std::error_code failure;
+        std::filesystem::create_directories( path.parent_path(), failure );
+        // The old file stays until the new one is completely written.
+        std::filesystem::path temporary = path;
+        temporary += ".new";
+        std::ofstream file( temporary, std::ios::trunc );
+        file << "# Written by the options screen. Everything else follows data/config.ini.\n";
+        const ConfigValues usual = toConfig( defaults );
+        for( const auto& [ name, value ] : toConfig( settings ) )
+        {
+            if( usual.at( name ) != value )
+                file << name << '=' << value << '\n';
+        }
+        file.close();
+        if( !file.fail() )
+            std::filesystem::rename( temporary, path, failure );
+        if( !file.fail() && !failure )
+            return true;
+        std::filesystem::remove( temporary, failure );
+        return false;
+    }
+
+    ConfigValues toConfig( const Settings& settings )
+    {
+        const auto   isOn = []( bool value ) { return std::string( value ? kYes : kNo ); };
+        ConfigValues values{
+            { "zoom_mode", settings.mZoomMode == ZoomMode::Stepped ? "stepped" : "continuous" },
+            { "zoom_level2_tile_pixels", std::to_string( settings.mZoomLevel2TilePixels ) },
+            { "zoom_level3_planet_pixels", std::to_string( settings.mZoomLevel3PlanetPixels ) },
+            { "fullscreen", isOn( settings.mFullscreen ) },
+            { "debug_instant_buildings", isOn( settings.mDebugShortcuts.mInstantBuildings ) },
+            { "debug_instant_ships", isOn( settings.mDebugShortcuts.mInstantShips ) },
+            { "debug_instant_research", isOn( settings.mDebugShortcuts.mInstantResearch ) },
+            { "debug_free_orders", isOn( settings.mDebugShortcuts.mFreeOrders ) },
+        };
+        for( std::size_t i = 0; i < kKeyNames.size(); ++i )
+        {
+            const KeyAction action = static_cast<KeyAction>( i );
+            values.emplace( kKeyNames[ i ], std::string( keyName( settings.mKeyBindings.key( action, 0 ) ) ) + ","
+                                            + std::string( keyName( settings.mKeyBindings.key( action, 1 ) ) ) );
+        }
+        return values;
+    }
+
+} // namespace gm

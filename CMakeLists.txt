@@ -26,6 +26,7 @@ add_library(galaxy-logic STATIC
     src/core/MatchSetup.cpp
     src/core/MatchSave.cpp
     src/core/SaveFolder.cpp
+    src/core/Settings.cpp
     src/core/WorldRules.cpp
     src/core/Diplomacy.cpp
     src/core/Economy.cpp
@@ -42,11 +43,14 @@ add_library(galaxy-logic STATIC
     src/world/Placement.cpp
     src/navigation/Movement.cpp
     src/input/Input.cpp
+    src/input/Key.cpp
+    src/input/KeyBindings.cpp
     src/render/Explosions.cpp
     src/render/RuinPicture.cpp
     src/render/ShipGroups.cpp
     src/ui/BottomPanel.cpp
     src/ui/BuildMenu.cpp
+    src/ui/OptionsScreen.cpp
     src/ui/ResultScreen.cpp
     src/ui/SaveScreen.cpp
     src/ui/StartScreen.cpp
@@ -63,13 +67,16 @@ add_executable(galaxy-master
     src/main.cpp
     src/core/Game.cpp
     src/core/Platform.cpp
+    src/render/Font.cpp
     src/render/Renderer.cpp
     src/render/RendererExplosions.cpp
     src/render/RendererInterface.cpp
+    src/render/RendererOptionsScreen.cpp
     src/render/RendererSaveScreen.cpp
     src/render/RendererStartScreen.cpp
 )
 target_link_libraries(galaxy-master PRIVATE galaxy-logic SDL3::SDL3)
+target_include_directories(galaxy-master SYSTEM PRIVATE third_party/stb)
 
 # Run them with: ctest --test-dir build --output-on-failure
 enable_testing()
@@ -85,6 +92,7 @@ add_executable(galaxy-tests
     tests/EconomyTests.cpp
     tests/InputTests.cpp
     tests/MatchSetupTests.cpp
+    tests/OptionsTests.cpp
     tests/OutcomeTests.cpp
     tests/RepairTests.cpp
     tests/ResearchTests.cpp
@@ -96,7 +104,7 @@ add_executable(galaxy-tests
 target_include_directories(galaxy-tests PRIVATE tests)
 target_link_libraries(galaxy-tests PRIVATE galaxy-logic)
 target_compile_definitions(galaxy-tests PRIVATE GALAXY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-foreach(area ai colonization conquest construction diplomacy economy input match outcome repairs research saves ships terrain trade)
+foreach(area ai colonization conquest construction diplomacy economy input match options outcome repairs research saves ships terrain trade)
     add_test(NAME ${area} COMMAND galaxy-tests ${area})
 endforeach()
 

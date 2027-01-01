@@ -123,7 +123,7 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 
 ### Windows and macOS
 
-The code uses only standard C++20 and SDL3. On Windows, build with Visual Studio 2022 (workload "Desktop development with C++"), which generates several configurations in one build folder:
+The code uses only standard C++20, SDL3 and the header `stb_truetype.h`, which is part of the repository. On Windows, build with Visual Studio 2022 (workload "Desktop development with C++"), which generates several configurations in one build folder:
 
 ```bash
 cmake -S . -B build
@@ -148,6 +148,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - `Ctrl` + `0`–`9`: store the selected ships as a group. `0`–`9`: select that group and move the view to it. Ships show the numbers of their groups in yellow at their lower left. Groups are saved with the match
 - `.` and `,`: select your next or previous planet and move the view to it
 - Top bar: credits, income per second and research points
+- Menu button (middle of the top bar): pause and open the start screen, like Escape
 - Research button (top right): open the research window and pick a technology; a click elsewhere, right click or Escape closes it
 - Repair button: then left click your damaged buildings (zoom Level 2 or closer); another click on a building stops its repair. Buildings under repair have a blue hit point bar
 - Demolish button: then left click one of your buildings (zoom Level 2 or closer); unfinished ones can be removed the same way
@@ -178,6 +179,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - F11 or Alt+Enter, or the button at the top right of the start screen: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match
+- **Options** on the start screen: tabs for gameplay, audio, video and controls, and one for the testing shortcuts if `debug_mode=yes` is set in `data/config.ini`. Entries marked SOON are placeholders. Changes have no effect yet and are lost when the game ends
 - **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches, and the same goes for the quicksave (`F5`). The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves from newer versions of the save format, or from before version 8, cannot be loaded
 
 ## Project structure
@@ -193,6 +195,12 @@ src/
   ui/          Interface layout and hit-testing
 tests/         Checks of everything that works without a window
 ```
+
+## Interface graphics
+
+- The font is [Oxanium](https://github.com/sevmeyer/oxanium) SemiBold, licensed under the SIL Open Font License, see `data/Fonts/OFL.txt`. `stb_truetype.h` by Sean Barrett (public domain or MIT) in `third_party/stb` reads it.
+- The icons are from [Lucide](https://lucide.dev), licensed under the ISC licence, see `LICENSE.txt` in `data/Images/Interface/Icons`. `python3 tools/generate_interface_icons.py` (requires Pillow and `rsvg-convert`) makes `Icons.bmp` from them.
+- The game draws panels, windows and buttons itself. Their colours and the text sizes are in `src/render/InterfaceStyle.hpp`.
 
 ## Planet surface graphics
 

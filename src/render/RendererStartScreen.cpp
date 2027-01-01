@@ -10,29 +10,22 @@
 
 namespace gm
 {
-    namespace
+
+    void Renderer::drawCenteredText( float centerX, float y, const std::string& text, SDL_Color color, TextSize size )
     {
+        drawText( centerX - textWidth( text, size ) * 0.5F, y, text, color, size );
+    }
 
-        constexpr SDL_Color kTextColor{ 235, 238, 245, 255 };
-        constexpr SDL_Color kLabelColor{ 140, 150, 185, 255 };
-        constexpr SDL_Color kWarningColor{ 255, 95, 80, 255 };
-        constexpr SDL_Color kNoticeColor{ 255, 210, 70, 255 };
-
-        constexpr float kGlyphSize = static_cast<float>( SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE );
-
-    } // namespace
-
-    void Renderer::drawMenuButton( const UiRect& rect, const std::string& text, int scale, bool hovered, SDL_Color color )
+    void Renderer::drawMenuButton( const UiRect& rect, const std::string& text, TextSize size, bool hovered, SDL_Color color )
     {
-        const SDL_FRect area{ rect.mX, rect.mY, rect.mWidth, rect.mHeight };
-        if( hovered )
-            SDL_SetRenderDrawColor( mRenderer, 60, 75, 150, 255 );
-        else
-            SDL_SetRenderDrawColor( mRenderer, 30, 36, 72, 255 );
-        SDL_RenderFillRect( mRenderer, &area );
-        SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
-        SDL_RenderRect( mRenderer, &area );
-        drawScaledText( area.x + area.w * 0.5F, area.y + ( area.h - kGlyphSize * static_cast<float>( scale ) ) * 0.5F, scale, text, color );
+        drawButtonShape( { rect.mX, rect.mY, rect.mWidth, rect.mHeight }, hovered ? kButtonHoverColor : kButtonColor,
+                         hovered ? kAccentColor : kButtonLineColor );
+        drawCenteredText( rect.mX + rect.mWidth * 0.5F, rect.mY + ( rect.mHeight - textHeight( size ) ) * 0.5F, text, color, size );
+    }
+
+    void Renderer::drawMenuTitle( const UiRect& window )
+    {
+        drawCenteredText( window.mX + window.mWidth * 0.5F, window.mY - 62.0F, "GALAXY MASTER", kTextColor, TextSize::Title );
     }
 
     void Renderer::drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight )
@@ -53,24 +46,12 @@ namespace gm
                                 planetHeight };
         SDL_RenderTexture( mRenderer, mPlanetImages[ imageIndex ], nullptr, &planet );
 
-        drawScaledText( window.mX + window.mWidth * 0.5F, window.mY - 62.0F, 5, "GALAXY MASTER", kTextColor );
-
         const SDL_FRect frame{ window.mX, window.mY, window.mWidth, window.mHeight };
         SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_BLEND );
-        SDL_SetRenderDrawColor( mRenderer, 12, 14, 34, 225 );
-        SDL_RenderFillRect( mRenderer, &frame );
+        drawFilledRect( frame, { kPanelColor.r, kPanelColor.g, kPanelColor.b, 225 } );
         SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
-        SDL_SetRenderDrawColor( mRenderer, kLabelColor.r, kLabelColor.g, kLabelColor.b, 255 );
+        SDL_SetRenderDrawColor( mRenderer, kButtonLineColor.r, kButtonLineColor.g, kButtonLineColor.b, 255 );
         SDL_RenderRect( mRenderer, &frame );
-    }
-
-    void Renderer::drawScaledText( float centerX, float y, int scale, const std::string& text, SDL_Color color )
-    {
-        const float factor = static_cast<float>( scale );
-        const float width  = static_cast<float>( text.size() ) * kGlyphSize * factor;
-        SDL_SetRenderScale( mRenderer, mScale * factor, mScale * factor );
-        drawText( std::round( ( centerX - width * 0.5F ) / factor ), y / factor, text, color );
-        SDL_SetRenderScale( mRenderer, mScale, mScale );
     }
 
     void Renderer::drawStartScreen( const StartScreen& screen, const StartScreenState& state, int screenWidth, int screenHeight )
@@ -78,12 +59,13 @@ namespace gm
         const UiRect& window  = screen.windowRect();
         const float   centerX = window.mX + window.mWidth * 0.5F;
         drawMenuWindow( window, state.mOptions.mHomeworldType, screenWidth, screenHeight );
+        drawMenuTitle( window );
 
         for( const StartOptionRow& row : screen.rows() )
         {
             const std::string name  = optionName( row.mOption );
-            const float       textY = row.mRect.mY + ( row.mRect.mHeight - 2.0F * kGlyphSize ) * 0.5F;
-            drawScaledText( row.mRect.mX + static_cast<float>( name.size() ) * kGlyphSize, textY, 2, name, kLabelColor );
+            const float       textY = row.mRect.mY + ( row.mRect.mHeight - textHeight( TextSize::Large ) ) * 0.5F;
+            drawText( row.mRect.mX, textY, name, kLabelColor, TextSize::Large );
 
             // The value is centred between the row's two arrows.
             float left  = 0.0F;
@@ -97,7 +79,7 @@ namespace gm
                 else
                     right = button.mRect.mX;
             }
-            drawScaledText( ( left + right ) * 0.5F, textY, 2, optionValue( state.mOptions, row.mOption ), kTextColor );
+            drawCenteredText( ( left + right ) * 0.5F, textY, optionValue( state.mOptions, row.mOption ), kTextColor, TextSize::Large );
         }
 
         for( const StartButton& button : screen.buttons() )
@@ -106,9 +88,9 @@ namespace gm
             const SDL_FRect rect{ button.mRect.mX, button.mRect.mY, button.mRect.mWidth, button.mRect.mHeight };
             if( button.mAction == StartAction::ChangeOption )
             {
-                SDL_Texture* arrow = button.mDirection < 0 ? ( hovered ? mInterface.mArrowLeftHover : mInterface.mArrowLeft )
-                                                           : ( hovered ? mInterface.mArrowRightHover : mInterface.mArrowRight );
-                SDL_RenderTexture( mRenderer, arrow, nullptr, &rect );
+                constexpr float kArrowSize = 24.0F;
+                drawIcon( button.mDirection < 0 ? Icon::Previous : Icon::Next, rect.x + ( rect.w - kArrowSize ) * 0.5F,
+                          rect.y + ( rect.h - kArrowSize ) * 0.5F, kArrowSize, hovered ? kTextColor : kAccentColor );
                 continue;
             }
 
@@ -123,19 +105,32 @@ namespace gm
                 case StartAction::Quit: text = "Quit"; break;
                 case StartAction::SaveMatch: text = "Save"; break;
                 case StartAction::LoadMatch: text = "Load"; break;
+                case StartAction::Options: text = "Options"; break;
+                case StartAction::Multiplayer: text = "Multiplayer"; break;
+            }
+            if( isLocked( button.mAction ) )
+            {
+                constexpr float kGap  = 8.0F;
+                const float     left  = rect.x + ( rect.w - textWidth( text, TextSize::Large ) - kGap - kSoonTagWidth ) * 0.5F;
+                const float     textY = rect.y + ( rect.h - textHeight( TextSize::Large ) ) * 0.5F;
+                drawButtonShape( rect, kButtonMutedColor, kPanelLineColor );
+                drawText( left, textY, text, kDisabledColor, TextSize::Large );
+                drawSoonTag( left + textWidth( text, TextSize::Large ) + kGap, rect.y + rect.h * 0.5F );
+                continue;
             }
             const bool confirming = state.mConfirming == button.mAction;
             const bool small      = button.mAction == StartAction::RandomSeed || button.mAction == StartAction::ToggleFullscreen;
-            drawMenuButton( button.mRect, confirming ? "Sure?" : text, small ? 1 : 2, hovered, confirming ? kWarningColor : kTextColor );
+            drawMenuButton( button.mRect, confirming ? "Sure?" : text, small ? TextSize::Normal : TextSize::Large, hovered,
+                            confirming ? kWarningColor : kTextColor );
         }
 
         const float hintY = window.mY + window.mHeight - 142.0F;
         if( !state.mError.empty() )
-            drawScaledText( centerX, hintY, 1, state.mError, kWarningColor );
+            drawCenteredText( centerX, hintY, state.mError, kWarningColor );
         else if( state.mConfirming )
-            drawScaledText( centerX, hintY, 1, "The running match will be lost unless you save it. Click again to confirm.", kNoticeColor );
+            drawCenteredText( centerX, hintY, "The running match will be lost unless you save it. Click again to confirm.", kNoticeColor );
         else if( state.mHoveredOption )
-            drawScaledText( centerX, hintY, 1, optionDescription( state.mOptions, *state.mHoveredOption ), kLabelColor );
+            drawCenteredText( centerX, hintY, optionDescription( state.mOptions, *state.mHoveredOption ), kLabelColor );
         SDL_RenderPresent( mRenderer );
     }
 

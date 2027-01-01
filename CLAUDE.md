@@ -180,6 +180,9 @@ Not conflicts, only so that nobody "repairs" them:
 Newest first; keep about the last five entries.
 
 ### 2027-01-01
+- Options screen with tabs, chosen by the user from two drafts. Placeholders are locked and marked SOON, so are Multiplayer on the start screen and its tab. Debug mode can only be switched on in `config.ini`; its tab is hidden otherwise. On `feature/new-interface` the options are only the screen; what they do follows on `feature/options`.
+- New look of the interface on the branch `feature/new-interface`: own font and icons, panels and buttons drawn by the code instead of the old bitmaps. The layout stays almost the same. The bitmaps in `data/Images/Interface` that are no longer used were kept.
+- Discarded: ready-made interface packs. Kenney's looked too bright and flat beside the other artwork, the lines of Wenrexa's are too fine for small panels.
 - New surfaces for all four biomes on the branch `feature/new-graphics`, made from CC0 textures of ambientCG. The mountains keep the ridges drawn by the script; a rock texture alone looked flat.
 - Discarded: Rock062 for the mountains. Its upper and lower border do not match well enough, which the terrain test found.
 - New planet images for all four biomes and new water for Thea on the same branch. The old `desert.bmp` carried a Vecteezy watermark and must not come back.

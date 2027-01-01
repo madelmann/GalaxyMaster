@@ -182,6 +182,7 @@ namespace gm
                             AnswerPeace{ controllerId, button->mFactionId, button->mAction == InterfaceAction::AcceptPeace } );
                             break;
                         case InterfaceAction::DismissNotice: result.mViewCommands.emplace_back( DismissNotice{ button->mNoticeId } ); break;
+                        case InterfaceAction::OpenMenu: result.mViewCommands.emplace_back( OpenStartScreen{} ); break;
                         case InterfaceAction::ShowPurchases: result.mViewCommands.emplace_back( ShowTradePage{ false } ); break;
                         case InterfaceAction::ShowOffers: result.mViewCommands.emplace_back( ShowTradePage{ true } ); break;
                         case InterfaceAction::TurnTradePage:
@@ -288,14 +289,15 @@ namespace gm
         if( dragsMinimap( bottomPanel, inputState ) )
             result.mViewCommands.emplace_back( centerCameraFromMinimap( bottomPanel, inputState.mMousePosition ) );
 
-        Vec2 pan = edgeScrollDirection( camera, bottomPanel, inputState );
-        if( inputState.mKeyA || inputState.mKeyLeft )
+        const auto isHeld = [ &inputState ]( NeutralKey key ) { return inputState.mKeysHeld[ static_cast<std::size_t>( key ) ]; };
+        Vec2       pan    = edgeScrollDirection( camera, bottomPanel, inputState );
+        if( isHeld( NeutralKey::A ) || isHeld( NeutralKey::Left ) )
             pan.mX -= 1.0;
-        if( inputState.mKeyD || inputState.mKeyRight )
+        if( isHeld( NeutralKey::D ) || isHeld( NeutralKey::Right ) )
             pan.mX += 1.0;
-        if( inputState.mKeyW || inputState.mKeyUp )
+        if( isHeld( NeutralKey::W ) || isHeld( NeutralKey::Up ) )
             pan.mY -= 1.0;
-        if( inputState.mKeyS || inputState.mKeyDownHeld )
+        if( isHeld( NeutralKey::S ) || isHeld( NeutralKey::Down ) )
             pan.mY += 1.0;
         // Keyboard and edge scrolling together are not faster than one of them.
         pan.mX = std::clamp( pan.mX, -1.0, 1.0 );

@@ -746,16 +746,13 @@ namespace gm
             drawHitPoints( hitPoints, maximum, target.x, target.y - 8.0F, target.w, 1.0F, isRepaired );
             if( group.mShips.size() > 1 )
             {
-                drawOutlinedText( std::round( target.x + target.w ), std::round( y ), std::to_string( group.mShips.size() ),
-                                  { 235, 240, 255, 255 } );
+                drawOutlinedText( std::round( target.x + target.w ), std::round( y ), std::to_string( group.mShips.size() ), kTextColor );
             }
             const std::string label = context.mStoredGroups.label( group.mShips );
             if( !label.empty() )
             {
-                constexpr float kGlyphSize = static_cast<float>( SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE );
-                const float     width      = static_cast<float>( label.size() ) * kGlyphSize;
-                drawOutlinedText( std::round( target.x - width ), std::round( target.y + target.h - kGlyphSize ), label,
-                                  { 255, 210, 70, 255 } );
+                drawOutlinedText( std::round( target.x - textWidth( label ) ),
+                                  std::round( target.y + target.h - textHeight( TextSize::Normal ) ), label, kNoticeColor );
             }
         }
     }

@@ -42,6 +42,7 @@ namespace gm
         AcceptPeace,
         DeclinePeace,
         DismissNotice,
+        OpenMenu, // Pauses the match.
     };
 
     enum class InterfaceMode

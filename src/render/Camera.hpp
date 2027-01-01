@@ -19,13 +19,19 @@ namespace gm
     // Defaults of the settings in data/config.ini.
     inline constexpr double kDefaultLevel2TilePixels   = 16.0;
     inline constexpr double kDefaultLevel3PlanetPixels = 100.0;
+    inline constexpr double kMinimumLevel2TilePixels   = 8.0;
+    inline constexpr double kMaximumLevel2TilePixels   = 48.0;
+    inline constexpr double kMinimumLevel3PlanetPixels = 40.0;
+    inline constexpr double kMaximumLevel3PlanetPixels = 200.0;
 
     // Camera zooms from the farthest level (3, the galaxy) to the closest (1). Level 2
     // is given as pixels per surface tile, level 3 as the homeworld's width in pixels.
     constexpr std::array<double, 3> cameraZoomLevels( double level2TilePixels, double level3PlanetPixels )
     {
-        return { std::clamp( level3PlanetPixels, 40.0, 200.0 ) / kHomeworldDiameterWorldUnits,
-                 std::clamp( level2TilePixels, 8.0, 48.0 ) * kMaxPlanetMapSize / kHomeworldDiameterWorldUnits, kZoomLevel1 };
+        return { std::clamp( level3PlanetPixels, kMinimumLevel3PlanetPixels, kMaximumLevel3PlanetPixels ) / kHomeworldDiameterWorldUnits,
+                 std::clamp( level2TilePixels, kMinimumLevel2TilePixels, kMaximumLevel2TilePixels ) * kMaxPlanetMapSize
+                 / kHomeworldDiameterWorldUnits,
+                 kZoomLevel1 };
     }
 
     enum class ZoomMode

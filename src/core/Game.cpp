@@ -45,6 +45,26 @@ namespace gm
 
     } // namespace
 
+    void Game::activate( const OptionsButton& button, const std::vector<OptionsRow>& rows )
+    {
+        mOptionsState.mKeyChoice = std::nullopt;
+        mOptionsState.mMessage.clear();
+        switch( button.mAction )
+        {
+            case OptionsAction::ShowTab:
+                mOptionsState.mTab      = button.mTab;
+                mOptionsState.mFirstRow = 0;
+                break;
+            case OptionsAction::Switch: switchSetting( mSettings, *rows[ button.mRow ].mSetting ); break;
+            case OptionsAction::ChangeKey: mOptionsState.mKeyChoice = KeyChoice{ *rows[ button.mRow ].mKeyAction, button.mSlot }; break;
+            case OptionsAction::Defaults: resetTab( mSettings, mDefaultSettings, mOptionsState.mTab ); break;
+            case OptionsAction::Back: mScreen = Screen::Start; break;
+            // These follow the pointer while the button is held.
+            case OptionsAction::MoveSlider:
+            case OptionsAction::Scroll: break;
+        }
+    }
+
     void Game::activate( const StartButton& button )
     {
         mStartState.mError.clear();
@@ -73,6 +93,8 @@ namespace gm
             case StartAction::Quit: mRunning = false; break;
             case StartAction::SaveMatch: openSaveScreen( SaveScreenMode::Save ); break;
             case StartAction::LoadMatch: openSaveScreen( SaveScreenMode::Load ); break;
+            case StartAction::Options: openOptionsScreen(); break;
+            case StartAction::Multiplayer: break;
         }
     }
 
@@ -111,6 +133,30 @@ namespace gm
         if( !succeeded )
             SDL_Log( "%s", error.c_str() );
         return succeeded;
+    }
+
+    void Game::chooseKey( const InputState& inputState )
+    {
+        for( const NeutralKeyEvent& keyEvent : inputState.mKeyEvents )
+        {
+            if( keyEvent.mRepeat || !mOptionsState.mKeyChoice )
+                continue;
+            const KeyChoice choice = *mOptionsState.mKeyChoice;
+            if( keyEvent.mKey == NeutralKey::Escape )
+            {
+                mOptionsState.mKeyChoice = std::nullopt;
+                mOptionsState.mMessage.clear();
+                continue;
+            }
+            if( !canBind( keyEvent.mKey ) )
+            {
+                mOptionsState.mMessage = "This key cannot be used. Press another one.";
+                continue;
+            }
+            const std::optional<KeyAction> previous = mSettings.mKeyBindings.bind( choice.mAction, choice.mSlot, keyEvent.mKey );
+            mOptionsState.mKeyChoice                = std::nullopt;
+            mOptionsState.mMessage = previous ? "The key no longer belongs to \"" + keyActionName( *previous ) + "\"." : "";
+        }
     }
 
     void Game::chooseSlot( int slot )
@@ -558,11 +604,14 @@ namespace gm
         } );
     }
 
-    bool Game::initialize( const Camera& cameraSettings, bool fullscreen, const DebugShortcuts& debugShortcuts )
+    bool Game::initialize( const Settings& defaults )
     {
-        mDebugShortcuts       = debugShortcuts;
-        mPresentation.mCamera = cameraSettings;
-        if( !mPlatform.initialize( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight, fullscreen ) )
+        mDefaultSettings   = defaults;
+        mSettings          = defaults;
+        Camera& camera     = mPresentation.mCamera;
+        camera.mZoomMode   = mSettings.mZoomMode;
+        camera.mZoomLevels = cameraZoomLevels( mSettings.mZoomLevel2TilePixels, mSettings.mZoomLevel3PlanetPixels );
+        if( !mPlatform.initialize( camera.mScreenWidth, camera.mScreenHeight, mSettings.mFullscreen ) )
         {
             SDL_Log( "SDL_CreateWindow failed: %s", SDL_GetError() );
             return false;
@@ -628,7 +677,7 @@ namespace gm
         if( !match )
             return false;
         mWorld                           = std::move( match->mWorld );
-        mWorld.localFaction().mShortcuts = mDebugShortcuts;
+        mWorld.localFaction().mShortcuts = mDefaultSettings.activeShortcuts();
         mNeutralAIs                      = std::move( match->mNeutralAIs );
         showMatch();
         mStoredGroups           = StoredGroups( std::move( match->mStoredGroups ) );
@@ -644,6 +693,12 @@ namespace gm
         std::string error;
         loadMatch( kQuicksaveSlot, error );
         mNoticeLog.reportLoading( error );
+    }
+
+    void Game::openOptionsScreen()
+    {
+        mOptionsState = {};
+        mScreen       = Screen::Options;
     }
 
     void Game::openSaveScreen( SaveScreenMode mode )
@@ -702,6 +757,8 @@ namespace gm
                 updateResultScreen( inputState, deltaSeconds );
             else if( mScreen == Screen::Saves )
                 updateSaveScreen( inputState );
+            else if( mScreen == Screen::Options )
+                updateOptionsScreen( inputState );
             else
                 updateMatch( inputState, deltaSeconds );
         }
@@ -872,7 +929,7 @@ namespace gm
             return;
         }
         mWorld                           = std::move( world );
-        mWorld.localFaction().mShortcuts = mDebugShortcuts;
+        mWorld.localFaction().mShortcuts = mDefaultSettings.activeShortcuts();
 
         mNeutralAIs.clear();
         for( const MatchFactionSetup& factionSetup : setup.mFactions )
@@ -1102,6 +1159,79 @@ namespace gm
         executeCommand( CancelAction{} );
         mInterface.mSelectionBox = std::nullopt;
         mScreen                  = Screen::Result;
+    }
+
+    void Game::updateOptionsScreen( const InputState& inputState )
+    {
+        const int                     width  = mPresentation.mCamera.mScreenWidth;
+        const int                     height = mPresentation.mCamera.mScreenHeight;
+        const std::vector<OptionsRow> rows   = optionsRows( mOptionsState.mTab, mSettings );
+        mOptionsScreen.layout( width, height, mSettings.mIsDebugMode, rows, mOptionsState.mFirstRow );
+
+        if( mOptionsState.mKeyChoice )
+        {
+            chooseKey( inputState );
+        }
+        else if( std::ranges::any_of( inputState.mKeyEvents, []( const NeutralKeyEvent& keyEvent ) {
+                     return keyEvent.mKey == NeutralKey::Escape && !keyEvent.mRepeat;
+                 } ) )
+        {
+            mScreen = Screen::Start;
+            return;
+        }
+        for( const NeutralMouseButtonEvent& click : inputState.mMouseButtonDown )
+        {
+            const std::optional<OptionsButton> button = mOptionsScreen.hitTest( click.mX, click.mY );
+            if( click.mButton == NeutralMouseButton::Right )
+            {
+                if( button && button->mAction == OptionsAction::ChangeKey )
+                    mSettings.mKeyBindings.bind( *rows[ button->mRow ].mKeyAction, button->mSlot, NeutralKey::None );
+                mOptionsState.mKeyChoice = std::nullopt;
+            }
+            else if( button )
+            {
+                activate( *button, rows );
+            }
+            else
+            {
+                mOptionsState.mKeyChoice = std::nullopt;
+            }
+            if( mScreen != Screen::Options )
+                return;
+        }
+        const Vec2& mouse = inputState.mMousePosition;
+        if( inputState.mLeftButtonHeld )
+        {
+            // What was clicked follows the pointer, even beside it.
+            const Vec2&                        pressed = inputState.mLeftButtonPressedAt;
+            const std::optional<OptionsButton> held    = mOptionsScreen.hitTest( static_cast<float>( pressed.mX ),
+                                                                                 static_cast<float>( pressed.mY ) );
+            if( held && held->mAction == OptionsAction::Scroll )
+                mOptionsState.mFirstRow = mOptionsScreen.scrolledRow( static_cast<float>( mouse.mY ) );
+            if( held && held->mAction == OptionsAction::MoveSlider && held->mRow < rows.size() && rows[ held->mRow ].mSetting )
+            {
+                const float share = OptionsScreen::sliderShare( *held, static_cast<float>( mouse.mX ) );
+                setSliderShare( mSettings, *rows[ held->mRow ].mSetting, share );
+            }
+        }
+        for( const NeutralMouseWheelEvent& wheel : inputState.mMouseWheel )
+        {
+            if( wheel.mY < 0.0F )
+                ++mOptionsState.mFirstRow;
+            else if( mOptionsState.mFirstRow > 0 )
+                --mOptionsState.mFirstRow;
+        }
+
+        // Show what has just changed.
+        const std::vector<OptionsRow> shown = optionsRows( mOptionsState.mTab, mSettings );
+        mOptionsScreen.layout( width, height, mSettings.mIsDebugMode, shown, mOptionsState.mFirstRow );
+        mOptionsState.mFirstRow      = mOptionsScreen.firstRow();
+        const float mouseX           = static_cast<float>( mouse.mX );
+        const float mouseY           = static_cast<float>( mouse.mY );
+        mOptionsState.mHoveredButton = mOptionsScreen.hitTest( mouseX, mouseY );
+        mOptionsState.mHoveredRow    = mOptionsScreen.rowAt( mouseX, mouseY );
+        mPlatform.setCursor( mOptionsState.mHoveredButton ? CursorShape::Active : CursorShape::Arrow );
+        mRenderer.drawOptionsScreen( mOptionsScreen, mOptionsState, shown, mStartState.mOptions.mHomeworldType, width, height );
     }
 
     void Game::updateResultScreen( const InputState& inputState, double deltaSeconds )

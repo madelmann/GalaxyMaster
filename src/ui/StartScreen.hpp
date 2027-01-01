@@ -33,6 +33,8 @@ namespace gm
         Quit,
         SaveMatch,
         LoadMatch,
+        Options,
+        Multiplayer, // Cannot be chosen yet.
     };
 
     struct StartButton
@@ -66,6 +68,7 @@ namespace gm
         std::string                mError;
     };
 
+    bool        isLocked( StartAction action );
     void        changeOption( MatchOptions& options, StartOption option, int direction );
     std::string optionName( StartOption option );
     std::string optionValue( const MatchOptions& options, StartOption option );

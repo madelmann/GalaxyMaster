@@ -94,6 +94,11 @@ namespace gm
         }
     }
 
+    bool isLocked( StartAction action )
+    {
+        return action == StartAction::Multiplayer;
+    }
+
     std::string optionDescription( const MatchOptions& options, StartOption option )
     {
         switch( option )
@@ -170,7 +175,7 @@ namespace gm
     {
         for( const StartButton& button : mButtons )
         {
-            if( contains( button.mRect, screenX, screenY ) )
+            if( !isLocked( button.mAction ) && contains( button.mRect, screenX, screenY ) )
                 return button;
         }
         return std::nullopt;
@@ -203,8 +208,8 @@ namespace gm
 
         mButtons.push_back( { StartAction::ToggleFullscreen, { width - 116.0F, 12.0F, 104.0F, 24.0F } } );
 
-        std::vector<StartAction> actions{ StartAction::NewMatch, StartAction::Quit };
-        std::vector<StartAction> saveActions{ StartAction::LoadMatch };
+        std::vector<StartAction> actions{ StartAction::NewMatch, StartAction::Multiplayer };
+        std::vector<StartAction> saveActions{ StartAction::LoadMatch, StartAction::Options, StartAction::Quit };
         if( matchRunning )
         {
             actions.insert( actions.begin(), StartAction::ContinueMatch );
