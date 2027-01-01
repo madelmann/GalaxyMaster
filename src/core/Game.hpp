@@ -83,6 +83,8 @@ namespace gm
         void activate( const OptionsButton& button, const std::vector<OptionsRow>& rows );
         // The next key that is pressed becomes the one the player has clicked.
         void chooseKey( const InputState& inputState );
+        // The place in the galaxy that a point of the minimap stands for.
+        Vec2 minimapPosition( const Vec2& mapShare ) const;
         void openOptionsScreen();
         // Writes the settings whenever the player has changed any of them, on whatever screen.
         void saveChangedSettings();
@@ -153,6 +155,7 @@ namespace gm
         void executeCommand( const RecallGroup& );
         void executeCommand( const ResetCamera& );
         void executeCommand( const SelectAt& );
+        void executeCommand( const SendShipsToMinimap& );
         void executeCommand( const SetGameSpeed& );
         void executeCommand( const ShowTradePage& );
         void executeCommand( const StoreGroup& );

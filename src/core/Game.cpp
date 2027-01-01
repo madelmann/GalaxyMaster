@@ -238,7 +238,7 @@ namespace gm
 
         const Vec2& mouse = inputState.mMousePosition;
         if( mBottomPanel.minimapContains( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) )
-            return CursorShape::Active;
+            return mInterface.mSelectedShipIds.empty() ? CursorShape::Active : CursorShape::Move;
         if( mBottomPanel.containsPoint( static_cast<float>( mouse.mX ), static_cast<float>( mouse.mY ) ) )
             return CursorShape::Arrow;
 
@@ -332,10 +332,7 @@ namespace gm
 
     void Game::executeCommand( const CenterCamera& command )
     {
-        const ViewArea area           = viewArea( mWorld, mWorld.mLocalFactionId );
-        mPresentation.mCamera.mCenter = area.mCenter
-                                        + Vec2{ ( command.mMapShare.mX * 2.0 - 1.0 ) * area.mHalfExtent.mX,
-                                                ( command.mMapShare.mY * 2.0 - 1.0 ) * area.mHalfExtent.mY };
+        mPresentation.mCamera.mCenter = minimapPosition( command.mMapShare );
     }
 
     void Game::executeCommand( const ChooseAttitude& command )
@@ -505,6 +502,12 @@ namespace gm
         {
             mInterface.mSelectedBuildingId = order->mId;
         }
+    }
+
+    void Game::executeCommand( const SendShipsToMinimap& command )
+    {
+        // Only a move: the dots are too small to aim at, and a war must not start by accident.
+        submit( MoveShips{ mWorld.mLocalFactionId, mInterface.mSelectedShipIds, minimapPosition( command.mMapShare ) } );
     }
 
     void Game::executeCommand( const SetGameSpeed& command )
@@ -723,6 +726,12 @@ namespace gm
         std::string error;
         loadMatch( kQuicksaveSlot, error );
         mNoticeLog.reportLoading( error );
+    }
+
+    Vec2 Game::minimapPosition( const Vec2& mapShare ) const
+    {
+        const ViewArea area = viewArea( mWorld, mWorld.mLocalFactionId );
+        return area.mCenter + Vec2{ ( mapShare.mX * 2.0 - 1.0 ) * area.mHalfExtent.mX, ( mapShare.mY * 2.0 - 1.0 ) * area.mHalfExtent.mY };
     }
 
     void Game::openOptionsScreen()

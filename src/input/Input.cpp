@@ -18,11 +18,11 @@ namespace gm
         constexpr double kMinimumEdgeScrollPixels = 12.0;
 
         // The position may lie outside the minimap while dragging.
-        CenterCamera centerCameraFromMinimap( const BottomPanel& bottomPanel, const Vec2& position )
+        Vec2 minimapShare( const BottomPanel& bottomPanel, const Vec2& position )
         {
             const UiRect& map = bottomPanel.minimapRect();
-            return { { std::clamp( ( position.mX - map.mX ) / map.mWidth, 0.0, 1.0 ),
-                       std::clamp( ( position.mY - map.mY ) / map.mHeight, 0.0, 1.0 ) } };
+            return { std::clamp( ( position.mX - map.mX ) / map.mWidth, 0.0, 1.0 ),
+                     std::clamp( ( position.mY - map.mY ) / map.mHeight, 0.0, 1.0 ) };
         }
 
         // A drag that started on the minimap goes on when the pointer leaves it.
@@ -228,10 +228,14 @@ namespace gm
                 result.mViewCommands.emplace_back( CancelAction{} );
                 continue;
             }
-            if( buttonEvent.mButton == NeutralMouseButton::Left && !bottomPanel.windowContains( buttonEvent.mX, buttonEvent.mY )
+            if( !bottomPanel.windowContains( buttonEvent.mX, buttonEvent.mY )
                 && bottomPanel.minimapContains( buttonEvent.mX, buttonEvent.mY ) )
             {
-                result.mViewCommands.emplace_back( centerCameraFromMinimap( bottomPanel, { buttonEvent.mX, buttonEvent.mY } ) );
+                const Vec2 share = minimapShare( bottomPanel, { buttonEvent.mX, buttonEvent.mY } );
+                if( buttonEvent.mButton == NeutralMouseButton::Left )
+                    result.mViewCommands.emplace_back( CenterCamera{ share } );
+                else if( !interface.mSelectedShipIds.empty() )
+                    result.mViewCommands.emplace_back( SendShipsToMinimap{ share } );
                 continue;
             }
             // The panel covers the world, so clicks on it never reach the map.
@@ -281,7 +285,7 @@ namespace gm
         }
 
         if( dragsMinimap( bottomPanel, inputState ) )
-            result.mViewCommands.emplace_back( centerCameraFromMinimap( bottomPanel, inputState.mMousePosition ) );
+            result.mViewCommands.emplace_back( CenterCamera{ minimapShare( bottomPanel, inputState.mMousePosition ) } );
 
         Vec2 pan = edgeScrollDirection( camera, bottomPanel, inputState );
         if( keyBindings.isHeld( KeyAction::ScrollLeft, inputState ) )

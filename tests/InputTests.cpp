@@ -363,6 +363,14 @@ namespace gm::test
 
             scene.mInput.mMouseButtonDown[ 0 ].mButton = NeutralMouseButton::Right;
             runner.check( scene.process().mViewCommands.empty(), "a right click on the minimap does not reach the map behind it" );
+            scene.mInterface.mSelectedShipIds = { 1 };
+            const InputResult         ordered = scene.process();
+            const SendShipsToMinimap* send    = ordered.mViewCommands.size() == 1
+                                                ? std::get_if<SendShipsToMinimap>( &ordered.mViewCommands[ 0 ] )
+                                                : nullptr;
+            runner.check( send && ordered.mGameCommands.empty(), "a right click on the minimap sends the selected ships" );
+            runner.checkNear( send ? send->mMapShare.mX : 0.0, 0.75, "the ships go to the clicked place (x)" );
+            runner.checkNear( send ? send->mMapShare.mY : 0.0, 0.5, "the ships go to the clicked place (y)" );
         }
 
         void testMinimapAccess( TestRunner& runner )

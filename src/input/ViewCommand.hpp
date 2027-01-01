@@ -25,6 +25,11 @@ namespace gm
     {
         Vec2 mMapShare;
     };
+    // Sends the selected ships to a point of the minimap, given like for CenterCamera.
+    struct SendShipsToMinimap
+    {
+        Vec2 mMapShare;
+    };
     // Selects one of the player's planets and moves the camera there.
     struct CyclePlanets
     {
@@ -174,11 +179,11 @@ namespace gm
         bool mForcesAttack{ false }; // Also attacks factions that are not at war with the player.
     };
 
-    using ViewCommand =
-    std::variant<OpenStartScreen, ResetCamera, CenterCamera, CyclePlanets, QuickLoad, QuickSave, RecallGroup, StoreGroup, CancelAction,
-                 ToggleDemolition, ToggleRepair, ToggleResearchWindow, ToggleTradeWindow, ToggleDiplomacyWindow, ChooseAttitude,
-                 AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade, AdjustOffer, AdjustPrice, AdjustResearchTrade,
-                 AdjustResearchOffer, AdjustResearchPrice, ShowTradePage, TurnTradePage, ToggleBuildingPlacement, PanCamera,
-                 ZoomCameraContinuous, ZoomCameraStepped, SelectAt, DragSelectionBox, FinishSelectionBox, ContextClick, SetGameSpeed>;
+    using ViewCommand = std::variant<OpenStartScreen, ResetCamera, CenterCamera, CyclePlanets, QuickLoad, QuickSave, RecallGroup,
+                                     StoreGroup, CancelAction, ToggleDemolition, ToggleRepair, ToggleResearchWindow, ToggleTradeWindow,
+                                     ToggleDiplomacyWindow, ChooseAttitude, AdjustPeaceCredits, ProposePeace, DismissNotice, AdjustTrade,
+                                     AdjustOffer, AdjustPrice, AdjustResearchTrade, AdjustResearchOffer, AdjustResearchPrice, ShowTradePage,
+                                     TurnTradePage, ToggleBuildingPlacement, PanCamera, ZoomCameraContinuous, ZoomCameraStepped, SelectAt,
+                                     DragSelectionBox, FinishSelectionBox, ContextClick, SetGameSpeed, SendShipsToMinimap>;
 
 } // namespace gm
