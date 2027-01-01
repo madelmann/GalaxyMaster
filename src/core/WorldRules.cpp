@@ -1280,13 +1280,25 @@ namespace gm
             {
                 return std::nullopt;
             }
-            preview.mBuilding                            = definition->mSurface;
-            preview.mBuilding.mTileX                     = tileX;
-            preview.mBuilding.mTileY                     = tileY;
-            const std::vector<BuildingInstance> occupied = occupiedSites( world, planet.mId );
+            preview.mBuilding                      = definition->mSurface;
+            preview.mBuilding.mTileX               = tileX;
+            preview.mBuilding.mTileY               = tileY;
+            std::vector<BuildingInstance> occupied = occupiedSites( world, planet.mId );
+            preview.mCanPlace                      = canOrderBuilding( world, factionId, planet.mId, *definition );
+            // Pointing at a weaker variant replaces it, if there is room around it.
+            const BuildingInstance* older = findBuildingAt( world, factionId, position );
+            if( older && canReplace( type, older->mType ) )
+            {
+                std::erase_if( occupied, [ older ]( const BuildingInstance& building ) { return building.mId == older->mId; } );
+                const std::optional<SurfaceBuilding> site = mPlacementService.findReplacementSite( planet, mapIt->second, preview.mBuilding,
+                                                                                                   *older, occupied );
+                preview.mBuilding                         = site.value_or( preview.mBuilding );
+                preview.mCanPlace                         = preview.mCanPlace && site;
+                return preview;
+            }
             // On a matching site the building takes the place that gives the bonus.
             isMovedOntoSite( planet, mapIt->second, preview.mBuilding, occupied );
-            preview.mCanPlace = canOrderBuilding( world, factionId, planet.mId, *definition )
+            preview.mCanPlace = preview.mCanPlace
                                 && mPlacementService.canPlaceSurfaceBuilding( planet, mapIt->second, preview.mBuilding, occupied );
             return preview;
         }
@@ -1542,7 +1554,12 @@ namespace gm
             order.mAccumulatedIndustry += shares.at( planetId );
             if( order.mAccumulatedIndustry < order.mRequiredIndustry )
                 continue;
-            world.mBuildings[ planetId ].push_back( order.mBuilding );
+            // The weaker variants that it was built over make way only now.
+            std::vector<BuildingInstance>& buildings = world.mBuildings[ planetId ];
+            std::erase_if( buildings, [ &order ]( const BuildingInstance& older ) {
+                return canReplace( order.mBuildingType, older.mType ) && footprintsOverlap( order.mBuilding, older );
+            } );
+            buildings.push_back( order.mBuilding );
             queue.erase( queue.begin() );
         }
         for( auto& [ starportId, queue ] : world.mShipQueues )
