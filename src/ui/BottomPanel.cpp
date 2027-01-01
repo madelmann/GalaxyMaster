@@ -15,6 +15,8 @@ namespace gm
         constexpr float kDetailsLeft     = 160.0F;
         constexpr float kInterfaceHeight = 150.0F;
         constexpr float kTopBarHeight    = 23.0F;
+        // How far beside a button of the top bar the pointer still counts as aiming at it.
+        constexpr float kTopButtonSlack  = 12.0F;
         constexpr float kFirstButtonX    = 160.0F;
         constexpr float kButtonSpacing   = 88.0F;
         constexpr float kButtonOffsetY   = 36.0F;
@@ -66,6 +68,15 @@ namespace gm
                 return button;
         }
         return std::nullopt;
+    }
+
+    bool BottomPanel::isInTopButtonColumn( float screenX ) const
+    {
+        return std::any_of( mButtons.begin(), mButtons.end(), [ & ]( const InterfaceButton& button ) {
+            const UiRect& rect = button.mRect;
+            return rect.mY < mTopBarRect.mHeight && screenX >= rect.mX - kTopButtonSlack
+                   && screenX < rect.mX + rect.mWidth + kTopButtonSlack;
+        } );
     }
 
     void BottomPanel::layout( int screenWidth, int screenHeight, const PanelContent& content )

@@ -59,7 +59,12 @@ namespace gm
         if( !inputState.mPointerInWindow || !inputState.mEdgeScrollAllowed || bottomPanel.hitTest( x, y )
             || bottomPanel.minimapContains( x, y ) || dragsMinimap( bottomPanel, inputState ) )
             return {};
-        return screenEdgeAt( camera, mouse );
+        const Vec2 edge = screenEdgeAt( camera, mouse );
+        // The buttons of the top bar are so close to the edge that the pointer often
+        // misses them by a few pixels on the way there.
+        if( edge.mY < 0.0 && bottomPanel.isInTopButtonColumn( x ) )
+            return {};
+        return edge;
     }
 
     InputResult processInput( const Camera& camera, const BottomPanel& bottomPanel, const InterfaceState& interface,

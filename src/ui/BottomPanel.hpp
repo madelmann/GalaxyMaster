@@ -250,8 +250,10 @@ namespace gm
         // --- Hit-testing ---
         bool                           containsPoint( float screenX, float screenY ) const;
         std::optional<InterfaceButton> hitTest( float screenX, float screenY ) const;
-        bool                           minimapContains( float screenX, float screenY ) const;
-        bool                           windowContains( float screenX, float screenY ) const;
+        // Above, below or just beside a button of the top bar.
+        bool isInTopButtonColumn( float screenX ) const;
+        bool minimapContains( float screenX, float screenY ) const;
+        bool windowContains( float screenX, float screenY ) const;
 
      private:
         void layoutDiplomacyWindow( const std::vector<DiplomacyRow>& rows );

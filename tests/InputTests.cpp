@@ -285,6 +285,16 @@ namespace gm::test
             {
                 runner.check( !scrolls( { button.mRect.mX + 1.0, button.mRect.mY + 1.0 } ), "buttons can be used without scrolling" );
             }
+            for( const InterfaceButton& button : scene.mPanel.buttons() )
+            {
+                const UiRect& rect = button.mRect;
+                if( rect.mY >= scene.mPanel.topBarRect().mHeight )
+                    continue;
+                runner.check( !scrolls( { rect.mX + 1.0, 0.0 } ) && !scrolls( { rect.mX - 4.0, 0.0 } )
+                              && !scrolls( { rect.mX + rect.mWidth + 4.0, 0.0 } ),
+                              "the gaps around the buttons of the top bar do not scroll" );
+            }
+            runner.check( scrolls( { 60.0, 0.0 } ), "the map still scrolls at the top, away from the buttons" );
         }
 
         void testEscape( TestRunner& runner )
