@@ -66,6 +66,19 @@ namespace gm
             return hash;
         }
 
+        // Buildings reach over the ones behind them, so the front ones come last.
+        std::vector<const BuildingInstance*> fromBackToFront( const std::vector<BuildingInstance>& buildings )
+        {
+            std::vector<const BuildingInstance*> sorted;
+            for( const BuildingInstance& building : buildings )
+                sorted.push_back( &building );
+            std::ranges::stable_sort( sorted, {}, []( const BuildingInstance* building ) {
+                return static_cast<float>( building->mTileX + building->mTileY ) + building->mVisualPivotOffsetXTiles
+                       + building->mVisualPivotOffsetYTiles;
+            } );
+            return sorted;
+        }
+
         GroundTexture groundTexture( const char* name )
         {
             GroundTexture texture;
@@ -128,6 +141,52 @@ namespace gm
         // The ground lies a little above the liquids.
         const float bottom = static_cast<float>( centre.mY ) + ( width + height ) * 0.15F - tileSize * 0.11F;
         return { static_cast<float>( centre.mX ) - width * 0.5F, bottom - height, width, height };
+    }
+
+    std::optional<Vec2> Renderer::buildingTileAt( const WorldState& world, const Camera& camera, const Vec2& position ) const
+    {
+        const Vec2 point = camera.worldToScreen( position );
+        for( const Planet& planet : world.mGalaxy.planets() )
+        {
+            const auto mapIt = world.mPlanetMaps.find( planet.mId );
+            if( mapIt == world.mPlanetMaps.end() || !hasDiscovered( world.localFaction(), planet.mId ) )
+                continue;
+            const PlanetMap& map      = mapIt->second;
+            const float      tileSize = static_cast<float>( planet.mRadius * 2.0 / map.mSize * camera.mZoom );
+            const auto       isHit    = [ & ]( const SpeciesSprites& sprites, BuildingType type, const SurfaceBuilding& building ) {
+                const auto sprite = sprites.mBuildings.find( type );
+                if( sprite == sprites.mBuildings.end() )
+                    return false;
+                const SDL_FRect picture = pictureArea( sprites, type, buildingArea( planet, map, building, camera ), tileSize );
+                return sprite->second.mMask.isVisibleAt( ( point.mX - picture.x ) / picture.w, ( point.mY - picture.y ) / picture.h );
+            };
+            const auto tileOf = [ & ]( const SurfaceBuilding& building ) {
+                const TileOffset offset = building.mFootprint.empty() ? TileOffset{} : building.mFootprint.front();
+                return planetMapTileCenter( planet, map, building.mTileX + offset.mX, building.mTileY + offset.mY );
+            };
+            // In the opposite order of drawing: the latest picture covers the others.
+            const auto constructionIt = world.mConstructionQueues.find( planet.mId );
+            if( constructionIt != world.mConstructionQueues.end() )
+            {
+                for( auto order = constructionIt->second.rbegin(); order != constructionIt->second.rend(); ++order )
+                {
+                    // Those of others are only marked on the ground.
+                    if( order->mFactionId == world.mLocalFactionId
+                        && isHit( spritesOf( world, order->mFactionId ), order->mBuilding.mType, order->mBuilding ) )
+                        return tileOf( order->mBuilding );
+                }
+            }
+            const auto buildingsIt = world.mBuildings.find( planet.mId );
+            if( buildingsIt == world.mBuildings.end() )
+                continue;
+            const std::vector<const BuildingInstance*> buildings = fromBackToFront( buildingsIt->second );
+            for( auto building = buildings.rbegin(); building != buildings.rend(); ++building )
+            {
+                if( isHit( spritesOf( world, planet ), ( *building )->mType, **building ) )
+                    return tileOf( **building );
+            }
+        }
+        return std::nullopt;
     }
 
     bool Renderer::createSprite( SDL_Surface* surface, int pictures, Sprite& sprite )
@@ -284,18 +343,9 @@ namespace gm
             // Unowned planets have no buildings yet.
             if( buildingsIt != context.mWorld.mBuildings.end() )
             {
-                // Buildings reach over the ones behind them, so the front ones come last.
-                std::vector<const BuildingInstance*> buildings;
-                for( const BuildingInstance& building : buildingsIt->second )
-                    buildings.push_back( &building );
-                const auto bottom = []( const BuildingInstance* building ) {
-                    return static_cast<float>( building->mTileX + building->mTileY ) + building->mVisualPivotOffsetXTiles
-                           + building->mVisualPivotOffsetYTiles;
-                };
-                std::stable_sort( buildings.begin(), buildings.end(),
-                                  [ & ]( const BuildingInstance* a, const BuildingInstance* b ) { return bottom( a ) < bottom( b ); } );
-                const SpeciesSprites& sprites = spritesOf( context.mWorld, planet );
-                std::vector<float>    upperEdges;
+                const std::vector<const BuildingInstance*> buildings = fromBackToFront( buildingsIt->second );
+                const SpeciesSprites&                      sprites   = spritesOf( context.mWorld, planet );
+                std::vector<float>                         upperEdges;
                 for( const BuildingInstance* building : buildings )
                 {
                     drawBuildingShadow( sprites, building->mType,
@@ -1173,6 +1223,9 @@ namespace gm
         if( isCreated )
         {
             const auto pitch = static_cast<std::size_t>( surface->pitch );
+            building.mMask   = PictureMask(
+            { static_cast<const std::uint8_t*>( surface->pixels ), pitch * static_cast<std::size_t>( surface->h ) }, pitch, surface->w,
+            static_cast<int>( std::lround( building.mHeight ) ) );
             ruinPicture( { static_cast<std::uint8_t*>( surface->pixels ), pitch * static_cast<std::size_t>( surface->h ) }, pitch,
                          surface->w, static_cast<int>( std::lround( building.mHeight ) ), kSpriteLevels );
             isCreated = createSprite( surface, 1, ruin );

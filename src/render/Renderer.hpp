@@ -15,6 +15,7 @@
 #include "render/Font.hpp"
 #include "render/InterfaceStyle.hpp"
 #include "render/LandscapeQueue.hpp"
+#include "render/PictureMask.hpp"
 #include "ui/OptionsScreen.hpp"
 #include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
@@ -26,7 +27,10 @@ namespace gm
     {
      public:
         Renderer();
-        void draw( const GameContext& context );
+        // A tile of the building or construction whose picture is the frontmost one at this
+        // position, as a position in the galaxy. None if no picture is there.
+        std::optional<Vec2> buildingTileAt( const WorldState& world, const Camera& camera, const Vec2& position ) const;
+        void                draw( const GameContext& context );
         void drawOptionsScreen( const OptionsScreen& screen, const OptionsScreenState& state, const std::vector<OptionsRow>& rows,
                                 PlanetType planetType, int screenWidth, int screenHeight );
         void drawSaveScreen( const SaveScreen& screen, const SaveScreenState& state, PlanetType planetType, int screenWidth,
@@ -92,6 +96,7 @@ namespace gm
             SDL_Texture* mTexture{ nullptr };
             float        mWidth{ 0.0F }; // Of one picture in full size.
             float        mHeight{ 0.0F };
+            PictureMask  mMask; // Only of buildings.
         };
 
         // How the buildings and ships of a species look.

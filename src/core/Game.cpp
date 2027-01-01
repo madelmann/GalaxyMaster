@@ -265,8 +265,8 @@ namespace gm
             return colonizationAt( world ) ? CursorShape::Colonize : CursorShape::Move;
         // On the surface only buildings stand out; the ground is everywhere.
         const bool selectable = mPresentation.mCamera.allowsBuildingPlacement()
-                                ? WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, world )
-                                  || WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, world )
+                                ? WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, pointedPosition( world ) )
+                                  || WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, pointedPosition( world ) )
                                 : selectablePlanetAt( world ) != nullptr;
         return selectable ? CursorShape::Active : CursorShape::Arrow;
     }
@@ -367,7 +367,8 @@ namespace gm
         // Only cancel at zoom levels where the building can be clearly seen.
         if( mPresentation.mCamera.allowsBuildingPlacement() )
         {
-            const ConstructionOrder* order = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, command.mWorldPosition );
+            const ConstructionOrder* order = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId,
+                                                                      pointedPosition( command.mWorldPosition ) );
             if( order )
             {
                 submit( CancelConstruction{ mWorld.mLocalFactionId, order->mPlanetId, order->mId } );
@@ -489,16 +490,17 @@ namespace gm
         // Extending only concerns ships; missing them keeps the selection.
         if( selectShipAt( command.mWorldPosition, command.mExtendsSelection ) || command.mExtendsSelection )
             return;
-        selectPlanetAt( command.mWorldPosition );
+        const Vec2 position = pointedPosition( command.mWorldPosition );
+        selectPlanetAt( position );
         // Buildings can only be picked at zoom levels where they are clearly seen.
         if( !mPresentation.mCamera.allowsBuildingPlacement() )
             return;
-        const BuildingInstance* building = WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, command.mWorldPosition );
+        const BuildingInstance* building = WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, position );
         if( building )
         {
             mInterface.mSelectedBuildingId = building->mId;
         }
-        else if( const ConstructionOrder* order = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, command.mWorldPosition ) )
+        else if( const ConstructionOrder* order = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, position ) )
         {
             mInterface.mSelectedBuildingId = order->mId;
         }
@@ -766,7 +768,7 @@ namespace gm
         const Vec2         cell     = ( worldPosition - explored.mOrigin ) * ( 1.0 / explored.mCellSize );
         if( !isExplored( explored, static_cast<int>( std::floor( cell.mX ) ), static_cast<int>( std::floor( cell.mY ) ) ) )
             return nullptr;
-        return WorldRules::findBuildingAt( mWorld, planet->mOwnerFactionId, worldPosition );
+        return WorldRules::findBuildingAt( mWorld, planet->mOwnerFactionId, pointedPosition( worldPosition ) );
     }
 
     int Game::run()
@@ -845,6 +847,14 @@ namespace gm
                                 camera.nearestZoomLevel(),
                                 mStoredGroups.all() };
         return mSaveFolder.save( slot, match, error );
+    }
+
+    Vec2 Game::pointedPosition( const Vec2& worldPosition ) const
+    {
+        const Camera& camera = mPresentation.mCamera;
+        if( !camera.allowsBuildingPlacement() )
+            return worldPosition;
+        return mRenderer.buildingTileAt( mWorld, camera, worldPosition ).value_or( worldPosition );
     }
 
     const Planet* Game::selectablePlanetAt( const Vec2& worldPosition ) const
@@ -1032,7 +1042,13 @@ namespace gm
 
     void Game::submit( const GameCommand& command )
     {
-        if( !mWorldRules.execute( mWorld, command ) )
+        // The rules only know tiles, the player points at pictures.
+        GameCommand aimed = command;
+        if( auto* demolish = std::get_if<DemolishBuilding>( &aimed ) )
+            demolish->mWorldPosition = pointedPosition( demolish->mWorldPosition );
+        else if( auto* repair = std::get_if<RepairBuilding>( &aimed ) )
+            repair->mWorldPosition = pointedPosition( repair->mWorldPosition );
+        if( !mWorldRules.execute( mWorld, aimed ) )
             return;
 
         const std::uint32_t controllerId = std::visit( []( const auto& value ) { return value.mControllerId; }, command );
@@ -1052,7 +1068,7 @@ namespace gm
             || std::holds_alternative<RepairBuilding>( command ) )
             return;
         executeCommand( CancelAction{} );
-        if( const auto* demolished = std::get_if<DemolishBuilding>( &command ) )
+        if( const auto* demolished = std::get_if<DemolishBuilding>( &aimed ) )
         {
             selectPlanetAt( demolished->mWorldPosition );
         }
@@ -1185,8 +1201,8 @@ namespace gm
                 const ShipGroup ships = shipGroupAt( world, true );
                 if( !ships.mShips.empty() )
                     mInterface.mScrappableShipId = ships.mShips.front()->mId;
-                const BuildingInstance*  building = WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, world );
-                const ConstructionOrder* order    = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, world );
+                const BuildingInstance*  building = WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, pointedPosition( world ) );
+                const ConstructionOrder* order    = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, pointedPosition( world ) );
                 if( !building && order )
                     building = &order->mBuilding;
                 if( building && ships.mShips.empty() )
@@ -1198,7 +1214,7 @@ namespace gm
         else if( mInterface.mMode == InterfaceMode::Repair )
         {
             const BuildingInstance* building = mPresentation.mCamera.allowsBuildingPlacement()
-                                               ? WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, world )
+                                               ? WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, pointedPosition( world ) )
                                                : nullptr;
             if( building )
                 mInterface.mRepairTarget = RepairTarget{ building->mId, building->mType, building->mDamage, building->mIsRepaired };
@@ -1206,7 +1222,7 @@ namespace gm
         else if( mInterface.mMode == InterfaceMode::None && mInterface.mSelectedShipIds.empty()
                  && mPresentation.mCamera.allowsBuildingPlacement() )
         {
-            const ConstructionOrder* order = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, world );
+            const ConstructionOrder* order = WorldRules::findOrderAt( mWorld, mWorld.mLocalFactionId, pointedPosition( world ) );
             if( order )
                 mInterface.mCancellableBuilding = order->mBuildingType;
         }

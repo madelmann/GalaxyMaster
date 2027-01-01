@@ -7,6 +7,7 @@
 // project includes
 #include "TestRunner.hpp"
 #include "render/LandscapeQueue.hpp"
+#include "render/PictureMask.hpp"
 #include "world/PlanetGenerator.hpp"
 
 namespace gm::test
@@ -38,6 +39,20 @@ namespace gm::test
         int alphaAt( const LandscapePicture& picture, int x, int y )
         {
             return picture.mPixels[ static_cast<std::size_t>( y * picture.mWidth + x ) * 4 + 3 ];
+        }
+
+        void testMask( TestRunner& runner )
+        {
+            // Four by two pixels in rows of six; only one pixel is visible.
+            constexpr std::size_t     kPitch = 6 * 4;
+            std::vector<std::uint8_t> pixels( kPitch * 2, 0 );
+            pixels[ kPitch + 2 * 4 + 3 ] = 255;
+            pixels[ 5 * 4 + 3 ]          = 255; // Beyond the picture.
+            const PictureMask mask( pixels, kPitch, 4, 2 );
+            runner.check( mask.isVisibleAt( 0.6, 0.7 ), "a click on a visible pixel hits" );
+            runner.check( !mask.isVisibleAt( 0.6, 0.2 ) && !mask.isVisibleAt( 0.1, 0.7 ), "a click on a transparent one goes through" );
+            runner.check( !mask.isVisibleAt( 1.3, 0.2 ) && !mask.isVisibleAt( -0.1, 0.7 ), "nothing is outside the picture" );
+            runner.check( !PictureMask().isVisibleAt( 0.5, 0.5 ), "an empty picture cannot be hit" );
         }
 
         void testPictures( TestRunner& runner )
@@ -100,6 +115,7 @@ namespace gm::test
 
     void testLandscape( TestRunner& runner )
     {
+        testMask( runner );
         testPictures( runner );
         testQueue( runner );
     }

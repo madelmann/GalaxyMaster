@@ -185,6 +185,7 @@ Newest first; keep about the last five entries.
 - The game computes each surface as one picture from ground textures (`src/render/Landscape.cpp`), all planets in the background from the start of a match.
 - Decided by the user: the game does not leave computed pictures or other data waste on the player's disk. Do not propose a cache there.
 - Discarded: an isometric galaxy. Minimap and fog no longer fitted. Discarded: pictures computed beforehand, which only worked for one seed.
+- Clicks on buildings go by the visible pixels of the frontmost picture (`Renderer::buildingTileAt`, `Game::pointedPosition`), because pictures reach beyond their tiles. The rules still only know tiles.
 - Open: mountains do not cover what stands behind them, water does not move, and the tile atlases with their script and tests are only left over from the old surfaces.
 
 ### 2027-01-01
