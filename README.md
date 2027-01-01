@@ -123,7 +123,7 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 
 ### Windows and macOS
 
-The code uses only standard C++20 and SDL3. On Windows, build with Visual Studio 2022 (workload "Desktop development with C++"), which generates several configurations in one build folder:
+The code uses only standard C++20, SDL3 and the header `stb_truetype.h`, which is part of the repository. On Windows, build with Visual Studio 2022 (workload "Desktop development with C++"), which generates several configurations in one build folder:
 
 ```bash
 cmake -S . -B build
@@ -193,6 +193,12 @@ src/
   ui/          Interface layout and hit-testing
 tests/         Checks of everything that works without a window
 ```
+
+## Interface graphics
+
+- The font is [Oxanium](https://github.com/sevmeyer/oxanium) SemiBold, licensed under the SIL Open Font License, see `data/Fonts/OFL.txt`. `stb_truetype.h` by Sean Barrett (public domain or MIT) in `third_party/stb` reads it.
+- The icons are from [Lucide](https://lucide.dev), licensed under the ISC licence, see `LICENSE.txt` in `data/Images/Interface/Icons`. `python3 tools/generate_interface_icons.py` (requires Pillow and `rsvg-convert`) makes `Icons.bmp` from them.
+- The game draws panels, windows and buttons itself. Their colours and the text sizes are in `src/render/InterfaceStyle.hpp`.
 
 ## Planet surface graphics
 

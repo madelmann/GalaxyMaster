@@ -13,6 +13,9 @@ namespace gm
 
     // How many lines fit into BottomPanel::detailsRect.
     inline constexpr std::size_t kDetailLines = 2;
+    // How wide a character of a description is there on average, at most. The font itself
+    // belongs to the renderer.
+    inline constexpr float kDetailColumnWidth = 7.0F;
 
     // At most one decimal, and none for whole numbers.
     std::string decimal( double value );

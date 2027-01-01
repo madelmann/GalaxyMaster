@@ -63,6 +63,7 @@ add_executable(galaxy-master
     src/main.cpp
     src/core/Game.cpp
     src/core/Platform.cpp
+    src/render/Font.cpp
     src/render/Renderer.cpp
     src/render/RendererExplosions.cpp
     src/render/RendererInterface.cpp
@@ -70,6 +71,7 @@ add_executable(galaxy-master
     src/render/RendererStartScreen.cpp
 )
 target_link_libraries(galaxy-master PRIVATE galaxy-logic SDL3::SDL3)
+target_include_directories(galaxy-master SYSTEM PRIVATE third_party/stb)
 
 # Run them with: ctest --test-dir build --output-on-failure
 enable_testing()

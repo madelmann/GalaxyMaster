@@ -579,10 +579,9 @@ namespace gm::test
             runner.check( wrapText( "Undivided", 4, 2 ) == std::vector<std::string>{ "Undivided" }, "a single word is never split" );
 
             // In the smallest window.
-            constexpr float kGlyphWidth = 8.0F;
-            BottomPanel     panel;
+            BottomPanel panel;
             panel.layout( 800, 600, {} );
-            const std::size_t columns = static_cast<std::size_t>( panel.detailsRect().mWidth / kGlyphWidth );
+            const std::size_t columns = static_cast<std::size_t>( panel.detailsRect().mWidth / kDetailColumnWidth );
             const auto        fits    = [ & ]( const std::string& description ) {
                 const std::vector<std::string> lines = wrapText( description, columns, kDetailLines );
                 return lines.size() <= kDetailLines

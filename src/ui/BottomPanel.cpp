@@ -17,7 +17,7 @@ namespace gm
         constexpr float kTopBarHeight    = 23.0F;
         constexpr float kFirstButtonX    = 160.0F;
         constexpr float kButtonSpacing   = 88.0F;
-        constexpr float kButtonOffsetY   = 38.0F;
+        constexpr float kButtonOffsetY   = 36.0F;
         constexpr float kButtonSize      = 80.0F;
         constexpr float kResearchWidth   = 420.0F;
         constexpr float kWindowTop       = 60.0F;
@@ -84,14 +84,14 @@ namespace gm
         }
 
         const float right = static_cast<float>( screenWidth );
-        mButtons.push_back( { InterfaceAction::Demolish, { right - 100.0F, panelY + 7.0F, 80.0F, 14.0F } } );
-        mButtons.push_back( { InterfaceAction::Repair, { right - 172.0F, panelY + 7.0F, 64.0F, 14.0F } } );
-        mDetailsRect = { kDetailsLeft, panelY + 5.0F, right - 176.0F - kDetailsLeft, 20.0F };
-        mButtons.push_back( { InterfaceAction::ToggleResearch, { right - 240.0F, 4.0F, 232.0F, 15.0F } } );
-        mButtons.push_back( { InterfaceAction::ToggleTrade, { right - 328.0F, 4.0F, 80.0F, 15.0F } } );
+        mButtons.push_back( { InterfaceAction::Demolish, { right - 108.0F, panelY + 6.0F, 96.0F, 18.0F } } );
+        mButtons.push_back( { InterfaceAction::Repair, { right - 192.0F, panelY + 6.0F, 78.0F, 18.0F } } );
+        mDetailsRect = { kDetailsLeft, panelY + 5.0F, right - 198.0F - kDetailsLeft, 20.0F };
+        mButtons.push_back( { InterfaceAction::ToggleResearch, { right - 240.0F, 2.0F, 232.0F, 18.0F } } );
+        mButtons.push_back( { InterfaceAction::ToggleTrade, { right - 328.0F, 2.0F, 80.0F, 18.0F } } );
         if( content.mOffersTrade )
             mButtons.push_back( { InterfaceAction::ToggleTrade, { 172.0F, panelY + 98.0F, 200.0F, 18.0F } } );
-        mButtons.push_back( { InterfaceAction::ToggleDiplomacy, { right - 448.0F, 4.0F, 112.0F, 15.0F } } );
+        mButtons.push_back( { InterfaceAction::ToggleDiplomacy, { right - 448.0F, 2.0F, 112.0F, 18.0F } } );
         if( content.mOffersDiplomacy )
             mButtons.push_back(
             { InterfaceAction::ToggleDiplomacy, { content.mOffersTrade ? 380.0F : 172.0F, panelY + 98.0F, 200.0F, 18.0F } } );
