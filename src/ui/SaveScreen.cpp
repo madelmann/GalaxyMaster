@@ -11,7 +11,7 @@ namespace gm
     {
 
         constexpr float kWindowWidth  = 620.0F;
-        constexpr float kWindowHeight = 486.0F; // Like the start screen, which it replaces.
+        constexpr float kWindowHeight = 502.0F; // Like the start screen, which it replaces.
         constexpr float kTitleHeight  = 90.0F;  // Space above the window.
         constexpr float kPadding      = 20.0F;
         constexpr float kHeadingSpace = 36.0F;

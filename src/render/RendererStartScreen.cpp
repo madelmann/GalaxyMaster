@@ -38,12 +38,12 @@ namespace gm
         starCamera.mScreenHeight = screenHeight;
         drawStars( starCamera );
 
-        // The planet rises behind the window.
+        // The planet rises behind the start screen and stays there on the other menus.
+        const UiRect      start        = StartScreen::windowRectAt( screenWidth, screenHeight );
         const std::size_t imageIndex   = static_cast<std::size_t>( planetType );
-        const float       planetHeight = window.mHeight * 1.25F;
+        const float       planetHeight = start.mHeight * 1.25F;
         const float       planetWidth  = planetHeight * mPlanetImageAspect[ imageIndex ];
-        const SDL_FRect   planet{ window.mX + window.mWidth - planetWidth * 0.55F, window.mY - planetHeight * 0.2F, planetWidth,
-                                planetHeight };
+        const SDL_FRect planet{ start.mX + start.mWidth - planetWidth * 0.55F, start.mY - planetHeight * 0.2F, planetWidth, planetHeight };
         SDL_RenderTexture( mRenderer, mPlanetImages[ imageIndex ], nullptr, &planet );
 
         const SDL_FRect frame{ window.mX, window.mY, window.mWidth, window.mHeight };
@@ -99,7 +99,6 @@ namespace gm
             {
                 case StartAction::ChangeOption: break;
                 case StartAction::RandomSeed: text = "Random"; break;
-                case StartAction::ToggleFullscreen: text = state.mFullscreen ? "Windowed" : "Fullscreen"; break;
                 case StartAction::ContinueMatch: text = "Continue"; break;
                 case StartAction::NewMatch: text = "New game"; break;
                 case StartAction::Quit: text = "Quit"; break;
@@ -119,7 +118,7 @@ namespace gm
                 continue;
             }
             const bool confirming = state.mConfirming == button.mAction;
-            const bool small      = button.mAction == StartAction::RandomSeed || button.mAction == StartAction::ToggleFullscreen;
+            const bool small      = button.mAction == StartAction::RandomSeed;
             drawMenuButton( button.mRect, confirming ? "Sure?" : text, small ? TextSize::Normal : TextSize::Large, hovered,
                             confirming ? kWarningColor : kTextColor );
         }

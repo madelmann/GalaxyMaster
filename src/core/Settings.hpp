@@ -7,6 +7,7 @@
 #include <string>
 
 // project includes
+#include "core/MatchSetup.hpp"
 #include "input/KeyBindings.hpp"
 #include "render/Camera.hpp"
 #include "world/Types.hpp"
@@ -24,7 +25,7 @@ namespace gm
     inline constexpr std::array<int, 4> kInterfaceScales{ 0, 1, 2, 3 };
     inline constexpr std::array<int, 4> kGameSpeeds{ 1, 2, 4, 8 };
 
-    // What the player can change on the options screen.
+    // What the player can change on the options screen and the start screen.
     struct Settings
     {
         // --- Gameplay ---
@@ -44,6 +45,10 @@ namespace gm
 
         // --- Controls ---
         KeyBindings mKeyBindings;
+
+        // --- Start screen ---
+        // Without the seed, which is new every time.
+        MatchOptions mMatchOptions;
 
         // --- Debug ---
         DebugShortcuts mDebugShortcuts;

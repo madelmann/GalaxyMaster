@@ -167,9 +167,13 @@ namespace gm
             drawOptionsRow( state, rows[ place.mRow ], place );
         const UiRect& scroll = screen.scrollRect();
         const UiRect& handle = screen.scrollHandleRect();
-        drawFilledRect( { scroll.mX, scroll.mY, scroll.mWidth, scroll.mHeight }, kButtonMutedColor );
-        drawFilledRect( { handle.mX, handle.mY, handle.mWidth, handle.mHeight },
-                        state.mHoveredButton && state.mHoveredButton->mAction == OptionsAction::Scroll ? kAccentColor : kButtonLineColor );
+        if( scroll.mHeight > 0.0F )
+        {
+            drawFilledRect( { scroll.mX, scroll.mY, scroll.mWidth, scroll.mHeight }, kButtonMutedColor );
+            drawFilledRect( { handle.mX, handle.mY, handle.mWidth, handle.mHeight },
+                            state.mHoveredButton && state.mHoveredButton->mAction == OptionsAction::Scroll ? kAccentColor
+                                                                                                           : kButtonLineColor );
+        }
 
         // What the pointer is on explains itself beside the buttons.
         drawFilledRect( { window.mX, screen.footerTop(), window.mWidth, 1.0F }, kPanelLineColor );

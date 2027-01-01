@@ -83,9 +83,9 @@ namespace gm
         void activate( const OptionsButton& button, const std::vector<OptionsRow>& rows );
         // The next key that is pressed becomes the one the player has clicked.
         void chooseKey( const InputState& inputState );
-        // Saves the settings and goes back to the start screen.
-        void closeOptionsScreen();
         void openOptionsScreen();
+        // Writes the settings whenever the player has changed any of them, on whatever screen.
+        void saveChangedSettings();
         void updateOptionsScreen( const InputState& inputState );
 
         // --- Saved games ---
@@ -192,6 +192,7 @@ namespace gm
         SaveScreenState        mSaveState;
         Screen                 mScreen{ Screen::Start };
         MatchResult            mShownResult{ MatchResult::Open }; // The result the player has already seen.
+        Settings               mSavedSettings;                    // As they are in the player's file.
         Settings               mSettings;
         std::filesystem::path  mSettingsPath; // Empty if there is no place for it.
         double                 mSimulationAccumulator{ 0.0 };

@@ -24,6 +24,14 @@ namespace gm
             "key_diplomacy", "key_trade",       "key_previous_planet", "key_next_planet",  "key_quicksave",    "key_quickload",
         };
 
+        // In the order of their enumerations.
+        constexpr std::array<std::string_view, kPlanetBiomeCount> kHomeworldNames{ "thea", "desert", "vulcanic", "ice" };
+        constexpr std::array<std::string_view, 3>                 kGalaxyNames{ "small", "medium", "large" };
+        constexpr std::array<std::string_view, 3>                 kCreditNames{ "low", "normal", "high" };
+        constexpr std::array<std::string_view, kDifficultyCount>  kDifficultyNames{ "easy", "normal", "hard" };
+        // Mixed stands for no profile.
+        constexpr std::array<std::string_view, kOpponentProfileCount + 1> kBehaviourNames{ "mixed", "settlers", "defenders", "conquerors" };
+
         std::string_view trim( std::string_view value );
 
         // Only takes over a number that can be chosen on the options screen.
@@ -34,6 +42,19 @@ namespace gm
             const auto result = std::from_chars( text.data(), text.data() + text.size(), value );
             if( result.ec == std::errc{} && std::find( choices.begin(), choices.end(), value ) != choices.end() )
                 number = value;
+        }
+
+        template <typename T, std::size_t Count>
+        std::string nameOf( T value, const std::array<std::string_view, Count>& names )
+        {
+            return std::string( names[ static_cast<std::size_t>( value ) ] );
+        }
+
+        template <typename T, std::size_t Count>
+        void readName( T& value, std::string_view text, const std::array<std::string_view, Count>& names )
+        {
+            if( const auto it = std::find( names.begin(), names.end(), text ); it != names.end() )
+                value = static_cast<T>( it - names.begin() );
         }
 
         // Two names with a comma between them; either can be missing.
@@ -106,6 +127,17 @@ namespace gm
         read( "vertical_sync", [ & ]( std::string_view text ) { readSwitch( settings.mVerticalSync, text ); } );
         read( "interface_scale", [ & ]( std::string_view text ) { readChoice( settings.mInterfaceScale, text, kInterfaceScales ); } );
         read( "show_frame_rate", [ & ]( std::string_view text ) { readSwitch( settings.mShowsFrameRate, text ); } );
+        MatchOptions& match = settings.mMatchOptions;
+        read( "match_homeworld", [ & ]( std::string_view text ) { readName( match.mHomeworldType, text, kHomeworldNames ); } );
+        read( "match_opponents", [ & ]( std::string_view text ) { readNumber( match.mOpponents, text, 0, kMaxOpponents ); } );
+        read( "match_behaviour", [ & ]( std::string_view text ) {
+            int choice = match.mOpponentProfile ? static_cast<int>( *match.mOpponentProfile ) + 1 : 0;
+            readName( choice, text, kBehaviourNames );
+            match.mOpponentProfile = choice == 0 ? std::nullopt : std::optional( static_cast<AIProfile>( choice - 1 ) );
+        } );
+        read( "match_difficulty", [ & ]( std::string_view text ) { readName( match.mDifficulty, text, kDifficultyNames ); } );
+        read( "match_galaxy", [ & ]( std::string_view text ) { readName( match.mGalaxySize, text, kGalaxyNames ); } );
+        read( "match_credits", [ & ]( std::string_view text ) { readName( match.mStartingCredits, text, kCreditNames ); } );
         DebugShortcuts& shortcuts = settings.mDebugShortcuts;
         read( "debug_instant_buildings", [ & ]( std::string_view text ) { readSwitch( shortcuts.mInstantBuildings, text ); } );
         read( "debug_instant_ships", [ & ]( std::string_view text ) { readSwitch( shortcuts.mInstantShips, text ); } );
@@ -160,7 +192,7 @@ namespace gm
         std::filesystem::path temporary = path;
         temporary += ".new";
         std::ofstream file( temporary, std::ios::trunc );
-        file << "# Written by the options screen. Everything else follows data/config.ini.\n";
+        file << "# Written by the game. Everything else follows data/config.ini.\n";
         const ConfigValues usual = toConfig( defaults );
         for( const auto& [ name, value ] : toConfig( settings ) )
         {
@@ -178,24 +210,31 @@ namespace gm
 
     ConfigValues toConfig( const Settings& settings )
     {
-        const auto   isOn = []( bool value ) { return std::string( value ? kYes : kNo ); };
-        ConfigValues values{
-            { "zoom_mode", settings.mZoomMode == ZoomMode::Stepped ? "stepped" : "continuous" },
-            { "zoom_level2_tile_pixels", std::to_string( settings.mZoomLevel2TilePixels ) },
-            { "zoom_level3_planet_pixels", std::to_string( settings.mZoomLevel3PlanetPixels ) },
-            { "edge_scroll", isOn( settings.mScrollsAtEdge ) },
-            { "scroll_speed_percent", std::to_string( settings.mScrollSpeed ) },
-            { "autosave_minutes", std::to_string( settings.mAutosaveMinutes ) },
-            { "pause_in_background", isOn( settings.mPausesInBackground ) },
-            { "fullscreen", isOn( settings.mFullscreen ) },
-            { "vertical_sync", isOn( settings.mVerticalSync ) },
-            { "interface_scale", std::to_string( settings.mInterfaceScale ) },
-            { "show_frame_rate", isOn( settings.mShowsFrameRate ) },
-            { "debug_game_speed", std::to_string( settings.mGameSpeed ) },
-            { "debug_instant_buildings", isOn( settings.mDebugShortcuts.mInstantBuildings ) },
-            { "debug_instant_ships", isOn( settings.mDebugShortcuts.mInstantShips ) },
-            { "debug_instant_research", isOn( settings.mDebugShortcuts.mInstantResearch ) },
-            { "debug_free_orders", isOn( settings.mDebugShortcuts.mFreeOrders ) },
+        const auto          isOn  = []( bool value ) { return std::string( value ? kYes : kNo ); };
+        const MatchOptions& match = settings.mMatchOptions;
+        ConfigValues        values{
+                   { "zoom_mode", settings.mZoomMode == ZoomMode::Stepped ? "stepped" : "continuous" },
+                   { "zoom_level2_tile_pixels", std::to_string( settings.mZoomLevel2TilePixels ) },
+                   { "zoom_level3_planet_pixels", std::to_string( settings.mZoomLevel3PlanetPixels ) },
+                   { "edge_scroll", isOn( settings.mScrollsAtEdge ) },
+                   { "scroll_speed_percent", std::to_string( settings.mScrollSpeed ) },
+                   { "autosave_minutes", std::to_string( settings.mAutosaveMinutes ) },
+                   { "pause_in_background", isOn( settings.mPausesInBackground ) },
+                   { "fullscreen", isOn( settings.mFullscreen ) },
+                   { "vertical_sync", isOn( settings.mVerticalSync ) },
+                   { "interface_scale", std::to_string( settings.mInterfaceScale ) },
+                   { "show_frame_rate", isOn( settings.mShowsFrameRate ) },
+                   { "match_homeworld", nameOf( match.mHomeworldType, kHomeworldNames ) },
+                   { "match_opponents", std::to_string( match.mOpponents ) },
+                   { "match_behaviour", nameOf( match.mOpponentProfile ? static_cast<int>( *match.mOpponentProfile ) + 1 : 0, kBehaviourNames ) },
+                   { "match_difficulty", nameOf( match.mDifficulty, kDifficultyNames ) },
+                   { "match_galaxy", nameOf( match.mGalaxySize, kGalaxyNames ) },
+                   { "match_credits", nameOf( match.mStartingCredits, kCreditNames ) },
+                   { "debug_game_speed", std::to_string( settings.mGameSpeed ) },
+                   { "debug_instant_buildings", isOn( settings.mDebugShortcuts.mInstantBuildings ) },
+                   { "debug_instant_ships", isOn( settings.mDebugShortcuts.mInstantShips ) },
+                   { "debug_instant_research", isOn( settings.mDebugShortcuts.mInstantResearch ) },
+                   { "debug_free_orders", isOn( settings.mDebugShortcuts.mFreeOrders ) },
         };
         for( std::size_t i = 0; i < kKeyNames.size(); ++i )
         {

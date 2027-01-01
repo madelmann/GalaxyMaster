@@ -39,28 +39,50 @@ namespace gm::test
 
             const Settings defaults;
             runner.check( loadSettings( defaults, path ) == defaults, "without a file the defaults apply" );
-            Settings changed              = defaults;
-            changed.mZoomMode             = ZoomMode::Stepped;
-            changed.mZoomLevel2TilePixels = 30;
-            changed.mFullscreen           = !defaults.mFullscreen;
+            Settings changed                = defaults;
+            changed.mZoomMode               = ZoomMode::Stepped;
+            changed.mZoomLevel2TilePixels   = 30;
+            changed.mZoomLevel3PlanetPixels = 150;
+            changed.mScrollsAtEdge          = !defaults.mScrollsAtEdge;
+            changed.mScrollSpeed            = 50;
+            changed.mAutosaveMinutes        = 0;
+            changed.mPausesInBackground     = !defaults.mPausesInBackground;
+            changed.mFullscreen             = !defaults.mFullscreen;
+            changed.mVerticalSync           = !defaults.mVerticalSync;
+            changed.mInterfaceScale         = 2;
+            changed.mShowsFrameRate         = !defaults.mShowsFrameRate;
+            changed.mMatchOptions           = { .mHomeworldType   = PlanetType::Ice,
+                                                .mOpponents       = 3,
+                                                .mGalaxySize      = GalaxySize::Large,
+                                                .mStartingCredits = StartingCredits::High,
+                                                .mOpponentProfile = AIProfile::Defender,
+                                                .mDifficulty      = Difficulty::Hard };
+            changed.mDebugShortcuts         = { true, true, true, true };
+            changed.mGameSpeed              = 4;
+            const ConfigValues usual        = toConfig( defaults );
+            for( const auto& [ name, value ] : toConfig( changed ) )
+                runner.check( name.starts_with( "key_" ) || usual.at( name ) != value, "this test changes every setting: " + name );
             // Two actions that swap their keys, and one that takes another's.
             changed.mKeyBindings.bind( KeyAction::ToggleResearch, 0, NeutralKey::F );
             changed.mKeyBindings.bind( KeyAction::ToggleDiplomacy, 0, NeutralKey::R );
             changed.mKeyBindings.bind( KeyAction::ScrollUp, 1, NeutralKey::T );
             runner.check( saveSettings( changed, defaults, path ) && loadSettings( defaults, path ) == changed,
                           "changed settings are read as they were written" );
-            runner.check( !readConfig( path ).contains( "zoom_level3_planet_pixels" ), "only what differs is written" );
+            Settings single     = defaults;
+            single.mScrollSpeed = 75;
+            runner.check( saveSettings( single, defaults, path ) && readConfig( path ).size() == 1, "only what differs is written" );
+            saveSettings( changed, defaults, path );
             runner.check( !saveSettings( changed, defaults, {} ), "without a folder nothing is written" );
 
-            std::ofstream( path, std::ios::app ) << "debug_mode=yes\ndebug_free_orders=yes\nzoom_level3_planet_pixels=9999\n"
-                                                    "key_trade=Nonsense,\n";
+            std::ofstream( path ) << "debug_mode=yes\ndebug_free_orders=yes\nzoom_level3_planet_pixels=9999\n"
+                                     "key_trade=Nonsense,\n";
             const Settings edited = loadSettings( defaults, path );
             runner.check( !edited.mIsDebugMode && !edited.activeShortcuts().mFreeOrders, "only config.ini can switch on debug mode" );
             Settings fast;
             fast.mGameSpeed = 4;
             runner.check( fast.activeGameSpeed() == 1, "the game speed needs debug mode, too" );
             runner.check( edited.mZoomLevel3PlanetPixels == static_cast<int>( kMaximumLevel3PlanetPixels ), "numbers stay in their range" );
-            runner.check( edited.mKeyBindings == changed.mKeyBindings, "an unknown key changes nothing" );
+            runner.check( edited.mKeyBindings == defaults.mKeyBindings, "an unknown key changes nothing" );
 
             std::ofstream( path ) << "debug_mode = yes\ndebug_free_orders=yes\n";
             runner.check( loadDefaultSettings( path ).activeShortcuts().mFreeOrders, "config.ini switches it on" );
@@ -208,6 +230,8 @@ namespace gm::test
             runner.check( hasTab( screen, OptionsTab::Debug ), "debug mode has a tab" );
 
             StartScreen start;
+            start.layout( 1280, 800, false );
+            runner.check( start.windowRect() == StartScreen::windowRectAt( 1280, 800 ), "the other menus know where the start screen is" );
             for( const bool isRunning : { false, true } )
             {
                 start.layout( kSmallestWidth, kSmallestHeight, isRunning );

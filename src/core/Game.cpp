@@ -57,7 +57,7 @@ namespace gm
             case OptionsAction::Step: stepSetting( mSettings, *rows[ button.mRow ].mSetting, button.mDirection ); break;
             case OptionsAction::ChangeKey: mOptionsState.mKeyChoice = KeyChoice{ *rows[ button.mRow ].mKeyAction, button.mSlot }; break;
             case OptionsAction::Defaults: resetTab( mSettings, mDefaultSettings, mOptionsState.mTab ); break;
-            case OptionsAction::Back: closeOptionsScreen(); break;
+            case OptionsAction::Back: mScreen = Screen::Start; break;
             // These follow the pointer while the button is held.
             case OptionsAction::MoveSlider:
             case OptionsAction::Scroll: break;
@@ -86,7 +86,6 @@ namespace gm
         {
             case StartAction::ChangeOption: changeOption( mStartState.mOptions, button.mOption, button.mDirection ); break;
             case StartAction::RandomSeed: mStartState.mOptions.mGalaxySeed = randomSeed(); break;
-            case StartAction::ToggleFullscreen: mPlatform.toggleFullscreen(); break;
             case StartAction::ContinueMatch: mScreen = Screen::Match; break;
             case StartAction::NewMatch: startMatch(); break;
             case StartAction::Quit: mRunning = false; break;
@@ -199,15 +198,6 @@ namespace gm
         mSaveState.mMessage   = succeeded ? "Saved." : error;
         if( isSaving )
             mSaveState.mSlots = mSaveFolder.slots();
-    }
-
-    void Game::closeOptionsScreen()
-    {
-        applySettings();
-        mScreen = Screen::Start;
-        mStartState.mError.clear();
-        if( !saveSettings( mSettings, mDefaultSettings, mSettingsPath ) )
-            mStartState.mError = "The options could not be saved. They only last until you quit.";
     }
 
     std::optional<ColonizePlanet> Game::colonizationAt( const Vec2& worldPosition ) const
@@ -639,6 +629,8 @@ namespace gm
         const std::filesystem::path folder = Platform::userDirectory();
         mSettingsPath                      = folder.empty() ? folder : folder / "settings.ini";
         mSettings                          = loadSettings( defaults, mSettingsPath );
+        mSavedSettings                     = mSettings;
+        mStartState.mOptions               = mSettings.mMatchOptions;
         Camera& camera                     = mPresentation.mCamera;
         camera.mZoomMode                   = mSettings.mZoomMode;
         camera.mZoomLevels                 = cameraZoomLevels( mSettings.mZoomLevel2TilePixels, mSettings.mZoomLevel3PlanetPixels );
@@ -790,12 +782,13 @@ namespace gm
             if( inputState.mQuitRequested )
             {
                 autosave();
-                if( mScreen == Screen::Options )
-                    closeOptionsScreen();
                 break;
             }
             if( inputState.mFullscreenToggled )
+            {
                 mPlatform.toggleFullscreen();
+                mSettings.mFullscreen = mPlatform.isFullscreen();
+            }
             if( mScreen == Screen::Start )
                 updateStartScreen( inputState );
             else if( mScreen == Screen::Result )
@@ -806,8 +799,24 @@ namespace gm
                 updateOptionsScreen( inputState );
             else
                 updateMatch( inputState, mSettings.mPausesInBackground && !inputState.mHasFocus ? 0.0 : deltaSeconds );
+            // A slider is only saved once it has been let go.
+            if( !inputState.mLeftButtonHeld )
+                saveChangedSettings();
         }
+        saveChangedSettings();
         return 0;
+    }
+
+    void Game::saveChangedSettings()
+    {
+        mSettings.mMatchOptions             = mStartState.mOptions;
+        mSettings.mMatchOptions.mGalaxySeed = mSavedSettings.mMatchOptions.mGalaxySeed;
+        if( mSettings == mSavedSettings )
+            return;
+        // Also after a failure, which would otherwise repeat in every frame.
+        mSavedSettings = mSettings;
+        if( !saveSettings( mSettings, mDefaultSettings, mSettingsPath ) )
+            mStartState.mError = "The settings could not be saved. They only last until you quit.";
     }
 
     bool Game::saveMatch( int slot, std::string& error ) const
@@ -1227,7 +1236,7 @@ namespace gm
                      return keyEvent.mKey == NeutralKey::Escape && !keyEvent.mRepeat;
                  } ) )
         {
-            closeOptionsScreen();
+            mScreen = Screen::Start;
             return;
         }
         for( const NeutralMouseButtonEvent& click : inputState.mMouseButtonDown )
@@ -1441,7 +1450,6 @@ namespace gm
         const float mouseX         = static_cast<float>( inputState.mMousePosition.mX );
         const float mouseY         = static_cast<float>( inputState.mMousePosition.mY );
         mStartState.mHoveredButton = mStartScreen.hitTest( mouseX, mouseY );
-        mStartState.mFullscreen    = mPlatform.isFullscreen();
         mStartState.mHoveredOption = mStartScreen.optionAt( mouseX, mouseY );
         mPlatform.setCursor( mStartState.mHoveredButton ? CursorShape::Active : CursorShape::Arrow );
         mRenderer.drawStartScreen( mStartScreen, mStartState, width, height );

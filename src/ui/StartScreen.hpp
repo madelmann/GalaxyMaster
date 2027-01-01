@@ -27,7 +27,6 @@ namespace gm
     {
         ChangeOption,
         RandomSeed,
-        ToggleFullscreen,
         ContinueMatch,
         NewMatch,
         Quit,
@@ -64,7 +63,6 @@ namespace gm
         // Leaving a running match needs a second click on the same button.
         std::optional<StartAction> mConfirming;
         bool                       mMatchRunning{ false };
-        bool                       mFullscreen{ false };
         std::string                mError;
     };
 
@@ -92,6 +90,9 @@ namespace gm
         {
             return mWindowRect;
         }
+        // Where the window is at this screen size. The other menus keep the background that
+        // belongs to it, so that nothing behind them moves.
+        static UiRect windowRectAt( int screenWidth, int screenHeight );
 
         // --- Hit-testing ---
         std::optional<StartButton> hitTest( float screenX, float screenY ) const;
