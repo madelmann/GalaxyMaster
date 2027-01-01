@@ -77,7 +77,7 @@ namespace gm
         ChangeKey,
         Scroll, // While the button is held.
         Defaults,
-        Back,
+        Okay, // Only leaves; every change has been saved already.
     };
 
     struct OptionsButton

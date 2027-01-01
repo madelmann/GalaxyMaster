@@ -195,9 +195,9 @@ namespace gm
         }
         for( const OptionsButton& button : screen.buttons() )
         {
-            if( button.mAction != OptionsAction::Back && button.mAction != OptionsAction::Defaults )
+            if( button.mAction != OptionsAction::Okay && button.mAction != OptionsAction::Defaults )
                 continue;
-            drawMenuButton( button.mRect, button.mAction == OptionsAction::Back ? "Back" : "Defaults", TextSize::Normal,
+            drawMenuButton( button.mRect, button.mAction == OptionsAction::Okay ? "Okay" : "Defaults", TextSize::Normal,
                             state.mHoveredButton == button, kTextColor );
             if( button.mAction == OptionsAction::Defaults && state.mHoveredButton == button )
                 hint = "Puts everything on this tab back to the way it was.";

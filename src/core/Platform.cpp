@@ -82,6 +82,13 @@ namespace gm
 
     bool Platform::initialize( int width, int height, bool fullscreen )
     {
+#if defined( SDL_PLATFORM_LINUX )
+        // On some Wayland desktops, such as GNOME, a program has to draw the frame of its
+        // window itself. SDL only does that with an extra library, and without it the window
+        // could not be moved. Through X11 the desktop draws the frame. The environment variable
+        // SDL_VIDEO_DRIVER still takes precedence.
+        SDL_SetHint( SDL_HINT_VIDEO_DRIVER, "x11,wayland" );
+#endif
         if( !SDL_Init( SDL_INIT_VIDEO ) )
         {
             SDL_Log( "SDL_Init failed: %s", SDL_GetError() );
