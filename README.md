@@ -196,7 +196,9 @@ tests/         Checks of everything that works without a window
 
 ## Planet surface graphics
 
-`python3 tools/generate_planet_surface_atlas.py` (requires Pillow) makes the surface of each biome from the textures in `data/Images/Surfaces/Terrain`. They come from ambientCG and are public domain (CC0), see `LICENSE.txt` there.
+`python3 tools/generate_planet_surface_atlas.py` (requires Pillow) makes the surface of each biome from the textures in `data/Images/Surfaces/Terrain`. They come from ambientCG, the water of Thea from OpenGameArt. All are public domain (CC0), see `LICENSE.txt` there.
+
+The planet images in `data/Planets` are Terrestrial 02, Arid 02, Magma 02 and Glacial 04 of the [2D Planet Pack 2](https://opengameart.org/content/2d-planet-pack-2) by Screaming Brain Studios (CC0), converted with `tools/convert_planet_png.py`.
 
 ## Building and ship graphics
 

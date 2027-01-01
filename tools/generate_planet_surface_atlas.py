@@ -98,18 +98,6 @@ def load(path: Path) -> Pixels:
     return pixels(image)
 
 
-def recolored(source: Pixels, dark: Color, light: Color) -> Pixels:
-    """Keeps the grain of the artwork, but between these two colours."""
-    brightness = [sum(pixel) / 3.0 for pixel in source]
-    ordered = sorted(brightness)
-    low, high = ordered[len(ordered) // 50], ordered[-len(ordered) // 50]
-    result = []
-    for value in brightness:
-        share = max(0.0, min(1.0, (value - low) / max(high - low, 1.0)))
-        result.append(tuple(round(a + (b - a) * share) for a, b in zip(dark, light)))
-    return result
-
-
 def grain(name: str, contrast: float, saturation: float = 1.0, flatten: float = 0.6) -> list[list[float]]:
     """How a ground texture deviates from its mean colour; contrast is the standard deviation of its brightness.
 
@@ -205,7 +193,7 @@ def main() -> None:
     # For each biome: liquid, open ground, cover, mountain, and whether its mountains stand on
     # cover. The liquid of Desert is quicksand.
     biomes = {
-        "Thea": (recolored(legacy[LIQUID], (30, 84, 140), (62, 130, 184)), textured("Ground080", (196, 172, 120), 9.0),
+        "Thea": (textured("Water", (48, 104, 152), 8.0), textured("Ground080", (196, 172, 120), 9.0),
                  textured("Grass005", (92, 126, 44), 11.0), mountain("Rock061", (66, 62, 56), (150, 142, 128), 9.0), True),
         "Desert": (textured("Ground093C", (232, 208, 160), 7.0), textured("Ground097", (200, 148, 88), 11.0, flatten=0.3),
                    textured("Ground102", (142, 126, 62), 13.0), mountain("Rock061", (74, 38, 22), (184, 112, 68), 11.0), False),

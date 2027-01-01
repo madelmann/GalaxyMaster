@@ -182,7 +182,9 @@ Newest first; keep about the last five entries.
 ### 2027-01-01
 - New surfaces for all four biomes on the branch `feature/new-graphics`, made from CC0 textures of ambientCG. The mountains keep the ridges drawn by the script; a rock texture alone looked flat.
 - Discarded: Rock062 for the mountains. Its upper and lower border do not match well enough, which the terrain test found.
-- Still to come on the same branch: new planet images and the water of Thea, both prepared in another session. The screenshots in `docs/screenshots/` show the old look.
+- New planet images for all four biomes and new water for Thea on the same branch. The old `desert.bmp` carried a Vecteezy watermark and must not come back.
+- Discarded: the original colours of the water texture. They were too bright and made the repetition obvious.
+- The screenshots in `docs/screenshots/` show the old look.
 
 ### 2026-12-31
 - The planet surfaces and special sites were merged into `main` through pull requests. It now holds the C++ game.
