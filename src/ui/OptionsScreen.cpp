@@ -344,7 +344,7 @@ namespace gm
                 return {
                     heading( "Display" ),
                     choice( "Mode", settings.mFullscreen ? "Fullscreen" : "Window", Setting::Fullscreen,
-                            "F11 or Alt+Enter also switches between them." ),
+                            "Alt+Enter also switches between them." ),
                     plannedChoice( "Resolution", "Automatic" ),
                     plannedChoice( "Monitor", "1" ),
                     onOff( "Vertical sync", settings.mVerticalSync, Setting::VerticalSync,
@@ -372,7 +372,7 @@ namespace gm
                     keys( settings, KeyAction::ToggleDiplomacy ),
                     keys( settings, KeyAction::ToggleTrade ),
                     fixedKeys( "Cancel or menu", "Escape", "" ),
-                    fixedKeys( "Fullscreen", "F11", "Alt+Enter" ),
+                    fixedKeys( "Fullscreen", "Alt+Enter", "" ),
                     heading( "Match" ),
                     keys( settings, KeyAction::PreviousPlanet ),
                     keys( settings, KeyAction::NextPlanet ),

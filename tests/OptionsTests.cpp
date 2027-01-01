@@ -31,6 +31,15 @@ namespace gm::test
             return std::ranges::find( screen.tabs(), tab, &OptionsTabPlace::mTab ) != screen.tabs().end();
         }
 
+        void testFunctionKeys( TestRunner& runner )
+        {
+            const KeyBindings usual;
+            runner.check( usual.actionOf( NeutralKey::F5 ) == KeyAction::QuickSave
+                          && usual.actionOf( NeutralKey::F9 ) == KeyAction::QuickLoad,
+                          "F5 and F9 save and load quickly" );
+            runner.check( !usual.actionOf( NeutralKey::F11 ), "F11 is free" );
+        }
+
         void testFiles( TestRunner& runner )
         {
             const std::filesystem::path folder = std::filesystem::temp_directory_path() / "galaxy-master-options-test";
@@ -129,8 +138,8 @@ namespace gm::test
             runner.check( !bindings.bind( KeyAction::ToggleTrade, 0, NeutralKey::F )
                           && bindings.key( KeyAction::ToggleTrade, 1 ) == NeutralKey::None,
                           "a key moves within its action" );
-            runner.check( !canBind( NeutralKey::Escape ) && !canBind( NeutralKey::F11 ) && !canBind( NeutralKey::Digit5 )
-                          && canBind( NeutralKey::G ),
+            runner.check( !canBind( NeutralKey::Escape ) && !canBind( NeutralKey::Digit5 ) && canBind( NeutralKey::G )
+                          && canBind( NeutralKey::F11 ),
                           "some keys always keep their meaning" );
             for( std::size_t i = 1; i < kNeutralKeyCount; ++i )
             {
@@ -250,6 +259,7 @@ namespace gm::test
     void testOptions( TestRunner& runner )
     {
         testFiles( runner );
+        testFunctionKeys( runner );
         testChangedKeys( runner );
         testKeyBindings( runner );
         testLayout( runner );

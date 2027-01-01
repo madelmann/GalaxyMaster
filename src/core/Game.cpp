@@ -1222,7 +1222,7 @@ namespace gm
     {
         const int width  = mPresentation.mCamera.mScreenWidth;
         const int height = mPresentation.mCamera.mScreenHeight;
-        // F11 works here, too.
+        // Alt+Enter works here, too.
         mSettings.mFullscreen                = mPlatform.isFullscreen();
         const Settings                before = mSettings;
         const std::vector<OptionsRow> rows   = optionsRows( mOptionsState.mTab, mSettings );

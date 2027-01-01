@@ -9,8 +9,7 @@ namespace gm
 
     bool canBind( NeutralKey key )
     {
-        return key != NeutralKey::None && key != NeutralKey::Escape && key != NeutralKey::F11
-               && !( key >= NeutralKey::Digit0 && key <= NeutralKey::Digit9 );
+        return key != NeutralKey::None && key != NeutralKey::Escape && !( key >= NeutralKey::Digit0 && key <= NeutralKey::Digit9 );
     }
 
     std::optional<KeyAction> KeyBindings::actionOf( NeutralKey key ) const

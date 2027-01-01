@@ -172,7 +172,7 @@ namespace gm
             {
                 state.mKeyEvents.push_back( { mapKey( event.key.key ), event.key.repeat != 0, ( event.key.mod & SDL_KMOD_CTRL ) != 0 } );
                 const bool altEnter = event.key.key == SDLK_RETURN && ( event.key.mod & SDL_KMOD_ALT ) != 0;
-                if( ( event.key.key == SDLK_F11 || altEnter ) && !event.key.repeat )
+                if( altEnter && !event.key.repeat )
                     state.mFullscreenToggled = true;
             }
             if( event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
