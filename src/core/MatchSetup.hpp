@@ -48,6 +48,8 @@ namespace gm
         // How all opponents play. By default they differ, depending on the seed.
         std::optional<AIProfile> mOpponentProfile{};
         Difficulty               mDifficulty{ Difficulty::Normal };
+
+        bool operator==( const MatchOptions& ) const = default;
     };
 
     struct MatchFactionSetup

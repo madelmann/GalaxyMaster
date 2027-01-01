@@ -9,8 +9,7 @@ namespace gm
 
     bool canBind( NeutralKey key )
     {
-        return key != NeutralKey::None && key != NeutralKey::Escape && key != NeutralKey::F11
-               && !( key >= NeutralKey::Digit0 && key <= NeutralKey::Digit9 );
+        return key != NeutralKey::None && key != NeutralKey::Escape && !( key >= NeutralKey::Digit0 && key <= NeutralKey::Digit9 );
     }
 
     std::optional<KeyAction> KeyBindings::actionOf( NeutralKey key ) const
@@ -32,6 +31,13 @@ namespace gm
             std::ranges::replace( mKeys[ static_cast<std::size_t>( *previous ) ], key, NeutralKey::None );
         mKeys[ static_cast<std::size_t>( action ) ][ slot ] = key;
         return previous == action ? std::nullopt : previous;
+    }
+
+    NeutralKey KeyBindings::firstKey( KeyAction action ) const
+    {
+        const std::array<NeutralKey, kKeysPerAction>& keys = mKeys[ static_cast<std::size_t>( action ) ];
+        const auto it = std::ranges::find_if( keys, []( NeutralKey key ) { return key != NeutralKey::None; } );
+        return it == keys.end() ? NeutralKey::None : *it;
     }
 
     bool KeyBindings::isHeld( KeyAction action, const InputState& inputState ) const

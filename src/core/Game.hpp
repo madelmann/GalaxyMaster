@@ -1,6 +1,7 @@
 #pragma once
 
 // library includes
+#include <filesystem>
 #include <vector>
 
 // project includes
@@ -34,6 +35,7 @@ namespace gm
     class Game
     {
      public:
+        // The player's own settings replace these.
         bool initialize( const Settings& defaults );
         int  run();
         void shutdown();
@@ -66,6 +68,8 @@ namespace gm
         void layoutPanel();
         // Shows the match in mWorld from its beginning or from where it was saved.
         void showMatch();
+        // Lets the match go on by one fixed step.
+        void simulateStep();
         void startMatch();
         // Hands a command to the rules and updates the interface if it was the local
         // player's. Every change to the match goes through here.
@@ -74,10 +78,14 @@ namespace gm
         void updateResultScreen( const InputState& inputState, double deltaSeconds );
 
         // --- Options ---
+        // Makes changed settings take effect.
+        void applySettings();
         void activate( const OptionsButton& button, const std::vector<OptionsRow>& rows );
         // The next key that is pressed becomes the one the player has clicked.
         void chooseKey( const InputState& inputState );
         void openOptionsScreen();
+        // Writes the settings whenever the player has changed any of them, on whatever screen.
+        void saveChangedSettings();
         void updateOptionsScreen( const InputState& inputState );
 
         // --- Saved games ---
@@ -165,6 +173,9 @@ namespace gm
         bool                   mEdgeScrollReady{ false };
         Vec2                   mEdgeScrollScreen;
         InterfaceState         mInterface;
+        int                    mFrameCount{ 0 }; // Since mFrameSeconds began.
+        int                    mFrameRate{ 0 };
+        double                 mFrameSeconds{ 0.0 };
         bool                   mLoadsQuicksave{ false }; // Once the commands of this frame are done.
         std::vector<NeutralAI> mNeutralAIs;
         NoticeLog              mNoticeLog;
@@ -181,7 +192,9 @@ namespace gm
         SaveScreenState        mSaveState;
         Screen                 mScreen{ Screen::Start };
         MatchResult            mShownResult{ MatchResult::Open }; // The result the player has already seen.
+        Settings               mSavedSettings;                    // As they are in the player's file.
         Settings               mSettings;
+        std::filesystem::path  mSettingsPath; // Empty if there is no place for it.
         double                 mSimulationAccumulator{ 0.0 };
         StartScreen            mStartScreen;
         StartScreenState       mStartState;

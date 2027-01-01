@@ -87,7 +87,7 @@ The prototype uses the following boundaries:
 - `BottomPanel` owns interface geometry (top bar, bottom panel and research window) and hit-testing; `RendererInterface.cpp` draws it.
 - `Font` draws text from a TrueType file and makes the glyphs for every size in real pixels when it is first used, so text is as sharp at 4K as at scale 1. `ui/Text.hpp` only knows the average width of a character, because it must work without SDL.
 - `OptionsScreen` describes every row of the options as data (`optionsRows`) and lays them out. Rows marked as placeholders stand for what the game does not have yet and cannot be clicked. To make one work, give it a `Setting`.
-- `Settings` holds what the player can change. Its defaults come from `data/config.ini`; only that file can switch on debug mode. `KeyBindings` maps keys to actions, and a key never has two.
+- `Settings` holds what the player can change. Its defaults come from `data/config.ini`; only that file can switch on debug mode. `settings.ini` in the player's own folder holds what differs from them. `Game::applySettings` makes changes take effect. `KeyBindings` maps keys to actions, and a key never has two.
 - `GameContext` provides the renderer with the complete world and UI context for one draw call.
 - `Renderer` remains the one unified SDL scene and delegates internally to galaxy, planet, placement, building, ship, and interface drawing methods.
 - The `galaxy-logic` library holds everything that works without a window: rules, economy, AI, world, input translation and interface layout. It is not linked to SDL. The game and the tests both use it.

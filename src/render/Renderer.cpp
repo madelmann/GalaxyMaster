@@ -975,7 +975,6 @@ namespace gm
             SDL_Log( "SDL_CreateRenderer failed: %s", SDL_GetError() );
             return false;
         }
-        SDL_SetRenderVSync( mRenderer, 1 );
         return loadPlanetSurfaceAtlases() && loadPlanetImages() && loadSprites() && loadInterface();
     }
 
@@ -1150,6 +1149,11 @@ namespace gm
     void Renderer::setScale( int scale )
     {
         mScale = static_cast<float>( scale );
+    }
+
+    void Renderer::setVerticalSync( bool isOn )
+    {
+        SDL_SetRenderVSync( mRenderer, isOn ? 1 : 0 );
     }
 
     void Renderer::shutdown()

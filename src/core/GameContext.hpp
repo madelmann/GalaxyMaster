@@ -7,6 +7,7 @@
 
 // project includes
 #include "core/WorldState.hpp"
+#include "input/KeyBindings.hpp"
 #include "render/Camera.hpp"
 #include "render/PresentationState.hpp"
 #include "ui/BottomPanel.hpp"
@@ -39,6 +40,8 @@ namespace gm
         const StoredGroups&        mStoredGroups;
         const PlacementPreview*    mPlacementPreview;
         const ResultView*          mResult; // Null while it is not shown.
+        const KeyBindings&         mKeyBindings;
+        std::optional<int>         mFrameRate; // None while it is not shown.
     };
 
 } // namespace gm

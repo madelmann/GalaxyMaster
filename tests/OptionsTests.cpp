@@ -4,11 +4,13 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <variant>
 #include <vector>
 
 // project includes
 #include "TestRunner.hpp"
 #include "core/Settings.hpp"
+#include "input/Input.hpp"
 #include "ui/OptionsScreen.hpp"
 #include "ui/StartScreen.hpp"
 #include "ui/Text.hpp"
@@ -29,6 +31,15 @@ namespace gm::test
             return std::ranges::find( screen.tabs(), tab, &OptionsTabPlace::mTab ) != screen.tabs().end();
         }
 
+        void testFunctionKeys( TestRunner& runner )
+        {
+            const KeyBindings usual;
+            runner.check( usual.actionOf( NeutralKey::F5 ) == KeyAction::QuickSave
+                          && usual.actionOf( NeutralKey::F9 ) == KeyAction::QuickLoad,
+                          "F5 and F9 save and load quickly" );
+            runner.check( !usual.actionOf( NeutralKey::F11 ), "F11 is free" );
+        }
+
         void testFiles( TestRunner& runner )
         {
             const std::filesystem::path folder = std::filesystem::temp_directory_path() / "galaxy-master-options-test";
@@ -37,29 +48,78 @@ namespace gm::test
 
             const Settings defaults;
             runner.check( loadSettings( defaults, path ) == defaults, "without a file the defaults apply" );
-            Settings changed              = defaults;
-            changed.mZoomMode             = ZoomMode::Stepped;
-            changed.mZoomLevel2TilePixels = 30;
-            changed.mFullscreen           = !defaults.mFullscreen;
+            Settings changed                = defaults;
+            changed.mZoomMode               = ZoomMode::Stepped;
+            changed.mZoomLevel2TilePixels   = 30;
+            changed.mZoomLevel3PlanetPixels = 150;
+            changed.mScrollsAtEdge          = !defaults.mScrollsAtEdge;
+            changed.mScrollSpeed            = 50;
+            changed.mAutosaveMinutes        = 0;
+            changed.mPausesInBackground     = !defaults.mPausesInBackground;
+            changed.mFullscreen             = !defaults.mFullscreen;
+            changed.mVerticalSync           = !defaults.mVerticalSync;
+            changed.mInterfaceScale         = 2;
+            changed.mShowsFrameRate         = !defaults.mShowsFrameRate;
+            changed.mMatchOptions           = { .mHomeworldType   = PlanetType::Ice,
+                                                .mOpponents       = 3,
+                                                .mGalaxySize      = GalaxySize::Large,
+                                                .mStartingCredits = StartingCredits::High,
+                                                .mOpponentProfile = AIProfile::Defender,
+                                                .mDifficulty      = Difficulty::Hard };
+            changed.mDebugShortcuts         = { true, true, true, true };
+            changed.mGameSpeed              = 4;
+            const ConfigValues usual        = toConfig( defaults );
+            for( const auto& [ name, value ] : toConfig( changed ) )
+                runner.check( name.starts_with( "key_" ) || usual.at( name ) != value, "this test changes every setting: " + name );
             // Two actions that swap their keys, and one that takes another's.
             changed.mKeyBindings.bind( KeyAction::ToggleResearch, 0, NeutralKey::F );
             changed.mKeyBindings.bind( KeyAction::ToggleDiplomacy, 0, NeutralKey::R );
             changed.mKeyBindings.bind( KeyAction::ScrollUp, 1, NeutralKey::T );
             runner.check( saveSettings( changed, defaults, path ) && loadSettings( defaults, path ) == changed,
                           "changed settings are read as they were written" );
-            runner.check( !readConfig( path ).contains( "zoom_level3_planet_pixels" ), "only what differs is written" );
+            Settings single     = defaults;
+            single.mScrollSpeed = 75;
+            runner.check( saveSettings( single, defaults, path ) && readConfig( path ).size() == 1, "only what differs is written" );
+            saveSettings( changed, defaults, path );
             runner.check( !saveSettings( changed, defaults, {} ), "without a folder nothing is written" );
 
-            std::ofstream( path, std::ios::app ) << "debug_mode=yes\ndebug_free_orders=yes\nzoom_level3_planet_pixels=9999\n"
-                                                    "key_trade=Nonsense,\n";
+            std::ofstream( path ) << "debug_mode=yes\ndebug_free_orders=yes\nzoom_level3_planet_pixels=9999\n"
+                                     "key_trade=Nonsense,\n";
             const Settings edited = loadSettings( defaults, path );
             runner.check( !edited.mIsDebugMode && !edited.activeShortcuts().mFreeOrders, "only config.ini can switch on debug mode" );
+            Settings fast;
+            fast.mGameSpeed = 4;
+            runner.check( fast.activeGameSpeed() == 1, "the game speed needs debug mode, too" );
             runner.check( edited.mZoomLevel3PlanetPixels == static_cast<int>( kMaximumLevel3PlanetPixels ), "numbers stay in their range" );
-            runner.check( edited.mKeyBindings == changed.mKeyBindings, "an unknown key changes nothing" );
+            runner.check( edited.mKeyBindings == defaults.mKeyBindings, "an unknown key changes nothing" );
 
             std::ofstream( path ) << "debug_mode = yes\ndebug_free_orders=yes\n";
             runner.check( loadDefaultSettings( path ).activeShortcuts().mFreeOrders, "config.ini switches it on" );
             std::filesystem::remove_all( folder );
+        }
+
+        void testChangedKeys( TestRunner& runner )
+        {
+            BottomPanel    panel;
+            Camera         camera;
+            InterfaceState interface;
+            panel.layout( camera.mScreenWidth, camera.mScreenHeight, {} );
+            KeyBindings bindings;
+            bindings.bind( KeyAction::ToggleResearch, 0, NeutralKey::G );
+            bindings.bind( KeyAction::ScrollUp, 0, NeutralKey::R );
+            const auto press = [ & ]( NeutralKey key ) {
+                InputState input;
+                input.mMousePosition = { 640.0, 300.0 };
+                input.mKeyEvents.push_back( { key } );
+                input.mKeysHeld[ static_cast<std::size_t>( key ) ] = true;
+                return processInput( camera, panel, interface, bindings, 1, input ).mViewCommands;
+            };
+            const std::vector<ViewCommand> research = press( NeutralKey::G );
+            runner.check( research.size() == 1 && std::holds_alternative<ToggleResearchWindow>( research[ 0 ] ),
+                          "a key does what it was changed to" );
+            const std::vector<ViewCommand> scroll = press( NeutralKey::R );
+            runner.check( scroll.size() == 1 && std::holds_alternative<PanCamera>( scroll[ 0 ] ), "and nothing it did before" );
+            runner.check( press( NeutralKey::W ).empty(), "a key without an action does nothing" );
         }
 
         void testKeyBindings( TestRunner& runner )
@@ -78,8 +138,8 @@ namespace gm::test
             runner.check( !bindings.bind( KeyAction::ToggleTrade, 0, NeutralKey::F )
                           && bindings.key( KeyAction::ToggleTrade, 1 ) == NeutralKey::None,
                           "a key moves within its action" );
-            runner.check( !canBind( NeutralKey::Escape ) && !canBind( NeutralKey::F11 ) && !canBind( NeutralKey::Digit5 )
-                          && canBind( NeutralKey::G ),
+            runner.check( !canBind( NeutralKey::Escape ) && !canBind( NeutralKey::Digit5 ) && canBind( NeutralKey::G )
+                          && canBind( NeutralKey::F11 ),
                           "some keys always keep their meaning" );
             for( std::size_t i = 1; i < kNeutralKeyCount; ++i )
             {
@@ -118,7 +178,7 @@ namespace gm::test
                               "all tabs fit beside each other" );
                 for( const OptionsButton& button : screen.buttons() )
                 {
-                    if( button.mAction != OptionsAction::Switch && button.mAction != OptionsAction::MoveSlider
+                    if( button.mAction != OptionsAction::Step && button.mAction != OptionsAction::MoveSlider
                         && button.mAction != OptionsAction::ChangeKey )
                         continue;
                     runner.check( !rows[ button.mRow ].mIsPlaceholder, "placeholders cannot be clicked" );
@@ -146,7 +206,7 @@ namespace gm::test
                     if( row.mKind == OptionsRowKind::Slider )
                         setSliderShare( settings, *row.mSetting, 1.0F );
                     else
-                        switchSetting( settings, *row.mSetting );
+                        stepSetting( settings, *row.mSetting, 1 );
                     runner.check( !( settings == before ), "every row changes its setting" );
                 }
                 if( tab == OptionsTab::Controls )
@@ -179,6 +239,8 @@ namespace gm::test
             runner.check( hasTab( screen, OptionsTab::Debug ), "debug mode has a tab" );
 
             StartScreen start;
+            start.layout( 1280, 800, false );
+            runner.check( start.windowRect() == StartScreen::windowRectAt( 1280, 800 ), "the other menus know where the start screen is" );
             for( const bool isRunning : { false, true } )
             {
                 start.layout( kSmallestWidth, kSmallestHeight, isRunning );
@@ -197,6 +259,8 @@ namespace gm::test
     void testOptions( TestRunner& runner )
     {
         testFiles( runner );
+        testFunctionKeys( runner );
+        testChangedKeys( runner );
         testKeyBindings( runner );
         testLayout( runner );
         testSettings( runner );

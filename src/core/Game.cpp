@@ -27,8 +27,7 @@ namespace gm
 
     namespace
     {
-        constexpr double kFixedSimulationStep     = 1.0 / 60.0;
-        constexpr double kAutosaveIntervalSeconds = 300.0;
+        constexpr double kFixedSimulationStep = 1.0 / 60.0;
 
         std::uint32_t randomSeed()
         {
@@ -55,7 +54,7 @@ namespace gm
                 mOptionsState.mTab      = button.mTab;
                 mOptionsState.mFirstRow = 0;
                 break;
-            case OptionsAction::Switch: switchSetting( mSettings, *rows[ button.mRow ].mSetting ); break;
+            case OptionsAction::Step: stepSetting( mSettings, *rows[ button.mRow ].mSetting, button.mDirection ); break;
             case OptionsAction::ChangeKey: mOptionsState.mKeyChoice = KeyChoice{ *rows[ button.mRow ].mKeyAction, button.mSlot }; break;
             case OptionsAction::Defaults: resetTab( mSettings, mDefaultSettings, mOptionsState.mTab ); break;
             case OptionsAction::Back: mScreen = Screen::Start; break;
@@ -87,7 +86,6 @@ namespace gm
         {
             case StartAction::ChangeOption: changeOption( mStartState.mOptions, button.mOption, button.mDirection ); break;
             case StartAction::RandomSeed: mStartState.mOptions.mGalaxySeed = randomSeed(); break;
-            case StartAction::ToggleFullscreen: mPlatform.toggleFullscreen(); break;
             case StartAction::ContinueMatch: mScreen = Screen::Match; break;
             case StartAction::NewMatch: startMatch(); break;
             case StartAction::Quit: mRunning = false; break;
@@ -96,6 +94,26 @@ namespace gm
             case StartAction::Options: openOptionsScreen(); break;
             case StartAction::Multiplayer: break;
         }
+    }
+
+    void Game::applySettings()
+    {
+        mPlatform.setFullscreen( mSettings.mFullscreen );
+        mPlatform.setWantedScale( mSettings.mInterfaceScale );
+        mRenderer.setVerticalSync( mSettings.mVerticalSync );
+        if( mStartState.mMatchRunning )
+            mWorld.localFaction().mShortcuts = mSettings.activeShortcuts();
+
+        Camera&                     camera = mPresentation.mCamera;
+        const std::array<double, 3> levels = cameraZoomLevels( mSettings.mZoomLevel2TilePixels, mSettings.mZoomLevel3PlanetPixels );
+        if( camera.mZoomMode == mSettings.mZoomMode && camera.mZoomLevels == levels )
+            return;
+        // Stay at the same level, which may have another zoom now.
+        camera.mTargetZoomLevel   = camera.nearestZoomLevel();
+        camera.mZoomMode          = mSettings.mZoomMode;
+        camera.mZoomLevels        = levels;
+        camera.mZoom              = levels[ static_cast<std::size_t>( camera.mTargetZoomLevel ) ];
+        camera.mZoomTransitioning = false;
     }
 
     std::optional<GameCommand> Game::attackAt( const Vec2& worldPosition, bool forced ) const
@@ -255,7 +273,8 @@ namespace gm
 
     void Game::drawMatch( const PlacementPreview* placementPreview, const ResultView* result )
     {
-        mRenderer.draw( { mWorld, mPresentation, mBottomPanel, mInterface, mNotices, mStoredGroups, placementPreview, result } );
+        mRenderer.draw( { mWorld, mPresentation, mBottomPanel, mInterface, mNotices, mStoredGroups, placementPreview, result,
+                          mSettings.mKeyBindings, mSettings.mShowsFrameRate ? std::optional( mFrameRate ) : std::nullopt } );
     }
 
     void Game::executeCommand( const AdjustOffer& command )
@@ -434,7 +453,7 @@ namespace gm
         if( !quicksave.mSummary )
             mNoticeLog.reportLoading( quicksave.isEmpty() ? "There is no quicksave yet." : quicksave.mError );
         else if( mShownResult == MatchResult::Open && !mNoticeLog.isAskingToLoad() )
-            mNoticeLog.askToLoad();
+            mNoticeLog.askToLoad( std::string( keyName( mSettings.mKeyBindings.firstKey( KeyAction::QuickLoad ) ) ) );
         else
             mLoadsQuicksave = true;
     }
@@ -606,11 +625,15 @@ namespace gm
 
     bool Game::initialize( const Settings& defaults )
     {
-        mDefaultSettings   = defaults;
-        mSettings          = defaults;
-        Camera& camera     = mPresentation.mCamera;
-        camera.mZoomMode   = mSettings.mZoomMode;
-        camera.mZoomLevels = cameraZoomLevels( mSettings.mZoomLevel2TilePixels, mSettings.mZoomLevel3PlanetPixels );
+        mDefaultSettings                   = defaults;
+        const std::filesystem::path folder = Platform::userDirectory();
+        mSettingsPath                      = folder.empty() ? folder : folder / "settings.ini";
+        mSettings                          = loadSettings( defaults, mSettingsPath );
+        mSavedSettings                     = mSettings;
+        mStartState.mOptions               = mSettings.mMatchOptions;
+        Camera& camera                     = mPresentation.mCamera;
+        camera.mZoomMode                   = mSettings.mZoomMode;
+        camera.mZoomLevels                 = cameraZoomLevels( mSettings.mZoomLevel2TilePixels, mSettings.mZoomLevel3PlanetPixels );
         if( !mPlatform.initialize( camera.mScreenWidth, camera.mScreenHeight, mSettings.mFullscreen ) )
         {
             SDL_Log( "SDL_CreateWindow failed: %s", SDL_GetError() );
@@ -619,9 +642,10 @@ namespace gm
         if( !mRenderer.initialize( mPlatform.window() ) )
             return false;
 
-        mSaveFolder                      = SaveFolder( mPlatform.saveDirectory() );
+        mSaveFolder                      = SaveFolder( folder.empty() ? folder : folder / "saves" );
         mStartState.mOptions.mGalaxySeed = randomSeed();
         mRunning                         = true;
+        applySettings();
         return true;
     }
 
@@ -677,7 +701,7 @@ namespace gm
         if( !match )
             return false;
         mWorld                           = std::move( match->mWorld );
-        mWorld.localFaction().mShortcuts = mDefaultSettings.activeShortcuts();
+        mWorld.localFaction().mShortcuts = mSettings.activeShortcuts();
         mNeutralAIs                      = std::move( match->mNeutralAIs );
         showMatch();
         mStoredGroups           = StoredGroups( std::move( match->mStoredGroups ) );
@@ -712,7 +736,9 @@ namespace gm
     void Game::panCamera( const Vec2& direction, double deltaSeconds )
     {
         constexpr double kPixelsPerSecond = 520.0;
-        mPresentation.mCamera.mCenter += direction * ( kPixelsPerSecond * deltaSeconds / mPresentation.mCamera.mZoom );
+        mPresentation.mCamera.mCenter += direction
+                                         * ( kPixelsPerSecond * mSettings.mScrollSpeed / 100.0 * deltaSeconds
+                                             / mPresentation.mCamera.mZoom );
     }
 
     const BuildingInstance* Game::rivalBuildingAt( const Vec2& worldPosition ) const
@@ -739,6 +765,15 @@ namespace gm
             const double deltaSeconds = std::clamp( std::chrono::duration<double>( now - previous ).count(), 0.0, 0.05 );
             previous                  = now;
 
+            ++mFrameCount;
+            mFrameSeconds += deltaSeconds;
+            if( mFrameSeconds >= 1.0 )
+            {
+                mFrameRate    = static_cast<int>( std::lround( mFrameCount / mFrameSeconds ) );
+                mFrameCount   = 0;
+                mFrameSeconds = 0.0;
+            }
+
             mPlatform.updateScale();
             mRenderer.setScale( mPlatform.scale() );
             mPlatform.getScreenSize( mPresentation.mCamera.mScreenWidth, mPresentation.mCamera.mScreenHeight );
@@ -750,7 +785,10 @@ namespace gm
                 break;
             }
             if( inputState.mFullscreenToggled )
+            {
                 mPlatform.toggleFullscreen();
+                mSettings.mFullscreen = mPlatform.isFullscreen();
+            }
             if( mScreen == Screen::Start )
                 updateStartScreen( inputState );
             else if( mScreen == Screen::Result )
@@ -760,24 +798,36 @@ namespace gm
             else if( mScreen == Screen::Options )
                 updateOptionsScreen( inputState );
             else
-                updateMatch( inputState, deltaSeconds );
+                updateMatch( inputState, mSettings.mPausesInBackground && !inputState.mHasFocus ? 0.0 : deltaSeconds );
+            // A slider is only saved once it has been let go.
+            if( !inputState.mLeftButtonHeld )
+                saveChangedSettings();
         }
+        saveChangedSettings();
         return 0;
+    }
+
+    void Game::saveChangedSettings()
+    {
+        mSettings.mMatchOptions             = mStartState.mOptions;
+        mSettings.mMatchOptions.mGalaxySeed = mSavedSettings.mMatchOptions.mGalaxySeed;
+        if( mSettings == mSavedSettings )
+            return;
+        // Also after a failure, which would otherwise repeat in every frame.
+        mSavedSettings = mSettings;
+        if( !saveSettings( mSettings, mDefaultSettings, mSettingsPath ) )
+            mStartState.mError = "The settings could not be saved. They only last until you quit.";
     }
 
     bool Game::saveMatch( int slot, std::string& error ) const
     {
-        const auto   now    = std::chrono::system_clock::now().time_since_epoch();
-        const Camera camera = mPresentation.mCamera;
-        // The level nearest to the zoom, which may be between two of them.
-        const auto nearest = std::min_element( camera.mZoomLevels.begin(), camera.mZoomLevels.end(), [ &camera ]( double a, double b ) {
-            return std::abs( std::log( a / camera.mZoom ) ) < std::abs( std::log( b / camera.mZoom ) );
-        } );
+        const auto       now    = std::chrono::system_clock::now().time_since_epoch();
+        const Camera     camera = mPresentation.mCamera;
         const SavedMatch match{ summarize( mWorld, std::chrono::duration_cast<std::chrono::seconds>( now ).count() ),
                                 mWorld,
                                 mNeutralAIs,
                                 camera.mCenter,
-                                static_cast<int>( nearest - camera.mZoomLevels.begin() ),
+                                camera.nearestZoomLevel(),
                                 mStoredGroups.all() };
         return mSaveFolder.save( slot, match, error );
     }
@@ -916,6 +966,25 @@ namespace gm
         mPlatform.shutdown();
     }
 
+    void Game::simulateStep()
+    {
+        mWorldRules.updateEconomy( mWorld, kFixedSimulationStep );
+        mWorldRules.updateConstruction( mWorld, kFixedSimulationStep );
+        for( NeutralAI& ai : mNeutralAIs )
+        {
+            const std::vector<GameCommand> aiCommands = ai.update( mWorld, mWorldRules, kFixedSimulationStep );
+            for( const GameCommand& command : aiCommands )
+                submit( command );
+        }
+        mWorldRules.updateShips( mWorld, kFixedSimulationStep );
+        const std::vector<Destruction> destructions = mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
+        addExplosions( mPresentation.mExplosions, destructions, mWorld, mWorld.mLocalFactionId );
+        mNoticeLog.reportLosses( destructions, mWorld.mLocalFactionId );
+        mWorldRules.updateRepairs( mWorld, kFixedSimulationStep );
+        mWorldRules.updateOutcome( mWorld, kFixedSimulationStep );
+        diplomacy::update( mWorld, kFixedSimulationStep );
+    }
+
     void Game::startMatch()
     {
         // A failed setup must not damage a match that is still running.
@@ -929,7 +998,7 @@ namespace gm
             return;
         }
         mWorld                           = std::move( world );
-        mWorld.localFaction().mShortcuts = mDefaultSettings.activeShortcuts();
+        mWorld.localFaction().mShortcuts = mSettings.activeShortcuts();
 
         mNeutralAIs.clear();
         for( const MatchFactionSetup& factionSetup : setup.mFactions )
@@ -1017,7 +1086,7 @@ namespace gm
         const bool moved = mouse.mX != mEdgeScrollPointer.mX || mouse.mY != mEdgeScrollPointer.mY;
         if( inputState.mPointerInWindow && moved && edge.mX == 0.0 && edge.mY == 0.0 )
             mEdgeScrollReady = true;
-        inputState.mEdgeScrollAllowed = mEdgeScrollReady;
+        inputState.mEdgeScrollAllowed = mEdgeScrollReady && mSettings.mScrollsAtEdge;
     }
 
     void Game::updateMatch( const InputState& inputState, double deltaSeconds )
@@ -1026,7 +1095,8 @@ namespace gm
         updateSelection();
         layoutPanel();
 
-        const InputResult input = processInput( mPresentation.mCamera, mBottomPanel, mInterface, mWorld.mLocalFactionId, inputState );
+        const InputResult input = processInput( mPresentation.mCamera, mBottomPanel, mInterface, mSettings.mKeyBindings,
+                                                mWorld.mLocalFactionId, inputState );
         // Any other click takes back the first click on a declaration of war.
         const bool choosesAttitude = std::any_of( input.mViewCommands.begin(), input.mViewCommands.end(), []( const ViewCommand& command ) {
             return std::holds_alternative<ChooseAttitude>( command );
@@ -1053,26 +1123,13 @@ namespace gm
         {
             updateCameraZoom( kFixedSimulationStep );
             panCamera( mPresentation.mPendingPan, kFixedSimulationStep );
-            mWorldRules.updateEconomy( mWorld, kFixedSimulationStep );
-            mWorldRules.updateConstruction( mWorld, kFixedSimulationStep );
-            for( NeutralAI& ai : mNeutralAIs )
-            {
-                const std::vector<GameCommand> aiCommands = ai.update( mWorld, mWorldRules, kFixedSimulationStep );
-                for( const GameCommand& command : aiCommands )
-                    submit( command );
-            }
-            mWorldRules.updateShips( mWorld, kFixedSimulationStep );
-            const std::vector<Destruction> destructions = mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
-            addExplosions( mPresentation.mExplosions, destructions, mWorld, mWorld.mLocalFactionId );
-            mNoticeLog.reportLosses( destructions, mWorld.mLocalFactionId );
-            mWorldRules.updateRepairs( mWorld, kFixedSimulationStep );
-            mWorldRules.updateOutcome( mWorld, kFixedSimulationStep );
-            diplomacy::update( mWorld, kFixedSimulationStep );
+            for( int i = 0; i < mSettings.activeGameSpeed(); ++i )
+                simulateStep();
             mSimulationAccumulator -= kFixedSimulationStep;
         }
 
         mAutosaveSeconds += deltaSeconds;
-        if( mAutosaveSeconds >= kAutosaveIntervalSeconds )
+        if( mSettings.mAutosaveMinutes > 0 && mAutosaveSeconds >= mSettings.mAutosaveMinutes * 60.0 )
             autosave();
 
         mNoticeLog.update( mWorld, mWorld.mLocalFactionId, deltaSeconds );
@@ -1163,8 +1220,11 @@ namespace gm
 
     void Game::updateOptionsScreen( const InputState& inputState )
     {
-        const int                     width  = mPresentation.mCamera.mScreenWidth;
-        const int                     height = mPresentation.mCamera.mScreenHeight;
+        const int width  = mPresentation.mCamera.mScreenWidth;
+        const int height = mPresentation.mCamera.mScreenHeight;
+        // Alt+Enter works here, too.
+        mSettings.mFullscreen                = mPlatform.isFullscreen();
+        const Settings                before = mSettings;
         const std::vector<OptionsRow> rows   = optionsRows( mOptionsState.mTab, mSettings );
         mOptionsScreen.layout( width, height, mSettings.mIsDebugMode, rows, mOptionsState.mFirstRow );
 
@@ -1222,6 +1282,9 @@ namespace gm
                 --mOptionsState.mFirstRow;
         }
 
+        if( !( mSettings == before ) )
+            applySettings();
+
         // Show what has just changed.
         const std::vector<OptionsRow> shown = optionsRows( mOptionsState.mTab, mSettings );
         mOptionsScreen.layout( width, height, mSettings.mIsDebugMode, shown, mOptionsState.mFirstRow );
@@ -1248,7 +1311,7 @@ namespace gm
         {
             if( keyEvent.mKey == NeutralKey::Escape && !keyEvent.mRepeat )
                 chosen = ResultAction::Continue;
-            if( keyEvent.mKey == NeutralKey::F9 && !keyEvent.mRepeat )
+            if( mSettings.mKeyBindings.actionOf( keyEvent.mKey ) == KeyAction::QuickLoad && !keyEvent.mRepeat )
                 executeCommand( QuickLoad{} );
         }
         if( std::exchange( mLoadsQuicksave, false ) )
@@ -1387,7 +1450,6 @@ namespace gm
         const float mouseX         = static_cast<float>( inputState.mMousePosition.mX );
         const float mouseY         = static_cast<float>( inputState.mMousePosition.mY );
         mStartState.mHoveredButton = mStartScreen.hitTest( mouseX, mouseY );
-        mStartState.mFullscreen    = mPlatform.isFullscreen();
         mStartState.mHoveredOption = mStartScreen.optionAt( mouseX, mouseY );
         mPlatform.setCursor( mStartState.mHoveredButton ? CursorShape::Active : CursorShape::Arrow );
         mRenderer.drawStartScreen( mStartScreen, mStartState, width, height );

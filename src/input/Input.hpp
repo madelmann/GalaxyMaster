@@ -6,6 +6,7 @@
 // project includes
 #include "core/GameCommand.hpp"
 #include "input/InputState.hpp"
+#include "input/KeyBindings.hpp"
 #include "input/ViewCommand.hpp"
 #include "render/Camera.hpp"
 #include "ui/BottomPanel.hpp"
@@ -24,7 +25,7 @@ namespace gm
     Vec2 edgeScrollDirection( const Camera& camera, const BottomPanel& bottomPanel, const InputState& inputState );
 
     InputResult processInput( const Camera& camera, const BottomPanel& bottomPanel, const InterfaceState& interface,
-                              std::uint32_t controllerId, const InputState& inputState );
+                              const KeyBindings& keyBindings, std::uint32_t controllerId, const InputState& inputState );
     // Direction of the edge zone that contains the position; zero in the middle.
     Vec2 screenEdgeAt( const Camera& camera, const Vec2& position );
 

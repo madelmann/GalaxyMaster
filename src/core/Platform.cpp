@@ -172,7 +172,7 @@ namespace gm
             {
                 state.mKeyEvents.push_back( { mapKey( event.key.key ), event.key.repeat != 0, ( event.key.mod & SDL_KMOD_CTRL ) != 0 } );
                 const bool altEnter = event.key.key == SDLK_RETURN && ( event.key.mod & SDL_KMOD_ALT ) != 0;
-                if( ( event.key.key == SDLK_F11 || altEnter ) && !event.key.repeat )
+                if( altEnter && !event.key.repeat )
                     state.mFullscreenToggled = true;
             }
             if( event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
@@ -208,6 +208,7 @@ namespace gm
         // Outside the window SDL keeps reporting the last position inside it.
         state.mMousePosition        = getMouseScreenPosition();
         const SDL_WindowFlags focus = SDL_WINDOW_MOUSE_FOCUS | SDL_WINDOW_INPUT_FOCUS;
+        state.mHasFocus             = mWindow && ( SDL_GetWindowFlags( mWindow ) & SDL_WINDOW_INPUT_FOCUS ) != 0;
         state.mPointerInWindow      = mWindow && ( SDL_GetWindowFlags( mWindow ) & focus ) == focus;
 
         state.mKeyControl = ( SDL_GetModState() & SDL_KMOD_CTRL ) != 0;
@@ -224,16 +225,6 @@ namespace gm
         return state;
     }
 
-    std::filesystem::path Platform::saveDirectory() const
-    {
-        char* folder = SDL_GetPrefPath( nullptr, "GalaxyMaster" );
-        if( !folder )
-            return {};
-        const std::u8string utf8Path( reinterpret_cast<const char8_t*>( folder ) );
-        SDL_free( folder );
-        return std::filesystem::path( utf8Path ) / "saves";
-    }
-
     void Platform::setCursor( CursorShape shape )
     {
         if( shape == mCursorShape )
@@ -241,6 +232,16 @@ namespace gm
         mCursorShape       = shape;
         SDL_Cursor* cursor = mCursors[ static_cast<std::size_t>( shape ) ];
         SDL_SetCursor( cursor ? cursor : SDL_GetDefaultCursor() );
+    }
+
+    void Platform::setFullscreen( bool isWanted )
+    {
+        if( !mWindow || isFullscreen() == isWanted )
+            return;
+        if( !SDL_SetWindowFullscreen( mWindow, isWanted ) )
+            SDL_Log( "Could not change the fullscreen mode: %s", SDL_GetError() );
+        // Some desktops need a moment. Wait, so that isFullscreen is right afterwards.
+        SDL_SyncWindow( mWindow );
     }
 
     void Platform::shutdown()
@@ -254,8 +255,7 @@ namespace gm
 
     void Platform::toggleFullscreen()
     {
-        if( mWindow && !SDL_SetWindowFullscreen( mWindow, !isFullscreen() ) )
-            SDL_Log( "Could not change the fullscreen mode: %s", SDL_GetError() );
+        setFullscreen( !isFullscreen() );
     }
 
     Vec2 Platform::toScreen( float windowX, float windowY ) const
@@ -286,7 +286,7 @@ namespace gm
         const int   forSize    = std::min( width / kScaleStepWidth, height / kScaleStepHeight );
         const int   forDesktop = static_cast<int>( std::lround( density ) );
         const int   largest    = std::min( width / kMinimumScreenWidth, height / kMinimumScreenHeight );
-        mScale                 = std::max( std::min( std::max( forSize, forDesktop ), largest ), 1 );
+        mScale                 = std::max( std::min( mWantedScale > 0 ? mWantedScale : std::max( forSize, forDesktop ), largest ), 1 );
 
         // The desktop already enlarges cursors by its own scaling.
         const int cursorScale = std::max( static_cast<int>( std::lround( mScale / std::max( density, 1.0F ) ) ), 1 );
@@ -296,6 +296,16 @@ namespace gm
             unloadCursors();
             loadCursors();
         }
+    }
+
+    std::filesystem::path Platform::userDirectory()
+    {
+        char* folder = SDL_GetPrefPath( nullptr, "GalaxyMaster" );
+        if( !folder )
+            return {};
+        const std::u8string utf8Path( reinterpret_cast<const char8_t*>( folder ) );
+        SDL_free( folder );
+        return std::filesystem::path( utf8Path );
     }
 
 } // namespace gm

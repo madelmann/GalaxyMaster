@@ -32,7 +32,7 @@ namespace gm
     inline constexpr std::size_t kKeyActionCount = static_cast<std::size_t>( KeyAction::QuickLoad ) + 1;
     inline constexpr std::size_t kKeysPerAction  = 2;
 
-    // Escape, the digits and F11 always keep their meaning.
+    // Escape and the digits always keep their meaning.
     bool canBind( NeutralKey key );
 
     // The keys for each action. A key never has two actions.
@@ -46,8 +46,10 @@ namespace gm
         std::optional<KeyAction> actionOf( NeutralKey key ) const;
         // None clears the slot. Takes the key from the action that had it and returns that action.
         std::optional<KeyAction> bind( KeyAction action, std::size_t slot, NeutralKey key );
-        bool                     isHeld( KeyAction action, const InputState& inputState ) const;
-        NeutralKey               key( KeyAction action, std::size_t slot ) const;
+        // None if nothing is bound to the action.
+        NeutralKey firstKey( KeyAction action ) const;
+        bool       isHeld( KeyAction action, const InputState& inputState ) const;
+        NeutralKey key( KeyAction action, std::size_t slot ) const;
 
         bool operator==( const KeyBindings& ) const = default;
 

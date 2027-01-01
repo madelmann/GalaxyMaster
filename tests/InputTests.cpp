@@ -33,6 +33,7 @@ namespace gm::test
             BottomPanel    mPanel;
             InterfaceState mInterface;
             InputState     mInput;
+            KeyBindings    mKeyBindings;
 
             Scene()
             {
@@ -47,7 +48,7 @@ namespace gm::test
 
             InputResult process() const
             {
-                return processInput( mCamera, mPanel, mInterface, 1, mInput );
+                return processInput( mCamera, mPanel, mInterface, mKeyBindings, 1, mInput );
             }
         };
 
@@ -893,7 +894,7 @@ namespace gm::test
             log.reportSaving( "Broken" );
             log.update( match.mWorld, kPlayer, 1000.0 );
             runner.check( log.notices().size() == 1 && log.notices()[ 0 ].mText == "Broken", "a failure stays until it is clicked" );
-            log.askToLoad();
+            log.askToLoad( "F9" );
             runner.check( log.isAskingToLoad(), "loading has to be confirmed" );
             log.update( match.mWorld, kPlayer, 1000.0 );
             runner.check( !log.isAskingToLoad(), "within a short time" );

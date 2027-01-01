@@ -28,8 +28,8 @@ namespace gm
         void shutdown();
 
         // --- Storage ---
-        // The player's own folder for saved games; empty if there is none.
-        std::filesystem::path saveDirectory() const;
+        // The player's own folder for saved games and settings; empty if there is none.
+        static std::filesystem::path userDirectory();
 
         // --- Window ---
         // The size everything is laid out in: the window's pixels divided by scale.
@@ -39,6 +39,12 @@ namespace gm
         int scale() const
         {
             return mScale;
+        }
+        void setFullscreen( bool isWanted );
+        // Replaces the scale that follows the window's size; 0 goes back to it.
+        void setWantedScale( int scale )
+        {
+            mWantedScale = scale;
         }
         void toggleFullscreen();
         // Adapts the scale and the cursors to the window's present size.
@@ -63,6 +69,7 @@ namespace gm
         Vec2                                       mLeftButtonPressedAt{};
         CursorShape                                mCursorShape{ CursorShape::Arrow };
         int                                        mScale{ 1 };
+        int                                        mWantedScale{ 0 };
         SDL_Window*                                mWindow{ nullptr };
     };
 

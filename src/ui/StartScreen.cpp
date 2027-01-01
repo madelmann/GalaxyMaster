@@ -183,10 +183,7 @@ namespace gm
 
     void StartScreen::layout( int screenWidth, int screenHeight, bool matchRunning )
     {
-        const float width  = static_cast<float>( screenWidth );
-        const float height = static_cast<float>( screenHeight );
-        const float top    = std::max( ( height - kWindowHeight - kTitleHeight ) * 0.5F, 0.0F ) + kTitleHeight;
-        mWindowRect        = { std::round( ( width - kWindowWidth ) * 0.5F ), std::round( top ), kWindowWidth, kWindowHeight };
+        mWindowRect = windowRectAt( screenWidth, screenHeight );
 
         mRows.clear();
         mButtons.clear();
@@ -205,8 +202,6 @@ namespace gm
             }
             y += kRowHeight;
         }
-
-        mButtons.push_back( { StartAction::ToggleFullscreen, { width - 116.0F, 12.0F, 104.0F, 24.0F } } );
 
         std::vector<StartAction> actions{ StartAction::NewMatch, StartAction::Multiplayer };
         std::vector<StartAction> saveActions{ StartAction::LoadMatch, StartAction::Options, StartAction::Quit };
@@ -240,6 +235,14 @@ namespace gm
                 return row.mOption;
         }
         return std::nullopt;
+    }
+
+    UiRect StartScreen::windowRectAt( int screenWidth, int screenHeight )
+    {
+        const float width  = static_cast<float>( screenWidth );
+        const float height = static_cast<float>( screenHeight );
+        const float top    = std::max( ( height - kWindowHeight - kTitleHeight ) * 0.5F, 0.0F ) + kTitleHeight;
+        return { std::round( ( width - kWindowWidth ) * 0.5F ), std::round( top ), kWindowWidth, kWindowHeight };
     }
 
 } // namespace gm

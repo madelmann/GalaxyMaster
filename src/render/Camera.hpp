@@ -69,6 +69,13 @@ namespace gm
             return mZoom <= mZoomLevels[ 0 ] * ( 1.0 + 1e-9 );
         }
 
+        // The zoom may be between two of them.
+        int nearestZoomLevel() const
+        {
+            const auto distance = [ this ]( double level ) { return std::abs( std::log( level / mZoom ) ); };
+            return static_cast<int>( std::ranges::min_element( mZoomLevels, {}, distance ) - mZoomLevels.begin() );
+        }
+
         // Whether the pointer moved far enough between two points of the world for a
         // drag. Anything less is a click.
         bool isDragged( const Vec2& from, const Vec2& to ) const

@@ -31,11 +31,19 @@ namespace gm
         ZoomMode,
         PlanetZoom,
         GalaxyZoom,
+        EdgeScroll,
+        ScrollSpeed,
+        Autosave,
+        PauseInBackground,
         Fullscreen,
+        VerticalSync,
+        InterfaceScale,
+        FrameRate,
         InstantBuildings,
         InstantShips,
         InstantResearch,
         FreeOrders,
+        GameSpeed,
     };
 
     enum class OptionsRowKind
@@ -64,7 +72,7 @@ namespace gm
     enum class OptionsAction
     {
         ShowTab,
-        Switch,     // To the other value of a choice or a switch.
+        Step,       // To the next or the previous value of a choice or a switch.
         MoveSlider, // While the button is held.
         ChangeKey,
         Scroll, // While the button is held.
@@ -78,7 +86,7 @@ namespace gm
         UiRect        mRect;
         OptionsTab    mTab{ OptionsTab::Gameplay }; // For ShowTab.
         std::size_t   mRow{ 0 };                    // Index of the row that it changes.
-        int           mDirection{ 1 };              // Of the arrow: -1 or 1.
+        int           mDirection{ 1 };              // For Step: -1 or 1.
         std::size_t   mSlot{ 0 };                   // For ChangeKey.
 
         bool operator==( const OptionsButton& ) const = default;
@@ -122,8 +130,8 @@ namespace gm
     // Takes over the defaults for everything on this tab.
     void resetTab( Settings& settings, const Settings& defaults, OptionsTab tab );
     void setSliderShare( Settings& settings, Setting setting, float share );
-    // To its other value; does nothing for sliders.
-    void switchSetting( Settings& settings, Setting setting );
+    // To the next or the previous value, going around at the end. Does nothing for sliders.
+    void stepSetting( Settings& settings, Setting setting, int direction );
 
     // Geometry and hit-testing of the options screen.
     class OptionsScreen
