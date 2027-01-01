@@ -203,6 +203,8 @@ The game loads the sprites in `data/Sprites`. `python3 tools/generate_sprites.py
 - The fighter (Firebird) and colony ship (Interstellar) came without a licence file. Clarify their licences before publishing the game.
 - The packs have no larger ship that can be seen from all directions, so the script joins several hulls into the bomber, the destroyer and the battleship.
 - The scout is the original Galaxy Master sprite.
+- The planet images in `data/Planets` are Terrestrial 02, Arid 02, Magma 02 and Glacial 04 of the [2D Planet Pack 2](https://opengameart.org/content/2d-planet-pack-2) by Screaming Brain Studios (CC0), converted with `tools/convert_planet_png.py`.
+- The water of Thea is made from the [Animated water texture 128px](https://opengameart.org/content/animated-water-texture-128px) (CC0) with `tools/prepare_surface_texture.py`.
 - Every species has its own look in a folder named after its home biome: Thea white and orange, Vulcanic the same buildings in dark grey and red with gold ships, Desert alien in teal and orange, Ice alien in blue and cyan. All factions of a match have different species, so they always look different.
 - `data/Sprites/Prepared` holds proposed graphics that the game does not use yet.
 
