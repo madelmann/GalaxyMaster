@@ -15,12 +15,13 @@
 namespace gm
 {
 
-    // Groups of ships that the player has stored, one for each digit.
+    // Groups of ships that the player has stored, one for each digit. A ship is in one
+    // group at most.
     class StoredGroups
     {
      public:
         StoredGroups() = default;
-        explicit StoredGroups( ShipIdsByDigit groups );
+        explicit StoredGroups( const ShipIdsByDigit& groups );
 
         const ShipIdsByDigit& all() const
         {
@@ -33,7 +34,8 @@ namespace gm
         void removeLost( const WorldState& world, std::uint32_t factionId );
         // Empty if nothing is stored there.
         const std::vector<std::uint32_t>& ships( std::size_t digit ) const;
-        // Replaces the group. Without any ships it stays as it is.
+        // Replaces the group and takes its ships out of all others. Without any ships
+        // nothing changes.
         void store( std::size_t digit, const std::vector<std::uint32_t>& shipIds );
 
      private:

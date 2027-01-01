@@ -1,7 +1,6 @@
 // library includes
 #include <algorithm>
 #include <cmath>
-#include <utility>
 
 // project includes
 #include "ui/QuickSelection.hpp"
@@ -86,13 +85,22 @@ namespace gm
 
     void StoredGroups::store( std::size_t digit, const std::vector<std::uint32_t>& shipIds )
     {
-        if( !shipIds.empty() )
-            mGroups.at( digit ) = shipIds;
+        if( shipIds.empty() )
+            return;
+        std::vector<std::uint32_t>& target = mGroups.at( digit );
+        for( std::vector<std::uint32_t>& group : mGroups )
+        {
+            std::erase_if(
+            group, [ &shipIds ]( std::uint32_t shipId ) { return std::find( shipIds.begin(), shipIds.end(), shipId ) != shipIds.end(); } );
+        }
+        target = shipIds;
     }
 
-    StoredGroups::StoredGroups( ShipIdsByDigit groups )
-    : mGroups( std::move( groups ) )
+    StoredGroups::StoredGroups( const ShipIdsByDigit& groups )
     {
+        // Older saves can have a ship in several groups. Of those, the last one keeps it.
+        for( std::size_t digit = 0; digit < groups.size(); ++digit )
+            store( digit, groups[ digit ] );
     }
 
 } // namespace gm

@@ -145,7 +145,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 
 ## Controls
 
-- `Ctrl` + `0`–`9`: store the selected ships as a group. `0`–`9`: select that group and move the view to it. Ships show the numbers of their groups in yellow at their lower left. Groups are saved with the match
+- `Ctrl` + `0`–`9`: store the selected ships as a group. A ship is in one group at most, so it leaves its previous one. `0`–`9`: select that group and move the view to it. Ships show the numbers of their groups in yellow at their lower left. Groups are saved with the match
 - `.` and `,`: select your next or previous planet and move the view to it
 - Top bar: credits, income per second and research points
 - Menu button (middle of the top bar): pause and open the start screen, like Escape

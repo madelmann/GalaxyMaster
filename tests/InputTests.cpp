@@ -140,16 +140,24 @@ namespace gm::test
             groups.store( 1, { first, second, third } );
             groups.store( 2, { third } );
             groups.store( 2, {} );
-            runner.check( groups.ships( 1 ).size() == 3 && groups.ships( 2 ) == std::vector{ third } && groups.ships( 3 ).empty(),
-                          "groups are separate, and storing nothing keeps the old one" );
-            const std::optional<Vec2> middle = centralShipPosition( match.mWorld, groups.ships( 1 ) );
+            runner.check( groups.ships( 1 ) == std::vector{ first, second } && groups.ships( 2 ) == std::vector{ third }
+                          && groups.ships( 3 ).empty(),
+                          "a ship moves to its new group, and storing nothing keeps the old one" );
+            const std::optional<Vec2> middle = centralShipPosition( match.mWorld, { first, second, third } );
             runner.check( middle && middle->mX == 10.0, "the view goes to the ship in the middle" );
             const Ship* scout = match.mWorld.findShip( third );
             groups.store( 0, { third } );
-            runner.check( groups.label( { scout } ) == "1 2 0" && groups.label( { match.mWorld.findShip( first ), scout } ) == "1 2 0"
-                          && groups.label( { match.mWorld.findShip( first ) } ) == "1" && StoredGroups().label( { scout } ).empty(),
-                          "ships show the digits of all their groups" );
-            runner.check( StoredGroups( groups.all() ).ships( 1 ) == groups.ships( 1 ), "groups can be restored" );
+            runner.check( groups.ships( 2 ).empty() && groups.label( { scout } ) == "0"
+                          && groups.label( { match.mWorld.findShip( first ), scout } ) == "1 0" && StoredGroups().label( { scout } ).empty(),
+                          "ships show the digit of their group" );
+            runner.check( StoredGroups( groups.all() ).all() == groups.all(), "groups can be restored" );
+            ShipIdsByDigit older{};
+            older[ 1 ] = { first, second };
+            older[ 2 ] = { second };
+            runner.check( StoredGroups( older ).ships( 1 ) == std::vector{ first }
+                          && StoredGroups( older ).ships( 2 ) == std::vector{ second },
+                          "a ship of an older save stays in one group only" );
+            groups.store( 2, { third } );
             match.mWorld.mShips.erase( second );
             match.mWorld.findShip( third )->mFactionId = kOpponent;
             groups.removeLost( match.mWorld, kPlayer );
