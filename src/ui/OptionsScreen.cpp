@@ -205,7 +205,7 @@ namespace gm
         }
 
         const float buttonY = mFooterTop + ( kFooterHeight - kButtonHeight ) * 0.5F;
-        mButtons.push_back( { OptionsAction::Back, { right - kButtonWidth, buttonY, kButtonWidth, kButtonHeight } } );
+        mButtons.push_back( { OptionsAction::Okay, { right - kButtonWidth, buttonY, kButtonWidth, kButtonHeight } } );
         mButtons.push_back(
         { OptionsAction::Defaults, { right - 2.0F * kButtonWidth - kButtonGap, buttonY, kButtonWidth, kButtonHeight } } );
 

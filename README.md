@@ -105,7 +105,7 @@ sudo apt update
 sudo apt install build-essential cmake git pkg-config
 ```
 
-SDL3's own build may require the development packages for your platform. On a minimal Ubuntu installation, install the X11/Wayland, audio and input development libraries recommended by the SDL3 documentation.
+SDL3's own build may require the development packages for your platform. On a minimal Ubuntu installation, install the X11/Wayland, audio and input development libraries recommended by the SDL3 documentation. For a window that can be moved, the X11 packages are needed, or `libdecor-0-dev` on Wayland: `sudo apt install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libdecor-0-dev`. After installing them, delete the build folder, so that SDL is configured again.
 
 ## Build
 
@@ -179,6 +179,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - Video tab of the options, or Alt+Enter: switch between fullscreen and window. In fullscreen the pointer stays on the game's screen. Set `fullscreen=yes` in `data/config.ini` to start that way
 - Home: return camera to the starting area
 - Escape: end the current action or close the research window; otherwise pause and open the start screen, where Escape returns to the match
+- On Linux the game runs through X11 if possible, also on a Wayland desktop, because the window would have no frame on some of them otherwise. Set the environment variable `SDL_VIDEO_DRIVER=wayland` to change that
 - **Options** on the start screen: tabs for gameplay, audio, video and controls, and one for the testing shortcuts if `debug_mode=yes` is set in `data/config.ini`. Entries marked SOON are placeholders. Changes apply at once. Together with the choices on the start screen, apart from the seed, they are kept in `GalaxyMaster/settings.ini` in the user's data folder, on Linux `~/.local/share`. Only what differs from `data/config.ini` is written there, and it takes precedence. Click a key to change it, right click to remove it; the keys named here are the usual ones
 - **Save** and **Load** on the start screen: five slots for your own saves. Overwriting a slot, or loading while a match is running, needs a second click. The game also writes an autosave every five minutes and when you quit; there is one for all matches, and the same goes for the quicksave (`F5`). The files are in `GalaxyMaster/saves` in the user's data folder, on Linux `~/.local/share`. Saves from newer versions of the save format, or from before version 8, cannot be loaded
 

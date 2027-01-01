@@ -57,7 +57,7 @@ namespace gm
             case OptionsAction::Step: stepSetting( mSettings, *rows[ button.mRow ].mSetting, button.mDirection ); break;
             case OptionsAction::ChangeKey: mOptionsState.mKeyChoice = KeyChoice{ *rows[ button.mRow ].mKeyAction, button.mSlot }; break;
             case OptionsAction::Defaults: resetTab( mSettings, mDefaultSettings, mOptionsState.mTab ); break;
-            case OptionsAction::Back: mScreen = Screen::Start; break;
+            case OptionsAction::Okay: mScreen = Screen::Start; break;
             // These follow the pointer while the button is held.
             case OptionsAction::MoveSlider:
             case OptionsAction::Scroll: break;
