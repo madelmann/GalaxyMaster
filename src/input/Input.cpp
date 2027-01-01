@@ -63,66 +63,52 @@ namespace gm
     }
 
     InputResult processInput( const Camera& camera, const BottomPanel& bottomPanel, const InterfaceState& interface,
-                              std::uint32_t controllerId, const InputState& inputState )
+                              const KeyBindings& keyBindings, std::uint32_t controllerId, const InputState& inputState )
     {
         InputResult result;
         const bool  actionActive = interface.mMode != InterfaceMode::None || interface.mBuildingPlacementType.has_value();
 
         for( const NeutralKeyEvent& keyEvent : inputState.mKeyEvents )
         {
+            // A held key must not make windows flicker or go on to leave the match.
+            if( keyEvent.mRepeat )
+                continue;
             if( keyEvent.mKey == NeutralKey::Escape )
             {
-                // End the current action first; a held key must not go on to leave.
-                if( !keyEvent.mRepeat )
-                {
-                    if( actionActive )
-                        result.mViewCommands.emplace_back( CancelAction{} );
-                    else
-                        result.mViewCommands.emplace_back( OpenStartScreen{} );
-                }
+                // End the current action first.
+                if( actionActive )
+                    result.mViewCommands.emplace_back( CancelAction{} );
+                else
+                    result.mViewCommands.emplace_back( OpenStartScreen{} );
+                continue;
             }
-            else if( keyEvent.mKey == NeutralKey::R )
+            if( keyEvent.mKey >= NeutralKey::Digit0 && keyEvent.mKey <= NeutralKey::Digit9 )
             {
-                if( !keyEvent.mRepeat )
-                    result.mViewCommands.emplace_back( ToggleResearchWindow{} );
+                const std::size_t digit = static_cast<std::size_t>( keyEvent.mKey ) - static_cast<std::size_t>( NeutralKey::Digit0 );
+                if( keyEvent.mControl )
+                    result.mViewCommands.emplace_back( StoreGroup{ digit } );
+                else
+                    result.mViewCommands.emplace_back( RecallGroup{ digit } );
+                continue;
             }
-            else if( keyEvent.mKey == NeutralKey::F )
+            const std::optional<KeyAction> action = keyBindings.actionOf( keyEvent.mKey );
+            if( !action )
+                continue;
+            switch( *action )
             {
-                if( !keyEvent.mRepeat )
-                    result.mViewCommands.emplace_back( ToggleDiplomacyWindow{} );
-            }
-            else if( keyEvent.mKey == NeutralKey::T )
-            {
-                if( !keyEvent.mRepeat )
-                    result.mViewCommands.emplace_back( ToggleTradeWindow{} );
-            }
-            else if( keyEvent.mKey == NeutralKey::Home )
-            {
-                result.mViewCommands.emplace_back( ResetCamera{} );
-            }
-            else if( !keyEvent.mRepeat )
-            {
-                const NeutralKey key = keyEvent.mKey;
-                if( key == NeutralKey::Comma || key == NeutralKey::Period )
-                {
-                    result.mViewCommands.emplace_back( CyclePlanets{ key == NeutralKey::Comma ? -1 : 1 } );
-                }
-                else if( key == NeutralKey::F5 )
-                {
-                    result.mViewCommands.emplace_back( QuickSave{} );
-                }
-                else if( key == NeutralKey::F9 )
-                {
-                    result.mViewCommands.emplace_back( QuickLoad{} );
-                }
-                else if( key >= NeutralKey::Digit0 && key <= NeutralKey::Digit9 )
-                {
-                    const std::size_t digit = static_cast<std::size_t>( key ) - static_cast<std::size_t>( NeutralKey::Digit0 );
-                    if( keyEvent.mControl )
-                        result.mViewCommands.emplace_back( StoreGroup{ digit } );
-                    else
-                        result.mViewCommands.emplace_back( RecallGroup{ digit } );
-                }
+                case KeyAction::ResetCamera: result.mViewCommands.emplace_back( ResetCamera{} ); break;
+                case KeyAction::ToggleResearch: result.mViewCommands.emplace_back( ToggleResearchWindow{} ); break;
+                case KeyAction::ToggleDiplomacy: result.mViewCommands.emplace_back( ToggleDiplomacyWindow{} ); break;
+                case KeyAction::ToggleTrade: result.mViewCommands.emplace_back( ToggleTradeWindow{} ); break;
+                case KeyAction::PreviousPlanet: result.mViewCommands.emplace_back( CyclePlanets{ -1 } ); break;
+                case KeyAction::NextPlanet: result.mViewCommands.emplace_back( CyclePlanets{ 1 } ); break;
+                case KeyAction::QuickSave: result.mViewCommands.emplace_back( QuickSave{} ); break;
+                case KeyAction::QuickLoad: result.mViewCommands.emplace_back( QuickLoad{} ); break;
+                // These work as long as they are held, see below.
+                case KeyAction::ScrollUp:
+                case KeyAction::ScrollLeft:
+                case KeyAction::ScrollDown:
+                case KeyAction::ScrollRight: break;
             }
         }
 
@@ -289,15 +275,14 @@ namespace gm
         if( dragsMinimap( bottomPanel, inputState ) )
             result.mViewCommands.emplace_back( centerCameraFromMinimap( bottomPanel, inputState.mMousePosition ) );
 
-        const auto isHeld = [ &inputState ]( NeutralKey key ) { return inputState.mKeysHeld[ static_cast<std::size_t>( key ) ]; };
-        Vec2       pan    = edgeScrollDirection( camera, bottomPanel, inputState );
-        if( isHeld( NeutralKey::A ) || isHeld( NeutralKey::Left ) )
+        Vec2 pan = edgeScrollDirection( camera, bottomPanel, inputState );
+        if( keyBindings.isHeld( KeyAction::ScrollLeft, inputState ) )
             pan.mX -= 1.0;
-        if( isHeld( NeutralKey::D ) || isHeld( NeutralKey::Right ) )
+        if( keyBindings.isHeld( KeyAction::ScrollRight, inputState ) )
             pan.mX += 1.0;
-        if( isHeld( NeutralKey::W ) || isHeld( NeutralKey::Up ) )
+        if( keyBindings.isHeld( KeyAction::ScrollUp, inputState ) )
             pan.mY -= 1.0;
-        if( isHeld( NeutralKey::S ) || isHeld( NeutralKey::Down ) )
+        if( keyBindings.isHeld( KeyAction::ScrollDown, inputState ) )
             pan.mY += 1.0;
         // Keyboard and edge scrolling together are not faster than one of them.
         pan.mX = std::clamp( pan.mX, -1.0, 1.0 );

@@ -109,14 +109,14 @@ namespace gm
             return { .mKind = OptionsRowKind::Switch, .mName = name, .mIsOn = isOn, .mIsPlaceholder = true };
         }
 
-        OptionsRow zoomSlider( const std::string& name, int pixels, double minimum, double maximum, Setting setting,
-                               const std::string& description )
+        OptionsRow slider( const std::string& name, int value, const std::string& unit, double minimum, double maximum, Setting setting,
+                           const std::string& description )
         {
             return { .mKind        = OptionsRowKind::Slider,
                      .mName        = name,
                      .mDescription = description,
-                     .mValue       = std::to_string( pixels ) + " px",
-                     .mShare       = static_cast<float>( ( pixels - minimum ) / ( maximum - minimum ) ),
+                     .mValue       = std::to_string( value ) + unit,
+                     .mShare       = static_cast<float>( ( value - minimum ) / ( maximum - minimum ) ),
                      .mSetting     = setting };
         }
 
@@ -238,17 +238,17 @@ namespace gm
             {
                 for( const int direction : { -1, 1 } )
                     mButtons.push_back(
-                    { .mAction = OptionsAction::Switch, .mRect = arrowRect( rect, direction ), .mRow = i, .mDirection = direction } );
+                    { .mAction = OptionsAction::Step, .mRect = arrowRect( rect, direction ), .mRow = i, .mDirection = direction } );
             }
             else if( row.mKind == OptionsRowKind::Switch )
             {
-                mButtons.push_back( { .mAction = OptionsAction::Switch, .mRect = switchRect( rect ), .mRow = i } );
+                mButtons.push_back( { .mAction = OptionsAction::Step, .mRect = switchRect( rect ), .mRow = i } );
             }
             else if( row.mKind == OptionsRowKind::Slider )
             {
-                const UiRect slider = sliderRect( rect );
+                const UiRect line = sliderRect( rect );
                 mButtons.push_back( { .mAction = OptionsAction::MoveSlider,
-                                      .mRect   = { slider.mX - kSliderMargin, rect.mY, slider.mWidth + 2.0F * kSliderMargin, rect.mHeight },
+                                      .mRect   = { line.mX - kSliderMargin, rect.mY, line.mWidth + 2.0F * kSliderMargin, rect.mHeight },
                                       .mRow    = i } );
             }
         }
@@ -310,15 +310,20 @@ namespace gm
                     heading( "Camera" ),
                     choice( "Zoom mode", settings.mZoomMode == ZoomMode::Stepped ? "Stepped" : "Continuous", Setting::ZoomMode,
                             "Stepped: one level at a time. Continuous: around the cursor." ),
-                    zoomSlider( "Planet view", settings.mZoomLevel2TilePixels, kMinimumLevel2TilePixels, kMaximumLevel2TilePixels,
-                                Setting::PlanetZoom, "Size of a tile at the middle zoom level." ),
-                    zoomSlider( "Galaxy view", settings.mZoomLevel3PlanetPixels, kMinimumLevel3PlanetPixels, kMaximumLevel3PlanetPixels,
-                                Setting::GalaxyZoom, "Size of the homeworld at the farthest zoom level." ),
-                    plannedSwitch( "Scroll at the window edge", true ),
-                    plannedSlider( "Scroll speed", 50 ),
+                    slider( "Planet view", settings.mZoomLevel2TilePixels, " px", kMinimumLevel2TilePixels, kMaximumLevel2TilePixels,
+                            Setting::PlanetZoom, "Size of a tile at the middle zoom level." ),
+                    slider( "Galaxy view", settings.mZoomLevel3PlanetPixels, " px", kMinimumLevel3PlanetPixels, kMaximumLevel3PlanetPixels,
+                            Setting::GalaxyZoom, "Size of the homeworld at the farthest zoom level." ),
+                    onOff( "Scroll at the window edge", settings.mScrollsAtEdge, Setting::EdgeScroll,
+                           "The pointer moves the map when it touches an edge." ),
+                    slider( "Scroll speed", settings.mScrollSpeed, "%", kMinimumScrollSpeed, kMaximumScrollSpeed, Setting::ScrollSpeed,
+                            "For the keys and for the window edge." ),
                     heading( "Match" ),
-                    plannedChoice( "Autosave", "Every 5 min" ),
-                    plannedSwitch( "Pause when the window loses focus", false ),
+                    choice( "Autosave",
+                            settings.mAutosaveMinutes == 0 ? "Off" : "Every " + std::to_string( settings.mAutosaveMinutes ) + " min",
+                            Setting::Autosave, "The game still saves when you quit." ),
+                    onOff( "Pause when the window loses focus", settings.mPausesInBackground, Setting::PauseInBackground,
+                           "The match waits until you come back." ),
                     plannedSwitch( "Show tooltips", true ),
                     heading( "Language" ),
                     plannedChoice( "Language", "English" ),
@@ -342,11 +347,14 @@ namespace gm
                             "F11 or Alt+Enter also switches between them." ),
                     plannedChoice( "Resolution", "Automatic" ),
                     plannedChoice( "Monitor", "1" ),
-                    plannedSwitch( "Vertical sync", true ),
+                    onOff( "Vertical sync", settings.mVerticalSync, Setting::VerticalSync,
+                           "Prevents torn pictures and limits the frame rate." ),
                     plannedChoice( "Frame limit", "Off" ),
                     heading( "Interface" ),
-                    plannedChoice( "Interface size", "Automatic" ),
-                    plannedSwitch( "Show frames per second", false ),
+                    choice( "Interface size",
+                            settings.mInterfaceScale == 0 ? "Automatic" : std::to_string( settings.mInterfaceScale * 100 ) + "%",
+                            Setting::InterfaceScale, "Enlarges the map, too. Only as far as the window has room." ),
+                    onOff( "Show frames per second", settings.mShowsFrameRate, Setting::FrameRate, "Below the top bar during a match." ),
                     heading( "Picture" ),
                     plannedSlider( "Brightness", 50 ),
                     plannedChoice( "Colour-blind mode", "Off" ),
@@ -386,7 +394,8 @@ namespace gm
                     heading( "Match" ),
                     plannedSwitch( "Reveal the whole map", false ),
                     plannedSwitch( "Show what opponents are planning", false ),
-                    plannedChoice( "Game speed", "1x" ),
+                    choice( "Game speed", std::to_string( settings.mGameSpeed ) + "x", Setting::GameSpeed,
+                            "For you and the computer players." ),
                 };
         }
         return {};
@@ -414,10 +423,22 @@ namespace gm
                 settings.mZoomMode               = defaults.mZoomMode;
                 settings.mZoomLevel2TilePixels   = defaults.mZoomLevel2TilePixels;
                 settings.mZoomLevel3PlanetPixels = defaults.mZoomLevel3PlanetPixels;
+                settings.mScrollsAtEdge          = defaults.mScrollsAtEdge;
+                settings.mScrollSpeed            = defaults.mScrollSpeed;
+                settings.mAutosaveMinutes        = defaults.mAutosaveMinutes;
+                settings.mPausesInBackground     = defaults.mPausesInBackground;
                 break;
-            case OptionsTab::Video: settings.mFullscreen = defaults.mFullscreen; break;
+            case OptionsTab::Video:
+                settings.mFullscreen     = defaults.mFullscreen;
+                settings.mVerticalSync   = defaults.mVerticalSync;
+                settings.mInterfaceScale = defaults.mInterfaceScale;
+                settings.mShowsFrameRate = defaults.mShowsFrameRate;
+                break;
             case OptionsTab::Controls: settings.mKeyBindings = defaults.mKeyBindings; break;
-            case OptionsTab::Debug: settings.mDebugShortcuts = defaults.mDebugShortcuts; break;
+            case OptionsTab::Debug:
+                settings.mDebugShortcuts = defaults.mDebugShortcuts;
+                settings.mGameSpeed      = defaults.mGameSpeed;
+                break;
             case OptionsTab::Audio:
             case OptionsTab::Multiplayer: break;
         }
@@ -432,23 +453,38 @@ namespace gm
             settings.mZoomLevel2TilePixels = at( kMinimumLevel2TilePixels, kMaximumLevel2TilePixels );
         else if( setting == Setting::GalaxyZoom )
             settings.mZoomLevel3PlanetPixels = at( kMinimumLevel3PlanetPixels, kMaximumLevel3PlanetPixels );
+        else if( setting == Setting::ScrollSpeed )
+            settings.mScrollSpeed = at( kMinimumScrollSpeed, kMaximumScrollSpeed );
     }
 
-    void switchSetting( Settings& settings, Setting setting )
+    void stepSetting( Settings& settings, Setting setting, int direction )
     {
-        DebugShortcuts& shortcuts = settings.mDebugShortcuts;
+        const auto flip = []( bool& isOn ) { isOn = !isOn; };
+        const auto step = [ direction ]( int& value, const auto& choices ) {
+            const int count = static_cast<int>( choices.size() );
+            const int index = static_cast<int>( std::find( choices.begin(), choices.end(), value ) - choices.begin() );
+            value           = choices[ static_cast<std::size_t>( ( index + direction + count ) % count ) ];
+        };
         switch( setting )
         {
             case Setting::ZoomMode:
                 settings.mZoomMode = settings.mZoomMode == ZoomMode::Stepped ? ZoomMode::Continuous : ZoomMode::Stepped;
                 break;
-            case Setting::Fullscreen: settings.mFullscreen = !settings.mFullscreen; break;
-            case Setting::InstantBuildings: shortcuts.mInstantBuildings = !shortcuts.mInstantBuildings; break;
-            case Setting::InstantShips: shortcuts.mInstantShips = !shortcuts.mInstantShips; break;
-            case Setting::InstantResearch: shortcuts.mInstantResearch = !shortcuts.mInstantResearch; break;
-            case Setting::FreeOrders: shortcuts.mFreeOrders = !shortcuts.mFreeOrders; break;
+            case Setting::EdgeScroll: flip( settings.mScrollsAtEdge ); break;
+            case Setting::Autosave: step( settings.mAutosaveMinutes, kAutosaveMinutes ); break;
+            case Setting::PauseInBackground: flip( settings.mPausesInBackground ); break;
+            case Setting::Fullscreen: flip( settings.mFullscreen ); break;
+            case Setting::VerticalSync: flip( settings.mVerticalSync ); break;
+            case Setting::InterfaceScale: step( settings.mInterfaceScale, kInterfaceScales ); break;
+            case Setting::FrameRate: flip( settings.mShowsFrameRate ); break;
+            case Setting::InstantBuildings: flip( settings.mDebugShortcuts.mInstantBuildings ); break;
+            case Setting::InstantShips: flip( settings.mDebugShortcuts.mInstantShips ); break;
+            case Setting::InstantResearch: flip( settings.mDebugShortcuts.mInstantResearch ); break;
+            case Setting::FreeOrders: flip( settings.mDebugShortcuts.mFreeOrders ); break;
+            case Setting::GameSpeed: step( settings.mGameSpeed, kGameSpeeds ); break;
             case Setting::PlanetZoom:
-            case Setting::GalaxyZoom: break;
+            case Setting::GalaxyZoom:
+            case Setting::ScrollSpeed: break;
         }
     }
 

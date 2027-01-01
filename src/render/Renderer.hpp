@@ -31,6 +31,7 @@ namespace gm
         bool initialize( SDL_Window* window );
         // Enlarges the whole picture by this factor from the next frame on.
         void setScale( int scale );
+        void setVerticalSync( bool isOn );
         void shutdown();
 
      private:

@@ -76,6 +76,14 @@ namespace gm
             return "";
         }
 
+        // Behind the name of a button, such as " (F)"; empty without a key or if its name is too long.
+        std::string keyHint( const GameContext& context, KeyAction action )
+        {
+            constexpr std::size_t kLongestName = 3;
+            const std::string     name( keyName( context.mKeyBindings.firstKey( action ) ) );
+            return name.empty() || name.size() > kLongestName ? "" : " (" + name + ")";
+        }
+
         std::string researchProgress( const Faction& faction, const TechnologyDefinition& definition )
         {
             // Rounded down, so 100% only appears once the technology is complete.
@@ -217,7 +225,8 @@ namespace gm
                         drawDetails( context, "Ctrl + right-click: attack " + definition->mName + " and start a war" );
                         break;
                     case AttackPermission::AtPeace:
-                        drawDetails( context, "Not at war with the owner. Declare it with Diplomacy (F)" );
+                        drawDetails( context, "Not at war with the owner. Declare it with Diplomacy"
+                                              + keyHint( context, KeyAction::ToggleDiplomacy ) );
                         break;
                 }
             }
@@ -582,8 +591,8 @@ namespace gm
                 continue;
             // The second one appears in the panel while a planet of a known faction is selected.
             const bool inTopBar = button.mRect.mY < context.mBottomPanel.topBarRect().mHeight;
-            drawTextButton( button, inTopBar ? "Diplomacy (F)" : "Relations with owner", isHovered( context.mInterface, button ),
-                            kTextColor, Icon::Diplomacy );
+            drawTextButton( button, inTopBar ? "Diplomacy" + keyHint( context, KeyAction::ToggleDiplomacy ) : "Relations with owner",
+                            isHovered( context.mInterface, button ), kTextColor, Icon::Diplomacy );
         }
     }
 
@@ -792,6 +801,12 @@ namespace gm
         drawTradeWindow( context );
         drawDiplomacyWindow( context );
         drawResultWindow( context );
+        if( context.mFrameRate )
+        {
+            const std::string text = std::to_string( *context.mFrameRate ) + " FPS";
+            const UiRect&     bar  = context.mBottomPanel.topBarRect();
+            drawOutlinedText( bar.mX + bar.mWidth - 10.0F - textWidth( text ), bar.mY + bar.mHeight + 8.0F, text, kTextColor );
+        }
     }
 
     void Renderer::drawMinimap( const GameContext& context )
@@ -1024,7 +1039,7 @@ namespace gm
     {
         const Faction&                           faction      = context.mWorld.localFaction();
         const std::vector<TechnologyDefinition>& technologies = technologyDefinitions();
-        std::string                              text         = "Choose research (R)";
+        std::string                              text         = "Choose research" + keyHint( context, KeyAction::ToggleResearch );
         SDL_Color                                color        = kEmphasisTextColor;
         bool                                     needsChoice  = false;
         if( faction.mTechnologies.size() == technologies.size() )
@@ -1256,8 +1271,8 @@ namespace gm
                 continue;
             // The second one appears in the panel while a trading partner is selected.
             const bool inTopBar = button.mRect.mY < context.mBottomPanel.topBarRect().mHeight;
-            drawTextButton( button, inTopBar ? "Trade (T)" : "Trade with this planet", isHovered( context.mInterface, button ), kTextColor,
-                            Icon::Trade );
+            drawTextButton( button, inTopBar ? "Trade" + keyHint( context, KeyAction::ToggleTrade ) : "Trade with this planet",
+                            isHovered( context.mInterface, button ), kTextColor, Icon::Trade );
         }
     }
 
@@ -1476,7 +1491,9 @@ namespace gm
         {
             drawText( left, window.mY + kTradeHeader + 7.0F, sells ? "You have no planet." : "Nobody sells to you yet.", kTextColor );
             drawText( left, window.mY + kTradeHeader + 21.0F,
-                      sells ? "" : "Factions sell once you are friends and one has found the other's planet. Press F for that.",
+                      sells ? std::string()
+                            : "Factions sell once you are friends and one has found the other's planet. See Diplomacy"
+                              + keyHint( context, KeyAction::ToggleDiplomacy ) + ".",
                       kLabelColor );
             return;
         }

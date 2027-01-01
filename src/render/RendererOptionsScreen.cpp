@@ -46,7 +46,7 @@ namespace gm
                 for( const int direction : { -1, 1 } )
                 {
                     const UiRect    arrow = OptionsScreen::arrowRect( rect, direction );
-                    const SDL_Color color = isHovered( OptionsAction::Switch, direction, 0 ) ? kTextColor : mainColor;
+                    const SDL_Color color = isHovered( OptionsAction::Step, direction, 0 ) ? kTextColor : mainColor;
                     drawIcon( direction < 0 ? Icon::Previous : Icon::Next, arrow.mX + ( arrow.mWidth - kArrowSize ) * 0.5F,
                               arrow.mY + ( arrow.mHeight - kArrowSize ) * 0.5F, kArrowSize, color );
                 }
@@ -73,7 +73,7 @@ namespace gm
                 const UiRect    area       = OptionsScreen::switchRect( rect );
                 const SDL_FRect frame{ area.mX, area.mY, area.mWidth, area.mHeight };
                 drawFilledRect( frame, row.mIsPlaceholder ? kButtonMutedColor : row.mIsOn ? kButtonHoverColor : kButtonColor );
-                const SDL_Color lineColor = isHovered( OptionsAction::Switch, 1, 0 ) || row.mIsOn ? mainColor : kButtonLineColor;
+                const SDL_Color lineColor = isHovered( OptionsAction::Step, 1, 0 ) || row.mIsOn ? mainColor : kButtonLineColor;
                 SDL_SetRenderDrawColor( mRenderer, lineColor.r, lineColor.g, lineColor.b, 255 );
                 SDL_RenderRect( mRenderer, &frame );
                 const float knobX = row.mIsOn ? area.mX + area.mWidth - kMargin - kKnobWidth : area.mX + kMargin;

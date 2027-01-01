@@ -91,9 +91,9 @@ namespace gm
         ++mNextId;
     }
 
-    void NoticeLog::askToLoad()
+    void NoticeLog::askToLoad( const std::string& key )
     {
-        add( NoticeType::Alert, { NoticeTopic::Loading }, "Press F9 again to load" );
+        add( NoticeType::Alert, { NoticeTopic::Loading }, "Press " + key + " again to load" );
     }
 
     void NoticeLog::catchUp( const WorldState& world, std::uint32_t factionId )

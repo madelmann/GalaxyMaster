@@ -26,6 +26,16 @@ namespace gm
 
         std::string_view trim( std::string_view value );
 
+        // Only takes over a number that can be chosen on the options screen.
+        template <std::size_t Count>
+        void readChoice( int& number, std::string_view text, const std::array<int, Count>& choices )
+        {
+            int        value  = 0;
+            const auto result = std::from_chars( text.data(), text.data() + text.size(), value );
+            if( result.ec == std::errc{} && std::find( choices.begin(), choices.end(), value ) != choices.end() )
+                number = value;
+        }
+
         // Two names with a comma between them; either can be missing.
         void readKeys( KeyBindings& bindings, KeyAction action, std::string_view text )
         {
@@ -87,12 +97,21 @@ namespace gm
         read( "zoom_level3_planet_pixels", [ & ]( std::string_view text ) {
             readNumber( settings.mZoomLevel3PlanetPixels, text, kMinimumLevel3PlanetPixels, kMaximumLevel3PlanetPixels );
         } );
+        read( "edge_scroll", [ & ]( std::string_view text ) { readSwitch( settings.mScrollsAtEdge, text ); } );
+        read( "scroll_speed_percent",
+              [ & ]( std::string_view text ) { readNumber( settings.mScrollSpeed, text, kMinimumScrollSpeed, kMaximumScrollSpeed ); } );
+        read( "autosave_minutes", [ & ]( std::string_view text ) { readChoice( settings.mAutosaveMinutes, text, kAutosaveMinutes ); } );
+        read( "pause_in_background", [ & ]( std::string_view text ) { readSwitch( settings.mPausesInBackground, text ); } );
         read( "fullscreen", [ & ]( std::string_view text ) { readSwitch( settings.mFullscreen, text ); } );
+        read( "vertical_sync", [ & ]( std::string_view text ) { readSwitch( settings.mVerticalSync, text ); } );
+        read( "interface_scale", [ & ]( std::string_view text ) { readChoice( settings.mInterfaceScale, text, kInterfaceScales ); } );
+        read( "show_frame_rate", [ & ]( std::string_view text ) { readSwitch( settings.mShowsFrameRate, text ); } );
         DebugShortcuts& shortcuts = settings.mDebugShortcuts;
         read( "debug_instant_buildings", [ & ]( std::string_view text ) { readSwitch( shortcuts.mInstantBuildings, text ); } );
         read( "debug_instant_ships", [ & ]( std::string_view text ) { readSwitch( shortcuts.mInstantShips, text ); } );
         read( "debug_instant_research", [ & ]( std::string_view text ) { readSwitch( shortcuts.mInstantResearch, text ); } );
         read( "debug_free_orders", [ & ]( std::string_view text ) { readSwitch( shortcuts.mFreeOrders, text ); } );
+        read( "debug_game_speed", [ & ]( std::string_view text ) { readChoice( settings.mGameSpeed, text, kGameSpeeds ); } );
         for( std::size_t i = 0; i < kKeyNames.size(); ++i )
             read( kKeyNames[ i ], [ & ]( std::string_view text ) { readKeys( settings.mKeyBindings, static_cast<KeyAction>( i ), text ); } );
     }
@@ -164,7 +183,15 @@ namespace gm
             { "zoom_mode", settings.mZoomMode == ZoomMode::Stepped ? "stepped" : "continuous" },
             { "zoom_level2_tile_pixels", std::to_string( settings.mZoomLevel2TilePixels ) },
             { "zoom_level3_planet_pixels", std::to_string( settings.mZoomLevel3PlanetPixels ) },
+            { "edge_scroll", isOn( settings.mScrollsAtEdge ) },
+            { "scroll_speed_percent", std::to_string( settings.mScrollSpeed ) },
+            { "autosave_minutes", std::to_string( settings.mAutosaveMinutes ) },
+            { "pause_in_background", isOn( settings.mPausesInBackground ) },
             { "fullscreen", isOn( settings.mFullscreen ) },
+            { "vertical_sync", isOn( settings.mVerticalSync ) },
+            { "interface_scale", std::to_string( settings.mInterfaceScale ) },
+            { "show_frame_rate", isOn( settings.mShowsFrameRate ) },
+            { "debug_game_speed", std::to_string( settings.mGameSpeed ) },
             { "debug_instant_buildings", isOn( settings.mDebugShortcuts.mInstantBuildings ) },
             { "debug_instant_ships", isOn( settings.mDebugShortcuts.mInstantShips ) },
             { "debug_instant_research", isOn( settings.mDebugShortcuts.mInstantResearch ) },

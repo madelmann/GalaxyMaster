@@ -1,6 +1,7 @@
 #pragma once
 
 // library includes
+#include <array>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -16,15 +17,37 @@ namespace gm
     // Names and values of the lines in a settings file.
     using ConfigValues = std::map<std::string, std::string>;
 
+    inline constexpr int kMinimumScrollSpeed = 25; // In percent.
+    inline constexpr int kMaximumScrollSpeed = 200;
+    // What can be chosen, in this order.
+    inline constexpr std::array<int, 5> kAutosaveMinutes{ 0, 2, 5, 10, 20 };
+    inline constexpr std::array<int, 4> kInterfaceScales{ 0, 1, 2, 3 };
+    inline constexpr std::array<int, 4> kGameSpeeds{ 1, 2, 4, 8 };
+
     // What the player can change on the options screen.
     struct Settings
     {
-        bool           mFullscreen{ false };
-        KeyBindings    mKeyBindings;
-        ZoomMode       mZoomMode{ ZoomMode::Continuous };
-        int            mZoomLevel2TilePixels{ static_cast<int>( kDefaultLevel2TilePixels ) };
-        int            mZoomLevel3PlanetPixels{ static_cast<int>( kDefaultLevel3PlanetPixels ) };
+        // --- Gameplay ---
+        ZoomMode mZoomMode{ ZoomMode::Continuous };
+        int      mZoomLevel2TilePixels{ static_cast<int>( kDefaultLevel2TilePixels ) };
+        int      mZoomLevel3PlanetPixels{ static_cast<int>( kDefaultLevel3PlanetPixels ) };
+        bool     mScrollsAtEdge{ true };
+        int      mScrollSpeed{ 100 };   // In percent.
+        int      mAutosaveMinutes{ 5 }; // 0 for never.
+        bool     mPausesInBackground{ false };
+
+        // --- Video ---
+        bool mFullscreen{ false };
+        bool mVerticalSync{ true };
+        int  mInterfaceScale{ 0 }; // 0 follows the size of the window.
+        bool mShowsFrameRate{ false };
+
+        // --- Controls ---
+        KeyBindings mKeyBindings;
+
+        // --- Debug ---
         DebugShortcuts mDebugShortcuts;
+        int            mGameSpeed{ 1 };
         // Only data/config.ini can switch this on. Without it the shortcuts have no effect.
         bool mIsDebugMode{ false };
 
@@ -32,6 +55,12 @@ namespace gm
         DebugShortcuts activeShortcuts() const
         {
             return mIsDebugMode ? mDebugShortcuts : DebugShortcuts{};
+        }
+
+        // How many times as fast as usual the match runs.
+        int activeGameSpeed() const
+        {
+            return mIsDebugMode ? mGameSpeed : 1;
         }
 
         bool operator==( const Settings& ) const = default;

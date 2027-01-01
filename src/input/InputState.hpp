@@ -49,6 +49,7 @@ namespace gm
         Vec2                                 mMousePosition{};
         bool                                 mLeftButtonHeld{ false };
         Vec2                                 mLeftButtonPressedAt{};    // Where the held button went down.
+        bool                                 mHasFocus{ true };         // The window receives the keys.
         bool                                 mPointerInWindow{ false }; // The focused window contains the pointer.
         bool                                 mEdgeScrollAllowed{ true };
     };

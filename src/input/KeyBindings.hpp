@@ -46,8 +46,10 @@ namespace gm
         std::optional<KeyAction> actionOf( NeutralKey key ) const;
         // None clears the slot. Takes the key from the action that had it and returns that action.
         std::optional<KeyAction> bind( KeyAction action, std::size_t slot, NeutralKey key );
-        bool                     isHeld( KeyAction action, const InputState& inputState ) const;
-        NeutralKey               key( KeyAction action, std::size_t slot ) const;
+        // None if nothing is bound to the action.
+        NeutralKey firstKey( KeyAction action ) const;
+        bool       isHeld( KeyAction action, const InputState& inputState ) const;
+        NeutralKey key( KeyAction action, std::size_t slot ) const;
 
         bool operator==( const KeyBindings& ) const = default;
 

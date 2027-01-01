@@ -34,6 +34,13 @@ namespace gm
         return previous == action ? std::nullopt : previous;
     }
 
+    NeutralKey KeyBindings::firstKey( KeyAction action ) const
+    {
+        const std::array<NeutralKey, kKeysPerAction>& keys = mKeys[ static_cast<std::size_t>( action ) ];
+        const auto it = std::ranges::find_if( keys, []( NeutralKey key ) { return key != NeutralKey::None; } );
+        return it == keys.end() ? NeutralKey::None : *it;
+    }
+
     bool KeyBindings::isHeld( KeyAction action, const InputState& inputState ) const
     {
         return std::ranges::any_of( mKeys[ static_cast<std::size_t>( action ) ], [ &inputState ]( NeutralKey key ) {

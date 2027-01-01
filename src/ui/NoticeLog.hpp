@@ -69,7 +69,7 @@ namespace gm
         // Takes the present state as known, without messages about it.
         void catchUp( const WorldState& world, std::uint32_t factionId );
         // Asks for a second order to load, because the running match gets lost.
-        void askToLoad();
+        void askToLoad( const std::string& key );
         void dismiss( std::uint32_t noticeId );
         // Whether that question is still shown.
         bool                       isAskingToLoad() const;

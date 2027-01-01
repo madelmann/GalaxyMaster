@@ -4,11 +4,13 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <variant>
 #include <vector>
 
 // project includes
 #include "TestRunner.hpp"
 #include "core/Settings.hpp"
+#include "input/Input.hpp"
 #include "ui/OptionsScreen.hpp"
 #include "ui/StartScreen.hpp"
 #include "ui/Text.hpp"
@@ -54,12 +56,39 @@ namespace gm::test
                                                     "key_trade=Nonsense,\n";
             const Settings edited = loadSettings( defaults, path );
             runner.check( !edited.mIsDebugMode && !edited.activeShortcuts().mFreeOrders, "only config.ini can switch on debug mode" );
+            Settings fast;
+            fast.mGameSpeed = 4;
+            runner.check( fast.activeGameSpeed() == 1, "the game speed needs debug mode, too" );
             runner.check( edited.mZoomLevel3PlanetPixels == static_cast<int>( kMaximumLevel3PlanetPixels ), "numbers stay in their range" );
             runner.check( edited.mKeyBindings == changed.mKeyBindings, "an unknown key changes nothing" );
 
             std::ofstream( path ) << "debug_mode = yes\ndebug_free_orders=yes\n";
             runner.check( loadDefaultSettings( path ).activeShortcuts().mFreeOrders, "config.ini switches it on" );
             std::filesystem::remove_all( folder );
+        }
+
+        void testChangedKeys( TestRunner& runner )
+        {
+            BottomPanel    panel;
+            Camera         camera;
+            InterfaceState interface;
+            panel.layout( camera.mScreenWidth, camera.mScreenHeight, {} );
+            KeyBindings bindings;
+            bindings.bind( KeyAction::ToggleResearch, 0, NeutralKey::G );
+            bindings.bind( KeyAction::ScrollUp, 0, NeutralKey::R );
+            const auto press = [ & ]( NeutralKey key ) {
+                InputState input;
+                input.mMousePosition = { 640.0, 300.0 };
+                input.mKeyEvents.push_back( { key } );
+                input.mKeysHeld[ static_cast<std::size_t>( key ) ] = true;
+                return processInput( camera, panel, interface, bindings, 1, input ).mViewCommands;
+            };
+            const std::vector<ViewCommand> research = press( NeutralKey::G );
+            runner.check( research.size() == 1 && std::holds_alternative<ToggleResearchWindow>( research[ 0 ] ),
+                          "a key does what it was changed to" );
+            const std::vector<ViewCommand> scroll = press( NeutralKey::R );
+            runner.check( scroll.size() == 1 && std::holds_alternative<PanCamera>( scroll[ 0 ] ), "and nothing it did before" );
+            runner.check( press( NeutralKey::W ).empty(), "a key without an action does nothing" );
         }
 
         void testKeyBindings( TestRunner& runner )
@@ -118,7 +147,7 @@ namespace gm::test
                               "all tabs fit beside each other" );
                 for( const OptionsButton& button : screen.buttons() )
                 {
-                    if( button.mAction != OptionsAction::Switch && button.mAction != OptionsAction::MoveSlider
+                    if( button.mAction != OptionsAction::Step && button.mAction != OptionsAction::MoveSlider
                         && button.mAction != OptionsAction::ChangeKey )
                         continue;
                     runner.check( !rows[ button.mRow ].mIsPlaceholder, "placeholders cannot be clicked" );
@@ -146,7 +175,7 @@ namespace gm::test
                     if( row.mKind == OptionsRowKind::Slider )
                         setSliderShare( settings, *row.mSetting, 1.0F );
                     else
-                        switchSetting( settings, *row.mSetting );
+                        stepSetting( settings, *row.mSetting, 1 );
                     runner.check( !( settings == before ), "every row changes its setting" );
                 }
                 if( tab == OptionsTab::Controls )
@@ -197,6 +226,7 @@ namespace gm::test
     void testOptions( TestRunner& runner )
     {
         testFiles( runner );
+        testChangedKeys( runner );
         testKeyBindings( runner );
         testLayout( runner );
         testSettings( runner );
