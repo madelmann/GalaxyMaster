@@ -460,11 +460,38 @@ namespace gm::test
             runner.check( blocked == 0, "liquid and mountains block, all other terrain does not" );
         }
 
+        void testTiltedSurface( TestRunner& runner )
+        {
+            Planet planet;
+            planet.mPosition = { 120.0, -35.0 };
+            planet.mRadius   = kHomeworldRadius;
+            PlanetMap map;
+            generatePlanetMap( map, PlanetType::Thea, 1, planetMapSizeForRadius( planet.mRadius ) );
+            bool found   = true;
+            bool flatter = true;
+            for( int y = 0; y < map.mSize; ++y )
+            {
+                for( int x = 0; x < map.mSize; ++x )
+                {
+                    int        foundX = -1;
+                    int        foundY = -1;
+                    const Vec2 centre = planetMapTileCenter( planet, map, x, y );
+                    found             = found && planetMapCoordinatesAtWorldPosition( planet, map, centre, foundX, foundY ) && foundX == x
+                            && foundY == y;
+                    if( planetMapTileIsWithinPlanet( planet, map, x, y ) )
+                        flatter = flatter && std::abs( centre.mY - planet.mPosition.mY ) <= planet.mRadius * 0.5;
+                }
+            }
+            runner.check( found, "every tile is found again where it is seen" );
+            runner.check( flatter, "the surface is seen at an angle" );
+        }
+
     } // namespace
 
     void testTerrain( TestRunner& runner )
     {
         const std::vector<Sample> samples = createSamples();
+        testTiltedSurface( runner );
         runner.check( samples.size() == kBiomes * kPlanetFormCount * 24, "maps can be generated" );
         testForms( runner, samples );
         testSpecialSites( runner, samples );

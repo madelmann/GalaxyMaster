@@ -3,6 +3,9 @@
 // library includes
 #include <SDL3/SDL.h>
 #include <array>
+#include <cstdint>
+#include <future>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -12,6 +15,7 @@
 #include "core/GameContext.hpp"
 #include "render/Font.hpp"
 #include "render/InterfaceStyle.hpp"
+#include "render/Landscape.hpp"
 #include "ui/OptionsScreen.hpp"
 #include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
@@ -61,6 +65,19 @@ namespace gm
 
         // Writes the lines of the info box from top to bottom.
         class InfoLines;
+
+        struct LandscapePictures
+        {
+            LandscapePicture mFull;
+            LandscapePicture mReduced;
+        };
+
+        struct Landscape
+        {
+            std::shared_future<std::shared_ptr<const LandscapePictures>> mPending;
+            SDL_Texture*                                                 mFull{ nullptr };
+            SDL_Texture*                                                 mReduced{ nullptr };
+        };
 
         struct InterfaceTextures
         {
@@ -117,9 +134,12 @@ namespace gm
         void drawOnGround( const Planet& planet, const PlanetMap& map, const Camera& camera, const SpecialSite& site, const Sprite& sprite );
         void drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity );
         void drawTile( const Planet& planet, const PlanetMap& map, const Camera& camera, int tileX, int tileY, const SDL_Color& color );
-        // The finished isometric picture of a planet, if there is one. Loaded when it is first needed.
-        SDL_Texture* landscapeOf( const Planet& planet, const PlanetMap& map );
-        void drawStars( const Camera& camera );
+        void drawBuildingShadow( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize,
+                                 float opacity );
+        // The picture of a planet's surface. Nothing while it is still being computed in the background.
+        SDL_Texture* landscapeOf( const Planet& planet, const PlanetMap& map, bool isReduced );
+        SDL_Texture* pictureTexture( const LandscapePicture& picture );
+        void         drawStars( const Camera& camera );
         // The line of one route, moved sideways by some pixels so that two routes between the
         // same planets can both be seen. The ship on it is only a picture, not a unit.
         void drawTradeRoute( const GameContext& context, const Planet& seller, const Planet& receiver, bool isRunning, SDL_FColor color,
@@ -244,19 +264,20 @@ namespace gm
         // The stars, a planet of this type and the empty window.
         void drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight );
 
-        SDL_Texture*                  mFog{ nullptr }; // One pixel per explored cell.
-        Font                          mFont;
-        Sprite                        mIcons;
-        InterfaceTextures             mInterface;
-        std::array<float, 4>          mPlanetImageAspect{};
-        std::array<SDL_Texture*, 4>   mPlanetImages{};
-        std::unordered_map<std::uint64_t, SDL_Texture*> mLandscapes; // By a hash of the surface.
-        std::array<SDL_Texture*, 4>   mPlanetSurfaceAtlases{}; // By biome, all with the same layout.
-        Sprite                        mLavaPowerSource;
-        std::array<Sprite, 3>         mSiteSprites{}; // By SiteKind.
-        SDL_Renderer*                 mRenderer{ nullptr };
-        float                         mScale{ 1.0F };
-        std::array<SpeciesSprites, 4> mSpeciesSprites; // By home biome.
+        SDL_Texture*                                                 mFog{ nullptr }; // One pixel per explored cell.
+        Font                                                         mFont;
+        Sprite                                                       mIcons;
+        InterfaceTextures                                            mInterface;
+        std::array<float, 4>                                         mPlanetImageAspect{};
+        std::array<SDL_Texture*, 4>                                  mPlanetImages{};
+        std::unordered_map<std::uint64_t, Landscape>                 mLandscapes;             // By a hash of the surface.
+        std::shared_future<std::shared_ptr<const LandscapePictures>> mLandscapeWork;          // The latest one.
+        std::array<SDL_Texture*, 4>                                  mPlanetSurfaceAtlases{}; // By biome, all with the same layout.
+        Sprite                                                       mLavaPowerSource;
+        std::array<Sprite, 3>                                        mSiteSprites{}; // By SiteKind.
+        SDL_Renderer*                                                mRenderer{ nullptr };
+        float                                                        mScale{ 1.0F };
+        std::array<SpeciesSprites, 4>                                mSpeciesSprites; // By home biome.
     };
 
 } // namespace gm

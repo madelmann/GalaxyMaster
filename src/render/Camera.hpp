@@ -42,8 +42,6 @@ namespace gm
 
     struct Camera
     {
-        static constexpr double kViewHeight = 0.5;
-
         Vec2 mCenter{ 0.0, 0.0 };
         // Ordered from farthest to closest.
         std::array<double, 3> mZoomLevels{ cameraZoomLevels( kDefaultLevel2TilePixels, kDefaultLevel3PlanetPixels ) };
@@ -108,10 +106,16 @@ namespace gm
         // Moves the camera so that the view does not reach beyond this area, such as the
         // galaxy. The covered pixels are hidden by the interface. An area smaller than the
         // view is centred in it.
-        void keepInside( const Vec2& areaCenter, const Vec2& halfExtent, double, double )
+        void keepInside( const Vec2& areaCenter, const Vec2& halfExtent, double coveredTop, double coveredBottom )
         {
-            mCenter.mX = std::clamp( mCenter.mX, areaCenter.mX - halfExtent.mX, areaCenter.mX + halfExtent.mX );
-            mCenter.mY = std::clamp( mCenter.mY, areaCenter.mY - halfExtent.mY, areaCenter.mY + halfExtent.mY );
+            const auto limited = [ this ]( double center, double middle, double half, double screenSize, double coveredStart,
+                                           double coveredEnd ) {
+                const double minimum = middle - half + ( screenSize * 0.5 - coveredStart ) / mZoom;
+                const double maximum = middle + half - ( screenSize * 0.5 - coveredEnd ) / mZoom;
+                return minimum <= maximum ? std::clamp( center, minimum, maximum ) : ( minimum + maximum ) * 0.5;
+            };
+            mCenter.mX = limited( mCenter.mX, areaCenter.mX, halfExtent.mX, mScreenWidth, 0.0, 0.0 );
+            mCenter.mY = limited( mCenter.mY, areaCenter.mY, halfExtent.mY, mScreenHeight, coveredTop, coveredBottom );
         }
 
         // Moves the camera so that its centre is no farther than this from the point.
@@ -134,27 +138,13 @@ namespace gm
             mZoomTransitioning = false;
         }
 
-        // The view looks at the galaxy from an angle: turned by 45 degrees and half as high.
-        // A circle becomes an ellipse that keeps its width. The world itself stays flat.
-        static Vec2 flattened( const Vec2& offset )
-        {
-            constexpr double kTurn = 0.70710678118654752;
-            return { ( offset.mX - offset.mY ) * kTurn, ( offset.mX + offset.mY ) * kTurn * kViewHeight };
-        }
-        static Vec2 unflattened( const Vec2& offset )
-        {
-            constexpr double kTurn = 0.70710678118654752;
-            const double     depth = offset.mY / kViewHeight;
-            return { ( offset.mX + depth ) * kTurn, ( depth - offset.mX ) * kTurn };
-        }
-
         Vec2 screenToWorld( const Vec2& point ) const
         {
-            return mCenter + unflattened( Vec2{ point.mX - mScreenWidth * 0.5, point.mY - mScreenHeight * 0.5 } * ( 1.0 / mZoom ) );
+            return { mCenter.mX + ( point.mX - mScreenWidth * 0.5 ) / mZoom, mCenter.mY + ( point.mY - mScreenHeight * 0.5 ) / mZoom };
         }
         Vec2 worldToScreen( const Vec2& point ) const
         {
-            return flattened( point - mCenter ) * mZoom + Vec2{ mScreenWidth * 0.5, mScreenHeight * 0.5 };
+            return { ( point.mX - mCenter.mX ) * mZoom + mScreenWidth * 0.5, ( point.mY - mCenter.mY ) * mZoom + mScreenHeight * 0.5 };
         }
     };
 

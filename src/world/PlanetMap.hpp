@@ -42,6 +42,11 @@ namespace gm
         }
     };
 
+    // The surface of a planet is a disc seen at an angle: turned by 45 degrees and half as
+    // high. This converts an offset from the planet's centre from the square tile grid to
+    // the galaxy, and back.
+    Vec2 gridToGalaxy( const Vec2& offset );
+    Vec2 galaxyToGrid( const Vec2& offset );
     // Whether both cover a common tile.
     bool footprintsOverlap( const SurfaceBuilding& a, const SurfaceBuilding& b );
     bool loadPlanetMap( const std::filesystem::path& path, PlanetMap& map, std::string& error );

@@ -652,8 +652,7 @@ namespace gm
             return false;
 
         mSaveFolder                      = SaveFolder( folder.empty() ? folder : folder / "saves" );
-        // The isometric draft has finished landscapes for this seed only; see data/Images/Surfaces/Isometric.
-        mStartState.mOptions.mGalaxySeed = 20261227U;
+        mStartState.mOptions.mGalaxySeed = randomSeed();
         mRunning                         = true;
         applySettings();
         return true;
@@ -752,7 +751,7 @@ namespace gm
     void Game::panCamera( const Vec2& direction, double deltaSeconds )
     {
         constexpr double kPixelsPerSecond = 520.0;
-        mPresentation.mCamera.mCenter += Camera::unflattened( direction )
+        mPresentation.mCamera.mCenter += direction
                                          * ( kPixelsPerSecond * mSettings.mScrollSpeed / 100.0 * deltaSeconds
                                              / mPresentation.mCamera.mZoom );
     }
@@ -902,11 +901,8 @@ namespace gm
             shipIds = mInterface.mSelectedShipIds;
         for( const auto& [ shipId, ship ] : mWorld.mShips )
         {
-            const Vec2 position = Camera::flattened( ship.mPosition );
-            const Vec2 start    = Camera::flattened( box.mStart );
-            const Vec2 end      = Camera::flattened( box.mEnd );
-            if( ship.mFactionId == mWorld.mLocalFactionId && isBetween( position.mX, start.mX, end.mX )
-                && isBetween( position.mY, start.mY, end.mY ) )
+            if( ship.mFactionId == mWorld.mLocalFactionId && isBetween( ship.mPosition.mX, box.mStart.mX, box.mEnd.mX )
+                && isBetween( ship.mPosition.mY, box.mStart.mY, box.mEnd.mY ) )
             {
                 shipIds.push_back( shipId );
             }
@@ -927,9 +923,8 @@ namespace gm
         {
             const Ship&  shown     = *group.mShips.front();
             const double hitRadius = camera.shipScreenSize( shown ) * 0.5 / camera.mZoom;
-            const auto   isNear    = []( const Vec2& offset, double radius ) { return std::hypot( offset.mX, offset.mY ) < radius; };
             if( ( shown.mFactionId == mWorld.mLocalFactionId ) == own
-                && isNear( Camera::flattened( worldPosition - shown.mPosition ), hitRadius ) )
+                && std::hypot( worldPosition.mX - shown.mPosition.mX, worldPosition.mY - shown.mPosition.mY ) < hitRadius )
             {
                 return std::move( group );
             }

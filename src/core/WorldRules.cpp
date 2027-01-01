@@ -791,7 +791,7 @@ namespace gm
             return planet.mPosition;
         const double tileSize = 2.0 * planet.mRadius / mapIt->second.mSize;
         return planetMapTileCenter( planet, mapIt->second, building.mTileX, building.mTileY )
-               + Vec2{ building.mVisualPivotOffsetXTiles * tileSize, building.mVisualPivotOffsetYTiles * tileSize };
+               + gridToGalaxy( { building.mVisualPivotOffsetXTiles * tileSize, building.mVisualPivotOffsetYTiles * tileSize } );
     }
 
     bool WorldRules::buildShip( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t starportId, ShipType type )

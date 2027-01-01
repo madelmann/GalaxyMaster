@@ -51,6 +51,8 @@ Special sites are part of `PlanetMap` and saved with it. `generatePlanetMap` pla
 
 `PlacementService::findCommandCenter` picks among the sites with much room around them by a hash of the surface, so the result needs no storage. Everything that starts at the settlement, such as the building sites of the AI and the camera, asks for the command centre instead of the middle of the planet.
 
+Planet surfaces are isometric, the galaxy is not. The tile grid stays square; `gridToGalaxy` and `galaxyToGrid` in `world/PlanetMap` place it in the galaxy as a disc turned by 45 degrees and half as high. Everything that stands on a planet gets its position from `planetMapTileCenter`, so drawing, input and combat agree. `render/Landscape` computes each surface as one picture without SDL; `Renderer::landscapeOf` runs it in the background and keeps the textures. The tile atlases are drawn until the picture is ready.
+
 `tools/generate_planet_surface_atlas.py` makes the atlases from the textures in `data/Images/Surfaces/Terrain`; the colours of each biome are set there.
 
 **Open:** Several variants of each ground, so that the tiles repeat less visibly.

@@ -68,6 +68,7 @@ add_executable(galaxy-master
     src/core/Game.cpp
     src/core/Platform.cpp
     src/render/Font.cpp
+    src/render/Landscape.cpp
     src/render/Renderer.cpp
     src/render/RendererExplosions.cpp
     src/render/RendererInterface.cpp

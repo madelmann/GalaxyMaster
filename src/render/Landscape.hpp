@@ -1,0 +1,46 @@
+#pragma once
+
+// library includes
+#include <array>
+#include <cstdint>
+#include <vector>
+
+// project includes
+#include "world/PlanetMap.hpp"
+
+namespace gm
+{
+
+    // A seamless ground texture, 1024 by 1024 pixels with three bytes each.
+    struct GroundTexture
+    {
+        static constexpr int kSize = 1024;
+
+        std::vector<std::uint8_t> mPixels;
+    };
+
+    // The textures of one biome.
+    struct LandscapeTextures
+    {
+        GroundTexture mCover;
+        GroundTexture mGround;
+        GroundTexture mLiquid;
+        GroundTexture mRock;
+    };
+
+    struct LandscapePicture
+    {
+        int                       mWidth{ 0 };
+        int                       mHeight{ 0 };
+        std::vector<std::uint8_t> mPixels; // RGBA
+    };
+
+    // File names without extension: cover, ground, liquid, rock. The liquid is empty for Thea.
+    std::array<const char*, 4> landscapeTextureNames( PlanetType type );
+    // Draws a whole planet as seen in the isometric view, with a tile edge of 64 units. The
+    // planet's centre is in the middle of the picture. Works on several threads.
+    LandscapePicture renderLandscape( const PlanetMap& map, PlanetType type, const LandscapeTextures& textures, std::uint32_t seed );
+    // A copy of a quarter of the width, for views from farther away.
+    LandscapePicture reducedPicture( const LandscapePicture& picture );
+
+} // namespace gm

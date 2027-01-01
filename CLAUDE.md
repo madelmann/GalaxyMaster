@@ -179,10 +179,12 @@ Not conflicts, only so that nobody "repairs" them:
 
 Newest first; keep about the last five entries.
 
-### 2027-01-01, isometric draft
-- Branch `feature/isometric-view`: a quick draft to judge the look, not meant for `main` as it is. The world stays flat and square; only `Camera::worldToScreen` and `screenToWorld` turn and squash the view.
-- Each planet is one rendered picture, only for seed 20261227 with a medium galaxy and one opponent. Other matches show the old tiles from the same angle.
-- Open: tests are not adapted and were not run, the minimap's frame and the change to the planet's sphere do not fit, buildings have no shadows, and mountains do not cover what stands behind them.
+### 2027-01-01, isometric planets
+- Branch `feature/isometric-view`, decided by the user: only the surface of a planet is isometric, because the buildings are drawn that way. Galaxy, camera, minimap and fog stay as they are.
+- The tile grid stays square. `gridToGalaxy` and `galaxyToGrid` in `PlanetMap.cpp` turn and squash it within its planet, so buildings also fight and repair from where they are seen. Distances between buildings and ships are therefore different from before; the balance was not checked.
+- The game computes each surface as one picture from ground textures (`src/render/Landscape.cpp`), the first one at once and the others in the background.
+- Discarded: an isometric galaxy. Minimap and fog no longer fitted. Discarded: pictures computed beforehand, which only worked for one seed.
+- Open: mountains do not cover what stands behind them, water does not move, and pictures of left planets stay in memory (about 18 MB for the largest).
 
 ### 2027-01-01
 - Options screen with tabs, chosen by the user from two drafts. Placeholders are locked and marked SOON, so are Multiplayer on the start screen and its tab. Debug mode can only be switched on in `config.ini`; its tab is hidden otherwise. `feature/new-interface` has only the screen; `feature/options` makes the settings work that were quick to build.
