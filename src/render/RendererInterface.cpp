@@ -461,7 +461,8 @@ namespace gm
             {
                 constexpr int kShipIconHeading = 3; // Towards the lower right, seen from the front.
                 if( const auto sprite = sprites.mShips.find( *button.mShipType ); sprite != sprites.mShips.end() )
-                    drawSpriteIcon( sprite->second, kShipIconHeading, frame, brightness );
+                    // Counted in eight directions.
+                    drawSpriteIcon( sprite->second, kShipIconHeading * sprite->second.mPictures / 8, frame, brightness );
             }
             const SDL_Color priceColor = disabled ? kLabelColor : kTextColor;
             const auto      drawCost   = [ & ]( float y, Icon icon, const std::string& amount, SDL_Color color ) {

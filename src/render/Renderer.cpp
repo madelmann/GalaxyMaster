@@ -16,6 +16,7 @@
 #include "render/Renderer.hpp"
 #include "render/RuinPicture.hpp"
 #include "render/ShipGroups.hpp"
+#include "render/ShipHeading.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -35,11 +36,12 @@ namespace gm
 
         // Dark haze over everything the player has not explored.
         constexpr SDL_Color kFogColor{ 34, 38, 52, 255 };
-        constexpr double    kShotSeconds               = 0.2;
-        constexpr int       kShipHeadings              = 8; // Pictures of a ship, clockwise from up.
-        constexpr int       kSpriteLevels              = 4; // Sizes in a sprite, each half as large as the one before.
-        constexpr int       kPlanetSurfaceAtlasColumns = 12;
-        constexpr int       kPlanetSurfaceAtlasRows    = 16;
+        constexpr double    kShotSeconds  = 0.2;
+        constexpr int       kSpriteLevels = 4; // Sizes in a sprite, each half as large as the one before.
+        // All rows of a sprite sheet together are this many times as high as the first one.
+        constexpr float kSpriteSheetRows           = 2.0F - 1.0F / static_cast<float>( 1 << ( kSpriteLevels - 1 ) );
+        constexpr int   kPlanetSurfaceAtlasColumns = 12;
+        constexpr int   kPlanetSurfaceAtlasRows    = 16;
 
         // Cuts the part outside a disc off a rectangle. The disc is a polygon with
         // fixed corners, so neighbouring tiles meet exactly along the rim.
@@ -111,10 +113,9 @@ namespace gm
 
     bool Renderer::createSprite( SDL_Surface* surface, int pictures, Sprite& sprite )
     {
-        // All rows together are this many times as high as the first one.
-        const float rows = 2.0F - 1.0F / static_cast<float>( 1 << ( kSpriteLevels - 1 ) );
+        sprite.mPictures = pictures;
         sprite.mWidth    = static_cast<float>( surface->w ) / static_cast<float>( pictures );
-        sprite.mHeight   = static_cast<float>( surface->h ) / rows;
+        sprite.mHeight   = static_cast<float>( surface->h ) / kSpriteSheetRows;
         sprite.mTexture  = SDL_CreateTextureFromSurface( mRenderer, surface );
         if( !sprite.mTexture )
         {
@@ -728,10 +729,9 @@ namespace gm
                 drawCircle( x, y, size * 0.6F );
             }
 
-            constexpr double kEighthTurn = 0.78539816339;
-            const int        turns = static_cast<int>( std::lround( std::atan2( ship.mHeading.mX, -ship.mHeading.mY ) / kEighthTurn ) );
-            const SDL_FRect  target{ x - size * 0.5F, y - size * 0.5F, size, size };
-            drawSprite( sprite->second, ( turns + kShipHeadings ) % kShipHeadings, target );
+            const ShipPicture picture = shipPicture( ship.mHeading, sprite->second.mPictures );
+            const SDL_FRect   target{ x - size * 0.5F, y - size * 0.5F, size, size };
+            drawSprite( sprite->second, picture.mPicture, target, picture.mTurnDegrees );
             // A group shows the hull of all its ships together, and whether any is under repair.
             double hitPoints  = 0.0;
             double maximum    = 0.0;
@@ -844,7 +844,7 @@ namespace gm
         }
     }
 
-    void Renderer::drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target )
+    void Renderer::drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target, double turnDegrees )
     {
         // The smallest copy that still has a pixel for each one on the screen.
         SDL_FRect source{ 0.0F, 0.0F, sprite.mWidth, sprite.mHeight };
@@ -856,7 +856,7 @@ namespace gm
         }
         source.x = static_cast<float>( picture ) * source.w;
         SDL_SetTextureScaleMode( sprite.mTexture, target.w * mScale > source.w ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR );
-        SDL_RenderTexture( mRenderer, sprite.mTexture, &source, &target );
+        SDL_RenderTextureRotated( mRenderer, sprite.mTexture, &source, &target, turnDegrees, nullptr, SDL_FLIP_NONE );
     }
 
     void Renderer::drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness )
@@ -1060,6 +1060,24 @@ namespace gm
         return true;
     }
 
+    bool Renderer::loadShipSprite( const std::string& path, Sprite& sprite )
+    {
+        SDL_Surface* surface = SDL_LoadBMP( path.c_str() );
+        if( !surface )
+        {
+            SDL_Log( "Could not load sprite %s: %s", path.c_str(), SDL_GetError() );
+            return false;
+        }
+        // Each picture is a square, so the width of the sheet tells how many there are.
+        const int  side      = static_cast<int>( std::lround( static_cast<float>( surface->h ) / kSpriteSheetRows ) );
+        const int  pictures  = side > 0 ? surface->w / side : 0;
+        const bool isCreated = isShipPictureCount( pictures ) && createSprite( surface, pictures, sprite );
+        if( !isShipPictureCount( pictures ) )
+            SDL_Log( "Sprite %s does not have 8 or 16 directions.", path.c_str() );
+        SDL_DestroySurface( surface );
+        return isCreated;
+    }
+
     bool Renderer::loadSprite( const std::string& path, int pictures, Sprite& sprite )
     {
         SDL_Surface* surface = SDL_LoadBMP( path.c_str() );
@@ -1124,7 +1142,7 @@ namespace gm
             }
             for( const auto& [ type, name ] : ships )
             {
-                if( !loadSprite( folder + name + ".bmp", kShipHeadings, mSpeciesSprites[ i ].mShips[ type ] ) )
+                if( !loadShipSprite( folder + name + ".bmp", mSpeciesSprites[ i ].mShips[ type ] ) )
                     return false;
             }
         }

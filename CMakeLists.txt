@@ -47,6 +47,7 @@ add_library(galaxy-logic STATIC
     src/input/KeyBindings.cpp
     src/render/Explosions.cpp
     src/render/RuinPicture.cpp
+    src/render/ShipHeading.cpp
     src/render/ShipGroups.cpp
     src/ui/BottomPanel.cpp
     src/ui/BuildMenu.cpp
