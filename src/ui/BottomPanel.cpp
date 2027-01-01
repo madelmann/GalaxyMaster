@@ -37,6 +37,9 @@ namespace gm
         constexpr float kAttitudeSpacing = 92.0F;
         constexpr float kAttitudeWidth   = 86.0F;
         constexpr float kMinimapMargin   = 10.0F;
+        constexpr float kMenuWidth       = 96.0F;
+        constexpr float kMenuGap         = 8.0F;
+        constexpr float kTopValuesWidth  = 282.0F; // Credits, income and research points.
 
         constexpr std::array<Attitude, 3> kAttitudes{ Attitude::Friendly, Attitude::Neutral, Attitude::Hostile };
 
@@ -92,6 +95,11 @@ namespace gm
         if( content.mOffersTrade )
             mButtons.push_back( { InterfaceAction::ToggleTrade, { 172.0F, panelY + 98.0F, 200.0F, 18.0F } } );
         mButtons.push_back( { InterfaceAction::ToggleDiplomacy, { right - 448.0F, 2.0F, 112.0F, 18.0F } } );
+        // In the middle of the top bar, or on a narrow screen in what is left between its
+        // values and the other buttons.
+        const float menuRight = std::min( std::round( ( right + kMenuWidth ) * 0.5F ), right - 448.0F - kMenuGap );
+        const float menuLeft  = std::max( menuRight - kMenuWidth, kTopValuesWidth + kMenuGap );
+        mButtons.push_back( { InterfaceAction::OpenMenu, { menuLeft, 2.0F, menuRight - menuLeft, 18.0F } } );
         if( content.mOffersDiplomacy )
             mButtons.push_back(
             { InterfaceAction::ToggleDiplomacy, { content.mOffersTrade ? 380.0F : 172.0F, panelY + 98.0F, 200.0F, 18.0F } } );

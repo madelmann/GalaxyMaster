@@ -1241,6 +1241,11 @@ namespace gm
         drawSlot( Icon::Income, signedDecimal( income ) + "/s", income < 0.0 ? kWarningColor : kOwnColor );
         drawSlot( Icon::Research, std::to_string( static_cast<long>( faction.mResearchPoints ) ) + " RP", kTextColor );
         drawResearchButton( context );
+        for( const InterfaceButton& button : context.mBottomPanel.buttons() )
+        {
+            if( button.mAction == InterfaceAction::OpenMenu )
+                drawTextButton( button, "Menu", isHovered( context.mInterface, button ), kTextColor, Icon::Menu );
+        }
     }
 
     void Renderer::drawTradeButtons( const GameContext& context )
@@ -1513,7 +1518,7 @@ namespace gm
         };
 
         return mFont.load( "data/Fonts/Oxanium-SemiBold.ttf" )
-               && loadSprite( "data/Images/Interface/Icons.bmp", static_cast<int>( Icon::Next ) + 1, mIcons )
+               && loadSprite( "data/Images/Interface/Icons.bmp", static_cast<int>( Icon::Menu ) + 1, mIcons )
                && loadTexture( "PlanetSelection.bmp", mInterface.mPlanetSelection, { 255, 0, 255, 255 } )
                && loadTexture( "Selection.bmp", mInterface.mBuildingSelection, { 0, 0, 0, 255 } );
     }

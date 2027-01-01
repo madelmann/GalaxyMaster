@@ -44,6 +44,7 @@ namespace gm
             Industry,
             Previous,
             Next,
+            Menu,
         };
 
         // Writes the lines of the info box from top to bottom.

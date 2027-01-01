@@ -182,6 +182,7 @@ namespace gm
                             AnswerPeace{ controllerId, button->mFactionId, button->mAction == InterfaceAction::AcceptPeace } );
                             break;
                         case InterfaceAction::DismissNotice: result.mViewCommands.emplace_back( DismissNotice{ button->mNoticeId } ); break;
+                        case InterfaceAction::OpenMenu: result.mViewCommands.emplace_back( OpenStartScreen{} ); break;
                         case InterfaceAction::ShowPurchases: result.mViewCommands.emplace_back( ShowTradePage{ false } ); break;
                         case InterfaceAction::ShowOffers: result.mViewCommands.emplace_back( ShowTradePage{ true } ); break;
                         case InterfaceAction::TurnTradePage:

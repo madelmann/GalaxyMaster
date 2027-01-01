@@ -148,6 +148,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - `Ctrl` + `0`–`9`: store the selected ships as a group. `0`–`9`: select that group and move the view to it. Ships show the numbers of their groups in yellow at their lower left. Groups are saved with the match
 - `.` and `,`: select your next or previous planet and move the view to it
 - Top bar: credits, income per second and research points
+- Menu button (middle of the top bar): pause and open the start screen, like Escape
 - Research button (top right): open the research window and pick a technology; a click elsewhere, right click or Escape closes it
 - Repair button: then left click your damaged buildings (zoom Level 2 or closer); another click on a building stops its repair. Buildings under repair have a blue hit point bar
 - Demolish button: then left click one of your buildings (zoom Level 2 or closer); unfinished ones can be removed the same way

@@ -568,6 +568,40 @@ namespace gm::test
             }
         }
 
+        void testMenuButton( TestRunner& runner )
+        {
+            // From the smallest window to a wide one.
+            for( const int width : { 800, 1280, 1920 } )
+            {
+                BottomPanel panel;
+                panel.layout( width, 600, {} );
+                const auto menu = std::ranges::find( panel.buttons(), InterfaceAction::OpenMenu, &InterfaceButton::mAction );
+                runner.check( menu != panel.buttons().end(), "the top bar has a button for the menu" );
+                if( menu == panel.buttons().end() )
+                    return;
+                const UiRect& rect = menu->mRect;
+                runner.check( rect.mWidth >= 50.0F, "the menu button has room for its text" );
+                if( width >= 1280 )
+                    runner.check( rect.mX + rect.mWidth * 0.5F == static_cast<float>( width ) * 0.5F,
+                                  "the menu button is in the middle of the top bar" );
+                for( const InterfaceButton& other : panel.buttons() )
+                {
+                    if( other.mAction != InterfaceAction::OpenMenu && other.mRect.mY < panel.topBarRect().mHeight )
+                        runner.check( rect.mX + rect.mWidth <= other.mRect.mX, "the menu button covers no other button" );
+                }
+            }
+
+            Scene scene;
+            for( const InterfaceButton& button : scene.mPanel.buttons() )
+            {
+                if( button.mAction == InterfaceAction::OpenMenu )
+                    scene.mInput.mMouseButtonDown.push_back( { NeutralMouseButton::Left, button.mRect.mX + 1.0F, button.mRect.mY + 1.0F } );
+            }
+            const InputResult result = scene.process();
+            runner.check( result.mViewCommands.size() == 1 && std::holds_alternative<OpenStartScreen>( result.mViewCommands[ 0 ] ),
+                          "the menu button opens the start screen" );
+        }
+
         void testDescriptions( TestRunner& runner )
         {
             const std::string text = "One: two three, four";
@@ -933,6 +967,7 @@ namespace gm::test
         testTradeWindow( runner );
         testDiplomacyWindow( runner );
         testBuildMenu( runner );
+        testMenuButton( runner );
         testDescriptions( runner );
         testStayingHome( runner );
         testViewArea( runner );
