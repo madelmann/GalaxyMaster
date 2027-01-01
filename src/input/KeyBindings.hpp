@@ -28,11 +28,11 @@ namespace gm
         QuickSave,
         QuickLoad,
         GameSpeed1, // Only in debug mode.
-        GameSpeed2,
-        GameSpeed3,
+        GameSpeed4,
+        GameSpeed8,
     };
 
-    inline constexpr std::size_t kKeyActionCount = static_cast<std::size_t>( KeyAction::GameSpeed3 ) + 1;
+    inline constexpr std::size_t kKeyActionCount = static_cast<std::size_t>( KeyAction::GameSpeed8 ) + 1;
     inline constexpr std::size_t kKeysPerAction  = 2;
 
     // Escape and the digits always keep their meaning.

@@ -154,8 +154,8 @@ namespace gm
             case KeyAction::QuickSave: return "Quicksave";
             case KeyAction::QuickLoad: return "Load the quicksave";
             case KeyAction::GameSpeed1: return "Game speed 1x";
-            case KeyAction::GameSpeed2: return "Game speed 2x";
-            case KeyAction::GameSpeed3: return "Game speed 3x";
+            case KeyAction::GameSpeed4: return "Game speed 4x";
+            case KeyAction::GameSpeed8: return "Game speed 8x";
         }
         return {};
     }
@@ -387,7 +387,7 @@ namespace gm
                 if( settings.mIsDebugMode )
                 {
                     rows.insert( rows.end(), { heading( "Debug" ), keys( settings, KeyAction::GameSpeed1 ),
-                                               keys( settings, KeyAction::GameSpeed2 ), keys( settings, KeyAction::GameSpeed3 ) } );
+                                               keys( settings, KeyAction::GameSpeed4 ), keys( settings, KeyAction::GameSpeed8 ) } );
                 }
                 return rows;
             }

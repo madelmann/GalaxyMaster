@@ -42,7 +42,7 @@ namespace gm::test
 
             const BottomPanel panel;
             const Camera      camera;
-            for( const auto& [ key, speed ] : { std::pair{ NeutralKey::F1, 1 }, { NeutralKey::F2, 2 }, { NeutralKey::F3, 3 } } )
+            for( const auto& [ key, speed ] : { std::pair{ NeutralKey::F1, 1 }, { NeutralKey::F2, 4 }, { NeutralKey::F3, 8 } } )
             {
                 InputState input;
                 input.mKeyEvents.push_back( { key } );
