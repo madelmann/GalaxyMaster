@@ -37,24 +37,25 @@ namespace gm
 
     enum class MusicTrack
     {
-        HangarBay,
-        CouncilOfMaps,
-        StoneByStone,
-        LowOrbit,
-        HullBreach,
-        HiveMother,
-        HoldTheWall,
-        TheLastWave,
+        SpacedPiano,
+        Elegy,
+        UnexploredSpace,
+        Pioneer2,
+        Pleiades,
+        Pioneer,
+        PlazmaSteel,
+        Mars,
+        Encounter,
     };
 
-    inline constexpr std::size_t kMusicTrackCount = static_cast<std::size_t>( MusicTrack::TheLastWave ) + 1;
+    inline constexpr std::size_t kMusicTrackCount = static_cast<std::size_t>( MusicTrack::Encounter ) + 1;
 
     struct MusicFile
     {
         MusicTrack  mTrack;
         const char* mFile;
         float       mGain;
-        double      mSeconds; // Of one round.
+        double      mSeconds;
     };
 
     // In the order of MusicTrack.

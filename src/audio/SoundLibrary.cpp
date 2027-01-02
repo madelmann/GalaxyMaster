@@ -26,14 +26,15 @@ namespace gm
 
         // Calm music ends up a little quieter than fights.
         constexpr std::array<MusicFile, kMusicTrackCount> kMusic{ {
-        { MusicTrack::HangarBay, "Music/hangar-bay.ogg", 1.20F, 75.789 },
-        { MusicTrack::CouncilOfMaps, "Music/council-of-maps.ogg", 1.20F, 87.273 },
-        { MusicTrack::StoneByStone, "Music/stone-by-stone.ogg", 0.96F, 66.667 },
-        { MusicTrack::LowOrbit, "Music/low-orbit.ogg", 0.85F, 81.356 },
-        { MusicTrack::HullBreach, "Music/hull-breach.ogg", 0.96F, 77.241 },
-        { MusicTrack::HiveMother, "Music/hive-mother.ogg", 0.96F, 85.217 },
-        { MusicTrack::HoldTheWall, "Music/hold-the-wall.ogg", 1.07F, 77.143 },
-        { MusicTrack::TheLastWave, "Music/the-last-wave.ogg", 1.07F, 69.677 },
+        { MusicTrack::SpacedPiano, "Music/spaced-piano.ogg", 0.71F, 240.0 },
+        { MusicTrack::Elegy, "Music/elegy.ogg", 1.02F, 396.0 },
+        { MusicTrack::UnexploredSpace, "Music/unexplored-space.ogg", 0.58F, 310.244 },
+        { MusicTrack::Pioneer2, "Music/pioneer2.ogg", 0.45F, 304.0 },
+        { MusicTrack::Pleiades, "Music/pleiades.ogg", 0.87F, 200.7 },
+        { MusicTrack::Pioneer, "Music/pioneer.ogg", 0.60F, 237.551 },
+        { MusicTrack::PlazmaSteel, "Music/plazma-steel.ogg", 0.69F, 118.151 },
+        { MusicTrack::Mars, "Music/mars.ogg", 0.82F, 436.957 },
+        { MusicTrack::Encounter, "Music/encounter.ogg", 0.79F, 154.521 },
         } };
 
     } // namespace

@@ -327,9 +327,4 @@ namespace gm
         return notices;
     }
 
-    bool seesEnemyWarships( const WorldState& world, std::uint32_t factionId )
-    {
-        return !seenEnemies( world, factionId ).empty();
-    }
-
 } // namespace gm

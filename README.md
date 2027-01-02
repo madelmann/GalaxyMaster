@@ -76,7 +76,7 @@ The screenshots were taken on 2026-12-31. In them, the computer also plays the h
 - Camera panning and zooming.
 - The Command Centre is placed automatically at game start, on a site with much room that differs from planet to planet.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
-- Music that follows what happens: calm while you build, tense while enemy warships are in sight of your planets or a declared war is about to begin, and different pieces for battles of your ships and for attacks on your buildings. Victory and defeat have a short melody.
+- Calm space music that changes as rarely as possible: whole pieces with a short pause in between, and others during longer battles of your ships and planets. Afterwards the calm piece goes on where it was. Victory and defeat have a short melody.
 - Every weapon has its own sound, and explosions sound larger for large ships and buildings. You hear what you see: from its side of the screen, and quieter from farther away.
 - Simulation update is time-based and separate from rendering.
 
@@ -212,7 +212,9 @@ tests/         Checks of everything that works without a window
 
 ## Sounds and music
 
-The files in `data/Sounds` are public domain (CC0), see `LICENSE.txt` there: music and effects from [game-audio-by-genre](https://github.com/zaffre001/game-audio-by-genre), which an AI agent wrote with SynthDive, and one explosion by [Kenney](https://kenney.nl). `src/audio/SoundLibrary.cpp` lists the files and how loud each one plays, `src/audio/MusicDirector.cpp` which music belongs to which mood. `stb_vorbis.c` by Sean Barrett (public domain or MIT) decodes them.
+The music comes from the free space game [Pioneer](https://pioneerspacesim.net), by Emajogi, s20dan and WKFO (Arda Güler); "Mars" is by Gustav Holst, arranged by s20dan. Its licence is [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), so the credit has to stay. The effects are public domain (CC0): most from [game-audio-by-genre](https://github.com/zaffre001/game-audio-by-genre), which an AI agent wrote with SynthDive, and one explosion by [Kenney](https://kenney.nl). `data/Sounds/LICENSE.txt` lists every file.
+
+`src/audio/SoundLibrary.cpp` lists the files and how loud each one plays, `src/audio/MusicDirector.cpp` which music belongs to which mood, and `src/audio/MatchMood.hpp` how long a fight has to last. `stb_vorbis.c` by Sean Barrett (public domain or MIT) decodes them.
 
 ## Planet surface graphics
 

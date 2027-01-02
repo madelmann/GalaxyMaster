@@ -126,6 +126,8 @@ namespace gm
             const std::size_t index = static_cast<std::size_t>( *change.mTrack );
             music                   = MusicStream::open( mMusicFiles[ index ] );
             gain                    = musicFiles()[ index ].mGain;
+            if( music && change.mStartSeconds > 0.0 )
+                music->seek( change.mStartSeconds );
         }
         const StreamLock lock( mStream );
         mMixer.playMusic( std::move( music ), gain, change.mFadeSeconds );

@@ -1456,8 +1456,7 @@ namespace gm
                 shipDamage[ target->mShipId ] += shotDamage( *definition, world.findShip( target->mShipId )->mType );
             else
                 buildingDamage[ target->mBuildingId ] += definition->mShotDamage * definition->mBuildingFactor;
-            events.mShots.push_back(
-            { ship.mPosition, target->mPosition, ship.mFactionId, target->mFactionId, target->mShipId == 0, ship.mType } );
+            events.mShots.push_back( { ship.mPosition, target->mPosition, ship.mFactionId, target->mFactionId, ship.mType } );
             ship.mReloadSeconds   = definition->mReloadSeconds;
             ship.mShotPosition    = target->mPosition;
             const double distance = distanceBetween( ship.mPosition, target->mPosition );
@@ -1483,7 +1482,7 @@ namespace gm
                     continue;
                 shipDamage[ target->mId ] += definition->mShotDamage;
                 events.mShots.push_back( { buildingPosition( world, *planet, building ), target->mPosition, planet->mOwnerFactionId,
-                                           target->mFactionId, false, ShipType::Fighter, building.mType } );
+                                           target->mFactionId, ShipType::Fighter, building.mType } );
                 building.mReloadSeconds = definition->mReloadSeconds;
                 building.mShotPosition  = target->mPosition;
             }

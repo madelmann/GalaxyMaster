@@ -198,7 +198,7 @@ namespace gm
         double                 mFrameSeconds{ 0.0 };
         bool                   mLoadsQuicksave{ false }; // Once the commands of this frame are done.
         MatchMood              mMatchMood;
-        MusicDirector          mMusicDirector;
+        MusicDirector          mMusicDirector{ std::random_device{}() };
         std::vector<NeutralAI> mNeutralAIs;
         NoticeLog              mNoticeLog;
         std::vector<Notice>    mNotices; // Shown in this frame.

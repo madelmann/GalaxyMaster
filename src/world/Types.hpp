@@ -258,7 +258,6 @@ namespace gm
         Vec2                        mTargetPosition{};
         std::uint32_t               mFactionId{ 0 };
         std::uint32_t               mTargetFactionId{ 0 };
-        bool                        mHitsBuilding{ false };
         ShipType                    mShipType{ ShipType::Fighter }; // Of the shooter, unless it is a building.
         std::optional<BuildingType> mBuildingType{};                // Of the shooter; none if it is a ship.
     };

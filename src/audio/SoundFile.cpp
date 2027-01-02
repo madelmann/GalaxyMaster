@@ -38,25 +38,17 @@ namespace gm
 
     void MusicStream::read( float* samples, std::size_t frames )
     {
-        bool hasRestarted = false;
         while( frames > 0 )
         {
             const int wanted = static_cast<int>( std::min<std::size_t>( frames, 4096 ) );
             const int got    = stb_vorbis_get_samples_float_interleaved( mDecoder.get(), 2, samples, 2 * wanted );
-            if( got > 0 )
-            {
-                samples += 2 * got;
-                frames -= static_cast<std::size_t>( got );
-                hasRestarted = false;
-                continue;
-            }
-            // A damaged file could end at once every time.
-            if( hasRestarted || !stb_vorbis_seek_start( mDecoder.get() ) )
+            if( got <= 0 )
             {
                 std::fill_n( samples, 2 * frames, 0.0F );
                 return;
             }
-            hasRestarted = true;
+            samples += 2 * got;
+            frames -= static_cast<std::size_t>( got );
         }
     }
 
@@ -68,6 +60,11 @@ namespace gm
     double MusicStream::seconds() const
     {
         return static_cast<double>( stb_vorbis_stream_length_in_samples( mDecoder.get() ) ) / sampleRate();
+    }
+
+    void MusicStream::seek( double seconds )
+    {
+        stb_vorbis_seek( mDecoder.get(), static_cast<unsigned int>( std::clamp( seconds, 0.0, this->seconds() ) * sampleRate() ) );
     }
 
     std::optional<Sound> decodeSound( const std::vector<std::uint8_t>& file )

@@ -1,5 +1,5 @@
 // library includes
-#include <span>
+#include <array>
 
 // project includes
 #include "audio/MusicDirector.hpp"
@@ -9,51 +9,68 @@ namespace gm
     namespace
     {
 
-        constexpr double kQuickFadeSeconds = 1.5; // When something happens.
-        constexpr double kCalmFadeSeconds  = 5.0; // When it is over, and between two pieces.
+        constexpr std::array kCalmPieces{ MusicTrack::Elegy, MusicTrack::UnexploredSpace, MusicTrack::Pioneer2, MusicTrack::Pleiades,
+                                          MusicTrack::Pioneer };
+        constexpr std::array kBattlePieces{ MusicTrack::PlazmaSteel, MusicTrack::Mars, MusicTrack::Encounter };
 
-        std::span<const MusicTrack> tracksFor( MusicMood mood )
+        constexpr double kBattleFadeSeconds   = 4.0;
+        constexpr double kCalmFadeSeconds     = 8.0;
+        constexpr double kShortestRestSeconds = 30.0; // Less of an interrupted piece is not worth going on with.
+        constexpr double kStartFadeSeconds    = 0.5;  // After silence; the pieces begin softly themselves.
+
+        double secondsOf( MusicTrack track )
         {
-            static constexpr std::array kMenu{ MusicTrack::HangarBay };
-            static constexpr std::array kPeace{ MusicTrack::CouncilOfMaps, MusicTrack::StoneByStone, MusicTrack::HangarBay };
-            static constexpr std::array kTension{ MusicTrack::LowOrbit };
-            static constexpr std::array kBattle{ MusicTrack::HullBreach, MusicTrack::HiveMother };
-            static constexpr std::array kDefence{ MusicTrack::HoldTheWall, MusicTrack::TheLastWave };
-            switch( mood )
-            {
-                case MusicMood::Menu: return kMenu;
-                case MusicMood::Peace: return kPeace;
-                case MusicMood::Tension: return kTension;
-                case MusicMood::Battle: return kBattle;
-                case MusicMood::Defence: return kDefence;
-                case MusicMood::Silence: break;
-            }
-            return {};
+            return musicFiles()[ static_cast<std::size_t>( track ) ].mSeconds;
         }
 
     } // namespace
 
+    MusicDirector::MusicDirector( std::size_t firstCalmPiece )
+    : mCalmPiece( firstCalmPiece % kCalmPieces.size() )
+    {
+    }
+
     std::optional<MusicChange> MusicDirector::update( MusicMood mood, double deltaSeconds )
     {
-        const std::span<const MusicTrack> tracks      = tracksFor( mood );
-        const bool                        moodChanges = mood != mMood;
-        mSecondsLeft -= deltaSeconds;
-        // A single piece simply goes on without a seam.
-        if( !moodChanges && ( tracks.size() < 2 || mSecondsLeft > 0.0 ) )
-            return std::nullopt;
+        const auto track = [ this ]( MusicMood of ) {
+            return of == MusicMood::Menu ? MusicTrack::SpacedPiano
+                                         : ( of == MusicMood::Battle ? kBattlePieces[ mBattlePiece ] : kCalmPieces[ mCalmPiece ] );
+        };
+        const auto nextPiece = [ this ]( MusicMood of ) {
+            if( of == MusicMood::Battle )
+                mBattlePiece = ( mBattlePiece + 1 ) % kBattlePieces.size();
+            else if( of == MusicMood::Peace )
+                mCalmPiece = ( mCalmPiece + 1 ) % kCalmPieces.size();
+        };
 
-        // The moods of a match are in the order of their excitement.
-        const bool   isUrgent = moodChanges && ( mood == MusicMood::Silence || ( mMood && mood > *mMood ) );
-        const double fade     = isUrgent ? kQuickFadeSeconds : kCalmFadeSeconds;
-        mMood                 = mood;
-        if( tracks.empty() )
-            return MusicChange{ std::nullopt, fade };
-        std::size_t&     next  = mNext[ static_cast<std::size_t>( mood ) ];
-        const MusicTrack track = tracks[ next ];
-        next                   = ( next + 1 ) % tracks.size();
-        // The next piece fades in while this one ends.
-        mSecondsLeft = kRoundsPerTrack * musicFiles()[ static_cast<std::size_t>( track ) ].mSeconds - kCalmFadeSeconds;
-        return MusicChange{ track, fade };
+        mSeconds += deltaSeconds;
+        if( mood == mMood )
+        {
+            const double pause = mood == MusicMood::Battle ? 0.0 : kMusicPauseSeconds;
+            if( mood == MusicMood::Silence || mSeconds < secondsOf( track( mood ) ) + pause )
+                return std::nullopt;
+            nextPiece( mood );
+            mSeconds = 0.0;
+            return MusicChange{ track( mood ), 0.0, kStartFadeSeconds };
+        }
+
+        if( mMood == MusicMood::Battle )
+            nextPiece( MusicMood::Battle );
+        else if( mMood == MusicMood::Peace )
+        {
+            mCalmSeconds = mSeconds;
+            if( mSeconds > secondsOf( track( MusicMood::Peace ) ) - kShortestRestSeconds )
+            {
+                nextPiece( MusicMood::Peace );
+                mCalmSeconds = 0.0;
+            }
+        }
+        const double fade = !mMood ? kStartFadeSeconds : ( mood == MusicMood::Battle ? kBattleFadeSeconds : kCalmFadeSeconds );
+        mMood             = mood;
+        mSeconds          = mood == MusicMood::Peace ? mCalmSeconds : 0.0;
+        if( mood == MusicMood::Silence )
+            return MusicChange{ std::nullopt, 0.0, kBattleFadeSeconds };
+        return MusicChange{ track( mood ), mSeconds, fade };
     }
 
 } // namespace gm

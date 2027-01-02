@@ -32,7 +32,7 @@ namespace gm
     {
      public:
         static constexpr std::size_t kMaximumVoices = 32;
-        static constexpr int         kSampleRate    = 48000;
+        static constexpr int         kSampleRate    = 44100; // That of the music.
 
         // Fills the buffer with the next moment, left and right in turn.
         void        mix( float* samples, std::size_t frames );

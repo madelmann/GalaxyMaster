@@ -111,16 +111,22 @@ namespace gm::test
             runner.check( !decodeSound( { 1, 2, 3 } ) && !MusicStream::open( {} ), "a damaged file is refused" );
         }
 
-        void testLoop( TestRunner& runner )
+        void testMusicStream( TestRunner& runner )
         {
-            const std::vector<std::uint8_t>    bytes  = readSoundFile( soundPath( musicFiles()[ 2 ].mFile ) );
-            const std::unique_ptr<MusicStream> music  = MusicStream::open( bytes );
-            const std::size_t                  frames = static_cast<std::size_t>( std::llround( music->seconds() * music->sampleRate() ) );
-            std::vector<float>                 first( 2 * frames );
-            std::vector<float>                 second( 2 * 48000 );
-            music->read( first.data(), frames );
-            music->read( second.data(), second.size() / 2 );
-            runner.check( std::equal( second.begin(), second.end(), first.begin() ), "the music starts again without a gap" );
+            constexpr double                   kPlace  = 60.0;
+            constexpr std::size_t              kFrames = Mixer::kSampleRate;
+            const std::vector<std::uint8_t>    bytes   = readSoundFile( soundPath( musicFiles()[ 0 ].mFile ) );
+            const std::unique_ptr<MusicStream> music   = MusicStream::open( bytes );
+            std::vector<float>                 whole( 2 * kFrames * static_cast<std::size_t>( kPlace + 1.0 ) );
+            std::vector<float>                 part( 2 * kFrames );
+            music->read( whole.data(), whole.size() / 2 );
+            music->seek( kPlace );
+            music->read( part.data(), kFrames );
+            runner.check( std::equal( part.begin(), part.end(), whole.end() - static_cast<std::ptrdiff_t>( part.size() ) ),
+                          "an interrupted piece goes on exactly at its place" );
+            music->seek( music->seconds() );
+            music->read( part.data(), kFrames );
+            runner.check( peak( part ) < 0.05F, "after its end there is silence" );
         }
 
         void testMixer( TestRunner& runner )
@@ -156,61 +162,72 @@ namespace gm::test
 
         void testMood( TestRunner& runner )
         {
-            TestMatch match;
-            match.setRelation( kPlayer, kOpponent, Attitude::Neutral );
             MatchMood  mood;
-            const Vec2 home = match.homeworld( kPlayer ).mPosition;
             const auto pass = [ & ]( double seconds, const std::vector<Shot>& shots ) {
                 for( double time = 0.0; time < seconds; time += kFrameSeconds )
                 {
                     mood.noticeShots( shots, kPlayer );
-                    mood.update( match.mWorld, kPlayer, kFrameSeconds );
+                    mood.update( kFrameSeconds );
                 }
             };
-            const std::vector<Shot> battle{ { home, home, kPlayer, kOpponent } };
-            const std::vector<Shot> raid{ { home, home, kOpponent, kPlayer, true } };
+            const std::vector<Shot> battle{ { {}, {}, kPlayer, kOpponent } };
+            const std::vector<Shot> raid{ { {}, {}, kOpponent, kPlayer } };
             pass( 1.0, {} );
             runner.check( mood.mood() == MusicMood::Peace, "a match begins in peace" );
-            pass( kFightSeconds * 0.5, battle );
-            runner.check( mood.mood() == MusicMood::Peace, "a few shots are no battle" );
-            pass( kFightSeconds, battle );
-            runner.check( mood.mood() == MusicMood::Battle, "a longer fight is one" );
-            pass( kFightSeconds + 1.0, raid );
-            runner.check( mood.mood() == MusicMood::Defence, "attacked buildings count more" );
-            pass( kBattleMemorySeconds * 0.5, {} );
-            runner.check( mood.mood() == MusicMood::Defence, "the music outlasts the last shot" );
-            pass( kBattleMemorySeconds, {} );
-            runner.check( mood.mood() == MusicMood::Peace, "but not for long" );
-            pass( kFightSeconds * 2.0, { { home, home, kOpponent, match.neutralFaction() } } );
+            pass( kFightSeconds * 2.0, { { {}, {}, kOpponent, kOpponent + 1 } } );
             runner.check( mood.mood() == MusicMood::Peace, "fights of others do not count" );
-
-            match.setRelation( kPlayer, kOpponent, Attitude::Hostile );
-            match.addShip( kOpponent, ShipType::Scout, home );
-            pass( 1.0, {} );
-            runner.check( mood.mood() == MusicMood::Peace, "an unarmed enemy is no threat" );
-            match.addShip( kOpponent, ShipType::Fighter, home );
-            pass( 1.0, {} );
-            runner.check( mood.mood() == MusicMood::Tension, "an enemy warship at home is one" );
+            for( int i = 0; i < 5; ++i )
+            {
+                pass( kFightSeconds * 0.5, battle );
+                pass( kFightGapSeconds + 1.0, {} );
+            }
+            runner.check( mood.mood() == MusicMood::Peace, "short exchanges of fire leave the music alone" );
+            pass( kFightSeconds + 1.0, raid );
+            runner.check( mood.mood() == MusicMood::Battle, "a longer fight changes it" );
+            pass( kMinimumBattleSeconds - 5.0, {} );
+            runner.check( mood.mood() == MusicMood::Battle, "battle music does not stop after a moment" );
+            pass( 1.0, battle );
+            pass( kBattleMemorySeconds - 5.0, {} );
+            runner.check( mood.mood() == MusicMood::Battle, "another shot makes it last longer" );
+            pass( 10.0, {} );
+            runner.check( mood.mood() == MusicMood::Peace, "but it ends after the fight" );
+            pass( kFightSeconds * 2.0, battle );
+            runner.check( mood.mood() == MusicMood::Peace, "the next fight does not change it back at once" );
+            pass( kMinimumPeaceSeconds, battle );
+            runner.check( mood.mood() == MusicMood::Battle, "but a lasting one does after a while" );
         }
 
         void testMusicDirector( TestRunner& runner )
         {
+            const auto lengthOf = []( const MusicChange& change ) {
+                return musicFiles()[ static_cast<std::size_t>( *change.mTrack ) ].mSeconds;
+            };
             MusicDirector director;
             const auto    menu = director.update( MusicMood::Menu, 0.0 );
-            runner.check( menu && menu->mTrack, "the menu has music" );
-            runner.check( !director.update( MusicMood::Menu, 10000.0 ), "a single piece goes on without a break" );
+            runner.check( menu && menu->mTrack && !director.update( MusicMood::Menu, 60.0 ), "the menu has music" );
 
             const auto peace = director.update( MusicMood::Peace, kFrameSeconds );
-            runner.check( peace && peace->mTrack != menu->mTrack, "a match has other music" );
-            runner.check( !director.update( MusicMood::Peace, kFrameSeconds ), "the music goes on while nothing changes" );
-            const double length = musicFiles()[ static_cast<std::size_t>( *peace->mTrack ) ].mSeconds;
-            runner.check( !director.update( MusicMood::Peace, length ), "a piece is repeated" );
-            const auto second = director.update( MusicMood::Peace, length );
-            runner.check( second && second->mTrack != peace->mTrack, "but another one follows after that" );
-
+            runner.check( peace && peace->mTrack && peace->mTrack != menu->mTrack, "a match has other music" );
+            const double length = lengthOf( *peace );
+            runner.check( !director.update( MusicMood::Peace, length * 0.5 ), "the music goes on while nothing changes" );
             const auto battle = director.update( MusicMood::Battle, kFrameSeconds );
-            const auto calm   = director.update( MusicMood::Peace, kFrameSeconds );
-            runner.check( battle && calm && battle->mFadeSeconds < calm->mFadeSeconds, "a battle begins faster than it ends" );
+            runner.check( battle && battle->mTrack != peace->mTrack && battle->mStartSeconds == 0.0, "a battle has its own piece" );
+            const auto resumed = director.update( MusicMood::Peace, kMinimumBattleSeconds );
+            runner.check( resumed && resumed->mTrack == peace->mTrack && std::abs( resumed->mStartSeconds - length * 0.5 ) < 1.0,
+                          "afterwards the calm piece goes on where it was" );
+            runner.check( !director.update( MusicMood::Peace, length * 0.5 ), "a pause follows its end" );
+            const auto second = director.update( MusicMood::Peace, kMusicPauseSeconds );
+            runner.check( second && second->mTrack != peace->mTrack && second->mStartSeconds == 0.0, "and then the next piece" );
+            if( !second )
+                return;
+
+            director.update( MusicMood::Peace, lengthOf( *second ) - 5.0 );
+            const auto otherBattle = director.update( MusicMood::Battle, kFrameSeconds );
+            runner.check( otherBattle->mTrack != battle->mTrack, "the next battle has another piece" );
+            runner.check( director.update( MusicMood::Battle, lengthOf( *otherBattle ) ).has_value(),
+                          "a long one goes on without a pause" );
+            runner.check( director.update( MusicMood::Peace, kFrameSeconds )->mTrack != second->mTrack,
+                          "a piece that was almost over does not return" );
             const auto silence = director.update( MusicMood::Silence, kFrameSeconds );
             runner.check( silence && !silence->mTrack && !director.update( MusicMood::Silence, 1000.0 ), "silence stays silent" );
         }
@@ -223,7 +240,7 @@ namespace gm::test
             const std::uint32_t rival = match.addShip( kOpponent, ShipType::Scout, place + Vec2{ 4.0, 0.0 } );
             const CombatEvents  first = match.mRules.updateCombat( match.mWorld, 0.01 );
             const auto          shot  = std::ranges::find( first.mShots, kPlayer, &Shot::mFactionId );
-            runner.check( shot != first.mShots.end() && shot->mTargetFactionId == kOpponent && !shot->mHitsBuilding && !shot->mBuildingType
+            runner.check( shot != first.mShots.end() && shot->mTargetFactionId == kOpponent && !shot->mBuildingType
                           && shot->mShipType == ShipType::Fighter,
                           "the combat tells who fired at whom" );
             const auto again = match.mRules.updateCombat( match.mWorld, 0.01 ).mShots;
@@ -259,10 +276,10 @@ namespace gm::test
     {
         testBattleSounds( runner );
         testFiles( runner );
-        testLoop( runner );
         testMixer( runner );
         testMood( runner );
         testMusicDirector( runner );
+        testMusicStream( runner );
         testShots( runner );
     }
 

@@ -29,17 +29,18 @@ namespace gm
         }
     };
 
-    // Plays an Ogg Vorbis file over and over. It decodes only what is needed next, because
+    // Plays an Ogg Vorbis file once. It decodes only what is needed next, because
     // the music would take more than a hundred megabytes otherwise.
     class MusicStream
     {
      public:
         // The file has to outlive the stream. Null if it is not stereo or cannot be read.
         static std::unique_ptr<MusicStream> open( const std::vector<std::uint8_t>& file );
-        // Fills the whole buffer with left and right in turn.
+        // Fills the whole buffer with left and right in turn, with silence after the end.
         void   read( float* samples, std::size_t frames );
         int    sampleRate() const;
-        double seconds() const; // Of one round.
+        double seconds() const;
+        void   seek( double seconds );
 
      private:
         struct Close

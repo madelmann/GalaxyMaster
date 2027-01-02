@@ -1103,17 +1103,12 @@ namespace gm
                              share( mSettings.mMusicVolume ), share( mSettings.mEffectsVolume ) } );
         mBattleSounds.update( deltaSeconds );
 
-        MusicMood mood = MusicMood::Menu;
-        if( mScreen == Screen::Match )
-        {
-            mMatchMood.update( mWorld, mWorld.mLocalFactionId, deltaSeconds );
-            mood = mMatchMood.mood();
-        }
-        else if( mScreen == Screen::Result )
-        {
-            // The melody about the result plays alone.
+        mMatchMood.update( deltaSeconds );
+        // Opening a menu does not change the music of a match that goes on behind it.
+        MusicMood mood = mStartState.mMatchRunning ? mMatchMood.mood() : MusicMood::Menu;
+        // The melody about the result plays alone.
+        if( mScreen == Screen::Result )
             mood = MusicMood::Silence;
-        }
         if( const std::optional<MusicChange> change = mMusicDirector.update( mood, deltaSeconds ) )
             mAudio.playMusic( *change );
     }
