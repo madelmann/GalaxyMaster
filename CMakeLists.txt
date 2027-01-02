@@ -54,6 +54,7 @@ add_library(galaxy-logic STATIC
     src/render/RuinPicture.cpp
     src/render/ShipHeading.cpp
     src/render/ShipGroups.cpp
+    src/render/Smoke.cpp
     src/ui/BottomPanel.cpp
     src/ui/BuildMenu.cpp
     src/ui/OptionsScreen.cpp

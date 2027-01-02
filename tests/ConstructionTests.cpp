@@ -5,6 +5,7 @@
 // project includes
 #include "TestMatch.hpp"
 #include "TestRunner.hpp"
+#include "render/Smoke.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
 #include "world/SpecialSites.hpp"
@@ -275,11 +276,28 @@ namespace gm::test
                           "and makes way when the new one is complete" );
         }
 
+        void testSmoke( TestRunner& runner )
+        {
+            runner.check( damageSmoke( 0.0 ) == 0.0 && damageSmoke( 0.1 ) == 0.0, "light damage does not smoke" );
+            runner.check( damageSmoke( 0.8 ) > damageSmoke( 0.4 ) && damageSmoke( 0.4 ) > 0.0, "heavier damage smokes more" );
+            runner.check( smokePuffs( 1, 3.0, 0.0 ).empty(), "no smoke without strength" );
+            const std::vector<SmokePuff> puffs = smokePuffs( 1, 3.0, 0.5 );
+            const std::vector<SmokePuff> again = smokePuffs( 1, 3.0, 0.5 );
+            const std::vector<SmokePuff> later = smokePuffs( 1, 3.5, 0.5 );
+            runner.check( !puffs.empty() && again.size() == puffs.size() && later.size() == puffs.size(), "a column keeps its clouds" );
+            runner.check( again.front().mY == puffs.front().mY && later.front().mY != puffs.front().mY,
+                          "the clouds move with the time, and only with it" );
+            for( const SmokePuff& puff : puffs )
+                runner.check( puff.mY <= 0.0 && puff.mOpacity >= 0.0 && puff.mOpacity <= 1.0 && puff.mRadius > 0.0,
+                              "clouds rise from their source" );
+        }
+
     } // namespace
 
     void testConstruction( TestRunner& runner )
     {
         testReplacing( runner );
+        testSmoke( runner );
         testProgress( runner );
         testRefusedOrders( runner );
         testCancelling( runner );

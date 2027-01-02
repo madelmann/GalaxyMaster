@@ -22,6 +22,7 @@
 #include "render/RuinPicture.hpp"
 #include "render/ShipGroups.hpp"
 #include "render/ShipHeading.hpp"
+#include "render/Smoke.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -413,6 +414,8 @@ namespace gm
                 covered.w += covered.h * 0.5F;
                 drawMountainsBefore( planet, planetMap, *standing.mPlace, camera, covered, buildingOpacity );
             }
+
+            drawSmoke( context, planet, planetMap, buildingOpacity );
 
             // Nothing covers the bars.
             for( std::size_t i = 0; i < standings.size(); ++i )
@@ -1074,6 +1077,65 @@ namespace gm
                 const BuildingDefinition* definition = buildingDefinition( building.mType );
                 if( definition && definition->mWeaponRange > 0.0 && building.mReloadSeconds > definition->mReloadSeconds - kShotSeconds )
                     drawShot( planetMapTileCenter( *planet, mapIt->second, building.mTileX, building.mTileY ), building.mShotPosition );
+            }
+        }
+    }
+
+    void Renderer::drawSmoke( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity )
+    {
+        const Camera& camera  = context.mPresentation.mCamera;
+        const double  seconds = context.mWorld.mElapsedSeconds;
+        // The source is where the smoke comes out, the width that of the building's ground.
+        const auto column = [ & ]( const SDL_FPoint& source, float width, std::uint32_t seed, double strength ) {
+            for( const SmokePuff& puff : smokePuffs( seed, seconds, strength ) )
+            {
+                const SDL_FPoint centre{ source.x + static_cast<float>( puff.mX ) * width,
+                                         source.y + static_cast<float>( puff.mY ) * width };
+                const float      grey   = 0.08F + 0.24F * static_cast<float>( -puff.mY ); // Lighter as it thins out.
+                const float      radius = static_cast<float>( puff.mRadius ) * width;
+                const SDL_FColor color{ grey, grey, grey * 1.05F, static_cast<float>( puff.mOpacity ) * opacity };
+                // The second, smaller disc gives the cloud a body; one alone only looks like haze.
+                drawGlow( centre, radius * 1.5F, color, SDL_BLENDMODE_BLEND );
+                drawGlow( centre, radius, color, SDL_BLENDMODE_BLEND );
+            }
+        };
+
+        if( const auto ruinsIt = context.mWorld.mRuins.find( planet.mId ); ruinsIt != context.mWorld.mRuins.end() )
+        {
+            constexpr double kRuinSmoke = 0.45;
+            for( const Ruin& ruin : ruinsIt->second )
+            {
+                const SpeciesSprites& sprites  = mSpeciesSprites[ static_cast<std::size_t>( ruin.mSpecies ) ];
+                const float           tileSize = static_cast<float>( planet.mRadius * 2.0 / planetMap.mSize * camera.mZoom );
+                const SDL_FRect       ground   = buildingArea( planet, planetMap, ruin, camera );
+                const SDL_FRect       area     = pictureArea( sprites, ruin.mType, ground, tileSize );
+                const auto            seed     = static_cast<std::uint32_t>( ruin.mTileX * 73856093 + ruin.mTileY * 19349663 );
+                column( { area.x + area.w * 0.5F, area.y + area.h * 0.5F }, ground.w, seed, kRuinSmoke );
+            }
+        }
+
+        const auto buildingsIt = context.mWorld.mBuildings.find( planet.mId );
+        if( buildingsIt == context.mWorld.mBuildings.end() )
+            return;
+        for( const BuildingInstance& building : buildingsIt->second )
+        {
+            const BuildingDefinition* definition = buildingDefinition( building.mType );
+            if( !definition || definition->mHitPoints <= 0.0 )
+                continue;
+            const double strength = damageSmoke( building.mDamage / definition->mHitPoints );
+            if( strength <= 0.0 )
+                continue;
+            const SDL_FRect  ground   = buildingArea( planet, planetMap, building, camera );
+            const float      tileSize = static_cast<float>( planet.mRadius * 2.0 / planetMap.mSize * camera.mZoom );
+            const SDL_FRect  area     = pictureArea( spritesOf( context.mWorld, planet ), building.mType, ground, tileSize );
+            const SDL_FPoint source{ area.x + area.w * 0.5F, area.y + area.h * 0.4F };
+            column( source, ground.w, building.mId, strength );
+            // Heavy damage also glows, in front of its smoke.
+            constexpr double kBurning = 0.6;
+            if( strength >= kBurning )
+            {
+                const float flicker = 0.75F + 0.25F * static_cast<float>( std::sin( seconds * 9.0 + building.mId ) );
+                drawGlow( source, ground.w * 0.22F * flicker, { 1.0F, 0.45F, 0.1F, 0.8F * opacity }, SDL_BLENDMODE_ADD );
             }
         }
     }

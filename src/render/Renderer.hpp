@@ -144,6 +144,8 @@ namespace gm
         // Shows which tiles the building would cover.
         void drawPlacementTiles( const GameContext& context );
         void drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity );
+        // Rises from ruins and from badly damaged buildings of the planet.
+        void drawSmoke( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity );
         // Where a defence hits, whether it is selected or being placed.
         void drawWeaponRange( const GameContext& context, const Planet& planet, const SurfaceBuilding& building, BuildingType type );
         // The part of the screen that the building's picture covers, given its footprint's.
