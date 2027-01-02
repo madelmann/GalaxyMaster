@@ -12,6 +12,7 @@
 #include "TestRunner.hpp"
 #include "core/Economy.hpp"
 #include "navigation/Movement.hpp"
+#include "render/EngineTrail.hpp"
 #include "render/Explosions.hpp"
 #include "render/ShipGroups.hpp"
 #include "render/ShipHeading.hpp"
@@ -645,6 +646,25 @@ namespace gm::test
             runner.check( isShipPictureCount( 8 ) && isShipPictureCount( 16 ) && !isShipPictureCount( 12 ), "sheets have 8 or 16" );
         }
 
+        void testEngineTrail( TestRunner& runner )
+        {
+            for( const Vec2 heading : { Vec2{ 1.0, 0.0 }, Vec2{ 0.0, -1.0 }, Vec2{ -0.6, 0.8 } } )
+            {
+                const std::vector<EngineGlow> glows = engineTrail( heading, 1, 2.0 );
+                runner.check( !glows.empty(), "a flying ship has a trail" );
+                double last = 0.0;
+                for( const EngineGlow& glow : glows )
+                {
+                    // Measured backwards along the course.
+                    const double behind = -( glow.mX * heading.mX + glow.mY * heading.mY );
+                    runner.check( behind > last && glow.mRadius > 0.0 && glow.mOpacity >= 0.0 && glow.mOpacity <= 1.0,
+                                  "it leads away behind the ship" );
+                    last = behind;
+                }
+            }
+            runner.check( engineTrail( { 1.0, 0.0 }, 1, 2.0 ).back().mX != engineTrail( { 1.0, 0.0 }, 1, 2.1 ).back().mX, "it flickers" );
+        }
+
     } // namespace
 
     void testShips( TestRunner& runner )
@@ -659,6 +679,7 @@ namespace gm::test
         testCollisions( runner );
         testShipGroups( runner );
         testShipPictures( runner );
+        testEngineTrail( runner );
     }
 
 } // namespace gm::test

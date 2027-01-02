@@ -18,6 +18,7 @@
 // project includes
 #include "core/Trade.hpp"
 #include "core/WorldRules.hpp"
+#include "render/EngineTrail.hpp"
 #include "render/Renderer.hpp"
 #include "render/RuinPicture.hpp"
 #include "render/ShipGroups.hpp"
@@ -492,6 +493,19 @@ namespace gm
         SDL_SetRenderDrawColor( mRenderer, 235, 238, 245, alpha );
         SDL_RenderRect( mRenderer, &frame );
         SDL_SetRenderDrawBlendMode( mRenderer, SDL_BLENDMODE_NONE );
+    }
+
+    void Renderer::drawEngineTrail( const Ship& ship, const SDL_FPoint& centre, float size, double seconds )
+    {
+        for( const EngineGlow& glow : engineTrail( ship.mHeading, ship.mId, seconds ) )
+        {
+            const SDL_FPoint position{ centre.x + static_cast<float>( glow.mX ) * size, centre.y + static_cast<float>( glow.mY ) * size };
+            const float      radius  = static_cast<float>( glow.mRadius ) * size;
+            const float      opacity = static_cast<float>( glow.mOpacity );
+            // A blue flame with a white core.
+            drawGlow( position, radius, { 0.25F, 0.6F, 1.0F, opacity }, SDL_BLENDMODE_ADD );
+            drawGlow( position, radius * 0.5F, { 0.9F, 0.97F, 1.0F, opacity }, SDL_BLENDMODE_ADD );
+        }
     }
 
     void Renderer::drawFog( const GameContext& context )
@@ -1016,6 +1030,9 @@ namespace gm
                 SDL_SetTextureColorModFloat( sprite->second.mTexture, 1.0F, 1.0F, 1.0F );
                 SDL_SetTextureAlphaModFloat( sprite->second.mTexture, 1.0F );
             }
+            // Below the ship, so that only what sticks out behind it can be seen.
+            if( ship.mHasDestination )
+                drawEngineTrail( ship, { x, y }, size, world.mElapsedSeconds );
             drawSprite( sprite->second, picture.mPicture, target, picture.mTurnDegrees );
             // A group shows the hull of all its ships together, and whether any is under repair.
             double hitPoints  = 0.0;

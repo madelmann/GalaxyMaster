@@ -158,6 +158,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 - A selected Command Centre or defence tower shows the range of its weapons as a red circle; so does a tower while you place it
 - Select the Command Centre to construct buildings on its planet, or a Starport to build ships. Only what you have researched is offered; the research window shows what each technology unlocks. Hover over a button for details
 - Left click: select a planet, or one of your buildings to see what it produces and uses (zoom Level 2 or closer); a click on empty space clears the selection; with a button active, place the selected building (zoom Level 2 or closer)
+- Flying ships leave a glow behind their engines
 - Smoke rises from ruins and from buildings that have lost a quarter of their hull or more; badly damaged ones also glow
 - A stronger variant can be built over a weaker one: Fusion Reactor over Windtrap, Iron Mine over Drilling Tower, Refinery over either of them, Research Centre over Laboratory. Choose it and click the old building; there has to be enough free room around it. The old one keeps working until the new one is complete, and there is no refund for it
 - Right click: cancel building placement; on an unfinished building, cancel it and lose its progress (zoom Level 2 or closer)

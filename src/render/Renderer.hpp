@@ -151,6 +151,9 @@ namespace gm
         // The part of the screen that the building's picture covers, given its footprint's.
         static SDL_FRect pictureArea( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize );
 
+        // --- Ships ---
+        void drawEngineTrail( const Ship& ship, const SDL_FPoint& centre, float size, double seconds );
+
         // --- Explosions ---
         void drawExplosions( const GameContext& context );
         // A disc that fades out towards its rim.
