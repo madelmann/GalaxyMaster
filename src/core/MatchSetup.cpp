@@ -23,10 +23,12 @@ namespace gm
             switch( size )
             {
                 case GalaxySize::Small: return { 4, 430.0, 250.0 };
-                case GalaxySize::Medium: return { 8, 600.0, 350.0 };
-                case GalaxySize::Large: return { 14, 790.0, 460.0 };
+                // With its margin about twice as wide as high, like the view between the bars of a
+                // widescreen display, so that it fits there as a whole.
+                case GalaxySize::Medium: return { 8, 618.0, 276.0 };
+                case GalaxySize::Large: return { 14, 948.0, 552.0 };
             }
-            return { 8, 600.0, 350.0 };
+            return { 8, 618.0, 276.0 };
         }
 
         // Deals the profiles so that three opponents get three different ones.
