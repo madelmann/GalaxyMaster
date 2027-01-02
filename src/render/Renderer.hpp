@@ -92,6 +92,7 @@ namespace gm
         // The pictures of a LiquidMotion.
         struct LiquidTextures
         {
+            float                     mDrift{ 0.0F };
             float                     mExtent{ 0.0F };
             float                     mSeconds{ 0.0F };
             float                     mStrength{ 0.0F };

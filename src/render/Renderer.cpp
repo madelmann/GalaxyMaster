@@ -667,21 +667,32 @@ namespace gm
         // picture to the next.
         struct Layer
         {
-            float mAngle{ 0.0F };
-            float mSize{ 1.0F };
-            float mDelay{ 0.0F }; // As a share of the series.
+            float         mAngle{ 0.0F };
+            float         mSize{ 1.0F };
+            float         mDelay{ 0.0F }; // As a share of the series.
+            SDL_FColor    mColor{};
+            SDL_BlendMode mBlendMode{ SDL_BLENDMODE_ADD };
         };
-        const SDL_FColor        color = type == PlanetType::Vulcanic ? SDL_FColor{ 1.0F, 0.45F, 0.08F, 1.0F }
-                                                                     : SDL_FColor{ 0.62F, 0.9F, 1.0F, 1.0F };
-        const double            turns = static_cast<double>( SDL_GetTicks() ) / 1000.0 / liquid.mSeconds;
-        std::vector<SDL_Vertex> vertices( static_cast<std::size_t>( columns ) * static_cast<std::size_t>( lastRow - firstRow + 1 ) );
-        for( const Layer& layer : { Layer{ 0.35F, 1.0F, 0.0F }, Layer{ 0.95F, 1.37F, 0.43F } } )
+        constexpr SDL_FColor kCrust{ 0.10F, 0.03F, 0.02F, 1.0F };
+        constexpr SDL_FColor kGlow{ 1.0F, 0.45F, 0.08F, 1.0F };
+        constexpr SDL_FColor kShine{ 0.62F, 0.9F, 1.0F, 1.0F };
+        // Dark crust drifts over glowing lava; water only shines.
+        const bool                 isLava = type == PlanetType::Vulcanic;
+        const std::array<Layer, 2> layers{ Layer{ 0.35F, 1.0F, 0.0F, isLava ? kGlow : kShine, SDL_BLENDMODE_ADD },
+                                           Layer{ 0.95F, 1.37F, 0.43F, isLava ? kCrust : kShine,
+                                                  isLava ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_ADD } };
+        const double               turns = static_cast<double>( SDL_GetTicks() ) / 1000.0 / liquid.mSeconds;
+        std::vector<SDL_Vertex>    vertices( static_cast<std::size_t>( columns ) * static_cast<std::size_t>( lastRow - firstRow + 1 ) );
+        for( const Layer& layer : layers )
         {
             const double frames   = std::fmod( turns / layer.mSize + layer.mDelay, 1.0 ) * LiquidMotion::kFrames;
             const int    frame    = static_cast<int>( frames ) % LiquidMotion::kFrames;
             const float  progress = static_cast<float>( frames - std::floor( frames ) );
             const float  cosine   = std::cos( layer.mAngle ) / ( liquid.mExtent * layer.mSize );
-            const float  sine     = std::sin( layer.mAngle ) / ( liquid.mExtent * layer.mSize );
+            // Along the picture, so that the layers drift in different directions.
+            const auto drift = static_cast<float>(
+            std::fmod( static_cast<double>( SDL_GetTicks() ) / 1000.0 * liquid.mDrift / ( liquid.mExtent * layer.mSize ), 1.0 ) );
+            const float sine = std::sin( layer.mAngle ) / ( liquid.mExtent * layer.mSize );
             for( const auto& [ picture, share ] :
                  { std::pair{ frame, 1.0F - progress }, std::pair{ ( frame + 1 ) % LiquidMotion::kFrames, progress } } )
             {
@@ -695,13 +706,14 @@ namespace gm
                     const Vec2 ground = galaxyToGrid( position - Vec2{ grid.mPictureWidth * 0.5, grid.mPictureHeight * 0.5 } );
                     const auto u      = static_cast<float>( ground.mX );
                     const auto v      = static_cast<float>( ground.mY );
-                    SDL_FColor light  = color;
+                    SDL_FColor light  = layer.mColor;
                     light.a           = static_cast<float>( strengthAt( column, row ) ) / 255.0F * share * visible * liquid.mStrength;
                     vertices[ i ]     = { { area.x + static_cast<float>( position.mX ) * scale,
                                             area.y + static_cast<float>( position.mY ) * scale },
                                           light,
-                                          { u * cosine - v * sine, u * sine + v * cosine } };
+                                          { u * cosine - v * sine - drift, u * sine + v * cosine } };
                 }
+                SDL_SetTextureBlendMode( liquid.mTextures[ static_cast<std::size_t>( picture ) ], layer.mBlendMode );
                 SDL_RenderGeometry( mRenderer, liquid.mTextures[ static_cast<std::size_t>( picture ) ], vertices.data(),
                                     static_cast<int>( vertices.size() ), indices.data(), static_cast<int>( indices.size() ) );
             }
@@ -1422,6 +1434,7 @@ namespace gm
         {
             const LiquidMotion motion = liquidMotion( type );
             LiquidTextures&    liquid = mLiquidTextures[ static_cast<std::size_t>( type ) ];
+            liquid.mDrift             = motion.mDrift;
             liquid.mExtent            = motion.mExtent;
             liquid.mSeconds           = motion.mSeconds;
             liquid.mStrength          = motion.mStrength;
@@ -1436,7 +1449,6 @@ namespace gm
                 }
                 liquid.mTextures.push_back( texture );
                 SDL_UpdateTexture( texture, nullptr, pixels.data(), LiquidMotion::kSize * 4 );
-                SDL_SetTextureBlendMode( texture, SDL_BLENDMODE_ADD );
             }
         }
         return true;

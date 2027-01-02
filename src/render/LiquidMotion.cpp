@@ -77,7 +77,7 @@ namespace gm
 
         float lavaLight( float height, float wide )
         {
-            return std::clamp( ( height * 0.7F + wide * 0.7F - 0.1F ) * 0.5F, 0.0F, 1.0F );
+            return std::clamp( ( height * 0.8F + wide * 0.5F - 0.2F ) * 0.9F, 0.0F, 1.0F );
         }
 
         // Short crests that gather in some places.
@@ -129,9 +129,10 @@ namespace gm
         const std::vector<Wave> wide   = randomWaves( 8, 1.0F, 3.5F, 1, 1.0F, 23 );
 
         LiquidMotion motion;
+        motion.mDrift    = isLava ? 14.0F : 0.0F;
         motion.mExtent   = isLava ? 640.0F : 560.0F;
-        motion.mSeconds  = isLava ? 26.0F : 9.0F;
-        motion.mStrength = isLava ? 0.5F : 0.42F;
+        motion.mSeconds  = isLava ? 20.0F : 14.0F;
+        motion.mStrength = isLava ? 0.6F : 0.42F;
         for( int frame = 0; frame < LiquidMotion::kFrames; ++frame )
         {
             const std::vector<float>   height = heights( fine, frame );

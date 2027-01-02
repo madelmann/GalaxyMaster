@@ -32,6 +32,7 @@ namespace gm
         static constexpr int kFrames = 32;
         static constexpr int kSize   = 256;
 
+        float mDrift{ 0.0F };   // How far all pictures move over the ground per second.
         float mExtent{ 0.0F };  // Of one picture on the ground, where a tile has 64 units.
         float mSeconds{ 0.0F }; // Until it starts over.
         float mStrength{ 0.0F };
