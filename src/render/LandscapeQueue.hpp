@@ -12,6 +12,7 @@
 
 // project includes
 #include "render/Landscape.hpp"
+#include "render/LiquidMotion.hpp"
 #include "render/MountainSheet.hpp"
 
 namespace gm
@@ -38,6 +39,7 @@ namespace gm
             LandscapePicture mReduced;
             MountainSheet    mMountains; // Its picture is premultiplied, like the reduced one.
             LandscapePicture mReducedMountains;
+            LiquidGrid       mLiquids;
         };
 
         explicit LandscapeQueue( TextureLoader loader );

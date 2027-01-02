@@ -15,6 +15,7 @@
 #include "render/Font.hpp"
 #include "render/InterfaceStyle.hpp"
 #include "render/LandscapeQueue.hpp"
+#include "render/LiquidMotion.hpp"
 #include "render/MountainSheet.hpp"
 #include "render/PictureMask.hpp"
 #include "ui/OptionsScreen.hpp"
@@ -78,6 +79,7 @@ namespace gm
             SDL_Texture*               mFull{ nullptr };
             std::size_t                mFullBytes{ 0 };
             SDL_Texture*               mFullMountains{ nullptr };
+            LiquidGrid                 mLiquids;
             SDL_Texture*               mReduced{ nullptr };
             SDL_Texture*               mReducedMountains{ nullptr };
             std::vector<MountainPiece> mMountains;
@@ -85,6 +87,15 @@ namespace gm
             Uint64                     mReadyAt{ 0 };
             bool                       mFadesIn{ false };
             bool                       mNeedsFull{ false }; // Since the last frame.
+        };
+
+        // The pictures of a LiquidMotion.
+        struct LiquidTextures
+        {
+            float                     mExtent{ 0.0F };
+            float                     mSeconds{ 0.0F };
+            float                     mStrength{ 0.0F };
+            std::vector<SDL_Texture*> mTextures;
         };
 
         struct InterfaceTextures
@@ -144,6 +155,8 @@ namespace gm
         // --- Galaxy and planets ---
         void drawFog( const GameContext& context );
         void drawGalaxyAndPlanets( const GameContext& context );
+        // Moving light on the liquids of a surface whose picture covers this part of the screen.
+        void drawLiquids( const Landscape& landscape, PlanetType type, const SDL_FRect& area, float opacity );
         // Draws the mountains again that stand in front of this building and reach into this part
         // of the screen.
         void drawMountainsBefore( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building, const Camera& camera,
@@ -172,6 +185,7 @@ namespace gm
         // Lines between the partners of the player's trade routes, and between the homeworlds
         // for research.
         void drawTradeRoutes( const GameContext& context );
+        bool loadLiquids();
         bool loadPlanetImages();
         // Copies what the player has explored into the fog texture.
         void updateFog( const ExploredMap& explored );
@@ -296,7 +310,8 @@ namespace gm
         std::array<SDL_Texture*, 4>                  mPlanetImages{};
         std::unordered_map<std::uint64_t, Landscape> mLandscapes; // By the key of the surface.
         LandscapeQueue                               mLandscapeQueue;
-        std::unordered_set<std::uint64_t>            mSurfaceKeys; // Of the current match.
+        std::array<LiquidTextures, 4>                mLiquidTextures{}; // By PlanetType.
+        std::unordered_set<std::uint64_t>            mSurfaceKeys;      // Of the current match.
         Sprite                                       mLavaPowerSource;
         std::array<Sprite, 3>                        mSiteSprites{}; // By SiteKind.
         SDL_Renderer*                                mRenderer{ nullptr };

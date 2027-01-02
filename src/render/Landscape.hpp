@@ -36,6 +36,8 @@ namespace gm
         // For each pixel of a whole planet the tile whose mountain it shows, as
         // y * map size + x + 1, or 0.
         std::vector<std::uint16_t> mMountainTiles;
+        // For each pixel of a whole planet how much open liquid it shows, without ice floes.
+        std::vector<std::uint8_t> mLiquid;
     };
 
     // File names without extension: cover, ground, liquid, rock. The liquid is empty for Thea.

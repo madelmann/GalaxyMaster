@@ -592,6 +592,7 @@ namespace gm
         picture.mHeight         = static_cast<int>( extent * kTurn ) + 2 * kTopMargin;
         picture.mPixels.resize( static_cast<std::size_t>( picture.mWidth ) * static_cast<std::size_t>( picture.mHeight ) * 4 );
         picture.mMountainTiles.resize( picture.mPixels.size() / 4 );
+        picture.mLiquid.resize( picture.mPixels.size() / 4 );
         inParallel( picture.mHeight, [ & ]( int py ) {
             for( int px = 0; px < picture.mWidth; ++px )
             {
@@ -712,6 +713,7 @@ namespace gm
                 const float wave  = waves.between( sx, sy );
                 const float glint = glints.between( sx, sy );
                 const bool  isDry = wetness < 0.5F;
+                float       open  = wet; // Without ice floes.
                 Color       water = mixed( recipe.mShallow, recipe.mDeep, depth );
                 if( type == PlanetType::Vulcanic )
                 {
@@ -738,11 +740,14 @@ namespace gm
                         const float floe = std::clamp( ( wave * 0.5F + floes.between( sx, sy ) - 0.55F ) * 6.0F, 0.0F, 1.0F )
                                            * ( 1.0F - 0.4F * depth );
                         water = mixed( water, liquid.at( u, v, 0.8F ), floe );
+                        open *= 1.0F - floe;
                     }
                 }
                 color = mixed( color, water * ( 1.0F - 0.35F * shadow ), wet ) * ( 1.0F - 0.35F * ramp( distance, radius - 3.0F, radius ) );
 
                 writePixel( picture, px, py, color, alpha );
+
+                picture.mLiquid[ static_cast<std::size_t>( py * picture.mWidth + px ) ] = static_cast<std::uint8_t>( open * 255.0F );
 
                 // The foot and the level ground of special sites cover nothing.
                 constexpr float kLowestMountain = 13.0F;

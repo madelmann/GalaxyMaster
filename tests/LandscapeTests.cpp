@@ -1,5 +1,6 @@
 // library includes
 #include <algorithm>
+#include <cstdlib>
 #include <future>
 #include <optional>
 #include <vector>
@@ -7,6 +8,7 @@
 // project includes
 #include "TestRunner.hpp"
 #include "render/LandscapeQueue.hpp"
+#include "render/LiquidMotion.hpp"
 #include "render/MountainSheet.hpp"
 #include "render/PictureMask.hpp"
 #include "world/PlanetGenerator.hpp"
@@ -40,6 +42,57 @@ namespace gm::test
         int alphaAt( const LandscapePicture& picture, int x, int y )
         {
             return picture.mPixels[ static_cast<std::size_t>( y * picture.mWidth + x ) * 4 + 3 ];
+        }
+
+        void testLiquids( TestRunner& runner )
+        {
+            constexpr int    kColumns = 4;
+            constexpr int    kRows    = 3;
+            LandscapePicture picture;
+            picture.mWidth  = kColumns * LiquidGrid::kCellWidth;
+            picture.mHeight = kRows * LiquidGrid::kCellHeight;
+            picture.mLiquid.assign( static_cast<std::size_t>( picture.mWidth * picture.mHeight ), 255 );
+            // One dry pixel in the second cell of the first row.
+            picture.mLiquid[ static_cast<std::size_t>( 5 * picture.mWidth + LiquidGrid::kCellWidth + 3 ) ] = 0;
+            const LiquidGrid grid                                                                          = liquidGrid( picture );
+            const auto       strength = [ &grid ]( int column, int row ) {
+                return static_cast<int>( grid.mStrength[ static_cast<std::size_t>( row * grid.mColumns + column ) ] );
+            };
+            runner.check( strength( 1, 0 ) == 0 && strength( 2, 0 ) == 0 && strength( 1, 1 ) == 0 && strength( 2, 1 ) == 0,
+                          "nothing moves around a dry place" );
+            runner.check( strength( 0, 0 ) == 255 && strength( 3, 0 ) == 255 && strength( 1, 2 ) == 255, "open liquid moves" );
+            std::ranges::fill( picture.mLiquid, static_cast<std::uint8_t>( 0 ) );
+            runner.check( liquidGrid( picture ).mStrength.empty(), "nothing moves on dry land" );
+
+            runner.check( liquidMotion( PlanetType::Desert ).mPictures.empty(), "quicksand stands still" );
+            for( const PlanetType type : { PlanetType::Thea, PlanetType::Vulcanic, PlanetType::Ice } )
+            {
+                constexpr int      kSize  = LiquidMotion::kSize;
+                const LiquidMotion motion = liquidMotion( type );
+                runner.check( motion.mPictures.size() == LiquidMotion::kFrames, "the series is complete" );
+                const auto light = [ & ]( std::size_t frame, int x, int y ) {
+                    return static_cast<int>( motion.mPictures[ frame ][ static_cast<std::size_t>( y * kSize + x ) * 4 + 3 ] );
+                };
+                // Average differences between neighbours: inside a picture, over its border,
+                // between two pictures, and from the last picture to the first.
+                int inside = 0;
+                int border = 0;
+                int next   = 0;
+                int again  = 0;
+                for( int i = 0; i < kSize; ++i )
+                {
+                    inside += std::abs( light( 0, 100, i ) - light( 0, 101, i ) ) + std::abs( light( 0, i, 100 ) - light( 0, i, 101 ) );
+                    border += std::abs( light( 0, kSize - 1, i ) - light( 0, 0, i ) )
+                              + std::abs( light( 0, i, kSize - 1 ) - light( 0, i, 0 ) );
+                    for( const int y : { 40, 100, 160, 220 } )
+                    {
+                        next += std::abs( light( 10, i, y ) - light( 11, i, y ) );
+                        again += std::abs( light( LiquidMotion::kFrames - 1, i, y ) - light( 0, i, y ) );
+                    }
+                }
+                runner.check( border < inside * 2, "a picture continues over its border" );
+                runner.check( next > 0 && again < next * 2, "the series starts over without a jump" );
+            }
         }
 
         void testMask( TestRunner& runner )
@@ -170,6 +223,7 @@ namespace gm::test
 
     void testLandscape( TestRunner& runner )
     {
+        testLiquids( runner );
         testMask( runner );
         testMountains( runner );
         testPictures( runner );

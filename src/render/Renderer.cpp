@@ -616,6 +616,98 @@ namespace gm
                         static_cast<float>( b.mY ) );
     }
 
+    void Renderer::drawLiquids( const Landscape& landscape, PlanetType type, const SDL_FRect& area, float opacity )
+    {
+        const LiquidTextures& liquid = mLiquidTextures[ static_cast<std::size_t>( type ) ];
+        const LiquidGrid&     grid   = landscape.mLiquids;
+        if( liquid.mTextures.empty() || grid.mStrength.empty() )
+            return;
+        // From far away it would only flicker.
+        constexpr float kFaintScale  = 0.2F;
+        constexpr float kStrongScale = 0.45F;
+        const float     scale        = area.w / static_cast<float>( grid.mPictureWidth );
+        const float     visible = std::clamp( ( scale * mScale - kFaintScale ) / ( kStrongScale - kFaintScale ), 0.0F, 1.0F ) * opacity;
+        if( visible <= 0.0F )
+            return;
+
+        // Only what is on the screen.
+        int screenWidth  = 0;
+        int screenHeight = 0;
+        SDL_GetCurrentRenderOutputSize( mRenderer, &screenWidth, &screenHeight );
+        const float cellWidth  = LiquidGrid::kCellWidth * scale;
+        const float cellHeight = LiquidGrid::kCellHeight * scale;
+        const auto  cellAt     = []( float distance, float size, int count ) {
+            return static_cast<int>( std::clamp( distance / size, 0.0F, static_cast<float>( count - 1 ) ) );
+        };
+        const int  firstColumn = cellAt( -area.x, cellWidth, grid.mColumns );
+        const int  lastColumn  = cellAt( static_cast<float>( screenWidth ) / mScale - area.x + cellWidth, cellWidth, grid.mColumns );
+        const int  firstRow    = cellAt( -area.y, cellHeight, grid.mRows );
+        const int  lastRow     = cellAt( static_cast<float>( screenHeight ) / mScale - area.y + cellHeight, cellHeight, grid.mRows );
+        const int  columns     = lastColumn - firstColumn + 1;
+        const auto strengthAt  = [ & ]( int column, int row ) {
+            return grid.mStrength[ static_cast<std::size_t>( ( firstRow + row ) * grid.mColumns + firstColumn + column ) ];
+        };
+        std::vector<int> indices;
+        for( int row = 0; row < lastRow - firstRow; ++row )
+        {
+            for( int column = 0; column < columns - 1; ++column )
+            {
+                if( strengthAt( column, row ) == 0 && strengthAt( column + 1, row ) == 0 && strengthAt( column, row + 1 ) == 0
+                    && strengthAt( column + 1, row + 1 ) == 0 )
+                    continue;
+                const int corner = row * columns + column;
+                for( const int index : { corner, corner + 1, corner + columns, corner + 1, corner + columns + 1, corner + columns } )
+                    indices.push_back( index );
+            }
+        }
+        if( indices.empty() )
+            return;
+
+        // Two layers that do not match hide that the pictures repeat. Each one fades from one
+        // picture to the next.
+        struct Layer
+        {
+            float mAngle{ 0.0F };
+            float mSize{ 1.0F };
+            float mDelay{ 0.0F }; // As a share of the series.
+        };
+        const SDL_FColor        color = type == PlanetType::Vulcanic ? SDL_FColor{ 1.0F, 0.45F, 0.08F, 1.0F }
+                                                                     : SDL_FColor{ 0.62F, 0.9F, 1.0F, 1.0F };
+        const double            turns = static_cast<double>( SDL_GetTicks() ) / 1000.0 / liquid.mSeconds;
+        std::vector<SDL_Vertex> vertices( static_cast<std::size_t>( columns ) * static_cast<std::size_t>( lastRow - firstRow + 1 ) );
+        for( const Layer& layer : { Layer{ 0.35F, 1.0F, 0.0F }, Layer{ 0.95F, 1.37F, 0.43F } } )
+        {
+            const double frames   = std::fmod( turns / layer.mSize + layer.mDelay, 1.0 ) * LiquidMotion::kFrames;
+            const int    frame    = static_cast<int>( frames ) % LiquidMotion::kFrames;
+            const float  progress = static_cast<float>( frames - std::floor( frames ) );
+            const float  cosine   = std::cos( layer.mAngle ) / ( liquid.mExtent * layer.mSize );
+            const float  sine     = std::sin( layer.mAngle ) / ( liquid.mExtent * layer.mSize );
+            for( const auto& [ picture, share ] :
+                 { std::pair{ frame, 1.0F - progress }, std::pair{ ( frame + 1 ) % LiquidMotion::kFrames, progress } } )
+            {
+                for( std::size_t i = 0; i < vertices.size(); ++i )
+                {
+                    const int  column = static_cast<int>( i ) % columns;
+                    const int  row    = static_cast<int>( i ) / columns;
+                    const Vec2 position{ static_cast<double>( ( firstColumn + column ) * LiquidGrid::kCellWidth ),
+                                         static_cast<double>( ( firstRow + row ) * LiquidGrid::kCellHeight ) };
+                    // The ground is turned and half as high, see gridToGalaxy.
+                    const Vec2 ground = galaxyToGrid( position - Vec2{ grid.mPictureWidth * 0.5, grid.mPictureHeight * 0.5 } );
+                    const auto u      = static_cast<float>( ground.mX );
+                    const auto v      = static_cast<float>( ground.mY );
+                    SDL_FColor light  = color;
+                    light.a           = static_cast<float>( strengthAt( column, row ) ) / 255.0F * share * visible * liquid.mStrength;
+                    vertices[ i ]     = { { area.x + static_cast<float>( position.mX ) * scale,
+                                            area.y + static_cast<float>( position.mY ) * scale },
+                                          light,
+                                          { u * cosine - v * sine, u * sine + v * cosine } };
+                }
+                SDL_RenderGeometry( mRenderer, liquid.mTextures[ static_cast<std::size_t>( picture ) ], vertices.data(),
+                                    static_cast<int>( vertices.size() ), indices.data(), static_cast<int>( indices.size() ) );
+            }
+        }
+    }
+
     void Renderer::drawMountainsBefore( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building, const Camera& camera,
                                         const SDL_FRect& area, float opacity )
     {
@@ -753,6 +845,7 @@ namespace gm
                                 static_cast<float>( centre.mY ) - height * scale * 0.5F, width * scale, height * scale };
         SDL_SetTextureAlphaModFloat( texture, opacity );
         SDL_RenderTexture( mRenderer, texture, nullptr, &target );
+        drawLiquids( landscape, planet.mType, target, opacity );
     }
 
     void Renderer::dropLandscapes( const std::unordered_set<std::uint64_t>& kept )
@@ -1145,7 +1238,7 @@ namespace gm
             SDL_Log( "SDL_CreateRenderer failed: %s", SDL_GetError() );
             return false;
         }
-        return loadPlanetImages() && loadSprites() && loadInterface();
+        return loadLiquids() && loadPlanetImages() && loadSprites() && loadInterface();
     }
 
     float Renderer::landscapeOpacity( const Planet& planet, const PlanetMap& map ) const
@@ -1264,6 +1357,7 @@ namespace gm
         Landscape& landscape        = entry->second;
         if( isNew )
         {
+            landscape.mLiquids          = result.mLiquids;
             landscape.mMountains        = result.mMountains.mPieces;
             landscape.mReduced          = pictureTexture( result.mReduced );
             landscape.mReducedMountains = mountainTexture( result.mReducedMountains );
@@ -1320,6 +1414,32 @@ namespace gm
         }
         SDL_DestroySurface( surface );
         return isCreated;
+    }
+
+    bool Renderer::loadLiquids()
+    {
+        for( const PlanetType type : { PlanetType::Thea, PlanetType::Desert, PlanetType::Vulcanic, PlanetType::Ice } )
+        {
+            const LiquidMotion motion = liquidMotion( type );
+            LiquidTextures&    liquid = mLiquidTextures[ static_cast<std::size_t>( type ) ];
+            liquid.mExtent            = motion.mExtent;
+            liquid.mSeconds           = motion.mSeconds;
+            liquid.mStrength          = motion.mStrength;
+            for( const std::vector<std::uint8_t>& pixels : motion.mPictures )
+            {
+                SDL_Texture* const texture = SDL_CreateTexture( mRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
+                                                                LiquidMotion::kSize, LiquidMotion::kSize );
+                if( !texture )
+                {
+                    SDL_Log( "Could not create a liquid texture: %s", SDL_GetError() );
+                    return false;
+                }
+                liquid.mTextures.push_back( texture );
+                SDL_UpdateTexture( texture, nullptr, pixels.data(), LiquidMotion::kSize * 4 );
+                SDL_SetTextureBlendMode( texture, SDL_BLENDMODE_ADD );
+            }
+        }
+        return true;
     }
 
     bool Renderer::loadPlanetImages()
@@ -1450,6 +1570,12 @@ namespace gm
     {
         mLandscapeQueue.clear();
         dropLandscapes( {} );
+        for( LiquidTextures& liquid : mLiquidTextures )
+        {
+            for( SDL_Texture* const texture : liquid.mTextures )
+                SDL_DestroyTexture( texture );
+            liquid.mTextures.clear();
+        }
         for( SDL_Texture*& image : mPlanetImages )
         {
             if( image )

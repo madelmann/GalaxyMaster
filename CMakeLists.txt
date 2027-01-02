@@ -48,6 +48,7 @@ add_library(galaxy-logic STATIC
     src/render/Explosions.cpp
     src/render/Landscape.cpp
     src/render/LandscapeQueue.cpp
+    src/render/LiquidMotion.cpp
     src/render/MountainSheet.cpp
     src/render/PictureMask.cpp
     src/render/RuinPicture.cpp

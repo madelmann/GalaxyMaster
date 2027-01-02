@@ -188,7 +188,8 @@ Newest first; keep about the last five entries.
 - Clicks on buildings go by the visible pixels of the frontmost picture (`Renderer::buildingTileAt`, `Game::pointedPosition`), because pictures reach beyond their tiles. The rules still only know tiles.
 - The front edge of a planet ends in a cliff, which is part of the picture and reaches about 22 units below the surface. It closes the dark gap between the ground and the marked range. The rules do not know it.
 - Mountains cover buildings, ruins and special sites behind them (`render/MountainSheet`). Clicks still go through them, so that hidden buildings can be reached; the white frame and the bars are never covered. Own construction sites and the placement preview are now sorted from back to front with the buildings instead of lying over all of them.
-- Open: shadows of buildings end at a mountain in front of them instead of climbing it, water does not move, and the tile atlases with their script and tests are only left over from the old surfaces.
+- Water and lava move: `render/LiquidMotion` computes seamless series of light at the start of the program, drawn over the open liquid only. Speed and strength are set there and were only judged from single pictures. Quicksand stands still. Discarded: a net of bright lines on the water, which looked like a swimming pool.
+- Open: shadows of buildings end at a mountain in front of them instead of climbing it, and the tile atlases with their script and tests are only left over from the old surfaces.
 
 ### 2027-01-01
 - Options screen with tabs, chosen by the user from two drafts. Placeholders are locked and marked SOON, so are Multiplayer on the start screen and its tab. Debug mode can only be switched on in `config.ini`; its tab is hidden otherwise. `feature/new-interface` has only the screen; `feature/options` makes the settings work that were quick to build.
