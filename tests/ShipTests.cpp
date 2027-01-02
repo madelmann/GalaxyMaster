@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "navigation/Movement.hpp"
 #include "render/Explosions.hpp"
 #include "render/ShipGroups.hpp"
+#include "render/ShipHeading.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
 #include "world/Technologies.hpp"
@@ -625,6 +627,24 @@ namespace gm::test
                           "a ship fires first at what it is strong against" );
         }
 
+        void testShipPictures( TestRunner& runner )
+        {
+            // Clockwise from up; y grows downwards.
+            const auto course = []( int sixteenth ) {
+                const double angle = sixteenth * std::numbers::pi / 8.0;
+                return Vec2{ std::sin( angle ), -std::cos( angle ) };
+            };
+            for( int i = 0; i < 16; ++i )
+            {
+                const ShipPicture full = shipPicture( course( i ), 16 );
+                runner.check( full.mPicture == i && full.mTurnDegrees == 0.0, "sixteen pictures are never turned" );
+                const ShipPicture half = shipPicture( course( i ), 8 );
+                runner.check( half.mPicture == i / 2 && half.mTurnDegrees == ( i % 2 ) * 22.5,
+                              "eight pictures are turned for the directions between them" );
+            }
+            runner.check( isShipPictureCount( 8 ) && isShipPictureCount( 16 ) && !isShipPictureCount( 12 ), "sheets have 8 or 16" );
+        }
+
     } // namespace
 
     void testShips( TestRunner& runner )
@@ -638,6 +658,7 @@ namespace gm::test
         testExplosions( runner );
         testCollisions( runner );
         testShipGroups( runner );
+        testShipPictures( runner );
     }
 
 } // namespace gm::test

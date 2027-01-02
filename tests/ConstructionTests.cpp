@@ -244,8 +244,42 @@ namespace gm::test
 
     } // namespace
 
+    namespace
+    {
+
+        void testReplacing( TestRunner& runner )
+        {
+            TestMatch           match;
+            const std::uint32_t planetId = match.homeworld( kPlayer ).mId;
+            match.faction( kPlayer ).mTechnologies.push_back(
+            buildingDefinition( BuildingType::FusionReactor )->mRequiredTechnology.value() );
+            match.faction( kPlayer ).mResources.mCredits = 10000.0;
+            const BuildingInstance windtrap              = match.addBuilding( planetId, BuildingType::Windtrap );
+            const Vec2             position              = match.positionOf( planetId, windtrap );
+            const auto             preview               = [ & ]( BuildingType type ) {
+                return *match.mRules.previewBuilding( match.mWorld, kPlayer, position, type );
+            };
+            runner.check( !preview( BuildingType::Windtrap ).mCanPlace, "nothing replaces its own kind" );
+            runner.check( !preview( BuildingType::LargeStarport ).mCanPlace, "nothing replaces an unrelated building" );
+
+            runner.check( match.mRules.execute( match.mWorld, PlaceBuilding{ kPlayer, planetId, position, BuildingType::FusionReactor } ),
+                          "a stronger variant is ordered over a weaker one" );
+            runner.check( match.buildingCount( planetId, BuildingType::Windtrap ) == 1, "the old one works meanwhile" );
+            runner.check( !preview( BuildingType::FusionReactor ).mCanPlace, "it is replaced only once" );
+            match.faction( kPlayer ).mShortcuts.mInstantBuildings                     = true;
+            match.mWorld.mConstructionQueues[ planetId ].front().mAccumulatedIndustry = buildingDefinition( BuildingType::FusionReactor )
+                                                                                        ->mIndustryRequired;
+            match.advance( 0.25 );
+            runner.check( match.buildingCount( planetId, BuildingType::Windtrap ) == 0
+                          && match.buildingCount( planetId, BuildingType::FusionReactor ) == 1,
+                          "and makes way when the new one is complete" );
+        }
+
+    } // namespace
+
     void testConstruction( TestRunner& runner )
     {
+        testReplacing( runner );
         testProgress( runner );
         testRefusedOrders( runner );
         testCancelling( runner );

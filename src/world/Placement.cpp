@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 // project includes
@@ -20,6 +21,15 @@ namespace gm
         {
             value = ( value ^ next ) * 0x01000193U;
             return value ^ ( value >> 15U );
+        }
+
+        bool coversAll( const SurfaceBuilding& building, const SurfaceBuilding& other )
+        {
+            return std::ranges::all_of( other.mFootprint, [ & ]( const TileOffset& tile ) {
+                return std::ranges::any_of( building.mFootprint, [ & ]( const TileOffset& offset ) {
+                    return building.mTileX + offset.mX == other.mTileX + tile.mX && building.mTileY + offset.mY == other.mTileY + tile.mY;
+                } );
+            } );
         }
 
         // Usable tiles around this one.
@@ -94,6 +104,34 @@ namespace gm
         const auto chosen = std::min_element( sites.begin(), sites.end(),
                                               [ & ]( const Site& a, const Site& b ) { return rank( a ) < rank( b ); } );
         return chosen == sites.end() ? std::nullopt : std::optional( chosen->mBuilding );
+    }
+
+    std::optional<SurfaceBuilding> PlacementService::findReplacementSite( const Planet& planet, const PlanetMap& map,
+                                                                          const SurfaceBuilding& building, const SurfaceBuilding& older,
+                                                                          const std::vector<BuildingInstance>& existingBuildings ) const
+    {
+        // No footprint reaches farther than this from its pivot.
+        constexpr int kReach = 3;
+        // Lower is better.
+        const auto rank = [ & ]( const SurfaceBuilding& candidate ) {
+            const int x = candidate.mTileX - building.mTileX;
+            const int y = candidate.mTileY - building.mTileY;
+            return std::pair( !matchingSite( map, candidate, building.mMatchingSite ), x * x + y * y );
+        };
+        std::optional<SurfaceBuilding> best;
+        for( int y = older.mTileY - kReach; y <= older.mTileY + kReach; ++y )
+        {
+            for( int x = older.mTileX - kReach; x <= older.mTileX + kReach; ++x )
+            {
+                SurfaceBuilding candidate = building;
+                candidate.mTileX          = x;
+                candidate.mTileY          = y;
+                if( coversAll( candidate, older ) && gm::canPlaceSurfaceBuilding( planet, map, candidate, existingBuildings )
+                    && ( !best || rank( candidate ) < rank( *best ) ) )
+                    best = candidate;
+            }
+        }
+        return best;
     }
 
     std::optional<SurfaceBuilding> PlacementService::findSite( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building,

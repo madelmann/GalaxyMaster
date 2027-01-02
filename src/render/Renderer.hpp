@@ -113,6 +113,7 @@ namespace gm
             float        mWidth{ 0.0F }; // Of one picture in full size.
             float        mHeight{ 0.0F };
             PictureMask  mMask; // Only of buildings.
+            int          mPictures{ 1 };
         };
 
         // How the buildings and ships of a species look.
@@ -281,10 +282,11 @@ namespace gm
         // The special sites of all planets, with a frame around those that match the building
         // about to be placed.
         void drawSpecialSites( const GameContext& context );
-        void drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target );
+        void drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target, double turnDegrees = 0.0 );
         // Draws the picture as large as possible in the middle of a button.
         void drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness );
         bool createSprite( SDL_Surface* surface, int pictures, Sprite& sprite );
+        bool loadShipSprite( const std::string& path, Sprite& sprite );
         bool loadSprite( const std::string& path, int pictures, Sprite& sprite );
         // A building and its ruin, which is made from the same picture.
         bool loadBuildingSprite( const std::string& path, Sprite& building, Sprite& ruin );

@@ -21,6 +21,7 @@
 #include "render/Renderer.hpp"
 #include "render/RuinPicture.hpp"
 #include "render/ShipGroups.hpp"
+#include "render/ShipHeading.hpp"
 #include "world/Buildings.hpp"
 #include "world/Exploration.hpp"
 #include "world/Ships.hpp"
@@ -41,8 +42,9 @@ namespace gm
         // Dark haze over everything the player has not explored.
         constexpr SDL_Color kFogColor{ 34, 38, 52, 255 };
         constexpr double    kShotSeconds  = 0.2;
-        constexpr int       kShipHeadings = 8; // Pictures of a ship, clockwise from up.
         constexpr int       kSpriteLevels = 4; // Sizes in a sprite, each half as large as the one before.
+        // All rows of a sprite sheet together are this many times as high as the first one.
+        constexpr float kSpriteSheetRows = 2.0F - 1.0F / static_cast<float>( 1 << ( kSpriteLevels - 1 ) );
 
         // Larger pictures of surfaces are used from this scale on.
         constexpr float kReducedPictureScale = 0.35F;
@@ -73,6 +75,7 @@ namespace gm
             BuildingType             mType{ BuildingType::CommandCenter };
             const BuildingInstance*  mBuilding{ nullptr }; // Finished or under construction.
             const ConstructionOrder* mOrder{ nullptr };
+            float                    mDepth{ 0.0F }; // Larger is farther in front.
         };
 
         // Buildings reach over the ones behind them, so the front ones come last. Construction
@@ -83,22 +86,34 @@ namespace gm
             if( const auto buildings = world.mBuildings.find( planetId ); buildings != world.mBuildings.end() )
             {
                 for( const BuildingInstance& building : buildings->second )
-                    sorted.push_back( { &building, building.mType, &building, nullptr } );
+                    sorted.push_back( { &building, building.mType, &building, nullptr, 0.0F } );
             }
             if( const auto orders = world.mConstructionQueues.find( planetId ); orders != world.mConstructionQueues.end() )
             {
                 for( const ConstructionOrder& order : orders->second )
                 {
                     if( order.mFactionId == world.mLocalFactionId )
-                        sorted.push_back( { &order.mBuilding, order.mBuilding.mType, &order.mBuilding, &order } );
+                        sorted.push_back( { &order.mBuilding, order.mBuilding.mType, &order.mBuilding, &order, 0.0F } );
                 }
             }
             if( preview && preview->mCanPlace && preview->mPlanetId == planetId )
-                sorted.push_back( { &preview->mBuilding, preview->mType, nullptr, nullptr } );
-            std::ranges::stable_sort( sorted, {}, []( const Standing& standing ) {
-                const SurfaceBuilding& place = *standing.mPlace;
+                sorted.push_back( { &preview->mBuilding, preview->mType, nullptr, nullptr, 0.0F } );
+            const auto depthOf = []( const SurfaceBuilding& place ) {
                 return static_cast<float>( place.mTileX + place.mTileY ) + place.mVisualPivotOffsetXTiles + place.mVisualPivotOffsetYTiles;
-            } );
+            };
+            for( Standing& standing : sorted )
+            {
+                standing.mDepth = depthOf( *standing.mPlace );
+                if( standing.mBuilding && !standing.mOrder )
+                    continue;
+                // What replaces a building shows in front of it.
+                for( const Standing& older : sorted )
+                {
+                    if( older.mBuilding && !older.mOrder && footprintsOverlap( *standing.mPlace, *older.mPlace ) )
+                        standing.mDepth = std::max( standing.mDepth, depthOf( *older.mPlace ) );
+                }
+            }
+            std::ranges::stable_sort( sorted, {}, &Standing::mDepth );
             return sorted;
         }
 
@@ -203,10 +218,9 @@ namespace gm
 
     bool Renderer::createSprite( SDL_Surface* surface, int pictures, Sprite& sprite )
     {
-        // All rows together are this many times as high as the first one.
-        const float rows = 2.0F - 1.0F / static_cast<float>( 1 << ( kSpriteLevels - 1 ) );
+        sprite.mPictures = pictures;
         sprite.mWidth    = static_cast<float>( surface->w ) / static_cast<float>( pictures );
-        sprite.mHeight   = static_cast<float>( surface->h ) / rows;
+        sprite.mHeight   = static_cast<float>( surface->h ) / kSpriteSheetRows;
         sprite.mTexture  = SDL_CreateTextureFromSurface( mRenderer, surface );
         if( !sprite.mTexture )
         {
@@ -988,19 +1002,18 @@ namespace gm
                 drawCircle( x, y, size * 0.6F );
             }
 
-            constexpr double kEighthTurn = 0.78539816339;
-            const int        turns = static_cast<int>( std::lround( std::atan2( ship.mHeading.mX, -ship.mHeading.mY ) / kEighthTurn ) );
-            const SDL_FRect  target{ x - size * 0.5F, y - size * 0.5F, size, size };
+            const ShipPicture picture = shipPicture( ship.mHeading, sprite->second.mPictures );
+            const SDL_FRect   target{ x - size * 0.5F, y - size * 0.5F, size, size };
             if( isAbovePlanet( world, ship.mPosition ) && camera.mZoom >= camera.mZoomLevels[ 1 ] )
             {
                 const SDL_FRect shadow{ target.x + size * 0.28F, target.y + size * 0.4F, size, size };
                 SDL_SetTextureColorModFloat( sprite->second.mTexture, 0.0F, 0.0F, 0.0F );
                 SDL_SetTextureAlphaModFloat( sprite->second.mTexture, 0.35F );
-                drawSprite( sprite->second, ( turns + kShipHeadings ) % kShipHeadings, shadow );
+                drawSprite( sprite->second, picture.mPicture, shadow, picture.mTurnDegrees );
                 SDL_SetTextureColorModFloat( sprite->second.mTexture, 1.0F, 1.0F, 1.0F );
                 SDL_SetTextureAlphaModFloat( sprite->second.mTexture, 1.0F );
             }
-            drawSprite( sprite->second, ( turns + kShipHeadings ) % kShipHeadings, target );
+            drawSprite( sprite->second, picture.mPicture, target, picture.mTurnDegrees );
             // A group shows the hull of all its ships together, and whether any is under repair.
             double hitPoints  = 0.0;
             double maximum    = 0.0;
@@ -1119,7 +1132,7 @@ namespace gm
         }
     }
 
-    void Renderer::drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target )
+    void Renderer::drawSprite( const Sprite& sprite, int picture, const SDL_FRect& target, double turnDegrees )
     {
         // The smallest copy that still has a pixel for each one on the screen.
         SDL_FRect source{ 0.0F, 0.0F, sprite.mWidth, sprite.mHeight };
@@ -1131,7 +1144,7 @@ namespace gm
         }
         source.x = static_cast<float>( picture ) * source.w;
         SDL_SetTextureScaleMode( sprite.mTexture, target.w * mScale > source.w ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR );
-        SDL_RenderTexture( mRenderer, sprite.mTexture, &source, &target );
+        SDL_RenderTextureRotated( mRenderer, sprite.mTexture, &source, &target, turnDegrees, nullptr, SDL_FLIP_NONE );
     }
 
     void Renderer::drawSpriteIcon( const Sprite& sprite, int picture, const SDL_FRect& button, float brightness )
@@ -1482,6 +1495,24 @@ namespace gm
         return true;
     }
 
+    bool Renderer::loadShipSprite( const std::string& path, Sprite& sprite )
+    {
+        SDL_Surface* surface = SDL_LoadBMP( path.c_str() );
+        if( !surface )
+        {
+            SDL_Log( "Could not load sprite %s: %s", path.c_str(), SDL_GetError() );
+            return false;
+        }
+        // Each picture is a square, so the width of the sheet tells how many there are.
+        const int  side      = static_cast<int>( std::lround( static_cast<float>( surface->h ) / kSpriteSheetRows ) );
+        const int  pictures  = side > 0 ? surface->w / side : 0;
+        const bool isCreated = isShipPictureCount( pictures ) && createSprite( surface, pictures, sprite );
+        if( !isShipPictureCount( pictures ) )
+            SDL_Log( "Sprite %s does not have 8 or 16 directions.", path.c_str() );
+        SDL_DestroySurface( surface );
+        return isCreated;
+    }
+
     bool Renderer::loadSprite( const std::string& path, int pictures, Sprite& sprite )
     {
         SDL_Surface* surface = SDL_LoadBMP( path.c_str() );
@@ -1546,7 +1577,7 @@ namespace gm
             }
             for( const auto& [ type, name ] : ships )
             {
-                if( !loadSprite( folder + name + ".bmp", kShipHeadings, mSpeciesSprites[ i ].mShips[ type ] ) )
+                if( !loadShipSprite( folder + name + ".bmp", mSpeciesSprites[ i ].mShips[ type ] ) )
                     return false;
             }
         }

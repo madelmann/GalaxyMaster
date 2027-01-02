@@ -283,6 +283,18 @@ namespace gm
         return nullptr;
     }
 
+    bool canReplace( BuildingType newer, BuildingType older )
+    {
+        switch( newer )
+        {
+            case BuildingType::FusionReactor: return older == BuildingType::Windtrap;
+            case BuildingType::IronMine: return older == BuildingType::DrillingTower;
+            case BuildingType::Refinery: return older == BuildingType::DrillingTower || older == BuildingType::IronMine;
+            case BuildingType::ResearchCentre: return older == BuildingType::Laboratory;
+            default: return false;
+        }
+    }
+
     float pictureScale( const BuildingDefinition& building, PlanetType species )
     {
         const bool isAlien = species == PlanetType::Desert || species == PlanetType::Ice;

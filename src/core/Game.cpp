@@ -849,6 +849,13 @@ namespace gm
         return mSaveFolder.save( slot, match, error );
     }
 
+    Vec2 Game::placementPosition( const Vec2& worldPosition, BuildingType type ) const
+    {
+        const Vec2                    pointed = pointedPosition( worldPosition );
+        const BuildingInstance* const older   = WorldRules::findBuildingAt( mWorld, mWorld.mLocalFactionId, pointed );
+        return older && canReplace( type, older->mType ) ? pointed : worldPosition;
+    }
+
     Vec2 Game::pointedPosition( const Vec2& worldPosition ) const
     {
         const Camera& camera = mPresentation.mCamera;
@@ -1048,6 +1055,8 @@ namespace gm
             demolish->mWorldPosition = pointedPosition( demolish->mWorldPosition );
         else if( auto* repair = std::get_if<RepairBuilding>( &aimed ) )
             repair->mWorldPosition = pointedPosition( repair->mWorldPosition );
+        else if( auto* place = std::get_if<PlaceBuilding>( &aimed ); place && place->mControllerId == mWorld.mLocalFactionId )
+            place->mWorldPosition = placementPosition( place->mWorldPosition, place->mType );
         if( !mWorldRules.execute( mWorld, aimed ) )
             return;
 
@@ -1187,7 +1196,9 @@ namespace gm
         }
         else if( mInterface.mBuildingPlacementType )
         {
-            placementPreview = mWorldRules.previewBuilding( mWorld, mWorld.mLocalFactionId, world, *mInterface.mBuildingPlacementType );
+            placementPreview = mWorldRules.previewBuilding( mWorld, mWorld.mLocalFactionId,
+                                                            placementPosition( world, *mInterface.mBuildingPlacementType ),
+                                                            *mInterface.mBuildingPlacementType );
             if( placementPreview && placementPreview->mPlanetId != mInterface.mSelectedPlanetId )
             {
                 placementPreview->mCanPlace = false;

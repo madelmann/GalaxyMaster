@@ -52,6 +52,7 @@ add_library(galaxy-logic STATIC
     src/render/MountainSheet.cpp
     src/render/PictureMask.cpp
     src/render/RuinPicture.cpp
+    src/render/ShipHeading.cpp
     src/render/ShipGroups.cpp
     src/ui/BottomPanel.cpp
     src/ui/BuildMenu.cpp

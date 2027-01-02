@@ -1,5 +1,6 @@
 // library includes
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <future>
 #include <optional>
@@ -179,8 +180,20 @@ namespace gm::test
             // Large enough for mountains.
             PlanetMap map;
             generatePlanetMap( map, PlanetType::Thea, static_cast<PlanetForm>( 4 ), 7, 16 );
-            runner.check( !mountainSheet( renderLandscape( map, PlanetType::Thea, textures, 5, 1 ), map.mSize ).mPieces.empty(),
-                          "a planet's mountains are cut out" );
+            // With a deep hollow, which once showed as a hole.
+            const LandscapePicture picture = renderLandscape( map, PlanetType::Thea, textures, 2, 1 );
+            runner.check( !mountainSheet( picture, map.mSize ).mPieces.empty(), "a planet's mountains are cut out" );
+            const double inside = map.mSize * kPlanetTileGraphicSize * 0.5 - 40.0;
+            bool         isOpen = false;
+            for( int y = 0; y < picture.mHeight; ++y )
+            {
+                for( int x = 0; x < picture.mWidth; ++x )
+                {
+                    const double distance = std::hypot( x - picture.mWidth * 0.5, ( y - picture.mHeight * 0.5 ) * 2.0 );
+                    isOpen                = isOpen || ( distance < inside && alphaAt( picture, x, y ) < 255 );
+                }
+            }
+            runner.check( !isOpen, "the ground has no holes" );
         }
 
         void testQueue( TestRunner& runner )

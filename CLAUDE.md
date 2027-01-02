@@ -189,6 +189,7 @@ Newest first; keep about the last five entries.
 - The front edge of a planet ends in a cliff, which is part of the picture and reaches about 22 units below the surface. It closes the dark gap between the ground and the marked range. The rules do not know it.
 - Mountains cover buildings, ruins and special sites behind them (`render/MountainSheet`). Clicks still go through them, so that hidden buildings can be reached; the white frame and the bars are never covered. Own construction sites and the placement preview are now sorted from back to front with the buildings instead of lying over all of them.
 - Water and lava move: `render/LiquidMotion` computes seamless series of light at the start of the program, drawn over the open liquid only. Speed and strength are set there. The user found the first water too fast and the first lava almost still, so the water got slower, and dark crust and glow now drift over the lava. Quicksand stands still. Discarded: a net of bright lines on the water, which looked like a swimming pool.
+- Merged with replacing buildings and 16 ship directions from `main`. To replace a building the player points at its picture, as for every other click (`Game::placementPosition`); the new one is drawn in front of the old one.
 - Open: shadows of buildings end at a mountain in front of them instead of climbing it, and the tile atlases with their script and tests are only left over from the old surfaces.
 
 ### 2027-01-01

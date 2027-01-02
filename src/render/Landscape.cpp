@@ -666,7 +666,8 @@ namespace gm
                 z             = std::max( z, lowest );
                 const float u = baseU + z * kShift;
                 const float v = baseV + z * kShift;
-                if( height.between( u / kSpacing, v / kSpacing ) < z - 1.0F )
+                // Past the back edge there is only space; hollows in the ground are no holes.
+                if( exit > 0.0F && height.between( u / kSpacing, v / kSpacing ) < z - 1.0F )
                     continue;
                 const float distance = std::hypot( u - extent * 0.5F, v - extent * 0.5F ) / kTile;
                 // Soft at the back; in front the cliff goes on.
