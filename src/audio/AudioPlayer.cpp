@@ -142,14 +142,13 @@ namespace gm
         mMixer.playMusic( std::move( music ), gain, change.mFadeSeconds );
     }
 
-    double AudioPlayer::playVoice( const VoiceLine& line )
+    void AudioPlayer::playVoice( const VoiceRequest& request )
     {
-        const auto it = mVoices.find( voiceFile( line ) );
+        const auto it = mVoices.find( voiceFile( request.mLine ) );
         if( !mStream || it == mVoices.end() )
-            return 0.0;
+            return;
         const StreamLock lock( mStream );
-        mMixer.play( it->second, SoundBus::Voices, 1.0F );
-        return it->second.seconds();
+        mMixer.play( it->second, SoundBus::Voices, request.mGain, request.mPan );
     }
 
     void AudioPlayer::setVolumes( const Volumes& volumes )
@@ -168,6 +167,20 @@ namespace gm
         SDL_DestroyAudioStream( mStream );
         mStream = nullptr;
         SDL_QuitSubSystem( SDL_INIT_AUDIO );
+    }
+
+    void AudioPlayer::stopVoices()
+    {
+        if( !mStream )
+            return;
+        const StreamLock lock( mStream );
+        mMixer.stop( SoundBus::Voices );
+    }
+
+    double AudioPlayer::voiceSeconds( const VoiceLine& line ) const
+    {
+        const auto it = mVoices.find( voiceFile( line ) );
+        return it == mVoices.end() ? 0.0 : it->second.seconds();
     }
 
 } // namespace gm

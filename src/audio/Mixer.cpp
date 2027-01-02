@@ -14,6 +14,8 @@ namespace gm
 
         // How much closer to the wanted volume each frame gets; about 20 ms for most of the way.
         constexpr float kVolumeStep = 0.001F;
+        // Of a sound that is stopped; it is gone after 40 ms.
+        constexpr float kEndingStep = 1.0F / ( 0.04F * Mixer::kSampleRate );
 
         // Leaves normal levels alone and bends the loudest moments, which would crackle otherwise.
         float limited( float sample )
@@ -76,12 +78,17 @@ namespace gm
                 if( frame >= last )
                     break;
                 const float share = static_cast<float>( voice.mPosition - static_cast<double>( frame ) );
-                samples[ 2 * i ] += std::lerp( source[ 2 * frame ], source[ 2 * frame + 2 ], share ) * voice.mLeft * volume;
-                samples[ 2 * i + 1 ] += std::lerp( source[ 2 * frame + 1 ], source[ 2 * frame + 3 ], share ) * voice.mRight * volume;
+                const float gain  = volume * voice.mLevel;
+                samples[ 2 * i ] += std::lerp( source[ 2 * frame ], source[ 2 * frame + 2 ], share ) * voice.mLeft * gain;
+                samples[ 2 * i + 1 ] += std::lerp( source[ 2 * frame + 1 ], source[ 2 * frame + 3 ], share ) * voice.mRight * gain;
                 voice.mPosition += voice.mStep;
+                if( voice.mIsEnding )
+                    voice.mLevel = std::max( voice.mLevel - kEndingStep, 0.0F );
             }
         }
-        std::erase_if( mVoices, []( const Voice& voice ) { return voice.mPosition >= static_cast<double>( voice.mSound->frames() - 1 ); } );
+        std::erase_if( mVoices, []( const Voice& voice ) {
+            return voice.mLevel <= 0.0F || voice.mPosition >= static_cast<double>( voice.mSound->frames() - 1 );
+        } );
 
         for( std::size_t i = 0; i < frames; ++i )
         {
@@ -128,6 +135,12 @@ namespace gm
     void Mixer::setVolumes( const Volumes& volumes )
     {
         mWantedVolumes = volumes;
+    }
+
+    void Mixer::stop( SoundBus bus )
+    {
+        for( Voice& voice : mVoices )
+            voice.mIsEnding = voice.mIsEnding || voice.mBus == bus;
     }
 
     float Mixer::Voice::loudness() const

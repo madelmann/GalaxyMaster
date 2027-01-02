@@ -181,7 +181,8 @@ Newest first; keep about the last five entries.
 
 ### 2027-01-02, answers of the ships
 - Branch `feature/ship-voices`, built on `feature/sound`. Decided by the user: ships answer when they get an order, with several lines for each ship that take turns; of a group several answer, but never more than 5.
-- Chosen without asking: English lines like the rest of the interface, all ships of a group of up to 5 answer, a new order drops the answers that have not begun yet, and there is a volume of its own in the options.
+- Chosen without asking: English lines like the rest of the interface, all ships of a group of up to 5 answer, another order cuts off the answers to the one before, the same order is not answered twice at once, and there is a volume of its own in the options.
+- Discarded: answers one after the other. Five took about 4 seconds, which the user found too long; now they overlap and all end within 2 seconds, from different sides. Whether 5 are too many is still open (`kMaxAnswers`).
 - The speech is synthetic (Piper with `libritts_r`). Ready-made packs of human voices have few lines and none for each type of ship, and the sites with them could not be reached. Speech recognition understood all but one of the 146 files; the user has not heard them yet.
 
 ### 2027-01-02, sounds

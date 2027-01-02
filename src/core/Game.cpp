@@ -1106,8 +1106,11 @@ namespace gm
 
         if( mScreen != Screen::Match )
             mShipVoices.clear();
-        if( const std::optional<VoiceLine> line = mShipVoices.update( deltaSeconds ) )
-            mShipVoices.begin( mAudio.playVoice( *line ) );
+        if( mShipVoices.interrupts() )
+            mAudio.stopVoices();
+        const auto lengthOf = [ this ]( const VoiceLine& line ) { return mAudio.voiceSeconds( line ); };
+        for( const VoiceRequest& request : mShipVoices.update( deltaSeconds, lengthOf ) )
+            mAudio.playVoice( request );
 
         mMatchMood.update( deltaSeconds );
         // Opening a menu does not change the music of a match that goes on behind it.

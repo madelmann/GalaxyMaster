@@ -15,6 +15,7 @@
 #include "audio/BattleSounds.hpp"
 #include "audio/Mixer.hpp"
 #include "audio/MusicDirector.hpp"
+#include "audio/ShipVoices.hpp"
 #include "audio/SoundLibrary.hpp"
 
 namespace gm
@@ -37,10 +38,12 @@ namespace gm
         // The short melody at the end of a match, as loud as the music.
         void playMelody( SoundEffect melody );
         void playMusic( const MusicChange& change );
-        // Returns how long it takes, or 0 if it cannot be heard.
-        double playVoice( const VoiceLine& line );
-        void   setVolumes( const Volumes& volumes );
-        void   shutdown();
+        void playVoice( const VoiceRequest& request );
+        void setVolumes( const Volumes& volumes );
+        void shutdown();
+        void stopVoices();
+        // How long this line takes, or 0 if it is not loaded.
+        double voiceSeconds( const VoiceLine& line ) const;
 
      private:
         struct LoadedSound

@@ -1,5 +1,7 @@
 // library includes
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <numeric>
@@ -16,9 +18,10 @@ namespace gm
     namespace
     {
 
-        // The next ship begins this long before the one before it has finished, which sounds
-        // more like a busy radio and keeps the answers of a group short.
-        constexpr double kOverlapSeconds = 0.25;
+        // Even with time to spare, the next ship does not wait until the one before it has finished.
+        constexpr double kOverlapSeconds = 0.1;
+        // The outermost ships of a group of five are heard this far from the middle.
+        constexpr float kWidth = 0.6F;
 
         int voiceOf( std::uint32_t shipId, ShipType type );
 
@@ -75,7 +78,7 @@ namespace gm
             {
                 const std::uint32_t shipId = it->second.back();
                 const ShipType      type   = it->first;
-                mAnswers.push_back( { shipId, { type, voiceOf( shipId, type ), order, nextLine( type, order ) } } );
+                mAnswers.push_back( { shipId, { { type, voiceOf( shipId, type ), order, nextLine( type, order ) } } } );
                 it->second.pop_back();
                 it = it->second.empty() ? ships.erase( it ) : std::next( it );
             }
@@ -87,37 +90,30 @@ namespace gm
         if( const auto* colonization = std::get_if<ColonizePlanet>( &command ) )
         {
             // It follows the order to move there, which the other ships of the group answer.
-            std::deque<Answer> others = std::exchange( mAnswers, {} );
+            const std::vector<Answer> others = std::exchange( mAnswers, {} );
             addAnswers( world, VoiceOrder::Colonize, { colonization->mShipId } );
             for( const Answer& answer : others )
             {
                 if( answer.mShipId != colonization->mShipId && mAnswers.size() < kMaxAnswers )
                     mAnswers.push_back( answer );
             }
+            mIsNew = true;
             return;
         }
-        const auto replace = [ & ]( VoiceOrder order, const std::vector<std::uint32_t>& shipIds ) {
-            mAnswers.clear();
-            addAnswers( world, order, shipIds );
-        };
         if( const auto* move = std::get_if<MoveShips>( &command ) )
-            replace( VoiceOrder::Move, move->mShipIds );
+            replaceAnswers( world, VoiceOrder::Move, move->mShipIds );
         else if( const auto* ship = std::get_if<AttackShip>( &command ) )
-            replace( VoiceOrder::Attack, ship->mShipIds );
+            replaceAnswers( world, VoiceOrder::Attack, ship->mShipIds );
         else if( const auto* planet = std::get_if<AttackPlanet>( &command ) )
-            replace( VoiceOrder::Attack, planet->mShipIds );
+            replaceAnswers( world, VoiceOrder::Attack, planet->mShipIds );
         else if( const auto* building = std::get_if<AttackBuilding>( &command ) )
-            replace( VoiceOrder::Attack, building->mShipIds );
-    }
-
-    void ShipVoices::begin( double seconds )
-    {
-        mWaitSeconds = std::max( seconds - kOverlapSeconds, 0.0 );
+            replaceAnswers( world, VoiceOrder::Attack, building->mShipIds );
     }
 
     void ShipVoices::clear()
     {
         mAnswers.clear();
+        mIsNew = false;
     }
 
     int ShipVoices::nextLine( ShipType type, VoiceOrder order )
@@ -134,14 +130,68 @@ namespace gm
         return line;
     }
 
-    std::optional<VoiceLine> ShipVoices::update( double deltaSeconds )
+    void ShipVoices::replaceAnswers( const WorldState& world, VoiceOrder order, const std::vector<std::uint32_t>& shipIds )
     {
-        mWaitSeconds = std::max( mWaitSeconds - deltaSeconds, 0.0 );
-        if( mAnswers.empty() || mWaitSeconds > 0.0 )
-            return std::nullopt;
-        const VoiceLine line = mAnswers.front().mLine;
-        mAnswers.pop_front();
-        return line;
+        if( mBusySeconds > 0.0 && order == mLastOrder && shipIds == mLastShipIds )
+            return;
+        mAnswers.clear();
+        addAnswers( world, order, shipIds );
+        mIsNew       = !mAnswers.empty();
+        mLastOrder   = order;
+        mLastShipIds = shipIds;
+    }
+
+    void ShipVoices::schedule( const LengthOf& lengthOf )
+    {
+        struct Timed
+        {
+            Answer mAnswer;
+            double mLength;
+        };
+        std::vector<Timed> timed;
+        for( const Answer& answer : mAnswers )
+            timed.push_back( { answer, lengthOf( answer.mRequest.mLine ) } );
+        // Whoever has most to say begins, which leaves the others more room.
+        std::ranges::stable_sort( timed, std::ranges::greater{}, &Timed::mLength );
+        double step = kAnswerSeconds;
+        for( std::size_t i = 1; i < timed.size(); ++i )
+            step = std::min( step, std::max( kAnswerSeconds - timed[ i ].mLength, 0.0 ) / static_cast<double>( i ) );
+
+        mAnswers.clear();
+        mBusySeconds       = 0.0;
+        double      latest = 0.0;
+        const float count  = static_cast<float>( timed.size() );
+        for( std::size_t i = 0; i < timed.size(); ++i )
+        {
+            auto& [ answer, length ] = timed[ i ];
+            answer.mStartSeconds     = std::min( static_cast<double>( i ) * step, latest );
+            latest                   = answer.mStartSeconds + std::max( length - kOverlapSeconds, 0.0 );
+            mBusySeconds             = std::max( mBusySeconds, answer.mStartSeconds + length );
+            // Together they are only a little louder than one.
+            answer.mRequest.mGain = 1.0F / std::sqrt( std::sqrt( count ) );
+            // From the middle alternately to both sides.
+            const float side     = ( i % 2 == 0 ? 1.0F : -1.0F ) * static_cast<float>( ( i + 1 ) / 2 );
+            answer.mRequest.mPan = side * kWidth / 2.0F;
+            mAnswers.push_back( answer );
+        }
+        mIsNew = false;
+    }
+
+    std::vector<VoiceRequest> ShipVoices::update( double deltaSeconds, const LengthOf& lengthOf )
+    {
+        mBusySeconds = std::max( mBusySeconds - deltaSeconds, 0.0 );
+        for( Answer& answer : mAnswers )
+            answer.mStartSeconds -= deltaSeconds;
+        if( mIsNew )
+            schedule( lengthOf );
+        std::vector<VoiceRequest> requests;
+        for( const Answer& answer : mAnswers )
+        {
+            if( answer.mStartSeconds <= 0.0 )
+                requests.push_back( answer.mRequest );
+        }
+        std::erase_if( mAnswers, []( const Answer& answer ) { return answer.mStartSeconds <= 0.0; } );
+        return requests;
     }
 
 } // namespace gm

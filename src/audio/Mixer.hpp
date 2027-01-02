@@ -47,8 +47,10 @@ namespace gm
         // quiet one, or is left out if it is that itself.
         void play( const Sound& sound, SoundBus bus, float gain, float pan = 0.0F, double rate = 1.0 );
         // Replaces the music that plays now. Null only ends it.
-        void        playMusic( std::unique_ptr<MusicStream> stream, float gain, double fadeSeconds );
-        void        setVolumes( const Volumes& volumes );
+        void playMusic( std::unique_ptr<MusicStream> stream, float gain, double fadeSeconds );
+        void setVolumes( const Volumes& volumes );
+        // Ends all sounds of this kind quickly, but without a click. Not for the music itself.
+        void        stop( SoundBus bus );
         std::size_t voiceCount() const
         {
             return mVoices.size();
@@ -71,6 +73,8 @@ namespace gm
             float        mRight{ 1.0F };
             double       mPosition{ 0.0 }; // In frames of the sound.
             double       mStep{ 1.0 };
+            float        mLevel{ 1.0F };
+            bool         mIsEnding{ false };
 
             float loudness() const;
         };
