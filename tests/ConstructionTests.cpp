@@ -1,10 +1,14 @@
 // library includes
 #include <algorithm>
+#include <cmath>
 #include <optional>
+#include <utility>
+#include <vector>
 
 // project includes
 #include "TestMatch.hpp"
 #include "TestRunner.hpp"
+#include "render/BuildingLights.hpp"
 #include "render/Smoke.hpp"
 #include "core/Economy.hpp"
 #include "world/Buildings.hpp"
@@ -292,12 +296,80 @@ namespace gm::test
                               "clouds rise from their source" );
         }
 
+        void testLights( TestRunner& runner )
+        {
+            // Every building that can be built has lights on both kinds of pictures.
+            for( int i = 0; i <= static_cast<int>( BuildingType::CannonTower ) + 8; ++i )
+            {
+                const auto type = static_cast<BuildingType>( i );
+                if( !buildingDefinition( type ) || type == BuildingType::Barracks )
+                    continue;
+                for( const bool isAlien : { false, true } )
+                {
+                    runner.check( !buildingLights( type, isAlien ).empty(), "a building has lights" );
+                    for( const BuildingLight& light : buildingLights( type, isAlien ) )
+                        runner.check( light.mX >= 0.0F && light.mX <= 1.0F && light.mY >= 0.0F && light.mY <= 1.0F,
+                                      "the lights lie on the picture" );
+                }
+            }
+            // The times at which each light of a building comes on, in one minute.
+            const auto flashes = []( std::span<const BuildingLight> lights, bool isBuildingShip ) {
+                std::vector<std::pair<double, std::size_t>> found;
+                for( std::size_t i = 0; i < lights.size(); ++i )
+                {
+                    for( int step = 1; step < 6000; ++step )
+                    {
+                        if( lightBrightness( lights, i, step * 0.01, 1, isBuildingShip ) > 0.0
+                            && lightBrightness( lights, i, ( step - 1 ) * 0.01, 1, isBuildingShip ) == 0.0 )
+                            found.emplace_back( step * 0.01, i );
+                    }
+                }
+                std::ranges::sort( found );
+                return found;
+            };
+            const auto isEven = []( const std::vector<std::pair<double, std::size_t>>& found ) {
+                for( std::size_t i = 2; i < found.size(); ++i )
+                {
+                    const double gap = found[ i ].first - found[ i - 1 ].first;
+                    if( std::abs( gap - ( found[ 1 ].first - found[ 0 ].first ) ) > 0.03 )
+                        return false;
+                }
+                return found.size() > 2;
+            };
+
+            const auto tower = buildingLights( BuildingType::DrillingTower, false );
+            runner.check( isEven( flashes( tower, false ) ), "the lamps of a building take turns at even intervals" );
+
+            const auto starport = buildingLights( BuildingType::Starport, false );
+            const auto idle     = flashes( starport, false );
+            const auto busy     = flashes( starport, true );
+            const auto isRed    = [ & ]( const auto& flash ) { return starport[ flash.second ].mColor == LightColor::Red; };
+            runner.check( std::ranges::none_of( idle, isRed ), "the red lamps of an idle Starport are dark" );
+            runner.check( std::ranges::any_of( busy, isRed ), "the red lamps run while a ship is built" );
+            runner.check( isEven( idle ) && isEven( busy ), "the lamps of the Starport run at even intervals" );
+            // Counterclockwise on the screen, where y points down.
+            for( std::size_t i = 1; i < idle.size(); ++i )
+            {
+                const BuildingLight& from = starport[ idle[ i - 1 ].second ];
+                const BuildingLight& to   = starport[ idle[ i ].second ];
+                runner.check( ( from.mX - 0.5F ) * ( to.mY - 0.36F ) - ( from.mY - 0.36F ) * ( to.mX - 0.5F ) < 0.0F,
+                              "the lamps of the Starport run counterclockwise" );
+            }
+
+            const auto reactor  = buildingLights( BuildingType::FusionReactor, false );
+            bool       together = reactor.size() == 2;
+            for( double seconds = 0.0; together && seconds < 12.0; seconds += 0.05 )
+                together = lightBrightness( reactor, 0, seconds, 1, false ) == lightBrightness( reactor, 1, seconds, 1, false );
+            runner.check( together, "the core and the top of the reactor glow as one" );
+        }
+
     } // namespace
 
     void testConstruction( TestRunner& runner )
     {
         testReplacing( runner );
         testSmoke( runner );
+        testLights( runner );
         testProgress( runner );
         testRefusedOrders( runner );
         testCancelling( runner );
