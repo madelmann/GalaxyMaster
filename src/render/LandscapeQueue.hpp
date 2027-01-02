@@ -12,6 +12,7 @@
 
 // project includes
 #include "render/Landscape.hpp"
+#include "render/MountainSheet.hpp"
 
 namespace gm
 {
@@ -35,6 +36,8 @@ namespace gm
             std::uint64_t    mKey{ 0 };
             LandscapePicture mFull;
             LandscapePicture mReduced;
+            MountainSheet    mMountains; // Its picture is premultiplied, like the reduced one.
+            LandscapePicture mReducedMountains;
         };
 
         explicit LandscapeQueue( TextureLoader loader );

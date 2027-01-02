@@ -591,6 +591,7 @@ namespace gm
         picture.mWidth          = static_cast<int>( extent * 2.0F * kTurn ) + 2 * kSideMargin;
         picture.mHeight         = static_cast<int>( extent * kTurn ) + 2 * kTopMargin;
         picture.mPixels.resize( static_cast<std::size_t>( picture.mWidth ) * static_cast<std::size_t>( picture.mHeight ) * 4 );
+        picture.mMountainTiles.resize( picture.mPixels.size() / 4 );
         inParallel( picture.mHeight, [ & ]( int py ) {
             for( int px = 0; px < picture.mWidth; ++px )
             {
@@ -742,6 +743,16 @@ namespace gm
                 color = mixed( color, water * ( 1.0F - 0.35F * shadow ), wet ) * ( 1.0F - 0.35F * ramp( distance, radius - 3.0F, radius ) );
 
                 writePixel( picture, px, py, color, alpha );
+
+                // The foot and the level ground of special sites cover nothing.
+                constexpr float kLowestMountain = 13.0F;
+                const int       groundX         = std::clamp( static_cast<int>( u / kTile ), 0, map.mSize - 1 );
+                const int       groundY         = std::clamp( static_cast<int>( v / kTile ), 0, map.mSize - 1 );
+                if( h > kLowestMountain && terrainOf( map, groundX, groundY ) == Terrain::Mountain )
+                {
+                    picture.mMountainTiles[ static_cast<std::size_t>( py * picture.mWidth + px ) ] = static_cast<std::uint16_t>(
+                    groundY * map.mSize + groundX + 1 );
+                }
             }
         } );
         return picture;

@@ -33,6 +33,9 @@ namespace gm
         int                       mWidth{ 0 };
         int                       mHeight{ 0 };
         std::vector<std::uint8_t> mPixels; // RGBA
+        // For each pixel of a whole planet the tile whose mountain it shows, as
+        // y * map size + x + 1, or 0.
+        std::vector<std::uint16_t> mMountainTiles;
     };
 
     // File names without extension: cover, ground, liquid, rock. The liquid is empty for Thea.

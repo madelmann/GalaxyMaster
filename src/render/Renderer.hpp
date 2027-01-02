@@ -15,6 +15,7 @@
 #include "render/Font.hpp"
 #include "render/InterfaceStyle.hpp"
 #include "render/LandscapeQueue.hpp"
+#include "render/MountainSheet.hpp"
 #include "render/PictureMask.hpp"
 #include "ui/OptionsScreen.hpp"
 #include "ui/SaveScreen.hpp"
@@ -74,13 +75,16 @@ namespace gm
         // planets that were on the screen lately, or while there is room.
         struct Landscape
         {
-            SDL_Texture* mFull{ nullptr };
-            std::size_t  mFullBytes{ 0 };
-            SDL_Texture* mReduced{ nullptr };
-            Uint64       mLastUse{ 0 };
-            Uint64       mReadyAt{ 0 };
-            bool         mFadesIn{ false };
-            bool         mNeedsFull{ false }; // Since the last frame.
+            SDL_Texture*               mFull{ nullptr };
+            std::size_t                mFullBytes{ 0 };
+            SDL_Texture*               mFullMountains{ nullptr };
+            SDL_Texture*               mReduced{ nullptr };
+            SDL_Texture*               mReducedMountains{ nullptr };
+            std::vector<MountainPiece> mMountains;
+            Uint64                     mLastUse{ 0 };
+            Uint64                     mReadyAt{ 0 };
+            bool                       mFadesIn{ false };
+            bool                       mNeedsFull{ false }; // Since the last frame.
         };
 
         struct InterfaceTextures
@@ -121,8 +125,12 @@ namespace gm
         void  drawBuildings( const GameContext& context );
         void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
                                         const Camera& camera, float tileScreenSize, float opacity );
-        void  drawPlacementPreview( const GameContext& context );
-        void  drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity );
+        // Construction sites of others are only marked on the ground.
+        void drawForeignConstructions( const GameContext& context, const Planet& planet, const PlanetMap& planetMap );
+        void drawPlacementRange( const GameContext& context );
+        // Shows which tiles the building would cover.
+        void drawPlacementTiles( const GameContext& context );
+        void drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity );
         // Where a defence hits, whether it is selected or being placed.
         void drawWeaponRange( const GameContext& context, const Planet& planet, const SurfaceBuilding& building, BuildingType type );
         // The part of the screen that the building's picture covers, given its footprint's.
@@ -136,6 +144,10 @@ namespace gm
         // --- Galaxy and planets ---
         void drawFog( const GameContext& context );
         void drawGalaxyAndPlanets( const GameContext& context );
+        // Draws the mountains again that stand in front of this building and reach into this part
+        // of the screen.
+        void drawMountainsBefore( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building, const Camera& camera,
+                                  const SDL_FRect& area, float opacity );
         void drawOnGround( const Planet& planet, const PlanetMap& map, const Camera& camera, const SpecialSite& site, const Sprite& sprite );
         void drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity );
         void drawTile( const Planet& planet, const PlanetMap& map, const Camera& camera, int tileX, int tileY, const SDL_Color& color );
@@ -146,7 +158,10 @@ namespace gm
         float landscapeOpacity( const Planet& planet, const PlanetMap& map ) const;
         void  limitLandscapes();
         // Has the surfaces of all planets of the match computed in the background.
-        void         prepareLandscapes( const GameContext& context );
+        void prepareLandscapes( const GameContext& context );
+        // Whether the full picture is drawn at this size.
+        bool         usesFullPicture( const Landscape& landscape, float fullScale ) const;
+        SDL_Texture* mountainTexture( const LandscapePicture& picture );
         void         storeLandscape( const LandscapeQueue::Result& result, bool isInView, bool fadesIn );
         SDL_Texture* pictureTexture( const LandscapePicture& picture );
         void         drawStars( const Camera& camera );

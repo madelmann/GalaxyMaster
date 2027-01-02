@@ -7,6 +7,7 @@
 // project includes
 #include "TestRunner.hpp"
 #include "render/LandscapeQueue.hpp"
+#include "render/MountainSheet.hpp"
 #include "render/PictureMask.hpp"
 #include "world/PlanetGenerator.hpp"
 
@@ -55,6 +56,49 @@ namespace gm::test
             runner.check( !PictureMask().isVisibleAt( 0.5, 0.5 ), "an empty picture cannot be hit" );
         }
 
+        void testMountains( TestRunner& runner )
+        {
+            // Two mountain tiles side by side on a map of three by three tiles; only the
+            // right one is farther in front.
+            constexpr int    kMapSize = 3;
+            LandscapePicture picture;
+            picture.mWidth  = 64;
+            picture.mHeight = 32;
+            picture.mPixels.assign( 64 * 32 * 4, 255 );
+            picture.mMountainTiles.assign( 64 * 32, 0 );
+            for( int y = 12; y < 20; ++y )
+            {
+                for( int x = 20; x < 36; ++x )
+                    picture.mMountainTiles[ static_cast<std::size_t>( y * 64 + x ) ] = x < 28 ? 1 * kMapSize + 1 + 1 : 1 * kMapSize + 2 + 1;
+            }
+            const MountainSheet sheet = mountainSheet( picture, kMapSize );
+            runner.check( sheet.mPieces.size() == 2, "every mountain tile is a piece" );
+            if( sheet.mPieces.size() != 2 )
+                return;
+            const MountainPiece& back  = sheet.mPieces[ 0 ];
+            const MountainPiece& front = sheet.mPieces[ 1 ];
+            runner.check( back.mTileX == 1 && back.mTileY == 1 && front.mTileX == 2 && front.mTileY == 1,
+                          "the pieces go from back to front" );
+            // Positions as in the picture.
+            const auto alphaOf = [ & ]( const MountainPiece& piece, int x, int y ) {
+                return alphaAt( sheet.mPicture, piece.mSheetX + x - piece.mX, piece.mSheetY + y - piece.mY );
+            };
+            runner.check( alphaOf( back, 24, 15 ) == 255 && alphaOf( back, 28, 15 ) == 255, "no gap is left towards the piece in front" );
+            runner.check( alphaOf( front, 30, 15 ) == 255 && alphaOf( front, 27, 15 ) == 0, "a piece shows nothing that lies behind it" );
+            runner.check( alphaOf( back, 24, 10 ) == 0, "only mountains are cut out" );
+
+            SurfaceBuilding building;
+            building.mFootprint = { { 0, 0 } };
+            building.mTileX     = 1;
+            building.mTileY     = 1;
+            runner.check( isInFrontOf( front, building ) && !isInFrontOf( back, building ), "a mountain covers what stands behind it" );
+            building.mTileY = 2;
+            runner.check( !isInFrontOf( front, building ), "a mountain does not cover what stands in front of it" );
+            building.mTileY     = 1;
+            building.mFootprint = { { 0, 0 }, { 1, 0 } };
+            runner.check( !isInFrontOf( front, building ), "a building is not covered by the ground it stands on" );
+        }
+
         void testPictures( TestRunner& runner )
         {
             const LandscapeTextures textures = plainTextures();
@@ -78,6 +122,12 @@ namespace gm::test
                               && alphaAt( reduced, reduced.mWidth / 2, reduced.mHeight / 2 ) == 255,
                               "a reduced picture shows the same planet" );
             }
+
+            // Large enough for mountains.
+            PlanetMap map;
+            generatePlanetMap( map, PlanetType::Thea, static_cast<PlanetForm>( 4 ), 7, 16 );
+            runner.check( !mountainSheet( renderLandscape( map, PlanetType::Thea, textures, 5, 1 ), map.mSize ).mPieces.empty(),
+                          "a planet's mountains are cut out" );
         }
 
         void testQueue( TestRunner& runner )
@@ -121,6 +171,7 @@ namespace gm::test
     void testLandscape( TestRunner& runner )
     {
         testMask( runner );
+        testMountains( runner );
         testPictures( runner );
         testQueue( runner );
     }

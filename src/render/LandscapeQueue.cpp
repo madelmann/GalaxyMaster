@@ -100,10 +100,14 @@ namespace gm
             const int cores   = std::max( static_cast<int>( std::thread::hardware_concurrency() ), 1 );
             const int threads = mIsHurried ? cores : std::max( cores / 2, 1 );
             lock.unlock();
-            Result result{ order.mKey, {}, {} };
-            result.mFull    = renderLandscape( order.mMap, order.mType, mLoader( order.mType ),
-                                               static_cast<std::uint32_t>( order.mKey % 99991 ), threads );
-            result.mReduced = reducedPicture( result.mFull );
+            Result result{ order.mKey, {}, {}, {}, {} };
+            result.mFull             = renderLandscape( order.mMap, order.mType, mLoader( order.mType ),
+                                                        static_cast<std::uint32_t>( order.mKey % 99991 ), threads );
+            result.mReduced          = reducedPicture( result.mFull );
+            result.mMountains        = mountainSheet( result.mFull, order.mMap.mSize );
+            result.mReducedMountains = reducedPicture( result.mMountains.mPicture );
+            premultiply( result.mMountains.mPicture );
+            premultiply( result.mReducedMountains );
             lock.lock();
 
             mCurrent.reset();
