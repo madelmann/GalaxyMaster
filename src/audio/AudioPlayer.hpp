@@ -6,13 +6,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
 // project includes
 #include "audio/BattleSounds.hpp"
 #include "audio/Mixer.hpp"
 #include "audio/MusicDirector.hpp"
+#include "audio/ShipVoices.hpp"
 #include "audio/SoundLibrary.hpp"
 
 namespace gm
@@ -35,8 +38,12 @@ namespace gm
         // The short melody at the end of a match, as loud as the music.
         void playMelody( SoundEffect melody );
         void playMusic( const MusicChange& change );
+        void playVoice( const VoiceRequest& request );
         void setVolumes( const Volumes& volumes );
         void shutdown();
+        void stopVoices();
+        // How long this line takes, or 0 if it is not loaded.
+        double voiceSeconds( const VoiceLine& line ) const;
 
      private:
         struct LoadedSound
@@ -60,6 +67,7 @@ namespace gm
         std::array<LoadedEffect, kSoundEffectCount>             mEffects;
         Mixer                                                   mMixer;
         std::array<std::vector<std::uint8_t>, kMusicTrackCount> mMusicFiles;        // Still compressed.
+        std::map<std::string, Sound>                            mVoices;            // By file.
         SDL_AudioStream*                                        mStream{ nullptr }; // Null without a sound card.
     };
 

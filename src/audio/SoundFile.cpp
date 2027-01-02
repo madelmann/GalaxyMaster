@@ -75,6 +75,7 @@ namespace gm
             return std::nullopt;
         Sound             sound;
         const std::size_t frames = stb_vorbis_stream_length_in_samples( decoder );
+        const bool        isMono = stb_vorbis_get_info( decoder ).channels == 1;
         sound.mSampleRate        = static_cast<int>( stb_vorbis_get_info( decoder ).sample_rate );
         sound.mSamples.resize( 2 * frames );
         std::size_t done = 0;
@@ -90,6 +91,9 @@ namespace gm
         sound.mSamples.resize( done );
         if( sound.mSamples.empty() )
             return std::nullopt;
+        // The decoder leaves the other side silent.
+        for( std::size_t i = 0; isMono && i < done; i += 2 )
+            sound.mSamples[ i + 1 ] = sound.mSamples[ i ];
         return sound;
     }
 

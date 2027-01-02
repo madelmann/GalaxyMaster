@@ -38,3 +38,11 @@ All other effects
   An AI agent wrote these effects with the program SynthDive. The author asks not to present them as performed
   or recorded by people. According to docs/SOURCES.md there, missile_launch, explosion and explosion_medium
   also contain clips generated with OpenAI Sound; the others of these files do not.
+
+Voices
+======
+Synthetic speech, generated with tools/generate_ship_voices.py and then changed to sound like a radio.
+Voice model: en_US-libritts_r-medium for Piper (https://github.com/rhasspy/piper)
+Trained with LibriTTS-R by Yuma Koizumi and others, http://www.openslr.org/141/
+Licence of these recordings: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/

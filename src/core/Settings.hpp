@@ -41,6 +41,7 @@ namespace gm
         int  mMasterVolume{ 80 }; // In percent, like the others.
         int  mMusicVolume{ 60 };
         int  mEffectsVolume{ 75 };
+        int  mVoicesVolume{ 80 };
         bool mMutesInBackground{ true };
 
         // --- Video ---

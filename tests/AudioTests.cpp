@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -19,6 +20,7 @@
 #include "audio/MatchMood.hpp"
 #include "audio/Mixer.hpp"
 #include "audio/MusicDirector.hpp"
+#include "audio/ShipVoices.hpp"
 #include "audio/SoundFile.hpp"
 #include "audio/SoundLibrary.hpp"
 #include "core/Diplomacy.hpp"
@@ -149,6 +151,11 @@ namespace gm::test
             mixer.play( quiet, SoundBus::Effects, 0.1F );
             runner.check( mixer.voiceCount() == Mixer::kMaximumVoices, "there is a limit for sounds at the same time" );
 
+            mixer.stop( SoundBus::Effects );
+            for( int i = 0; i < 2; ++i )
+                mixer.mix( samples.data(), 1000 );
+            runner.check( mixer.voiceCount() == 0, "stopped sounds end quickly" );
+
             Mixer silent;
             silent.setVolumes( { 1.0F, 1.0F, 0.0F } );
             silent.play( loud, SoundBus::Effects, 1.0F );
@@ -232,6 +239,146 @@ namespace gm::test
             runner.check( silence && !silence->mTrack && !director.update( MusicMood::Silence, 1000.0 ), "silence stays silent" );
         }
 
+        void testShipVoices( TestRunner& runner )
+        {
+            TestMatch  match;
+            ShipVoices voices;
+            const auto lengthOf = []( const VoiceLine& ) { return 1.0; };
+            const Vec2 place{ 5000.0, 5000.0 };
+            const auto add  = [ & ]( std::uint32_t factionId, ShipType type ) { return match.addShip( factionId, type, place ); };
+            const auto hear = [ & ] {
+                std::vector<VoiceLine> lines;
+                // Long enough for all of them and for the next order.
+                for( double time = 0.0; time < 3.0; time += kFrameSeconds )
+                {
+                    for( const VoiceRequest& request : voices.update( kFrameSeconds, lengthOf ) )
+                        lines.push_back( request.mLine );
+                }
+                return lines;
+            };
+            const auto order = [ & ]( const GameCommand& command ) {
+                voices.answer( match.mWorld, command );
+                return hear();
+            };
+            const std::uint32_t scout = add( kPlayer, ShipType::Scout );
+
+            std::set<int> lines;
+            int           voice       = -1;
+            bool          isSameVoice = true;
+            for( int i = 0; i < lineCount( ShipType::Scout, VoiceOrder::Move ); ++i )
+            {
+                const std::vector<VoiceLine> heard = order( MoveShips{ kPlayer, { scout }, place } );
+                runner.check( heard.size() == 1 && heard[ 0 ].mShipType == ShipType::Scout && heard[ 0 ].mOrder == VoiceOrder::Move,
+                              "a single ship answers once" );
+                if( heard.empty() )
+                    return;
+                lines.insert( heard[ 0 ].mLine );
+                isSameVoice = isSameVoice && ( voice < 0 || voice == heard[ 0 ].mVoice );
+                voice       = heard[ 0 ].mVoice;
+            }
+            runner.check( static_cast<int>( lines.size() ) == lineCount( ShipType::Scout, VoiceOrder::Move ),
+                          "every line is heard before one is repeated" );
+            runner.check( isSameVoice, "a ship keeps its voice" );
+
+            std::vector<std::uint32_t> fighters;
+            for( const std::size_t answers : { 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3 } )
+            {
+                fighters.push_back( add( kPlayer, ShipType::Fighter ) );
+                runner.check( order( MoveShips{ kPlayer, fighters, place } ).size() == answers,
+                              "one ship answers alone, two of a group, and three from six ships on" );
+            }
+            runner.check( order( AttackPlanet{ kPlayer, { fighters[ 0 ], scout }, match.homeworld( kOpponent ).mId } ).size() == 1,
+                          "ships that do not follow the order do not count" );
+            const std::vector<VoiceLine> wing = order( MoveShips{ kPlayer, fighters, place } );
+            runner.check( std::ranges::adjacent_find( wing, {}, &VoiceLine::mVoice ) == wing.end(), "the speakers take turns" );
+            std::vector<std::uint32_t> fleet = fighters;
+            fleet.push_back( add( kPlayer, ShipType::Battleship ) );
+            fleet.push_back( scout );
+            const std::vector<VoiceLine> answers = order( MoveShips{ kPlayer, fleet, place } );
+            const auto                   hasType = []( const std::vector<VoiceLine>& heard, ShipType type ) {
+                return std::ranges::find( heard, type, &VoiceLine::mShipType ) != heard.end();
+            };
+            runner.check( answers.size() == answerCount( fleet.size() ), "a mixed group has as many answers" );
+            runner.check( hasType( answers, ShipType::Fighter ) && hasType( answers, ShipType::Scout ), "every type of a group is heard" );
+            runner.check( answers.front().mShipType == ShipType::Battleship, "the most valuable ship leads" );
+            const std::vector<VoiceLine> attack = order( AttackPlanet{ kPlayer, fleet, match.homeworld( kOpponent ).mId } );
+            runner.check( attack.size() == 3 && !hasType( attack, ShipType::Scout )
+                          && std::ranges::all_of( attack, []( const VoiceLine& line ) { return line.mOrder == VoiceOrder::Attack; } ),
+                          "only armed ships answer an attack" );
+
+            runner.check( order( MoveShips{ kPlayer, { add( kOpponent, ShipType::Fighter ) }, place } ).empty(),
+                          "ships of others are silent" );
+
+            const std::uint32_t colony = add( kPlayer, ShipType::ColonyShip );
+            voices.answer( match.mWorld, MoveShips{ kPlayer, { scout, colony }, place } );
+            const std::vector<VoiceLine> settlers = order( ColonizePlanet{ kPlayer, colony, 1 } );
+            runner.check( settlers.size() == 2 && settlers[ 0 ].mOrder == VoiceOrder::Colonize && settlers[ 1 ].mShipType == ShipType::Scout,
+                          "the colony ship answers first, and only once" );
+
+            voices.answer( match.mWorld, MoveShips{ kPlayer, fighters, place } );
+            runner.check( !voices.interrupts(), "nobody is interrupted after the others have finished" );
+            const std::vector<VoiceRequest> first = voices.update( 0.0, lengthOf );
+            runner.check( first.size() == 1 && first[ 0 ].mPan == 0.0F, "one ship leads" );
+            const std::vector<VoiceRequest> others = voices.update( kAnswerOffsetSeconds, lengthOf );
+            runner.check( others.size() == 1 && others[ 0 ].mGain < first[ 0 ].mGain && others[ 0 ].mPan != 0.0F,
+                          "the others follow right away, but in the background" );
+            voices.answer( match.mWorld, MoveShips{ kPlayer, fighters, place } );
+            runner.check( !voices.interrupts(), "the same order is not answered twice at the same time" );
+            voices.answer( match.mWorld, MoveShips{ kPlayer, { scout }, place } );
+            runner.check( voices.interrupts(), "another order interrupts the answers" );
+            const std::vector<VoiceRequest> next = voices.update( 0.0, lengthOf );
+            runner.check( next.size() == 1 && next[ 0 ].mLine.mShipType == ShipType::Scout && hear().empty(), "and replaces them" );
+        }
+
+        // With the real lengths, for groups of every size and type.
+        void testVoiceTimes( TestRunner& runner )
+        {
+            constexpr double              kStep = 0.01;
+            std::map<std::string, double> lengths;
+            for( const VoiceLine& line : voiceLines() )
+                lengths[ voiceFile( line ) ] = decodeSound( readSoundFile( soundPath( voiceFile( line ).c_str() ) ) )->seconds();
+            const auto lengthOf = [ & ]( const VoiceLine& line ) { return lengths.at( voiceFile( line ) ); };
+
+            TestMatch  match;
+            ShipVoices voices;
+            double     latest = 0.0;
+            for( const ShipType type :
+                 { ShipType::Scout, ShipType::ColonyShip, ShipType::Fighter, ShipType::Battleship, ShipType::Bomber, ShipType::Destroyer } )
+            {
+                std::vector<std::uint32_t> group;
+                while( group.size() < 6 )
+                {
+                    group.push_back( match.addShip( kPlayer, type, {} ) );
+                    for( int round = 0; round < 10; ++round )
+                    {
+                        voices.answer( match.mWorld, round % 2 == 0 ? GameCommand{ MoveShips{ kPlayer, group, {} } }
+                                                                    : GameCommand{ AttackPlanet{ kPlayer, group, 1 } } );
+                        for( int i = 0; i < 300; ++i )
+                        {
+                            for( const VoiceRequest& request : voices.update( i == 0 ? 0.0 : kStep, lengthOf ) )
+                                latest = std::max( latest, i * kStep + lengthOf( request.mLine ) );
+                        }
+                    }
+                }
+            }
+            runner.check( latest > 0.5 && latest < 1.5, "all answers have finished in time" );
+        }
+
+        void testVoiceFiles( TestRunner& runner )
+        {
+            std::size_t files = 0;
+            for( const auto& entry : std::filesystem::recursive_directory_iterator( soundPath( "Voices" ) ) )
+                files += entry.is_regular_file() ? 1 : 0;
+            runner.check( files == voiceLines().size(), "the game knows every spoken line" );
+            for( const VoiceLine& line : voiceLines() )
+            {
+                const std::string          file  = voiceFile( line );
+                const std::optional<Sound> sound = decodeSound( readSoundFile( soundPath( file.c_str() ) ) );
+                runner.check( sound && sound->seconds() > 0.3 && sound->seconds() < 2.5, "this line is short and can be played: " + file );
+                runner.check( sound && sound->mSamples[ 5000 ] == sound->mSamples[ 5001 ], "a voice comes from the middle: " + file );
+            }
+        }
+
         void testShots( TestRunner& runner )
         {
             TestMatch           match;
@@ -280,7 +427,10 @@ namespace gm::test
         testMood( runner );
         testMusicDirector( runner );
         testMusicStream( runner );
+        testShipVoices( runner );
         testShots( runner );
+        testVoiceFiles( runner );
+        testVoiceTimes( runner );
     }
 
 } // namespace gm::test

@@ -92,6 +92,15 @@ namespace gm
             if( music.empty() )
                 SDL_Log( "Music not loaded: %s", file.mFile );
         }
+        for( const VoiceLine& line : voiceLines() )
+        {
+            const std::string    file  = voiceFile( line );
+            std::optional<Sound> sound = decodeSound( readSoundFile( folder / file ) );
+            if( sound )
+                mVoices.emplace( file, std::move( *sound ) );
+            else
+                SDL_Log( "Voice not loaded: %s", file.c_str() );
+        }
     }
 
     void AudioPlayer::play( const SoundRequest& request )
@@ -133,6 +142,15 @@ namespace gm
         mMixer.playMusic( std::move( music ), gain, change.mFadeSeconds );
     }
 
+    void AudioPlayer::playVoice( const VoiceRequest& request )
+    {
+        const auto it = mVoices.find( voiceFile( request.mLine ) );
+        if( !mStream || it == mVoices.end() )
+            return;
+        const StreamLock lock( mStream );
+        mMixer.play( it->second, SoundBus::Voices, request.mGain, request.mPan );
+    }
+
     void AudioPlayer::setVolumes( const Volumes& volumes )
     {
         if( !mStream )
@@ -149,6 +167,20 @@ namespace gm
         SDL_DestroyAudioStream( mStream );
         mStream = nullptr;
         SDL_QuitSubSystem( SDL_INIT_AUDIO );
+    }
+
+    void AudioPlayer::stopVoices()
+    {
+        if( !mStream )
+            return;
+        const StreamLock lock( mStream );
+        mMixer.stop( SoundBus::Voices );
+    }
+
+    double AudioPlayer::voiceSeconds( const VoiceLine& line ) const
+    {
+        const auto it = mVoices.find( voiceFile( line ) );
+        return it == mVoices.end() ? 0.0 : it->second.seconds();
     }
 
 } // namespace gm

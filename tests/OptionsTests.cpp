@@ -79,6 +79,7 @@ namespace gm::test
             changed.mMasterVolume           = 0;
             changed.mMusicVolume            = 100;
             changed.mEffectsVolume          = 5;
+            changed.mVoicesVolume           = 35;
             changed.mMutesInBackground      = !defaults.mMutesInBackground;
             changed.mFullscreen             = !defaults.mFullscreen;
             changed.mVerticalSync           = !defaults.mVerticalSync;

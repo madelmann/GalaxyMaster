@@ -127,6 +127,7 @@ namespace gm
         read( "master_volume_percent", [ & ]( std::string_view text ) { readNumber( settings.mMasterVolume, text, 0, 100 ); } );
         read( "music_volume_percent", [ & ]( std::string_view text ) { readNumber( settings.mMusicVolume, text, 0, 100 ); } );
         read( "effects_volume_percent", [ & ]( std::string_view text ) { readNumber( settings.mEffectsVolume, text, 0, 100 ); } );
+        read( "voices_volume_percent", [ & ]( std::string_view text ) { readNumber( settings.mVoicesVolume, text, 0, 100 ); } );
         read( "mute_in_background", [ & ]( std::string_view text ) { readSwitch( settings.mMutesInBackground, text ); } );
         read( "fullscreen", [ & ]( std::string_view text ) { readSwitch( settings.mFullscreen, text ); } );
         read( "vertical_sync", [ & ]( std::string_view text ) { readSwitch( settings.mVerticalSync, text ); } );
@@ -228,6 +229,7 @@ namespace gm
                    { "master_volume_percent", std::to_string( settings.mMasterVolume ) },
                    { "music_volume_percent", std::to_string( settings.mMusicVolume ) },
                    { "effects_volume_percent", std::to_string( settings.mEffectsVolume ) },
+                   { "voices_volume_percent", std::to_string( settings.mVoicesVolume ) },
                    { "mute_in_background", isOn( settings.mMutesInBackground ) },
                    { "fullscreen", isOn( settings.mFullscreen ) },
                    { "vertical_sync", isOn( settings.mVerticalSync ) },

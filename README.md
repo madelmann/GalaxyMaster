@@ -77,6 +77,7 @@ The screenshots were taken on 2026-12-31. In them, the computer also plays the h
 - The Command Centre is placed automatically at game start, on a site with much room that differs from planet to planet.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Calm space music that changes as rarely as possible: whole pieces with a short pause in between, and others during longer battles of your ships and planets. Afterwards the calm piece goes on where it was. Victory and defeat have a short melody.
+- Ships answer your orders by radio. Each type has its own speakers and lines, a ship keeps its voice, and of a group one leads while one other, or two from six ships on, joins in quietly at almost the same time.
 - Every weapon has its own sound, and explosions sound larger for large ships and buildings. You hear what you see: from its side of the screen, and quieter from farther away.
 - Simulation update is time-based and separate from rendering.
 
@@ -212,7 +213,7 @@ tests/         Checks of everything that works without a window
 
 ## Sounds and music
 
-The music comes from the free space game [Pioneer](https://pioneerspacesim.net), by Emajogi, s20dan and WKFO (Arda Güler); "Mars" is by Gustav Holst, arranged by s20dan. Its licence is [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), so the credit has to stay. The effects are public domain (CC0): most from [game-audio-by-genre](https://github.com/zaffre001/game-audio-by-genre), which an AI agent wrote with SynthDive, and one explosion by [Kenney](https://kenney.nl). `data/Sounds/LICENSE.txt` lists every file.
+The music comes from the free space game [Pioneer](https://pioneerspacesim.net), by Emajogi, s20dan and WKFO (Arda Güler); "Mars" is by Gustav Holst, arranged by s20dan. Its licence is [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), so the credit has to stay. The effects are public domain (CC0): most from [game-audio-by-genre](https://github.com/zaffre001/game-audio-by-genre), which an AI agent wrote with SynthDive, and one explosion by [Kenney](https://kenney.nl). The answers of the ships are synthetic speech, made with the voice model "libritts_r" of [Piper](https://github.com/rhasspy/piper), which was trained with [LibriTTS-R](http://www.openslr.org/141/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). `tools/generate_ship_voices.py` holds their lines and speaks them again after a change. `data/Sounds/LICENSE.txt` lists every file.
 
 `src/audio/SoundLibrary.cpp` lists the files and how loud each one plays, `src/audio/MusicDirector.cpp` which music belongs to which mood, and `src/audio/MatchMood.hpp` how long a fight has to last. `stb_vorbis.c` by Sean Barrett (public domain or MIT) decodes them.
 

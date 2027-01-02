@@ -14,6 +14,8 @@ namespace gm
 
         // How much closer to the wanted volume each frame gets; about 20 ms for most of the way.
         constexpr float kVolumeStep = 0.001F;
+        // Of a sound that is stopped; it is gone after 40 ms.
+        constexpr float kEndingStep = 1.0F / ( 0.04F * Mixer::kSampleRate );
 
         // Leaves normal levels alone and bends the loudest moments, which would crackle otherwise.
         float limited( float sample )
@@ -23,6 +25,17 @@ namespace gm
             if( size <= kKnee )
                 return sample;
             return std::copysign( kKnee + ( 1.0F - kKnee ) * std::tanh( ( size - kKnee ) / ( 1.0F - kKnee ) ), sample );
+        }
+
+        float& volumeOf( Volumes& volumes, SoundBus bus )
+        {
+            switch( bus )
+            {
+                case SoundBus::Music: return volumes.mMusic;
+                case SoundBus::Voices: return volumes.mVoices;
+                case SoundBus::Effects: break;
+            }
+            return volumes.mEffects;
         }
 
     } // namespace
@@ -56,8 +69,8 @@ namespace gm
             const std::vector<float>& source  = voice.mSound->mSamples;
             const std::size_t         last    = voice.mSound->frames() - 1;
             Volumes                   volumes = start;
-            float&                    volume  = voice.mBus == SoundBus::Music ? volumes.mMusic : volumes.mEffects;
-            const float               wanted  = voice.mBus == SoundBus::Music ? mWantedVolumes.mMusic : mWantedVolumes.mEffects;
+            float&                    volume  = volumeOf( volumes, voice.mBus );
+            const float               wanted  = volumeOf( mWantedVolumes, voice.mBus );
             for( std::size_t i = 0; i < frames; ++i )
             {
                 approach( volume, wanted );
@@ -65,18 +78,24 @@ namespace gm
                 if( frame >= last )
                     break;
                 const float share = static_cast<float>( voice.mPosition - static_cast<double>( frame ) );
-                samples[ 2 * i ] += std::lerp( source[ 2 * frame ], source[ 2 * frame + 2 ], share ) * voice.mLeft * volume;
-                samples[ 2 * i + 1 ] += std::lerp( source[ 2 * frame + 1 ], source[ 2 * frame + 3 ], share ) * voice.mRight * volume;
+                const float gain  = volume * voice.mLevel;
+                samples[ 2 * i ] += std::lerp( source[ 2 * frame ], source[ 2 * frame + 2 ], share ) * voice.mLeft * gain;
+                samples[ 2 * i + 1 ] += std::lerp( source[ 2 * frame + 1 ], source[ 2 * frame + 3 ], share ) * voice.mRight * gain;
                 voice.mPosition += voice.mStep;
+                if( voice.mIsEnding )
+                    voice.mLevel = std::max( voice.mLevel - kEndingStep, 0.0F );
             }
         }
-        std::erase_if( mVoices, []( const Voice& voice ) { return voice.mPosition >= static_cast<double>( voice.mSound->frames() - 1 ); } );
+        std::erase_if( mVoices, []( const Voice& voice ) {
+            return voice.mLevel <= 0.0F || voice.mPosition >= static_cast<double>( voice.mSound->frames() - 1 );
+        } );
 
         for( std::size_t i = 0; i < frames; ++i )
         {
             approach( mVolumes.mMaster, mWantedVolumes.mMaster );
             approach( mVolumes.mMusic, mWantedVolumes.mMusic );
             approach( mVolumes.mEffects, mWantedVolumes.mEffects );
+            approach( mVolumes.mVoices, mWantedVolumes.mVoices );
             samples[ 2 * i ]     = limited( samples[ 2 * i ] * mVolumes.mMaster );
             samples[ 2 * i + 1 ] = limited( samples[ 2 * i + 1 ] * mVolumes.mMaster );
         }
@@ -116,6 +135,12 @@ namespace gm
     void Mixer::setVolumes( const Volumes& volumes )
     {
         mWantedVolumes = volumes;
+    }
+
+    void Mixer::stop( SoundBus bus )
+    {
+        for( Voice& voice : mVoices )
+            voice.mIsEnding = voice.mIsEnding || voice.mBus == bus;
     }
 
     float Mixer::Voice::loudness() const

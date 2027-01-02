@@ -38,6 +38,7 @@ namespace gm
         MasterVolume,
         MusicVolume,
         EffectsVolume,
+        VoicesVolume,
         MuteInBackground,
         Fullscreen,
         VerticalSync,

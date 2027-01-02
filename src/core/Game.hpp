@@ -10,6 +10,7 @@
 #include "audio/BattleSounds.hpp"
 #include "audio/MatchMood.hpp"
 #include "audio/MusicDirector.hpp"
+#include "audio/ShipVoices.hpp"
 #include "core/GameCommand.hpp"
 #include "core/GameContext.hpp"
 #include "core/MatchSetup.hpp"
@@ -218,6 +219,7 @@ namespace gm
         Settings               mSettings;
         std::filesystem::path  mSettingsPath; // Empty if there is no place for it.
         double                 mSimulationAccumulator{ 0.0 };
+        ShipVoices             mShipVoices{ std::random_device{}() };
         StartScreen            mStartScreen;
         StartScreenState       mStartState;
         StoredGroups           mStoredGroups;
