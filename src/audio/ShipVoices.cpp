@@ -63,19 +63,23 @@ namespace gm
             return std::pair( shipDefinition( a )->mPrice, a ) > std::pair( shipDefinition( b )->mPrice, b );
         };
         std::map<ShipType, std::vector<std::uint32_t>, decltype( isWorthMore )> ships( isWorthMore );
+        std::size_t count = 0; // Ships that do not follow the order do not count.
         for( const std::uint32_t shipId : shipIds )
         {
             const Ship* ship = world.findShip( shipId );
-            if( ship && ship->mFactionId == world.mLocalFactionId && lineCount( ship->mType, order ) > 0 )
-                ships[ ship->mType ].push_back( shipId );
+            if( !ship || ship->mFactionId != world.mLocalFactionId || lineCount( ship->mType, order ) == 0 )
+                continue;
+            ships[ ship->mType ].push_back( shipId );
+            ++count;
         }
         for( auto& [ type, ids ] : ships )
             std::ranges::shuffle( ids, mRandom );
         for( auto& [ type, ids ] : ships )
             alternateVoices( ids, type );
-        while( !ships.empty() && mAnswers.size() < kMaxAnswers )
+        const std::size_t limit = answerCount( count );
+        while( !ships.empty() && mAnswers.size() < limit )
         {
-            for( auto it = ships.begin(); it != ships.end() && mAnswers.size() < kMaxAnswers; )
+            for( auto it = ships.begin(); it != ships.end() && mAnswers.size() < limit; )
             {
                 const std::uint32_t shipId = it->second.back();
                 const ShipType      type   = it->first;
@@ -95,7 +99,7 @@ namespace gm
             addAnswers( world, VoiceOrder::Colonize, { colonization->mShipId } );
             for( const Answer& answer : others )
             {
-                if( answer.mShipId != colonization->mShipId && mAnswers.size() < kMaxAnswers )
+                if( answer.mShipId != colonization->mShipId && mAnswers.size() < others.size() )
                     mAnswers.push_back( answer );
             }
             mIsNew = true;
@@ -171,6 +175,14 @@ namespace gm
         }
         std::erase_if( mAnswers, []( const Answer& answer ) { return answer.mStartSeconds <= 0.0; } );
         return requests;
+    }
+
+    std::size_t answerCount( std::size_t ships )
+    {
+        constexpr std::size_t kLargeGroup = 6;
+        if( ships >= kLargeGroup )
+            return 3;
+        return std::min<std::size_t>( ships, 2 );
     }
 
 } // namespace gm

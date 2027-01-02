@@ -180,9 +180,9 @@ Not conflicts, only so that nobody "repairs" them:
 Newest first; keep about the last five entries.
 
 ### 2027-01-02, answers of the ships
-- Branch `feature/ship-voices`, built on `feature/sound`. Decided by the user: ships answer when they get an order, with several lines for each ship that take turns; of a group several answer, but never more than 5.
+- Branch `feature/ship-voices`, built on `feature/sound`. Decided by the user: ships answer when they get an order, with several lines for each ship that take turns; one ship gives 1 answer, a group of 2 to 5 ships 2, and a group of 6 or more 3.
 - Chosen without asking: English lines like the rest of the interface, another order cuts off the answers to the one before, the same order is not answered twice at once, and there is a volume of its own in the options.
-- The user found two versions too slow: answers one after the other (4 seconds for five), and answers spread over 2 seconds. He pointed to StarCraft, where one unit speaks for the selection. Now the most valuable ship leads at once, and up to two others join in quietly 0.12 seconds apart. The lines were shortened to about 0.8 seconds. With `kMaxAnswers` 1 only the leading ship speaks; the user has not decided yet.
+- The user found two versions too slow: answers one after the other (4 seconds for five), and answers spread over 2 seconds. He pointed to StarCraft, where one unit speaks for the selection. Now the most valuable ship leads at once, and the others join in quietly 0.12 seconds apart. The lines were shortened to about 0.8 seconds. Discarded: up to 5 answers.
 - The speech is synthetic (Piper with `libritts_r`). Ready-made packs of human voices have few lines and none for each type of ship, and the sites with them could not be reached. Speech recognition understood all 146 files.
 
 ### 2027-01-02, sounds

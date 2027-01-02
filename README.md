@@ -77,7 +77,7 @@ The screenshots were taken on 2026-12-31. In them, the computer also plays the h
 - The Command Centre is placed automatically at game start, on a site with much room that differs from planet to planet.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
 - Calm space music that changes as rarely as possible: whole pieces with a short pause in between, and others during longer battles of your ships and planets. Afterwards the calm piece goes on where it was. Victory and defeat have a short melody.
-- Ships answer your orders by radio. Each type has its own speakers and lines, a ship keeps its voice, and of a group one leads while up to two others join in quietly at almost the same time.
+- Ships answer your orders by radio. Each type has its own speakers and lines, a ship keeps its voice, and of a group one leads while one other, or two from six ships on, joins in quietly at almost the same time.
 - Every weapon has its own sound, and explosions sound larger for large ships and buildings. You hear what you see: from its side of the screen, and quieter from farther away.
 - Simulation update is time-based and separate from rendering.
 

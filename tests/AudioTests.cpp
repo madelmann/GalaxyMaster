@@ -281,11 +281,14 @@ namespace gm::test
             runner.check( isSameVoice, "a ship keeps its voice" );
 
             std::vector<std::uint32_t> fighters;
-            for( int i = 0; i < 3; ++i )
+            for( const std::size_t answers : { 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3 } )
+            {
                 fighters.push_back( add( kPlayer, ShipType::Fighter ) );
-            runner.check( order( MoveShips{ kPlayer, fighters, place } ).size() == fighters.size(), "every ship of a small group answers" );
-            while( fighters.size() < 4 * kMaxAnswers )
-                fighters.push_back( add( kPlayer, ShipType::Fighter ) );
+                runner.check( order( MoveShips{ kPlayer, fighters, place } ).size() == answers,
+                              "one ship answers alone, two of a group, and three from six ships on" );
+            }
+            runner.check( order( AttackPlanet{ kPlayer, { fighters[ 0 ], scout }, match.homeworld( kOpponent ).mId } ).size() == 1,
+                          "ships that do not follow the order do not count" );
             const std::vector<VoiceLine> wing = order( MoveShips{ kPlayer, fighters, place } );
             runner.check( std::ranges::adjacent_find( wing, {}, &VoiceLine::mVoice ) == wing.end(), "the speakers take turns" );
             std::vector<std::uint32_t> fleet = fighters;
@@ -295,11 +298,11 @@ namespace gm::test
             const auto                   hasType = []( const std::vector<VoiceLine>& heard, ShipType type ) {
                 return std::ranges::find( heard, type, &VoiceLine::mShipType ) != heard.end();
             };
-            runner.check( answers.size() == kMaxAnswers, "a large group has a limit" );
+            runner.check( answers.size() == answerCount( fleet.size() ), "a mixed group has as many answers" );
             runner.check( hasType( answers, ShipType::Fighter ) && hasType( answers, ShipType::Scout ), "every type of a group is heard" );
             runner.check( answers.front().mShipType == ShipType::Battleship, "the most valuable ship leads" );
             const std::vector<VoiceLine> attack = order( AttackPlanet{ kPlayer, fleet, match.homeworld( kOpponent ).mId } );
-            runner.check( attack.size() == kMaxAnswers && !hasType( attack, ShipType::Scout )
+            runner.check( attack.size() == 3 && !hasType( attack, ShipType::Scout )
                           && std::ranges::all_of( attack, []( const VoiceLine& line ) { return line.mOrder == VoiceOrder::Attack; } ),
                           "only armed ships answer an attack" );
 
@@ -343,7 +346,7 @@ namespace gm::test
                  { ShipType::Scout, ShipType::ColonyShip, ShipType::Fighter, ShipType::Battleship, ShipType::Bomber, ShipType::Destroyer } )
             {
                 std::vector<std::uint32_t> group;
-                while( group.size() < kMaxAnswers )
+                while( group.size() < 6 )
                 {
                     group.push_back( match.addShip( kPlayer, type, {} ) );
                     for( int round = 0; round < 10; ++round )

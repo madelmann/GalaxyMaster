@@ -17,8 +17,7 @@
 namespace gm
 {
 
-    inline constexpr std::size_t kMaxAnswers          = 3;    // Of the ships that get one order.
-    inline constexpr double      kAnswerOffsetSeconds = 0.12; // Between the beginnings of two answers.
+    inline constexpr double kAnswerOffsetSeconds = 0.12; // Between the beginnings of two answers.
 
     struct VoiceRequest
     {
@@ -73,5 +72,8 @@ namespace gm
         std::map<std::pair<ShipType, VoiceOrder>, std::vector<int>> mLines; // Those not heard yet in this round.
         std::minstd_rand                                            mRandom;
     };
+
+    // How many ships of a group answer: one alone, two of a small group and three of a large one.
+    std::size_t answerCount( std::size_t ships );
 
 } // namespace gm
