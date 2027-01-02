@@ -76,6 +76,8 @@ The screenshots were taken on 2026-12-31. In them, the computer also plays the h
 - Camera panning and zooming.
 - The Command Centre is placed automatically at game start, on a site with much room that differs from planet to planet.
 - Continuous zoom from the galaxy overview into the homeworld's circular, tile-based surface.
+- Calm space music that changes as rarely as possible: whole pieces with a short pause in between, and others during longer battles of your ships and planets. Afterwards the calm piece goes on where it was. Victory and defeat have a short melody.
+- Every weapon has its own sound, and explosions sound larger for large ships and buildings. You hear what you see: from its side of the screen, and quieter from farther away.
 - Simulation update is time-based and separate from rendering.
 
 Every generated planet receives a deterministic prototype surface from its biome, galaxy seed, and radius. Planet sizes use proportionally sized square maps, so smaller planets have fewer buildable and navigable surface cells while retaining the same close-up tile scale. Planet surfaces share the galaxy camera and renderer. Tiles stay hidden at the galaxy overview. The biome image begins crossfading into tiles at 47% of the Level 2 zoom; tiles are fully visible at Level 2. Zooming back out reveals the image in reverse. Buildings fade in during the first third of this transition. The command centre has a 3×3 footprint; footprint cells are defined independently of a sprite’s visual size. Placement previews show green footprint tiles when valid and red when blocked or off-planet; zooming out to the galaxy view ends placement.
@@ -105,7 +107,7 @@ sudo apt update
 sudo apt install build-essential cmake git pkg-config
 ```
 
-SDL3's own build may require the development packages for your platform. On a minimal Ubuntu installation, install the X11/Wayland, audio and input development libraries recommended by the SDL3 documentation. For a window that can be moved, the X11 packages are needed, or `libdecor-0-dev` on Wayland: `sudo apt install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libdecor-0-dev`. After installing them, delete the build folder, so that SDL is configured again.
+SDL3's own build may require the development packages for your platform. On a minimal Ubuntu installation, install the X11/Wayland, audio and input development libraries recommended by the SDL3 documentation. For a window that can be moved, the X11 packages are needed, or `libdecor-0-dev` on Wayland: `sudo apt install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libdecor-0-dev`. For sound, SDL needs the packages of at least one sound system: `sudo apt install libasound2-dev libpulse-dev libpipewire-0.3-dev`. Without them the game stays silent and says so in the terminal. After installing them, delete the build folder, so that SDL is configured again.
 
 ## Build
 
@@ -123,7 +125,7 @@ The first CMake configure downloads SDL3 from its official Git repository, so an
 
 ### Windows and macOS
 
-The code uses only standard C++20, SDL3 and the header `stb_truetype.h`, which is part of the repository. On Windows, build with Visual Studio 2022 (workload "Desktop development with C++"), which generates several configurations in one build folder:
+The code uses only standard C++20, SDL3 and the files `stb_truetype.h` and `stb_vorbis.c`, which are part of the repository. On Windows, build with Visual Studio 2022 (workload "Desktop development with C++"), which generates several configurations in one build folder:
 
 ```bash
 cmake -S . -B build
@@ -193,6 +195,7 @@ The tests check the game rules, economy, research, AI, input handling and terrai
 src/
   core/        Game loop, world state, match setup, game commands, economy and game rules
   ai/          Rule-based AI
+  audio/       Music, sounds of weapons and explosions, mixing
   world/       Galaxy, planet maps, building definitions and placement, species and faction data
   navigation/  Continuous movement prototype
   render/      SDL3 rendering, interface drawing and camera
@@ -206,6 +209,12 @@ tests/         Checks of everything that works without a window
 - The font is [Oxanium](https://github.com/sevmeyer/oxanium) SemiBold, licensed under the SIL Open Font License, see `data/Fonts/OFL.txt`. `stb_truetype.h` by Sean Barrett (public domain or MIT) in `third_party/stb` reads it.
 - The icons are from [Lucide](https://lucide.dev), licensed under the ISC licence, see `LICENSE.txt` in `data/Images/Interface/Icons`. `python3 tools/generate_interface_icons.py` (requires Pillow and `rsvg-convert`) makes `Icons.bmp` from them.
 - The game draws panels, windows and buttons itself. Their colours and the text sizes are in `src/render/InterfaceStyle.hpp`.
+
+## Sounds and music
+
+The music comes from the free space game [Pioneer](https://pioneerspacesim.net), by Emajogi, s20dan and WKFO (Arda Güler); "Mars" is by Gustav Holst, arranged by s20dan. Its licence is [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), so the credit has to stay. The effects are public domain (CC0): most from [game-audio-by-genre](https://github.com/zaffre001/game-audio-by-genre), which an AI agent wrote with SynthDive, and one explosion by [Kenney](https://kenney.nl). `data/Sounds/LICENSE.txt` lists every file.
+
+`src/audio/SoundLibrary.cpp` lists the files and how loud each one plays, `src/audio/MusicDirector.cpp` which music belongs to which mood, and `src/audio/MatchMood.hpp` how long a fight has to last. `stb_vorbis.c` by Sean Barrett (public domain or MIT) decodes them.
 
 ## Planet surface graphics
 

@@ -255,7 +255,7 @@ namespace gm::test
                               [ & ]( const BuildingInstance& candidate ) { return candidate.mId == building.mId; } )
                 ->mDamage = buildingDefinition( building.mType )->mHitPoints - 0.1;
                 match.mRules.execute( match.mWorld, AttackBuilding{ kPlayer, { shipId }, planet, building.mId } );
-                const std::vector<Destruction> destructions = match.mRules.updateCombat( match.mWorld, 0.25 );
+                const std::vector<Destruction> destructions = match.mRules.updateCombat( match.mWorld, 0.25 ).mDestructions;
                 match.mWorld.mShips.erase( shipId );
                 return destructions;
             };

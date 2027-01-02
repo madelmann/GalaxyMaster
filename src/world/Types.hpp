@@ -251,6 +251,24 @@ namespace gm
         std::optional<BuildingType> mBuildingType{};
     };
 
+    // A shot of a ship or a building that has just been fired. All shots hit.
+    struct Shot
+    {
+        Vec2                        mPosition{};
+        Vec2                        mTargetPosition{};
+        std::uint32_t               mFactionId{ 0 };
+        std::uint32_t               mTargetFactionId{ 0 };
+        ShipType                    mShipType{ ShipType::Fighter }; // Of the shooter, unless it is a building.
+        std::optional<BuildingType> mBuildingType{};                // Of the shooter; none if it is a ship.
+    };
+
+    // What happened in one step of the combat.
+    struct CombatEvents
+    {
+        std::vector<Shot>        mShots;
+        std::vector<Destruction> mDestructions;
+    };
+
     struct ConstructionOrder
     {
         std::uint32_t    mId{ 0 };

@@ -29,6 +29,7 @@ namespace gm::test
     };
 
     void testAI( TestRunner& runner );
+    void testAudio( TestRunner& runner );
     void testColonization( TestRunner& runner );
     void testConquest( TestRunner& runner );
     void testConstruction( TestRunner& runner );

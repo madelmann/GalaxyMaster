@@ -76,6 +76,10 @@ namespace gm::test
             changed.mScrollSpeed            = 50;
             changed.mAutosaveMinutes        = 0;
             changed.mPausesInBackground     = !defaults.mPausesInBackground;
+            changed.mMasterVolume           = 0;
+            changed.mMusicVolume            = 100;
+            changed.mEffectsVolume          = 5;
+            changed.mMutesInBackground      = !defaults.mMutesInBackground;
             changed.mFullscreen             = !defaults.mFullscreen;
             changed.mVerticalSync           = !defaults.mVerticalSync;
             changed.mInterfaceScale         = 2;

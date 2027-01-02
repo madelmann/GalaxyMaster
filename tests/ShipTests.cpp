@@ -311,10 +311,10 @@ namespace gm::test
             match.mWorld.findShip( shipId )->mHitPoints = 0.1;
             std::vector<Destruction> destructions;
             for( int step = 0; step < 20 && destructions.empty(); ++step )
-                destructions = match.mRules.updateCombat( match.mWorld, 0.25 );
+                destructions = match.mRules.updateCombat( match.mWorld, 0.25 ).mDestructions;
             runner.check( destructions.size() == 1 && destructions.front().mFactionId == kOpponent && !match.mWorld.findShip( shipId ),
                           "a destroyed ship is reported" );
-            runner.check( match.mRules.updateCombat( match.mWorld, 0.25 ).empty(), "but only once" );
+            runner.check( match.mRules.updateCombat( match.mWorld, 0.25 ).mDestructions.empty(), "but only once" );
         }
 
         // Zero for a destroyed ship.

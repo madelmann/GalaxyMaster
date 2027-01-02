@@ -113,8 +113,8 @@ namespace gm
         // nearest rival ship or defence, and last at the command centre of a planet they
         // were sent to attack. Defences fire at the nearest rival ship. All shots of a
         // step hit at the same time. Destroyed buildings leave ruins. Returns what was
-        // destroyed in this step.
-        std::vector<Destruction> updateCombat( WorldState& world, double deltaSeconds );
+        // destroyed in this step, and the shots.
+        CombatEvents updateCombat( WorldState& world, double deltaSeconds );
         // Starts or stops the repair of the faction's own building here. It goes on by
         // itself until the building is intact, and pauses while there are no credits.
         bool repairAt( WorldState& world, std::uint32_t factionId, const Vec2& position, bool starts );

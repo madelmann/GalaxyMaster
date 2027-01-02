@@ -1429,11 +1429,11 @@ namespace gm
         return strength > 0.0 ? strength * economy::colonyOutput( world, planet ).mEfficiency : 0.0;
     }
 
-    std::vector<Destruction> WorldRules::updateCombat( WorldState& world, double deltaSeconds )
+    CombatEvents WorldRules::updateCombat( WorldState& world, double deltaSeconds )
     {
-        std::vector<Destruction> destructions;
+        CombatEvents events;
         if( deltaSeconds <= 0.0 )
-            return destructions;
+            return events;
 
         std::unordered_map<std::uint32_t, double> shipDamage;
         std::unordered_map<std::uint32_t, double> buildingDamage;
@@ -1456,6 +1456,7 @@ namespace gm
                 shipDamage[ target->mShipId ] += shotDamage( *definition, world.findShip( target->mShipId )->mType );
             else
                 buildingDamage[ target->mBuildingId ] += definition->mShotDamage * definition->mBuildingFactor;
+            events.mShots.push_back( { ship.mPosition, target->mPosition, ship.mFactionId, target->mFactionId, ship.mType } );
             ship.mReloadSeconds   = definition->mReloadSeconds;
             ship.mShotPosition    = target->mPosition;
             const double distance = distanceBetween( ship.mPosition, target->mPosition );
@@ -1480,6 +1481,8 @@ namespace gm
                 if( !target )
                     continue;
                 shipDamage[ target->mId ] += definition->mShotDamage;
+                events.mShots.push_back( { buildingPosition( world, *planet, building ), target->mPosition, planet->mOwnerFactionId,
+                                           target->mFactionId, ShipType::Fighter, building.mType } );
                 building.mReloadSeconds = definition->mReloadSeconds;
                 building.mShotPosition  = target->mPosition;
             }
@@ -1491,11 +1494,11 @@ namespace gm
             ship->mHitPoints -= amount;
             if( ship->mHitPoints > 0.0 )
                 continue;
-            destructions.push_back( { ship->mPosition, ship->mRadius, ship->mFactionId } );
+            events.mDestructions.push_back( { ship->mPosition, ship->mRadius, ship->mFactionId } );
             world.mShips.erase( shipId );
         }
         if( buildingDamage.empty() )
-            return destructions;
+            return events;
         for( auto& [ planetId, buildings ] : world.mBuildings )
         {
             const Planet*     planet    = world.findPlanet( planetId );
@@ -1511,7 +1514,7 @@ namespace gm
                 world.mShipQueues.erase( building.mId );
                 if( planet )
                 {
-                    destructions.push_back( destructionOf( world, *planet, building ) );
+                    events.mDestructions.push_back( destructionOf( world, *planet, building ) );
                     leaveRuin( world, *planet, building );
                 }
                 return true;
@@ -1519,7 +1522,7 @@ namespace gm
             if( destroyed > 0 )
                 dropUnheldPlanet( world, planetId );
         }
-        return destructions;
+        return events;
     }
 
     void WorldRules::updateConstruction( WorldState& world, double deltaSeconds )
