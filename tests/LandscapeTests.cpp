@@ -1,9 +1,12 @@
 // library includes
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <future>
 #include <optional>
+#include <thread>
 #include <vector>
 
 // project includes
@@ -232,6 +235,24 @@ namespace gm::test
             runner.check( result && result->mKey == 7 && !queue.take(), "dropped orders leave no pictures" );
         }
 
+        void testWaiting( TestRunner& runner )
+        {
+            // The picture is only drawn once the waiting side was called.
+            std::atomic<bool> called{ false };
+            LandscapeQueue    queue( [ &called ]( PlanetType ) {
+                for( int i = 0; i < 200 && !called; ++i )
+                    std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+                return plainTextures();
+            } );
+            queue.add( order( 1, 0.0 ) );
+            bool calledInTime = false;
+            queue.waitFor( 1, [ &called, &calledInTime ] {
+                calledInTime = true;
+                called       = true;
+            } );
+            runner.check( calledInTime, "the program can keep answering while it waits for a picture" );
+        }
+
     } // namespace
 
     void testLandscape( TestRunner& runner )
@@ -241,6 +262,7 @@ namespace gm::test
         testMountains( runner );
         testPictures( runner );
         testQueue( runner );
+        testWaiting( runner );
     }
 
 } // namespace gm::test

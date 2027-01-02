@@ -116,6 +116,14 @@ add_executable(galaxy-tests
 target_include_directories(galaxy-tests PRIVATE tests)
 target_link_libraries(galaxy-tests PRIVATE galaxy-logic)
 target_compile_definitions(galaxy-tests PRIVATE GALAXY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+# Drawing the planets takes many seconds without optimisation, so these are also optimised
+# in debug builds.
+if(NOT MSVC)
+    set_source_files_properties(
+        src/render/Landscape.cpp src/render/LiquidMotion.cpp src/render/MountainSheet.cpp
+        PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
+endif()
+
 foreach(area ai colonization conquest construction diplomacy economy input landscape match options outcome repairs research saves ships terrain trade)
     add_test(NAME ${area} COMMAND galaxy-tests ${area})
 endforeach()
