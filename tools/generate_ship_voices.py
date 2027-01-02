@@ -25,38 +25,36 @@ OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "data/Sounds/Voices"
 ATTEMPTS = 12
 
 # Speakers are numbers of the voice model. The band is what the radio lets through, in Hz.
+# The lines are short, because an answer has to be over before the next order.
 SHIPS = {
     "scout": {
-        "speakers": [102, 30], "speed": 1.15, "band": (280, 4200),
-        "move": ["Setting course.", "Scout on the way.", "Let's see what is out there.", "Sensors ready, moving out.", "On my way."],
+        "speakers": [102, 30], "speed": 1.25, "band": (280, 4200),
+        "move": ["Moving out.", "On my way.", "Course is set.", "Off we go.", "Heading out."],
     },
     "colony": {
-        "speakers": [456, 234], "speed": 1.05, "band": (250, 4200),
-        "move": ["Colony ship under way.", "Settlers on board, moving out.", "Easy does it.", "Following your orders.",
-                 "We are on our way."],
-        "colonize": ["We have found our new home.", "Preparing to land.", "Settlers, get ready."],
+        "speakers": [456, 234], "speed": 1.15, "band": (250, 4200),
+        "move": ["Under way.", "Course confirmed.", "Easy does it.", "Moving out.", "We are on our way."],
+        "colonize": ["A new home.", "Preparing to land.", "Settlers, get ready."],
     },
     "fighter": {
-        "speakers": [486, 786, 864], "speed": 1.2, "band": (280, 4200),
-        "move": ["Fighter on the way.", "Copy that.", "Moving fast.", "I'm on it.", "Right away."],
-        "attack": ["Moving in to attack.", "I have the target.", "Weapons hot.", "Going in.", "They will not see me coming."],
+        "speakers": [486, 786, 864], "speed": 1.25, "band": (280, 4200),
+        "move": ["Copy that.", "I'm on it.", "Right away.", "Moving fast.", "No problem."],
+        "attack": ["Weapons hot.", "Watch this.", "I see them.", "Moving in.", "Here I come."],
     },
     "bomber": {
-        "speakers": [642, 804, 516], "speed": 1.1, "band": (260, 4200),
-        "move": ["We are moving out.", "On course.", "Roger that.", "Changing course.", "We are on the move."],
-        "attack": ["Bombs ready.", "Starting our run.", "Bringing the thunder.", "Target in sight.", "Ready to drop."],
+        "speakers": [642, 804, 516], "speed": 1.2, "band": (260, 4200),
+        "move": ["Roger that.", "Changing course.", "On course.", "Moving out.", "Turning now."],
+        "attack": ["Bombs ready.", "Target in sight.", "Ready to drop.", "Here we go.", "Bombs away."],
     },
     "destroyer": {
-        "speakers": [594, 432, 570], "speed": 1.1, "band": (240, 4400),
-        "move": ["Destroyer under way.", "Understood.", "Your orders are confirmed.", "Full speed ahead.", "Turning now."],
-        "attack": ["All guns ready.", "Destroyer attacking.", "Open fire.", "They will not get away.", "Closing in."],
+        "speakers": [594, 432, 570], "speed": 1.2, "band": (240, 4400),
+        "move": ["Understood.", "Full speed ahead.", "Turning now.", "Consider it done.", "Yes, commander."],
+        "attack": ["All guns ready.", "Open fire.", "Closing in.", "Take them down.", "Fire at will."],
     },
     "battleship": {
-        "speakers": [132, 564, 714], "speed": 1.0, "band": (200, 4800),
-        "move": ["Battleship moving out.", "Setting course, commander.", "Main engines on.", "As you command.",
-                 "Nothing will stop us."],
-        "attack": ["All guns, fire at will.", "Bring us into range.", "They will regret this.", "No mercy.",
-                   "All hands, battle stations."],
+        "speakers": [132, 564, 714], "speed": 1.12, "band": (200, 4800),
+        "move": ["As you command.", "Setting course.", "Engines on.", "At once.", "We are moving."],
+        "attack": ["No mercy.", "All guns, fire.", "Battle stations.", "Destroy them.", "They will regret this."],
     },
 }
 
@@ -72,11 +70,11 @@ def radio(samples, rate, band, random):
     speech /= np.sqrt(np.mean(speech ** 2))
 
     # The transmitter is switched on a moment before the speech and off after it.
-    before, after = int(0.09 * rate), int(0.07 * rate)
+    before, after = int(0.03 * rate), int(0.05 * rate)
     message = np.concatenate([np.zeros(before), speech, np.zeros(after)])
     hiss = sosfilt(band_pass, random.normal(size=len(message)))
     message += 0.05 * hiss
-    for start, seconds in ((0, 0.015), (len(message) - after, 0.05)):
+    for start, seconds in ((0, 0.015), (len(message) - after, 0.04)):
         length = int(seconds * rate)
         message[start:start + length] += 0.9 * hiss[start:start + length] * np.linspace(1.0, 0.0, length)
     fade = int(0.008 * rate)

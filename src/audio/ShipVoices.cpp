@@ -1,6 +1,5 @@
 // library includes
 #include <algorithm>
-#include <cmath>
 #include <functional>
 #include <iterator>
 #include <map>
@@ -18,10 +17,9 @@ namespace gm
     namespace
     {
 
-        // Even with time to spare, the next ship does not wait until the one before it has finished.
-        constexpr double kOverlapSeconds = 0.1;
-        // The outermost ships of a group of five are heard this far from the middle.
-        constexpr float kWidth = 0.6F;
+        // Behind the leading ship.
+        constexpr float kFollowerGain = 0.4F;
+        constexpr float kFollowerPan  = 0.6F;
 
         int voiceOf( std::uint32_t shipId, ShipType type );
 
@@ -60,8 +58,11 @@ namespace gm
 
     void ShipVoices::addAnswers( const WorldState& world, VoiceOrder order, const std::vector<std::uint32_t>& shipIds )
     {
-        // By type, so that a mixed group is heard as one.
-        std::map<ShipType, std::vector<std::uint32_t>> ships;
+        // By type, so that a mixed group is heard as one, and the most expensive one first.
+        const auto isWorthMore = []( ShipType a, ShipType b ) {
+            return std::pair( shipDefinition( a )->mPrice, a ) > std::pair( shipDefinition( b )->mPrice, b );
+        };
+        std::map<ShipType, std::vector<std::uint32_t>, decltype( isWorthMore )> ships( isWorthMore );
         for( const std::uint32_t shipId : shipIds )
         {
             const Ship* ship = world.findShip( shipId );
@@ -143,36 +144,14 @@ namespace gm
 
     void ShipVoices::schedule( const LengthOf& lengthOf )
     {
-        struct Timed
+        mBusySeconds = 0.0;
+        for( std::size_t i = 0; i < mAnswers.size(); ++i )
         {
-            Answer mAnswer;
-            double mLength;
-        };
-        std::vector<Timed> timed;
-        for( const Answer& answer : mAnswers )
-            timed.push_back( { answer, lengthOf( answer.mRequest.mLine ) } );
-        // Whoever has most to say begins, which leaves the others more room.
-        std::ranges::stable_sort( timed, std::ranges::greater{}, &Timed::mLength );
-        double step = kAnswerSeconds;
-        for( std::size_t i = 1; i < timed.size(); ++i )
-            step = std::min( step, std::max( kAnswerSeconds - timed[ i ].mLength, 0.0 ) / static_cast<double>( i ) );
-
-        mAnswers.clear();
-        mBusySeconds       = 0.0;
-        double      latest = 0.0;
-        const float count  = static_cast<float>( timed.size() );
-        for( std::size_t i = 0; i < timed.size(); ++i )
-        {
-            auto& [ answer, length ] = timed[ i ];
-            answer.mStartSeconds     = std::min( static_cast<double>( i ) * step, latest );
-            latest                   = answer.mStartSeconds + std::max( length - kOverlapSeconds, 0.0 );
-            mBusySeconds             = std::max( mBusySeconds, answer.mStartSeconds + length );
-            // Together they are only a little louder than one.
-            answer.mRequest.mGain = 1.0F / std::sqrt( std::sqrt( count ) );
-            // From the middle alternately to both sides.
-            const float side     = ( i % 2 == 0 ? 1.0F : -1.0F ) * static_cast<float>( ( i + 1 ) / 2 );
-            answer.mRequest.mPan = side * kWidth / 2.0F;
-            mAnswers.push_back( answer );
+            Answer& answer        = mAnswers[ i ];
+            answer.mStartSeconds  = static_cast<double>( i ) * kAnswerOffsetSeconds;
+            answer.mRequest.mGain = i == 0 ? 1.0F : kFollowerGain;
+            answer.mRequest.mPan  = i == 0 ? 0.0F : ( i % 2 == 0 ? kFollowerPan : -kFollowerPan );
+            mBusySeconds          = std::max( mBusySeconds, answer.mStartSeconds + lengthOf( answer.mRequest.mLine ) );
         }
         mIsNew = false;
     }

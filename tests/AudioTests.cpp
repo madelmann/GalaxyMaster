@@ -249,7 +249,7 @@ namespace gm::test
             const auto hear = [ & ] {
                 std::vector<VoiceLine> lines;
                 // Long enough for all of them and for the next order.
-                for( double time = 0.0; time < 2.0 * kAnswerSeconds; time += kFrameSeconds )
+                for( double time = 0.0; time < 3.0; time += kFrameSeconds )
                 {
                     for( const VoiceRequest& request : voices.update( kFrameSeconds, lengthOf ) )
                         lines.push_back( request.mLine );
@@ -296,8 +296,8 @@ namespace gm::test
                 return std::ranges::find( heard, type, &VoiceLine::mShipType ) != heard.end();
             };
             runner.check( answers.size() == kMaxAnswers, "a large group has a limit" );
-            runner.check( hasType( answers, ShipType::Battleship ) && hasType( answers, ShipType::Scout ),
-                          "every type of a group is heard" );
+            runner.check( hasType( answers, ShipType::Fighter ) && hasType( answers, ShipType::Scout ), "every type of a group is heard" );
+            runner.check( answers.front().mShipType == ShipType::Battleship, "the most valuable ship leads" );
             const std::vector<VoiceLine> attack = order( AttackPlanet{ kPlayer, fleet, match.homeworld( kOpponent ).mId } );
             runner.check( attack.size() == kMaxAnswers && !hasType( attack, ShipType::Scout )
                           && std::ranges::all_of( attack, []( const VoiceLine& line ) { return line.mOrder == VoiceOrder::Attack; } ),
@@ -315,7 +315,10 @@ namespace gm::test
             voices.answer( match.mWorld, MoveShips{ kPlayer, fighters, place } );
             runner.check( !voices.interrupts(), "nobody is interrupted after the others have finished" );
             const std::vector<VoiceRequest> first = voices.update( 0.0, lengthOf );
-            runner.check( first.size() == 1 && first[ 0 ].mPan == 0.0F, "the answers of a group do not all begin at once" );
+            runner.check( first.size() == 1 && first[ 0 ].mPan == 0.0F, "one ship leads" );
+            const std::vector<VoiceRequest> others = voices.update( kAnswerOffsetSeconds, lengthOf );
+            runner.check( others.size() == 1 && others[ 0 ].mGain < first[ 0 ].mGain && others[ 0 ].mPan != 0.0F,
+                          "the others follow right away, but in the background" );
             voices.answer( match.mWorld, MoveShips{ kPlayer, fighters, place } );
             runner.check( !voices.interrupts(), "the same order is not answered twice at the same time" );
             voices.answer( match.mWorld, MoveShips{ kPlayer, { scout }, place } );
@@ -355,7 +358,7 @@ namespace gm::test
                     }
                 }
             }
-            runner.check( latest > 1.0 && latest <= kAnswerSeconds + 2.0 * kStep, "all answers have finished in time" );
+            runner.check( latest > 0.5 && latest < 1.5, "all answers have finished in time" );
         }
 
         void testVoiceFiles( TestRunner& runner )

@@ -17,8 +17,8 @@
 namespace gm
 {
 
-    inline constexpr std::size_t kMaxAnswers    = 5;   // Of the ships that get one order.
-    inline constexpr double      kAnswerSeconds = 1.9; // All of them have finished by then; the limit is 2 seconds.
+    inline constexpr std::size_t kMaxAnswers          = 3;    // Of the ships that get one order.
+    inline constexpr double      kAnswerOffsetSeconds = 0.12; // Between the beginnings of two answers.
 
     struct VoiceRequest
     {
@@ -27,10 +27,10 @@ namespace gm
         float     mPan{ 0.0F }; // From -1 (left) to 1 (right).
     };
 
-    // Lets ships answer the orders of the player. The ships of a group begin shortly after
-    // each other and come from different sides, so that they can be told apart. A ship always
-    // has the same voice. The lines of a type are shuffled, and each is heard once before any
-    // of them is repeated.
+    // Lets ships answer the orders of the player. The most valuable ship of a group leads: it
+    // speaks at once and clearly. The others join in almost at the same time, but quietly and
+    // from the sides. A ship always has the same voice. The lines of a type are shuffled, and
+    // each is heard once before any of them is repeated.
     class ShipVoices
     {
      public:
@@ -62,7 +62,7 @@ namespace gm
         void addAnswers( const WorldState& world, VoiceOrder order, const std::vector<std::uint32_t>& shipIds );
         int  nextLine( ShipType type, VoiceOrder order );
         void replaceAnswers( const WorldState& world, VoiceOrder order, const std::vector<std::uint32_t>& shipIds );
-        // Spreads the answers over the time and from left to right.
+        // Decides when, how loud and from which side the ships are heard.
         void schedule( const LengthOf& lengthOf );
 
         std::vector<Answer>                                         mAnswers;
