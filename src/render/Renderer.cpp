@@ -1450,7 +1450,10 @@ namespace gm
 
         // Only at the start of a match the player waits, and only for the planet in view.
         if( !isKnownMatch && nearest && camera.mZoom > surfaceFadeStart( camera ) )
-            mLandscapeQueue.waitFor( *nearest );
+        {
+            // The system would call the program unresponsive otherwise. Input stays queued.
+            mLandscapeQueue.waitFor( *nearest, [] { SDL_PumpEvents(); } );
+        }
         while( std::optional<LandscapeQueue::Result> result = mLandscapeQueue.take() )
         {
             storeLandscape( *result, result->mKey == nearest, isKnownMatch );

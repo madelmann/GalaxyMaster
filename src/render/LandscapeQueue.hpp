@@ -58,7 +58,8 @@ namespace gm
         // has to be copied to the graphics card.
         std::optional<Result> take();
         // Waits until this picture is finished; it can be taken then. False if nobody ordered it.
-        bool waitFor( std::uint64_t key );
+        // Meanwhile it calls this again and again, so that the program keeps answering.
+        bool waitFor( std::uint64_t key, const std::function<void()>& whileWaiting = {} );
 
      private:
         bool isKnown( std::uint64_t key ) const;

@@ -1,5 +1,6 @@
 // library includes
 #include <algorithm>
+#include <chrono>
 #include <utility>
 
 // project includes
@@ -71,13 +72,22 @@ namespace gm
         return result;
     }
 
-    bool LandscapeQueue::waitFor( std::uint64_t key )
+    bool LandscapeQueue::waitFor( std::uint64_t key, const std::function<void()>& whileWaiting )
     {
+        constexpr std::chrono::milliseconds kPause{ 20 };
+
         std::unique_lock lock( mMutex );
         if( !isKnown( key ) )
             return false;
         mIsHurried = true;
-        mFinished.wait( lock, [ this, key ] { return isReady( key ); } );
+        while( !mFinished.wait_for( lock, kPause, [ this, key ] { return isReady( key ); } ) )
+        {
+            if( !whileWaiting )
+                continue;
+            lock.unlock();
+            whileWaiting();
+            lock.lock();
+        }
         mIsHurried = false;
         return true;
     }
