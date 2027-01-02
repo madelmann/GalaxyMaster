@@ -182,9 +182,9 @@ Newest first; keep about the last five entries.
 ### 2027-01-02, sounds
 - Branch `feature/sound`, asked for by the user: background music that reacts to the situation, and sounds for weapons and explosions, all from free files. The user merged `main` into it on 2027-01-02.
 - The user found the first version far too restless and its music unfitting: pieces of about 75 seconds, and five moods that each began a new piece. Discarded: music from `game-audio-by-genre` (Council of Maps and Stone by Stone sound like a historical strategy game), and moods of their own for tension and for the defence of planets.
-- Now there are only calm and battle, besides the menu and silence under the melody for victory or defeat. A battle counts after 8 seconds and its music lasts at least 90, calm at least 120. Calm pieces last 3 to 7 minutes, end by themselves, and go on where they were after a battle. Menus do not change the music of a running match.
-- In six simulated matches of 90 minutes the music changed 20 instead of 84 times an hour.
-- The music is from the space game Pioneer, CC BY-SA 3.0; the effects are CC0. It was chosen by the category Pioneer gives each piece and by measurements, not by ear; the user has not confirmed it yet.
+- Now there are only calm and battle, besides the menu and silence under the melody for victory or defeat. A battle counts after 4 seconds and its music lasts at least 60 (both set by the user), calm at least 120. Calm pieces last 3 to 7 minutes, end by themselves, and go on where they were after a battle. Menus do not change the music of a running match.
+- In six simulated matches of 90 minutes the music changed 23 instead of 84 times an hour.
+- The music is from the space game Pioneer, CC BY-SA 3.0; the effects are CC0. It was chosen by the category Pioneer gives each piece and by measurements. The user finds it much better and more fitting than the first version.
 - kenney.nl and opengameart.org could not be reached from the Claude app, so their packs were not compared.
 - Open: sounds for messages and the interface. Their sliders are still placeholders.
 

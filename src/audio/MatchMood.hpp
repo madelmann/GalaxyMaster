@@ -20,10 +20,10 @@ namespace gm
         Silence,
     };
 
-    inline constexpr double kFightSeconds         = 8.0;  // A shorter exchange of fire leaves the music alone.
+    inline constexpr double kFightSeconds         = 4.0;  // A shorter exchange of fire leaves the music alone.
     inline constexpr double kFightGapSeconds      = 5.0;  // Without a shot for longer, a new fight begins.
     inline constexpr double kBattleMemorySeconds  = 30.0; // The music goes on after the last shot.
-    inline constexpr double kMinimumBattleSeconds = 90.0; // Battle music never lasts shorter than this.
+    inline constexpr double kMinimumBattleSeconds = 60.0; // Battle music never lasts shorter than this.
 
     // After a battle the calm music stays at least this long, even if another fight begins.
     inline constexpr double kMinimumPeaceSeconds = 120.0;
