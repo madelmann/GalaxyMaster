@@ -18,6 +18,7 @@
 // project includes
 #include "core/Trade.hpp"
 #include "core/WorldRules.hpp"
+#include "render/BuildingLights.hpp"
 #include "render/EngineTrail.hpp"
 #include "render/Renderer.hpp"
 #include "render/RuinPicture.hpp"
@@ -333,6 +334,33 @@ namespace gm
         SDL_RenderGeometry( mRenderer, sprite.mTexture, corners.data(), 4, kIndices.data(), 6 );
     }
 
+    void Renderer::drawBuildingLights( const SpeciesSprites& sprites, const BuildingInstance& building, const SDL_FRect& picture,
+                                       double seconds, bool isBuildingShip, float opacity )
+    {
+        const bool isAlien = sprites.mSpecies == PlanetType::Desert || sprites.mSpecies == PlanetType::Ice;
+        // Like the windows in the pictures of the species.
+        const bool                           isBlue = sprites.mSpecies == PlanetType::Thea || sprites.mSpecies == PlanetType::Ice;
+        const SDL_FColor                     glow = isBlue ? SDL_FColor{ 0.35F, 0.85F, 1.0F, 1.0F } : SDL_FColor{ 1.0F, 0.7F, 0.2F, 1.0F };
+        const std::span<const BuildingLight> lights = buildingLights( building.mType, isAlien );
+        for( std::size_t i = 0; i < lights.size(); ++i )
+        {
+            const BuildingLight& light      = lights[ i ];
+            const float          brightness = static_cast<float>( lightBrightness( lights, i, seconds, building.mId, isBuildingShip ) );
+            if( brightness <= 0.0F )
+                continue;
+            SDL_FColor color = light.mColor == LightColor::Red     ? SDL_FColor{ 1.0F, 0.18F, 0.12F, 1.0F }
+                               : light.mColor == LightColor::Amber ? SDL_FColor{ 1.0F, 0.72F, 0.15F, 1.0F }
+                                                                   : glow;
+            color.a          = brightness * opacity;
+            const SDL_FPoint centre{ picture.x + light.mX * picture.w, picture.y + light.mY * picture.h };
+            const float      radius = light.mRadius * picture.w;
+            drawGlow( centre, radius * 1.6F, color, SDL_BLENDMODE_ADD );
+            // Warning lamps have a bright core.
+            if( light.mKind == LightKind::Blink || light.mKind == LightKind::Run )
+                drawGlow( centre, radius * 0.7F, color, SDL_BLENDMODE_ADD );
+        }
+    }
+
     void Renderer::drawBuildings( const GameContext& context )
     {
         const Faction&                          localFaction = context.mWorld.localFaction();
@@ -410,6 +438,16 @@ namespace gm
                     opacity *= standing.mOrder == current ? 0.72F : 0.45F;
                 }
                 upperEdges.push_back( drawBuilding( *sprites, standing.mType, area, buildingScreenSize, opacity, tint ) );
+                // Lights show that a building is at work. Drawn with it, so that whatever stands
+                // in front covers them, too.
+                if( standing.mBuilding && !standing.mOrder && planet.mOwnerFactionId != 0 )
+                {
+                    // Only the own Starports give away that they build, like their progress bar.
+                    const bool isBuildingShip = standing.mBuilding->mFactionId == context.mWorld.mLocalFactionId
+                                                && context.mWorld.mShipQueues.contains( standing.mBuilding->mId );
+                    drawBuildingLights( *sprites, *standing.mBuilding, pictureArea( *sprites, standing.mType, area, buildingScreenSize ),
+                                        context.mWorld.mElapsedSeconds, isBuildingShip, opacity );
+                }
                 // Together with the shadow, which falls to the right.
                 SDL_FRect covered = pictureArea( *sprites, standing.mType, area, buildingScreenSize );
                 covered.w += covered.h * 0.5F;

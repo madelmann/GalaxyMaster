@@ -135,9 +135,12 @@ namespace gm
         // upper edge of the picture on the screen.
         float drawBuilding( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize, float opacity,
                             std::optional<std::array<float, 3>> colorMod );
-        void  drawBuildings( const GameContext& context );
-        void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
-                                        const Camera& camera, float tileScreenSize, float opacity );
+        // The lamps and glowing parts of a building that is at work.
+        void drawBuildingLights( const SpeciesSprites& sprites, const BuildingInstance& building, const SDL_FRect& picture, double seconds,
+                                 bool isBuildingShip, float opacity );
+        void drawBuildings( const GameContext& context );
+        void drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
+                                       const Camera& camera, float tileScreenSize, float opacity );
         // Construction sites of others are only marked on the ground.
         void drawForeignConstructions( const GameContext& context, const Planet& planet, const PlanetMap& planetMap );
         void drawPlacementRange( const GameContext& context );

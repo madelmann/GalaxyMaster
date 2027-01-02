@@ -45,6 +45,7 @@ add_library(galaxy-logic STATIC
     src/input/Input.cpp
     src/input/Key.cpp
     src/input/KeyBindings.cpp
+    src/render/BuildingLights.cpp
     src/render/EngineTrail.cpp
     src/render/Explosions.cpp
     src/render/Landscape.cpp
