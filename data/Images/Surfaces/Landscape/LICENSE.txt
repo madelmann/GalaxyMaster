@@ -1,0 +1,6 @@
+Ground textures from ambientCG (https://ambientcg.com) by Lennart Demes
+
+Licence: Creative Commons CC0 1.0 Universal, https://docs.ambientcg.com/license
+
+Each file is named after its asset (https://ambientcg.com/view?id=<name>) and is the colour map of
+the 1K-JPG download. The game draws the planet surfaces from them, see src/render/Landscape.cpp.

@@ -35,6 +35,7 @@ namespace gm::test
     void testDiplomacy( TestRunner& runner );
     void testEconomy( TestRunner& runner );
     void testInput( TestRunner& runner );
+    void testLandscape( TestRunner& runner );
     void testMatchSetup( TestRunner& runner );
     void testOptions( TestRunner& runner );
     void testOutcome( TestRunner& runner );

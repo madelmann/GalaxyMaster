@@ -695,7 +695,13 @@ namespace gm
         };
         const auto returnHome = [ & ]() { returnTo( homeworld->mRadius + kGuardDistance ); };
         // Ships are only repaired over the planet.
-        const auto returnForRepairs = [ & ]() { returnTo( homeworld->mRadius * 0.5 ); };
+        const auto returnForRepairs = [ & ]() {
+            const Vec2   offset   = galaxyToGrid( warship.mPosition - homeworld->mPosition );
+            const double length   = std::hypot( offset.mX, offset.mY );
+            const Vec2   outwards = length > 0.0 ? offset * ( 1.0 / length ) : Vec2{ 1.0, 0.0 };
+            commands.emplace_back(
+            MoveShips{ mFactionId, { warship.mId }, homeworld->mPosition + gridToGalaxy( outwards * ( homeworld->mRadius * 0.5 ) ) } );
+        };
 
         const Faction* faction = world.findFaction( mFactionId );
         if( !faction )

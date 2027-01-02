@@ -114,6 +114,12 @@ namespace gm
         bool hasSelectedWarship() const;
         // The completed building of another faction at this position that the player can see,
         // or null.
+        // Where a building of this type would be placed: on the building whose picture is under
+        // this position if it would replace that one, otherwise at the position itself.
+        Vec2 placementPosition( const Vec2& worldPosition, BuildingType type ) const;
+        // Where the building lies whose picture is under this position, because pictures reach
+        // beyond their tiles. Without one the position itself.
+        Vec2                    pointedPosition( const Vec2& worldPosition ) const;
         const BuildingInstance* rivalBuildingAt( const Vec2& worldPosition ) const;
         // What a click at this position would select, or null.
         const Planet* selectablePlanetAt( const Vec2& worldPosition ) const;

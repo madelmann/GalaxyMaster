@@ -179,6 +179,19 @@ Not conflicts, only so that nobody "repairs" them:
 
 Newest first; keep about the last five entries.
 
+### 2027-01-01, isometric planets
+- Branch `feature/isometric-view`, decided by the user: only the surface of a planet is isometric, because the buildings are drawn that way. Galaxy, camera, minimap and fog stay as they are.
+- The tile grid stays square. `gridToGalaxy` and `galaxyToGrid` in `PlanetMap.cpp` turn and squash it within its planet, so buildings also fight and repair from where they are seen. Decided by the user: ranges of buildings are ellipses on that surface (`surfaceDistance`), also for ships that fire at them, so a tower covers the same share of the ground as before. The balance was not checked.
+- The game computes each surface as one picture from ground textures (`src/render/Landscape.cpp`), all planets in the background from the start of a match.
+- Decided by the user: the game does not leave computed pictures or other data waste on the player's disk. Do not propose a cache there.
+- Discarded: an isometric galaxy. Minimap and fog no longer fitted. Discarded: pictures computed beforehand, which only worked for one seed.
+- Clicks on buildings go by the visible pixels of the frontmost picture (`Renderer::buildingTileAt`, `Game::pointedPosition`), because pictures reach beyond their tiles. The rules still only know tiles.
+- The front edge of a planet ends in a cliff, which is part of the picture and reaches about 22 units below the surface. It closes the dark gap between the ground and the marked range. The rules do not know it.
+- Mountains cover buildings, ruins and special sites behind them (`render/MountainSheet`). Clicks still go through them, so that hidden buildings can be reached; the white frame and the bars are never covered. Own construction sites and the placement preview are now sorted from back to front with the buildings instead of lying over all of them.
+- Water and lava move: `render/LiquidMotion` computes seamless series of light at the start of the program, drawn over the open liquid only. Speed and strength are set there. The user found the first water too fast and the first lava almost still, so the water got slower, and dark crust and glow now drift over the lava. Quicksand stands still. Discarded: a net of bright lines on the water, which looked like a swimming pool.
+- Merged with replacing buildings and 16 ship directions from `main`. To replace a building the player points at its picture, as for every other click (`Game::placementPosition`); the new one is drawn in front of the old one.
+- Open: shadows of buildings end at a mountain in front of them instead of climbing it, and the tile atlases with their script and tests are only left over from the old surfaces.
+
 ### 2027-01-01
 - Options screen with tabs, chosen by the user from two drafts. Placeholders are locked and marked SOON, so are Multiplayer on the start screen and its tab. Debug mode can only be switched on in `config.ini`; its tab is hidden otherwise. `feature/new-interface` has only the screen; `feature/options` makes the settings work that were quick to build.
 - Everything the player sets is kept for the next start, also the choices on the start screen except the seed: `Game::saveChangedSettings` notices every change by itself. The background of all menus belongs to the start screen and must not move.

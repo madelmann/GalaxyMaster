@@ -14,6 +14,14 @@ namespace gm
     namespace
     {
 
+        constexpr double kSurfaceHeight = 0.5;
+        constexpr double kSurfaceTurn   = 0.70710678118654752; // Cosine of 45 degrees.
+
+    } // namespace
+
+    namespace
+    {
+
         template <typename T>
         bool readLittleEndian( std::istream& input, T& value )
         {
@@ -75,6 +83,17 @@ namespace gm
             }
         }
         return false;
+    }
+
+    Vec2 galaxyToGrid( const Vec2& offset )
+    {
+        const double depth = offset.mY / kSurfaceHeight;
+        return { ( offset.mX + depth ) * kSurfaceTurn, ( depth - offset.mX ) * kSurfaceTurn };
+    }
+
+    Vec2 gridToGalaxy( const Vec2& offset )
+    {
+        return { ( offset.mX - offset.mY ) * kSurfaceTurn, ( offset.mX + offset.mY ) * kSurfaceTurn * kSurfaceHeight };
     }
 
     bool footprintsOverlap( const SurfaceBuilding& a, const SurfaceBuilding& b )
@@ -146,8 +165,9 @@ namespace gm
         if( map.mSize < 1 || map.mSize > kMaxPlanetMapSize || planet.mRadius <= 0.0 )
             return false;
         const double tileWorldSize = ( planet.mRadius * 2.0 ) / static_cast<double>( map.mSize );
-        const double localX        = position.mX - ( planet.mPosition.mX - planet.mRadius );
-        const double localY        = position.mY - ( planet.mPosition.mY - planet.mRadius );
+        const Vec2   offset        = galaxyToGrid( position - planet.mPosition );
+        const double localX        = offset.mX + planet.mRadius;
+        const double localY        = offset.mY + planet.mRadius;
         tileX                      = static_cast<int>( std::floor( localX / tileWorldSize ) );
         tileY                      = static_cast<int>( std::floor( localY / tileWorldSize ) );
         return tileX >= 0 && tileY >= 0 && tileX < map.mSize && tileY < map.mSize;
@@ -172,8 +192,9 @@ namespace gm
         if( map.mSize < 1 || map.mSize > kMaxPlanetMapSize || tileX < 0 || tileY < 0 || tileX >= map.mSize || tileY >= map.mSize )
             return planet.mPosition;
         const double tileWorldSize = ( planet.mRadius * 2.0 ) / static_cast<double>( map.mSize );
-        return { planet.mPosition.mX + ( static_cast<double>( tileX ) + 0.5 ) * tileWorldSize - planet.mRadius,
-                 planet.mPosition.mY + ( static_cast<double>( tileY ) + 0.5 ) * tileWorldSize - planet.mRadius };
+        return planet.mPosition
+               + gridToGalaxy( { ( static_cast<double>( tileX ) + 0.5 ) * tileWorldSize - planet.mRadius,
+                                 ( static_cast<double>( tileY ) + 0.5 ) * tileWorldSize - planet.mRadius } );
     }
 
     bool planetMapTileIsWithinPlanet( const Planet& planet, const PlanetMap& map, int tileX, int tileY )
@@ -189,6 +210,12 @@ namespace gm
         const double edgeInset           = tileWorldSize * 0.70710678118;
         const double allowedCenterRadius = map.mSize <= 2 ? planet.mRadius : planet.mRadius - edgeInset;
         return centerX * centerX + centerY * centerY <= allowedCenterRadius * allowedCenterRadius;
+    }
+
+    double surfaceDistance( const Vec2& a, const Vec2& b )
+    {
+        const Vec2 offset = galaxyToGrid( a - b );
+        return std::hypot( offset.mX, offset.mY );
     }
 
 } // namespace gm

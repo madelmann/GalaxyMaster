@@ -406,12 +406,34 @@ namespace gm::test
             const Vec2 site  = match.positionOf( siege.mPlanetId, match.addBuilding( siege.mPlanetId, BuildingType::RocketTower ) );
             siege.removeCommandCenter(); // It would fire as well.
             const std::uint32_t own   = match.addShip( kOpponent, ShipType::Scout, site );
-            const std::uint32_t rival = match.addShip( kPlayer, ShipType::Scout, site + Vec2{ 0.0, tower.mWeaponRange * 0.5 } );
+            const std::uint32_t rival = match.addShip( kPlayer, ShipType::Scout, site + Vec2{ 0.0, tower.mWeaponRange * 0.4 } );
             match.mRules.updateCombat( match.mWorld, 0.25 );
             runner.checkNear( match.mWorld.findShip( rival )->mHitPoints, shipDefinition( ShipType::Scout )->mHitPoints - tower.mShotDamage,
                               "a tower fires at rival ships" );
             runner.checkNear( match.mWorld.findShip( own )->mHitPoints, shipDefinition( ShipType::Scout )->mHitPoints,
                               "a tower spares its own side" );
+
+            // Ranges lie on the tilted surface: full to the side, half upwards and downwards.
+            const auto shoot = [ & ]( const Vec2& offset ) {
+                Siege                  duel;
+                TestMatch&             fight    = duel.mMatch;
+                const BuildingInstance building = fight.addBuilding( duel.mPlanetId, BuildingType::RocketTower );
+                duel.removeCommandCenter();
+                const double        reach   = shipDefinition( ShipType::Fighter )->mWeaponRange;
+                const Vec2          middle  = WorldRules::buildingPosition( fight.mWorld, duel.planet(), building );
+                const std::uint32_t scout   = fight.addShip( kPlayer, ShipType::Scout, middle + offset * tower.mWeaponRange );
+                const std::uint32_t fighter = fight.addShip( kPlayer, ShipType::Fighter, middle + offset * reach );
+                fight.mRules.updateCombat( fight.mWorld, 0.25 );
+                // The tower picks one of both.
+                const Ship* const first    = fight.mWorld.findShip( scout );
+                const Ship* const second   = fight.mWorld.findShip( fighter );
+                const bool        hitsShip = first->mHitPoints < shipDefinition( ShipType::Scout )->mHitPoints
+                                      || second->mHitPoints < shipDefinition( ShipType::Fighter )->mHitPoints;
+                return std::pair{ hitsShip, fight.mWorld.findBuilding( duel.mPlanetId, building.mId )->mDamage > 0.0 };
+            };
+            runner.check( shoot( { 0.9, 0.0 } ) == std::pair{ true, true }, "towers and ships reach each other to the side" );
+            runner.check( shoot( { 0.0, 0.45 } ) == std::pair{ true, true }, "and half as far upwards" );
+            runner.check( shoot( { 0.0, 0.9 } ).second == false, "but a ship farther up does not reach the tower" );
         }
 
         void testNeutralPlanet( TestRunner& runner )

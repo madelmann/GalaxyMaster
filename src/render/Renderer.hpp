@@ -3,15 +3,21 @@
 // library includes
 #include <SDL3/SDL.h>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 // project includes
 #include "core/GameContext.hpp"
 #include "render/Font.hpp"
 #include "render/InterfaceStyle.hpp"
+#include "render/LandscapeQueue.hpp"
+#include "render/LiquidMotion.hpp"
+#include "render/MountainSheet.hpp"
+#include "render/PictureMask.hpp"
 #include "ui/OptionsScreen.hpp"
 #include "ui/SaveScreen.hpp"
 #include "ui/StartScreen.hpp"
@@ -22,7 +28,11 @@ namespace gm
     class Renderer
     {
      public:
-        void draw( const GameContext& context );
+        Renderer();
+        // A tile of the building or construction whose picture is the frontmost one at this
+        // position, as a position in the galaxy. None if no picture is there.
+        std::optional<Vec2> buildingTileAt( const WorldState& world, const Camera& camera, const Vec2& position ) const;
+        void                draw( const GameContext& context );
         void drawOptionsScreen( const OptionsScreen& screen, const OptionsScreenState& state, const std::vector<OptionsRow>& rows,
                                 PlanetType planetType, int screenWidth, int screenHeight );
         void drawSaveScreen( const SaveScreen& screen, const SaveScreenState& state, PlanetType planetType, int screenWidth,
@@ -62,6 +72,33 @@ namespace gm
         // Writes the lines of the info box from top to bottom.
         class InfoLines;
 
+        // A planet's surface. The reduced picture is always there, the full one only for
+        // planets that were on the screen lately, or while there is room.
+        struct Landscape
+        {
+            SDL_Texture*               mFull{ nullptr };
+            std::size_t                mFullBytes{ 0 };
+            SDL_Texture*               mFullMountains{ nullptr };
+            LiquidGrid                 mLiquids;
+            SDL_Texture*               mReduced{ nullptr };
+            SDL_Texture*               mReducedMountains{ nullptr };
+            std::vector<MountainPiece> mMountains;
+            Uint64                     mLastUse{ 0 };
+            Uint64                     mReadyAt{ 0 };
+            bool                       mFadesIn{ false };
+            bool                       mNeedsFull{ false }; // Since the last frame.
+        };
+
+        // The pictures of a LiquidMotion.
+        struct LiquidTextures
+        {
+            float                     mDrift{ 0.0F };
+            float                     mExtent{ 0.0F };
+            float                     mSeconds{ 0.0F };
+            float                     mStrength{ 0.0F };
+            std::vector<SDL_Texture*> mTextures;
+        };
+
         struct InterfaceTextures
         {
             SDL_Texture* mPlanetSelection{ nullptr };
@@ -75,6 +112,7 @@ namespace gm
             SDL_Texture* mTexture{ nullptr };
             float        mWidth{ 0.0F }; // Of one picture in full size.
             float        mHeight{ 0.0F };
+            PictureMask  mMask; // Only of buildings.
             int          mPictures{ 1 };
         };
 
@@ -100,8 +138,12 @@ namespace gm
         void  drawBuildings( const GameContext& context );
         void  drawConstructionProgress( const Planet& planet, const PlanetMap& planetMap, double progress, const SurfaceBuilding& building,
                                         const Camera& camera, float tileScreenSize, float opacity );
-        void  drawPlacementPreview( const GameContext& context );
-        void  drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity );
+        // Construction sites of others are only marked on the ground.
+        void drawForeignConstructions( const GameContext& context, const Planet& planet, const PlanetMap& planetMap );
+        void drawPlacementRange( const GameContext& context );
+        // Shows which tiles the building would cover.
+        void drawPlacementTiles( const GameContext& context );
+        void drawRuins( const GameContext& context, const Planet& planet, const PlanetMap& planetMap, float opacity );
         // Where a defence hits, whether it is selected or being placed.
         void drawWeaponRange( const GameContext& context, const Planet& planet, const SurfaceBuilding& building, BuildingType type );
         // The part of the screen that the building's picture covers, given its footprint's.
@@ -115,8 +157,29 @@ namespace gm
         // --- Galaxy and planets ---
         void drawFog( const GameContext& context );
         void drawGalaxyAndPlanets( const GameContext& context );
+        // Moving light on the liquids of a surface whose picture covers this part of the screen.
+        void drawLiquids( const Landscape& landscape, PlanetType type, const SDL_FRect& area, float opacity );
+        // Draws the mountains again that stand in front of this building and reach into this part
+        // of the screen.
+        void drawMountainsBefore( const Planet& planet, const PlanetMap& map, const SurfaceBuilding& building, const Camera& camera,
+                                  const SDL_FRect& area, float opacity );
+        void drawOnGround( const Planet& planet, const PlanetMap& map, const Camera& camera, const SpecialSite& site, const Sprite& sprite );
         void drawPlanetSurface( const Planet& planet, const PlanetMap& map, const Camera& camera, float opacity );
-        void drawStars( const Camera& camera );
+        void drawTile( const Planet& planet, const PlanetMap& map, const Camera& camera, int tileX, int tileY, const SDL_Color& color );
+        void drawBuildingShadow( const SpeciesSprites& sprites, BuildingType type, const SDL_FRect& area, float tileScreenSize,
+                                 float opacity );
+        void dropLandscapes( const std::unordered_set<std::uint64_t>& kept );
+        // 0 until the surface is computed, then it grows to 1.
+        float landscapeOpacity( const Planet& planet, const PlanetMap& map ) const;
+        void  limitLandscapes();
+        // Has the surfaces of all planets of the match computed in the background.
+        void prepareLandscapes( const GameContext& context );
+        // Whether the full picture is drawn at this size.
+        bool         usesFullPicture( const Landscape& landscape, float fullScale ) const;
+        SDL_Texture* mountainTexture( const LandscapePicture& picture );
+        void         storeLandscape( const LandscapeQueue::Result& result, bool isInView, bool fadesIn );
+        SDL_Texture* pictureTexture( const LandscapePicture& picture );
+        void         drawStars( const Camera& camera );
         // The line of one route, moved sideways by some pixels so that two routes between the
         // same planets can both be seen. The ship on it is only a picture, not a unit.
         void drawTradeRoute( const GameContext& context, const Planet& seller, const Planet& receiver, bool isRunning, SDL_FColor color,
@@ -124,8 +187,8 @@ namespace gm
         // Lines between the partners of the player's trade routes, and between the homeworlds
         // for research.
         void drawTradeRoutes( const GameContext& context );
+        bool loadLiquids();
         bool loadPlanetImages();
-        bool loadPlanetSurfaceAtlases();
         // Copies what the player has explored into the fog texture.
         void updateFog( const ExploredMap& explored );
 
@@ -242,18 +305,21 @@ namespace gm
         // The stars, a planet of this type and the empty window.
         void drawMenuWindow( const UiRect& window, PlanetType planetType, int screenWidth, int screenHeight );
 
-        SDL_Texture*                  mFog{ nullptr }; // One pixel per explored cell.
-        Font                          mFont;
-        Sprite                        mIcons;
-        InterfaceTextures             mInterface;
-        std::array<float, 4>          mPlanetImageAspect{};
-        std::array<SDL_Texture*, 4>   mPlanetImages{};
-        std::array<SDL_Texture*, 4>   mPlanetSurfaceAtlases{}; // By biome, all with the same layout.
-        Sprite                        mLavaPowerSource;
-        std::array<Sprite, 3>         mSiteSprites{}; // By SiteKind.
-        SDL_Renderer*                 mRenderer{ nullptr };
-        float                         mScale{ 1.0F };
-        std::array<SpeciesSprites, 4> mSpeciesSprites; // By home biome.
+        SDL_Texture*                                 mFog{ nullptr }; // One pixel per explored cell.
+        Font                                         mFont;
+        Sprite                                       mIcons;
+        InterfaceTextures                            mInterface;
+        std::array<float, 4>                         mPlanetImageAspect{};
+        std::array<SDL_Texture*, 4>                  mPlanetImages{};
+        std::unordered_map<std::uint64_t, Landscape> mLandscapes; // By the key of the surface.
+        LandscapeQueue                               mLandscapeQueue;
+        std::array<LiquidTextures, 4>                mLiquidTextures{}; // By PlanetType.
+        std::unordered_set<std::uint64_t>            mSurfaceKeys;      // Of the current match.
+        Sprite                                       mLavaPowerSource;
+        std::array<Sprite, 3>                        mSiteSprites{}; // By SiteKind.
+        SDL_Renderer*                                mRenderer{ nullptr };
+        float                                        mScale{ 1.0F };
+        std::array<SpeciesSprites, 4>                mSpeciesSprites; // By home biome.
     };
 
 } // namespace gm

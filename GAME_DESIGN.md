@@ -213,6 +213,8 @@ A **species** defines faction characteristics. A **player/controller** makes dec
 
 **Current behaviour:** Only conquest is implemented. **Proposed:** The research victory (completing one very expensive final project) comes next, and diplomacy last.
 
+**Decided (2027-01-02):** Ranges between buildings and ships, and the area in which a planet repairs ships, lie on the tilted surface. On the screen they are ellipses: full range to the sides, half of it upwards and downwards. Ships measure the distance to other ships evenly in all directions.
+
 **Current behaviour:** A warship fires by itself at ships in range that belong to factions it is at war with, first at the type it is strong against, then at the nearest. A ship it was ordered to attack comes before all others and is pursued until it is destroyed or out of sight. Scouts and colony ships are unarmed. Who is at war with whom depends on diplomacy (section 9): before a war, ships and defences only fire on an order.
 
 **Prototype behaviour:** A Repair Station repairs its owner's ships while they are over the planet, and the buildings on it, 4 hit points per second in total for 2 credits each. It needs no order, slows down without enough energy and stops when the credits run out. It comes with the Warships technology.

@@ -99,7 +99,7 @@ namespace gm
                 return;
             }
             ship.mDestination    = target->mPosition;
-            ship.mHasDestination = distanceBetween( ship.mPosition, target->mPosition ) > definition->mWeaponRange * kPursuitRange;
+            ship.mHasDestination = surfaceDistance( ship.mPosition, target->mPosition ) > definition->mWeaponRange * kPursuitRange;
         }
 
         // The planet's defence nearest to this position. Without any defence left, its
@@ -120,7 +120,7 @@ namespace gm
                                         planet.mOwnerFactionId };
                 if( !best || ( candidate.mIsDefence && !best->mIsDefence )
                     || ( candidate.mIsDefence == best->mIsDefence
-                         && distanceBetween( candidate.mPosition, position ) < distanceBetween( best->mPosition, position ) ) )
+                         && surfaceDistance( candidate.mPosition, position ) < surfaceDistance( best->mPosition, position ) ) )
                 {
                     best = candidate;
                 }
@@ -537,14 +537,16 @@ namespace gm
 
         // The rival ship to fire at, or null if none is in range: the ordered one, then the
         // nearest of the preferred type, then the nearest.
+        // The distance is measured with this function.
         const Ship* shipInRange( const WorldState& world, std::uint32_t factionId, const Vec2& position, double range,
-                                 std::uint32_t preferredId = 0, std::optional<ShipType> preferredType = std::nullopt )
+                                 double ( *measure )( const Vec2&, const Vec2& ), std::uint32_t preferredId = 0,
+                                 std::optional<ShipType> preferredType = std::nullopt )
         {
             const Ship* nearest         = nullptr;
             double      nearestDistance = range;
             for( const auto& [ shipId, ship ] : world.mShips )
             {
-                const double distance = distanceBetween( position, ship.mPosition );
+                const double distance = measure( position, ship.mPosition );
                 if( ship.mFactionId == factionId || distance > range )
                     continue;
                 if( shipId == preferredId )
@@ -568,7 +570,7 @@ namespace gm
         // What an armed ship fires at now, if anything is in range.
         std::optional<Target> targetInRange( const WorldState& world, const Ship& shooter, double range )
         {
-            const Ship* ship = shipInRange( world, shooter.mFactionId, shooter.mPosition, range, shooter.mTargetShipId,
+            const Ship* ship = shipInRange( world, shooter.mFactionId, shooter.mPosition, range, distanceBetween, shooter.mTargetShipId,
                                             shipDefinition( shooter.mType )->mStrongAgainst );
             if( ship && ship->mId == shooter.mTargetShipId )
                 return Target{ ship->mId, 0, ship->mPosition, false, ship->mFactionId };
@@ -578,7 +580,7 @@ namespace gm
             if( attacked && shooter.mTargetBuildingId != 0 )
             {
                 const std::optional<Target> building = orderedBuilding( world, *attacked, shooter );
-                if( building && distanceBetween( building->mPosition, shooter.mPosition ) <= range )
+                if( building && surfaceDistance( building->mPosition, shooter.mPosition ) <= range )
                     return building;
             }
             const std::uint32_t   attackedId = shooter.mTargetBuildingId == 0 ? shooter.mAttackedPlanetId : 0;
@@ -587,17 +589,17 @@ namespace gm
             {
                 const bool isTarget = planet.mId == attackedId || diplomacy::isAtWar( world, shooter.mFactionId, planet.mOwnerFactionId );
                 if( !isTarget || planet.mOwnerFactionId == 0 || planet.mOwnerFactionId == shooter.mFactionId
-                    || distanceBetween( planet.mPosition, shooter.mPosition ) > planet.mRadius + range )
+                    || surfaceDistance( planet.mPosition, shooter.mPosition ) > planet.mRadius + range )
                 {
                     continue;
                 }
                 const std::optional<Target> candidate = attackableBuilding( world, planet, shooter.mPosition );
-                if( !candidate || distanceBetween( candidate->mPosition, shooter.mPosition ) > range )
+                if( !candidate || surfaceDistance( candidate->mPosition, shooter.mPosition ) > range )
                     continue;
                 // The command centre is only a target when the planet is under attack.
                 if( candidate->mIsDefence ? !defence || !defence->mIsDefence
-                                            || distanceBetween( candidate->mPosition, shooter.mPosition )
-                                               < distanceBetween( defence->mPosition, shooter.mPosition )
+                                            || surfaceDistance( candidate->mPosition, shooter.mPosition )
+                                               < surfaceDistance( defence->mPosition, shooter.mPosition )
                                           : planet.mId == attackedId && !defence )
                 {
                     defence = candidate;
@@ -606,7 +608,7 @@ namespace gm
             const bool shipFirst = ship
                                    && ( !defence || !defence->mIsDefence
                                         || distanceBetween( ship->mPosition, shooter.mPosition )
-                                           <= distanceBetween( defence->mPosition, shooter.mPosition ) );
+                                           <= surfaceDistance( defence->mPosition, shooter.mPosition ) );
             return shipFirst ? Target{ ship->mId, 0, ship->mPosition, false, ship->mFactionId } : defence;
         }
 
@@ -791,7 +793,7 @@ namespace gm
             return planet.mPosition;
         const double tileSize = 2.0 * planet.mRadius / mapIt->second.mSize;
         return planetMapTileCenter( planet, mapIt->second, building.mTileX, building.mTileY )
-               + Vec2{ building.mVisualPivotOffsetXTiles * tileSize, building.mVisualPivotOffsetYTiles * tileSize };
+               + gridToGalaxy( { building.mVisualPivotOffsetXTiles * tileSize, building.mVisualPivotOffsetYTiles * tileSize } );
     }
 
     bool WorldRules::buildShip( WorldState& world, std::uint32_t factionId, std::uint32_t planetId, std::uint32_t starportId, ShipType type )
@@ -1095,7 +1097,7 @@ namespace gm
 
     bool WorldRules::isInRepairRange( const Planet& planet, const Vec2& position )
     {
-        return distanceBetween( planet.mPosition, position ) <= planet.mRadius;
+        return surfaceDistance( planet.mPosition, position ) <= planet.mRadius;
     }
 
     bool WorldRules::isInSight( const WorldState& world, std::uint32_t factionId, const Vec2& position )
@@ -1474,7 +1476,7 @@ namespace gm
                 if( building.mReloadSeconds > 0.0 )
                     continue;
                 const Ship* target = shipInRange( world, planet->mOwnerFactionId, buildingPosition( world, *planet, building ),
-                                                  definition->mWeaponRange );
+                                                  definition->mWeaponRange, surfaceDistance );
                 if( !target )
                     continue;
                 shipDamage[ target->mId ] += definition->mShotDamage;
