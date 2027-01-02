@@ -92,6 +92,15 @@ namespace gm
             if( music.empty() )
                 SDL_Log( "Music not loaded: %s", file.mFile );
         }
+        for( const VoiceLine& line : voiceLines() )
+        {
+            const std::string    file  = voiceFile( line );
+            std::optional<Sound> sound = decodeSound( readSoundFile( folder / file ) );
+            if( sound )
+                mVoices.emplace( file, std::move( *sound ) );
+            else
+                SDL_Log( "Voice not loaded: %s", file.c_str() );
+        }
     }
 
     void AudioPlayer::play( const SoundRequest& request )
@@ -131,6 +140,16 @@ namespace gm
         }
         const StreamLock lock( mStream );
         mMixer.playMusic( std::move( music ), gain, change.mFadeSeconds );
+    }
+
+    double AudioPlayer::playVoice( const VoiceLine& line )
+    {
+        const auto it = mVoices.find( voiceFile( line ) );
+        if( !mStream || it == mVoices.end() )
+            return 0.0;
+        const StreamLock lock( mStream );
+        mMixer.play( it->second, SoundBus::Voices, 1.0F );
+        return it->second.seconds();
     }
 
     void AudioPlayer::setVolumes( const Volumes& volumes )

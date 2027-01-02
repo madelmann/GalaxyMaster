@@ -16,6 +16,7 @@ namespace gm
     {
         Effects,
         Music, // Also for the short melodies at the end of a match.
+        Voices,
     };
 
     // How loud everything is, from 0 to 1.
@@ -24,6 +25,7 @@ namespace gm
         float mMaster{ 1.0F };
         float mMusic{ 1.0F };
         float mEffects{ 1.0F };
+        float mVoices{ 1.0F };
     };
 
     // Adds up all sounds that play at the same time. It knows nothing about the sound card.

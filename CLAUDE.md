@@ -72,7 +72,7 @@ As of 2026-12-31, compared with the code. The game and the tests were built and 
 - Defensive ground troops (Barracks are defined but not offered)
 - Research victory and diplomatic path
 - Colonization, Adaptation and the final project in the technology tree
-- Space bar for the newest message, messages about finished buildings and research, sounds for messages and the interface
+- Space bar for the newest message, messages about finished buildings and research, sounds for messages and the interface, answers when a ship is selected
 - Multiplayer
 
 Where decisions and code contradict each other, see "Conflicts" below.
@@ -178,6 +178,11 @@ Not conflicts, only so that nobody "repairs" them:
 ## Session log
 
 Newest first; keep about the last five entries.
+
+### 2027-01-02, answers of the ships
+- Branch `feature/ship-voices`, built on `feature/sound`. Decided by the user: ships answer when they get an order, with several lines for each ship that take turns; of a group several answer, but never more than 5.
+- Chosen without asking: English lines like the rest of the interface, all ships of a group of up to 5 answer, a new order drops the answers that have not begun yet, and there is a volume of its own in the options.
+- The speech is synthetic (Piper with `libritts_r`). Ready-made packs of human voices have few lines and none for each type of ship, and the sites with them could not be reached. Speech recognition understood all but one of the 146 files; the user has not heard them yet.
 
 ### 2027-01-02, sounds
 - Branch `feature/sound`, asked for by the user: background music that reacts to the situation, and sounds for weapons and explosions, all from free files. The user merged `main` into it on 2027-01-02.

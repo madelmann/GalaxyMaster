@@ -337,6 +337,7 @@ namespace gm
                     slider( "Master", settings.mMasterVolume, "%", 0.0, 100.0, Setting::MasterVolume, "Everything you hear." ),
                     slider( "Music", settings.mMusicVolume, "%", 0.0, 100.0, Setting::MusicVolume, "It follows what happens in the match." ),
                     slider( "Effects", settings.mEffectsVolume, "%", 0.0, 100.0, Setting::EffectsVolume, "Weapons and explosions." ),
+                    slider( "Ship voices", settings.mVoicesVolume, "%", 0.0, 100.0, Setting::VoicesVolume, "Ships answer your orders." ),
                     plannedSlider( "Interface", 70 ),
                     plannedSlider( "Messages and alarms", 90 ),
                     heading( "Output" ),
@@ -454,6 +455,7 @@ namespace gm
                 settings.mMasterVolume      = defaults.mMasterVolume;
                 settings.mMusicVolume       = defaults.mMusicVolume;
                 settings.mEffectsVolume     = defaults.mEffectsVolume;
+                settings.mVoicesVolume      = defaults.mVoicesVolume;
                 settings.mMutesInBackground = defaults.mMutesInBackground;
                 break;
             case OptionsTab::Multiplayer: break;
@@ -477,6 +479,8 @@ namespace gm
             settings.mMusicVolume = at( 0.0, 100.0 );
         else if( setting == Setting::EffectsVolume )
             settings.mEffectsVolume = at( 0.0, 100.0 );
+        else if( setting == Setting::VoicesVolume )
+            settings.mVoicesVolume = at( 0.0, 100.0 );
     }
 
     void stepSetting( Settings& settings, Setting setting, int direction )
@@ -510,7 +514,8 @@ namespace gm
             case Setting::ScrollSpeed:
             case Setting::MasterVolume:
             case Setting::MusicVolume:
-            case Setting::EffectsVolume: break;
+            case Setting::EffectsVolume:
+            case Setting::VoicesVolume: break;
         }
     }
 

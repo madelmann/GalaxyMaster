@@ -25,6 +25,17 @@ namespace gm
             return std::copysign( kKnee + ( 1.0F - kKnee ) * std::tanh( ( size - kKnee ) / ( 1.0F - kKnee ) ), sample );
         }
 
+        float& volumeOf( Volumes& volumes, SoundBus bus )
+        {
+            switch( bus )
+            {
+                case SoundBus::Music: return volumes.mMusic;
+                case SoundBus::Voices: return volumes.mVoices;
+                case SoundBus::Effects: break;
+            }
+            return volumes.mEffects;
+        }
+
     } // namespace
 
     void Mixer::mix( float* samples, std::size_t frames )
@@ -56,8 +67,8 @@ namespace gm
             const std::vector<float>& source  = voice.mSound->mSamples;
             const std::size_t         last    = voice.mSound->frames() - 1;
             Volumes                   volumes = start;
-            float&                    volume  = voice.mBus == SoundBus::Music ? volumes.mMusic : volumes.mEffects;
-            const float               wanted  = voice.mBus == SoundBus::Music ? mWantedVolumes.mMusic : mWantedVolumes.mEffects;
+            float&                    volume  = volumeOf( volumes, voice.mBus );
+            const float               wanted  = volumeOf( mWantedVolumes, voice.mBus );
             for( std::size_t i = 0; i < frames; ++i )
             {
                 approach( volume, wanted );
@@ -77,6 +88,7 @@ namespace gm
             approach( mVolumes.mMaster, mWantedVolumes.mMaster );
             approach( mVolumes.mMusic, mWantedVolumes.mMusic );
             approach( mVolumes.mEffects, mWantedVolumes.mEffects );
+            approach( mVolumes.mVoices, mWantedVolumes.mVoices );
             samples[ 2 * i ]     = limited( samples[ 2 * i ] * mVolumes.mMaster );
             samples[ 2 * i + 1 ] = limited( samples[ 2 * i + 1 ] * mVolumes.mMaster );
         }

@@ -36,6 +36,7 @@ add_library(galaxy-logic STATIC
     src/audio/MatchMood.cpp
     src/audio/Mixer.cpp
     src/audio/MusicDirector.cpp
+    src/audio/ShipVoices.cpp
     src/audio/SoundFile.cpp
     src/audio/SoundLibrary.cpp
     src/world/Buildings.cpp

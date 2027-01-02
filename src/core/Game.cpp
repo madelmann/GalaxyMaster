@@ -1070,6 +1070,7 @@ namespace gm
         const std::uint32_t controllerId = std::visit( []( const auto& value ) { return value.mControllerId; }, command );
         if( controllerId != mWorld.mLocalFactionId )
             return;
+        mShipVoices.answer( mWorld, aimed );
 
         // Placing, demolishing, scrapping and picking research are one-off actions.
         // Ordering a ship, cancelling an order, sending ships, repairs, trade and diplomacy
@@ -1100,8 +1101,13 @@ namespace gm
     {
         const auto share = []( int percent ) { return static_cast<float>( percent ) / 100.0F; };
         mAudio.setVolumes( { mSettings.mMutesInBackground && !hasFocus ? 0.0F : share( mSettings.mMasterVolume ),
-                             share( mSettings.mMusicVolume ), share( mSettings.mEffectsVolume ) } );
+                             share( mSettings.mMusicVolume ), share( mSettings.mEffectsVolume ), share( mSettings.mVoicesVolume ) } );
         mBattleSounds.update( deltaSeconds );
+
+        if( mScreen != Screen::Match )
+            mShipVoices.clear();
+        if( const std::optional<VoiceLine> line = mShipVoices.update( deltaSeconds ) )
+            mShipVoices.begin( mAudio.playVoice( *line ) );
 
         mMatchMood.update( deltaSeconds );
         // Opening a menu does not change the music of a match that goes on behind it.
