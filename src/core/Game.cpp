@@ -653,6 +653,7 @@ namespace gm
         if( !mRenderer.initialize( mPlatform.window() ) )
             return false;
 
+        mAudio.initialize( "data/Sounds" );
         mSaveFolder                      = SaveFolder( folder.empty() ? folder : folder / "saves" );
         mStartState.mOptions.mGalaxySeed = randomSeed();
         mRunning                         = true;
@@ -816,6 +817,7 @@ namespace gm
                 updateOptionsScreen( inputState );
             else
                 updateMatch( inputState, mSettings.mPausesInBackground && !inputState.mHasFocus ? 0.0 : deltaSeconds );
+            updateAudio( inputState.mHasFocus, deltaSeconds );
             // A slider is only saved once it has been let go.
             if( !inputState.mLeftButtonHeld )
                 saveChangedSettings();
@@ -954,6 +956,7 @@ namespace gm
         mInterface                   = {};
         mStoredGroups                = {};
         mInterface.mSelectedPlanetId = mWorld.localFaction().mHomeworldId;
+        mMatchMood                   = {};
         mNoticeLog                   = {};
         mNoticeLog.catchUp( mWorld, mWorld.mLocalFactionId );
         Camera camera;
@@ -994,6 +997,7 @@ namespace gm
 
     void Game::shutdown()
     {
+        mAudio.shutdown();
         mRenderer.shutdown();
         mPlatform.shutdown();
     }
@@ -1009,9 +1013,12 @@ namespace gm
                 submit( command );
         }
         mWorldRules.updateShips( mWorld, kFixedSimulationStep );
-        const std::vector<Destruction> destructions = mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
-        addExplosions( mPresentation.mExplosions, destructions, mWorld, mWorld.mLocalFactionId );
-        mNoticeLog.reportLosses( destructions, mWorld.mLocalFactionId );
+        const CombatEvents combat = mWorldRules.updateCombat( mWorld, kFixedSimulationStep );
+        addExplosions( mPresentation.mExplosions, combat.mDestructions, mWorld, mWorld.mLocalFactionId );
+        mNoticeLog.reportLosses( combat.mDestructions, mWorld.mLocalFactionId );
+        mMatchMood.noticeShots( combat.mShots, mWorld.mLocalFactionId );
+        for( const SoundRequest& sound : mBattleSounds.listen( combat, mWorld, mWorld.mLocalFactionId, mPresentation.mCamera ) )
+            mAudio.play( sound );
         mWorldRules.updateRepairs( mWorld, kFixedSimulationStep );
         mWorldRules.updateOutcome( mWorld, kFixedSimulationStep );
         diplomacy::update( mWorld, kFixedSimulationStep );
@@ -1087,6 +1094,28 @@ namespace gm
     {
         mInterface.mBuildingPlacementType = std::nullopt;
         mInterface.mMode                  = mInterface.mMode == mode ? InterfaceMode::None : mode;
+    }
+
+    void Game::updateAudio( bool hasFocus, double deltaSeconds )
+    {
+        const auto share = []( int percent ) { return static_cast<float>( percent ) / 100.0F; };
+        mAudio.setVolumes( { mSettings.mMutesInBackground && !hasFocus ? 0.0F : share( mSettings.mMasterVolume ),
+                             share( mSettings.mMusicVolume ), share( mSettings.mEffectsVolume ) } );
+        mBattleSounds.update( deltaSeconds );
+
+        MusicMood mood = MusicMood::Menu;
+        if( mScreen == Screen::Match )
+        {
+            mMatchMood.update( mWorld, mWorld.mLocalFactionId, deltaSeconds );
+            mood = mMatchMood.mood();
+        }
+        else if( mScreen == Screen::Result )
+        {
+            // The melody about the result plays alone.
+            mood = MusicMood::Silence;
+        }
+        if( const std::optional<MusicChange> change = mMusicDirector.update( mood, deltaSeconds ) )
+            mAudio.playMusic( *change );
     }
 
     void Game::updateCameraZoom( double deltaSeconds )
@@ -1258,6 +1287,7 @@ namespace gm
         executeCommand( CancelAction{} );
         mInterface.mSelectionBox = std::nullopt;
         mScreen                  = Screen::Result;
+        mAudio.playMelody( result == MatchResult::Victory ? SoundEffect::Victory : SoundEffect::Defeat );
     }
 
     void Game::updateOptionsScreen( const InputState& inputState )

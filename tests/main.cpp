@@ -15,8 +15,9 @@ namespace
         void ( *mFunction )( gm::test::TestRunner& );
     };
 
-    constexpr std::array<TestArea, 17> kAreas{ {
+    constexpr std::array<TestArea, 18> kAreas{ {
     { "ai", gm::test::testAI },
+    { "audio", gm::test::testAudio },
     { "colonization", gm::test::testColonization },
     { "conquest", gm::test::testConquest },
     { "construction", gm::test::testConstruction },

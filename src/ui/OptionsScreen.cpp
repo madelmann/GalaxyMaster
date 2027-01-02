@@ -334,14 +334,15 @@ namespace gm
             case OptionsTab::Audio:
                 return {
                     heading( "Volume" ),
-                    plannedSlider( "Master", 80 ),
-                    plannedSlider( "Music", 60 ),
-                    plannedSlider( "Effects", 75 ),
+                    slider( "Master", settings.mMasterVolume, "%", 0.0, 100.0, Setting::MasterVolume, "Everything you hear." ),
+                    slider( "Music", settings.mMusicVolume, "%", 0.0, 100.0, Setting::MusicVolume, "It follows what happens in the match." ),
+                    slider( "Effects", settings.mEffectsVolume, "%", 0.0, 100.0, Setting::EffectsVolume, "Weapons and explosions." ),
                     plannedSlider( "Interface", 70 ),
                     plannedSlider( "Messages and alarms", 90 ),
                     heading( "Output" ),
                     plannedChoice( "Device", "System default" ),
-                    plannedSwitch( "Mute in the background", true ),
+                    onOff( "Mute in the background", settings.mMutesInBackground, Setting::MuteInBackground,
+                           "Silent while another window is active." ),
                 };
             case OptionsTab::Video:
                 return {
@@ -450,6 +451,11 @@ namespace gm
                 settings.mGameSpeed      = defaults.mGameSpeed;
                 break;
             case OptionsTab::Audio:
+                settings.mMasterVolume      = defaults.mMasterVolume;
+                settings.mMusicVolume       = defaults.mMusicVolume;
+                settings.mEffectsVolume     = defaults.mEffectsVolume;
+                settings.mMutesInBackground = defaults.mMutesInBackground;
+                break;
             case OptionsTab::Multiplayer: break;
         }
     }
@@ -465,6 +471,12 @@ namespace gm
             settings.mZoomLevel3PlanetPixels = at( kMinimumLevel3PlanetPixels, kMaximumLevel3PlanetPixels );
         else if( setting == Setting::ScrollSpeed )
             settings.mScrollSpeed = at( kMinimumScrollSpeed, kMaximumScrollSpeed );
+        else if( setting == Setting::MasterVolume )
+            settings.mMasterVolume = at( 0.0, 100.0 );
+        else if( setting == Setting::MusicVolume )
+            settings.mMusicVolume = at( 0.0, 100.0 );
+        else if( setting == Setting::EffectsVolume )
+            settings.mEffectsVolume = at( 0.0, 100.0 );
     }
 
     void stepSetting( Settings& settings, Setting setting, int direction )
@@ -483,6 +495,7 @@ namespace gm
             case Setting::EdgeScroll: flip( settings.mScrollsAtEdge ); break;
             case Setting::Autosave: step( settings.mAutosaveMinutes, kAutosaveMinutes ); break;
             case Setting::PauseInBackground: flip( settings.mPausesInBackground ); break;
+            case Setting::MuteInBackground: flip( settings.mMutesInBackground ); break;
             case Setting::Fullscreen: flip( settings.mFullscreen ); break;
             case Setting::VerticalSync: flip( settings.mVerticalSync ); break;
             case Setting::InterfaceScale: step( settings.mInterfaceScale, kInterfaceScales ); break;
@@ -494,7 +507,10 @@ namespace gm
             case Setting::GameSpeed: step( settings.mGameSpeed, kGameSpeeds ); break;
             case Setting::PlanetZoom:
             case Setting::GalaxyZoom:
-            case Setting::ScrollSpeed: break;
+            case Setting::ScrollSpeed:
+            case Setting::MasterVolume:
+            case Setting::MusicVolume:
+            case Setting::EffectsVolume: break;
         }
     }
 

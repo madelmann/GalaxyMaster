@@ -32,6 +32,12 @@ add_library(galaxy-logic STATIC
     src/core/Economy.cpp
     src/core/Trade.cpp
     src/ai/NeutralAI.cpp
+    src/audio/BattleSounds.cpp
+    src/audio/MatchMood.cpp
+    src/audio/Mixer.cpp
+    src/audio/MusicDirector.cpp
+    src/audio/SoundFile.cpp
+    src/audio/SoundLibrary.cpp
     src/world/Buildings.cpp
     src/world/Technologies.cpp
     src/world/Exploration.cpp
@@ -70,11 +76,13 @@ add_library(galaxy-logic STATIC
     src/ui/ViewLimits.cpp
 )
 target_include_directories(galaxy-logic PUBLIC src)
+target_include_directories(galaxy-logic SYSTEM PRIVATE third_party/stb)
 find_package(Threads REQUIRED)
 target_link_libraries(galaxy-logic PUBLIC Threads::Threads)
 
 add_executable(galaxy-master
     src/main.cpp
+    src/audio/AudioPlayer.cpp
     src/core/Game.cpp
     src/core/Platform.cpp
     src/render/Font.cpp
@@ -95,6 +103,7 @@ add_executable(galaxy-tests
     tests/TestMatch.cpp
     tests/TestRunner.cpp
     tests/AITests.cpp
+    tests/AudioTests.cpp
     tests/ColonizationTests.cpp
     tests/ConquestTests.cpp
     tests/ConstructionTests.cpp
@@ -115,7 +124,7 @@ add_executable(galaxy-tests
 target_include_directories(galaxy-tests PRIVATE tests)
 target_link_libraries(galaxy-tests PRIVATE galaxy-logic)
 target_compile_definitions(galaxy-tests PRIVATE GALAXY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-foreach(area ai colonization conquest construction diplomacy economy input landscape match options outcome repairs research saves ships terrain trade)
+foreach(area ai audio colonization conquest construction diplomacy economy input landscape match options outcome repairs research saves ships terrain trade)
     add_test(NAME ${area} COMMAND galaxy-tests ${area})
 endforeach()
 

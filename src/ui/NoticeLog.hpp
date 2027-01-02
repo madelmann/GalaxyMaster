@@ -126,5 +126,7 @@ namespace gm
     // First contacts and peace offers that wait for an answer. They come from the state
     // of the match, so they cannot get lost.
     std::vector<Notice> openDecisions( const WorldState& world, std::uint32_t factionId );
+    // Whether one of the faction's planets sees warships of an enemy.
+    bool seesEnemyWarships( const WorldState& world, std::uint32_t factionId );
 
 } // namespace gm

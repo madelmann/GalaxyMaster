@@ -37,6 +37,12 @@ namespace gm
         int      mAutosaveMinutes{ 5 }; // 0 for never.
         bool     mPausesInBackground{ false };
 
+        // --- Audio ---
+        int  mMasterVolume{ 80 }; // In percent, like the others.
+        int  mMusicVolume{ 60 };
+        int  mEffectsVolume{ 75 };
+        bool mMutesInBackground{ true };
+
         // --- Video ---
         bool mFullscreen{ false };
         bool mVerticalSync{ true };

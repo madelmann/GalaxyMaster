@@ -72,7 +72,7 @@ As of 2026-12-31, compared with the code. The game and the tests were built and 
 - Defensive ground troops (Barracks are defined but not offered)
 - Research victory and diplomatic path
 - Colonization, Adaptation and the final project in the technology tree
-- Space bar for the newest message, messages about finished buildings and research, sounds
+- Space bar for the newest message, messages about finished buildings and research, sounds for messages and the interface
 - Multiplayer
 
 Where decisions and code contradict each other, see "Conflicts" below.
@@ -179,6 +179,13 @@ Not conflicts, only so that nobody "repairs" them:
 
 Newest first; keep about the last five entries.
 
+### 2027-01-02, sounds
+- Branch `feature/sound`, asked for by the user: background music that reacts to the situation, and sounds for weapons and explosions, all from free files.
+- Moods: menu, peace, tension, battle, defence, and silence under the melody for victory or defeat. A fight counts after 2 seconds and is remembered for 15, so that a scout flying past the Command Centre does not start battle music.
+- All files are CC0. The music was chosen by the descriptions of its author and by measurements, not by ear; the user has not confirmed the choice yet. Volumes and pieces are easy to change in `SoundLibrary.cpp` and `MusicDirector.cpp`.
+- kenney.nl and opengameart.org could not be reached from the Claude app, so their packs were not compared.
+- Open: sounds for messages and the interface. Their sliders are still placeholders.
+
 ### 2027-01-01, isometric planets
 - Branch `feature/isometric-view`, decided by the user: only the surface of a planet is isometric, because the buildings are drawn that way. Galaxy, camera, minimap and fog stay as they are.
 - The tile grid stays square. `gridToGalaxy` and `galaxyToGrid` in `PlanetMap.cpp` turn and squash it within its planet, so buildings also fight and repair from where they are seen. Decided by the user: ranges of buildings are ellipses on that surface (`surfaceDistance`), also for ships that fire at them, so a tower covers the same share of the ground as before. The balance was not checked.
@@ -196,7 +203,7 @@ Newest first; keep about the last five entries.
 - Options screen with tabs, chosen by the user from two drafts. Placeholders are locked and marked SOON, so are Multiplayer on the start screen and its tab. Debug mode can only be switched on in `config.ini`; its tab is hidden otherwise. `feature/new-interface` has only the screen; `feature/options` makes the settings work that were quick to build.
 - Everything the player sets is kept for the next start, also the choices on the start screen except the seed: `Game::saveChangedSettings` notices every change by itself. The background of all menus belongs to the start screen and must not move.
 - On Linux `Platform` prefers X11: under Wayland without `libdecor` the window had no frame and could not be moved.
-- Still placeholders in the options: audio, resolution, monitor, frame limit, brightness, colour-blind mode, tooltips, language, revealing the map, showing the plans of opponents.
+- Still placeholders in the options: volume of the interface and the messages, sound device, resolution, monitor, frame limit, brightness, colour-blind mode, tooltips, language, revealing the map, showing the plans of opponents.
 - New look of the interface on the branch `feature/new-interface`: own font and icons, panels and buttons drawn by the code instead of the old bitmaps. The layout stays almost the same. The bitmaps in `data/Images/Interface` that are no longer used were kept.
 - Discarded: ready-made interface packs. Kenney's looked too bright and flat beside the other artwork, the lines of Wenrexa's are too fine for small panels.
 - New surfaces for all four biomes on the branch `feature/new-graphics`, made from CC0 textures of ambientCG. The mountains keep the ridges drawn by the script; a rock texture alone looked flat.

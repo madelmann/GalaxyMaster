@@ -1,0 +1,18 @@
+Everything in this folder is public domain: Creative Commons CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+Free to use, change and pass on, also commercially. Credit is not required. The files are unchanged.
+
+Effects/enemy_destroy.ogg
+  Sound effect of the "Starter Kit FPS" by Kenney (https://kenney.nl)
+  https://github.com/KenneyNL/Starter-Kit-FPS
+
+All other files
+  "game-audio-by-genre" by zaffre001, commit 41b223bb0e569c5e86fdbdac8c819cc771bfed86
+  https://github.com/zaffre001/game-audio-by-genre
+  Music from docs/audio/bgm/shooter: hangar-bay, low-orbit, hull-breach, hive-mother
+  Music from docs/audio/bgm/strategy: council-of-maps, stone-by-stone, hold-the-wall, the-last-wave
+  Effects from docs/audio/sfx/shooter, except victory and defeat from docs/audio/sfx/strategy
+
+  An AI agent wrote this music and these effects with the program SynthDive. The author asks not to present
+  them as performed or recorded by people. According to docs/SOURCES.md there, missile_launch, explosion and
+  explosion_medium also contain clips generated with OpenAI Sound; the others of these files do not.

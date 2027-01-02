@@ -6,6 +6,10 @@
 
 // project includes
 #include "ai/NeutralAI.hpp"
+#include "audio/AudioPlayer.hpp"
+#include "audio/BattleSounds.hpp"
+#include "audio/MatchMood.hpp"
+#include "audio/MusicDirector.hpp"
 #include "core/GameCommand.hpp"
 #include "core/GameContext.hpp"
 #include "core/MatchSetup.hpp"
@@ -49,6 +53,10 @@ namespace gm
             Saves,  // The list of saved games.
             Options,
         };
+
+        // --- Audio ---
+        // Chooses the music for what is shown and sets the volume.
+        void updateAudio( bool hasFocus, double deltaSeconds );
 
         // --- Camera ---
         // Keeps the view at the homeworld until there is a map of the galaxy.
@@ -175,9 +183,11 @@ namespace gm
         void executeCommand( const ZoomCameraContinuous& );
         void executeCommand( const ZoomCameraStepped& );
 
-        double      mAutosaveSeconds{ 0.0 }; // Since the last autosave.
-        BottomPanel mBottomPanel;
-        Settings    mDefaultSettings; // From data/config.ini.
+        AudioPlayer  mAudio;
+        double       mAutosaveSeconds{ 0.0 }; // Since the last autosave.
+        BattleSounds mBattleSounds;
+        BottomPanel  mBottomPanel;
+        Settings     mDefaultSettings; // From data/config.ini.
         // Where the pointer was, and the screen size, when the window last changed.
         Vec2                   mEdgeScrollPointer;
         bool                   mEdgeScrollReady{ false };
@@ -187,6 +197,8 @@ namespace gm
         int                    mFrameRate{ 0 };
         double                 mFrameSeconds{ 0.0 };
         bool                   mLoadsQuicksave{ false }; // Once the commands of this frame are done.
+        MatchMood              mMatchMood;
+        MusicDirector          mMusicDirector;
         std::vector<NeutralAI> mNeutralAIs;
         NoticeLog              mNoticeLog;
         std::vector<Notice>    mNotices; // Shown in this frame.
