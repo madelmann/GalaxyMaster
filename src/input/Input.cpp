@@ -16,6 +16,8 @@ namespace gm
         // width follows the window's height, so it feels alike on every screen.
         constexpr double kEdgeScrollShare         = 0.02;
         constexpr double kMinimumEdgeScrollPixels = 12.0;
+        // So close to the top edge the map scrolls even beside and above the buttons there.
+        constexpr double kOutermostPixels = 2.0;
         // How much faster the keys scroll while Shift is held.
         constexpr double kFastScrollFactor = 2.0;
 
@@ -57,11 +59,15 @@ namespace gm
         const Vec2& mouse = inputState.mMousePosition;
         const float x     = static_cast<float>( mouse.mX );
         const float y     = static_cast<float>( mouse.mY );
-        // Buttons and the minimap near an edge stay usable without moving the map.
-        if( !inputState.mPointerInWindow || !inputState.mEdgeScrollAllowed || bottomPanel.hitTest( x, y )
-            || bottomPanel.minimapContains( x, y ) || dragsMinimap( bottomPanel, inputState ) )
+        if( !inputState.mPointerInWindow || !inputState.mEdgeScrollAllowed || dragsMinimap( bottomPanel, inputState ) )
             return {};
         const Vec2 edge = screenEdgeAt( camera, mouse );
+        // Pushed against the top edge, the pointer is meant to scroll.
+        if( mouse.mY < kOutermostPixels )
+            return edge;
+        // Buttons and the minimap near an edge stay usable without moving the map.
+        if( bottomPanel.hitTest( x, y ) || bottomPanel.minimapContains( x, y ) )
+            return {};
         // The buttons of the top bar are so close to the edge that the pointer often
         // misses them by a few pixels on the way there.
         if( edge.mY < 0.0 && bottomPanel.isInTopButtonColumn( x ) )

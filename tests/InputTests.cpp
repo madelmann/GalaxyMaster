@@ -298,9 +298,11 @@ namespace gm::test
                 const UiRect& rect = button.mRect;
                 if( rect.mY >= scene.mPanel.topBarRect().mHeight )
                     continue;
-                runner.check( !scrolls( { rect.mX + 1.0, 0.0 } ) && !scrolls( { rect.mX - 4.0, 0.0 } )
-                              && !scrolls( { rect.mX + rect.mWidth + 4.0, 0.0 } ),
+                runner.check( !scrolls( { rect.mX + 1.0, 3.0 } ) && !scrolls( { rect.mX - 4.0, 3.0 } )
+                              && !scrolls( { rect.mX + rect.mWidth + 4.0, 3.0 } ),
                               "the gaps around the buttons of the top bar do not scroll" );
+                runner.check( scrolls( { rect.mX + 1.0, 0.0 } ) && scrolls( { rect.mX - 4.0, 1.0 } ),
+                              "the very edge scrolls even above and beside the buttons" );
             }
             runner.check( scrolls( { 60.0, 0.0 } ), "the map still scrolls at the top, away from the buttons" );
         }
