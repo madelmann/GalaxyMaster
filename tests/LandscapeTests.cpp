@@ -141,14 +141,14 @@ namespace gm::test
             runner.check( alphaOf( back, 24, 10 ) == 0, "only mountains are cut out" );
 
             SurfaceBuilding building;
-            building.mFootprint = { { 0, 0 } };
+            building.mFootprint = std::vector<TileOffset>{ { 0, 0 } };
             building.mTileX     = 1;
             building.mTileY     = 1;
             runner.check( isInFrontOf( front, building ) && !isInFrontOf( back, building ), "a mountain covers what stands behind it" );
             building.mTileY = 2;
             runner.check( !isInFrontOf( front, building ), "a mountain does not cover what stands in front of it" );
             building.mTileY     = 1;
-            building.mFootprint = { { 0, 0 }, { 1, 0 } };
+            building.mFootprint = std::vector<TileOffset>{ { 0, 0 }, { 1, 0 } };
             runner.check( !isInFrontOf( front, building ), "a building is not covered by the ground it stands on" );
         }
 
